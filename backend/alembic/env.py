@@ -12,6 +12,7 @@ from app.db.models import (  # noqa: F401
     admin_user,
     birthday_package,
     birthday_request,
+    birthday_booking,
     branch,
     branch_menu_category,
     branch_menu_item,

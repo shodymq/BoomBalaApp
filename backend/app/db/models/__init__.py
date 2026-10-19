@@ -11,6 +11,7 @@ from .branch_rule import BranchRule
 from .branch_tariff import BranchTariff
 from .birthday_package import BirthdayPackage
 from .birthday_request import BirthdayRequest
+from .birthday_booking import BirthdayBooking, BirthdaySlotBlock
 from .branch import Branch
 from .contact_lead import ContactLead
 from .content_block import ContentBlock
@@ -59,6 +60,8 @@ __all__ = [
     'BranchRule',
     'BirthdayPackage',
     'BirthdayRequest',
+    'BirthdayBooking',
+    'BirthdaySlotBlock',
     'ContactLead',
     'Promotion',
     'PromotionBranch',

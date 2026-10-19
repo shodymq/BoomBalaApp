@@ -7,6 +7,7 @@ from ..modules.admin_content.router import router as admin_content_router
 from ..modules.admin_customers.router import router as admin_customers_router
 from ..modules.admin_dashboard.router import router as admin_dashboard_router
 from ..modules.admin_leads.router import router as admin_leads_router
+from ..modules.birthday_bookings.router import router as birthday_bookings_router
 from ..modules.admin_news.router import router as admin_news_router
 from ..modules.admin_promotions.router import router as admin_promotions_router
 from ..modules.admin_push_campaigns.router import router as admin_push_campaigns_router
@@ -86,6 +87,7 @@ api_router.include_router(admin_customers_router, prefix='/admin', tags=['admin-
 api_router.include_router(admin_dashboard_router, prefix='/admin', tags=['admin-dashboard'])
 api_router.include_router(admin_staff_router, prefix='/admin', tags=['admin-staff'])
 api_router.include_router(admin_leads_router, prefix='/admin', tags=['admin-leads'])
+api_router.include_router(birthday_bookings_router, prefix='/admin', tags=['birthday-bookings'])
 api_router.include_router(admin_tickets_router, prefix='/admin', tags=['admin-tickets'])
 api_router.include_router(admin_passes_router, prefix='/admin', tags=['admin-passes'])
 api_router.include_router(admin_loyalty_router, prefix='/admin', tags=['admin-loyalty'])
