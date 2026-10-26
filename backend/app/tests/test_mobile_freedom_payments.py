@@ -169,6 +169,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             'freedompay_success_url': settings.freedompay_success_url,
             'freedompay_failure_url': settings.freedompay_failure_url,
             'freedompay_mock_mode': settings.freedompay_mock_mode,
+            'online_payments_enabled': settings.online_payments_enabled,
             'ticket_qr_secret': settings.ticket_qr_secret,
         }
         settings.freedompay_merchant_id = 'test-merchant'
@@ -179,6 +180,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
         settings.freedompay_success_url = 'starkids://payments/success'
         settings.freedompay_failure_url = 'starkids://payments/failure'
         settings.freedompay_mock_mode = False
+        settings.online_payments_enabled = True
         settings.ticket_qr_secret = 't' * 48
 
         def override_get_db_session():
@@ -282,6 +284,111 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 )
             )
             session.commit()
+
+    def test_online_payments_disabled_rejects_every_new_payment_path_and_retry(self) -> None:
+        settings = get_settings()
+        original_enabled = settings.online_payments_enabled
+        original_provider = settings.payment_provider
+        settings.online_payments_enabled = False
+        auth = self._authenticate_mobile_user('+77071234567')
+        headers = {'Authorization': f"Bearer {auth['access_token']}"}
+
+        requests = [
+            (
+                '/api/v1/mobile/payments/quote',
+                {
+                    'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
+                    'visitDate': str(date.today()),
+                },
+            ),
+            (
+                '/api/v1/mobile/payments/freedom/quote',
+                {
+                    'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
+                    'visitDate': str(date.today()),
+                },
+            ),
+            (
+                '/api/v1/mobile/payments/init',
+                {
+                    'idempotencyKey': 'disabled-legacy-payment-1',
+                    'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
+                    'visitDate': str(date.today()),
+                },
+            ),
+            (
+                '/api/v1/mobile/payments/freedom/init',
+                {
+                    'idempotencyKey': 'disabled-freedom-payment-1',
+                    'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
+                    'visitDate': str(date.today()),
+                },
+            ),
+            (
+                '/api/v1/mobile/passes/freedom/quote',
+                {'childId': 'child-1', 'passPlanId': 'plan-1', 'branchId': 'branch-main'},
+            ),
+            (
+                '/api/v1/mobile/passes/freedom/init',
+                {
+                    'childId': 'child-1',
+                    'passPlanId': 'plan-1',
+                    'branchId': 'branch-main',
+                    'idempotencyKey': 'disabled-pass-payment-1',
+                },
+            ),
+        ]
+
+        try:
+            for path, payload in requests:
+                response = self.client.post(path, headers=headers, json=payload)
+                self.assertEqual(response.status_code, 503, path)
+                self.assertEqual(
+                    response.json()['error']['code'],
+                    'online_payments_disabled',
+                    path,
+                )
+
+            # Repeated attempts, including the legacy provider-neutral path,
+            # must fail before idempotency lookup or payment creation.
+            settings.payment_provider = 'kaspi'
+            retry = self.client.post(
+                '/api/v1/mobile/payments/init',
+                headers=headers,
+                json={
+                    'idempotencyKey': 'disabled-legacy-payment-1',
+                    'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
+                    'visitDate': str(date.today()),
+                },
+            )
+            self.assertEqual(retry.status_code, 503)
+            self.assertEqual(retry.json()['error']['code'], 'online_payments_disabled')
+
+            with self.SessionLocal() as session:
+                self.assertEqual(session.query(MobilePayment).count(), 0)
+                self.assertEqual(session.query(IssuedTicket).count(), 0)
+        finally:
+            settings.online_payments_enabled = original_enabled
+            settings.payment_provider = original_provider
+
+    def test_disabled_gate_keeps_existing_freedompay_callback_operational(self) -> None:
+        settings = get_settings()
+        original_enabled = settings.online_payments_enabled
+        settings.online_payments_enabled = True
+        auth = self._authenticate_mobile_user('+77071234567')
+        headers = {'Authorization': f"Bearer {auth['access_token']}"}
+        try:
+            payment = self._init_payment(headers, 'existing-before-disable')
+            settings.online_payments_enabled = False
+
+            response = self._post_success_callback(payment, amount='2700')
+
+            self.assertIn('<pg_status>ok</pg_status>', response.text)
+            with self.SessionLocal() as session:
+                self.assertEqual(session.get(MobilePayment, payment['paymentId']).status, 'paid')
+                self.assertEqual(session.query(IssuedTicket).count(), 1)
+        finally:
+            settings.online_payments_enabled = original_enabled
 
     def test_bonus_spending_reserves_captures_and_cashback_uses_cash_amount(self) -> None:
         auth = self._authenticate_mobile_user('+77071234567')

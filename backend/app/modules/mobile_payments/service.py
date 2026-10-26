@@ -40,6 +40,7 @@ from .freedompay_client import (
     FreedomPayClientProtocol,
     FreedomPayGatewayError,
 )
+from .gate import ensure_online_payments_enabled
 from .schemas import (
     FreedomPaymentInitRequest,
     FreedomPaymentInitResponse,
@@ -132,6 +133,7 @@ class MobilePaymentService:
         user: MobileUser,
         payload: PassInitRequest,
     ) -> FreedomPaymentInitResponse:
+        ensure_online_payments_enabled(self._settings)
         self.expire_stale_payments()
         if self._pass_service is None:
             raise DomainHTTPException(code='pass_unavailable', message='Pass payments are not configured.', status_code=503)
@@ -303,6 +305,7 @@ class MobilePaymentService:
         user: MobileUser,
         payload: FreedomPaymentInitRequest,
     ) -> FreedomPaymentInitResponse:
+        ensure_online_payments_enabled(self._settings)
         if self._settings.payment_provider == PAYMENT_GATEWAY_KASPI:
             return self.init_kaspi_ticket_payment(user=user, payload=payload)
         self.expire_stale_payments()
@@ -480,6 +483,7 @@ class MobilePaymentService:
         user: MobileUser,
         payload: FreedomPaymentInitRequest,
     ) -> FreedomPaymentInitResponse:
+        ensure_online_payments_enabled(self._settings)
         self.expire_stale_payments()
         if payload.visitDate < business_today():
             raise DomainHTTPException(code='invalid_visit_date', message='Visit date must be today or later.')
@@ -655,6 +659,7 @@ class MobilePaymentService:
         user: MobileUser,
         payload: FreedomPaymentQuoteRequest,
     ) -> FreedomPaymentQuoteResponse:
+        ensure_online_payments_enabled(self._settings)
         if payload.visitDate < business_today():
             raise DomainHTTPException(code='invalid_visit_date', message='Visit date must be today or later.')
         _, ticket_items = self._resolve_ticket_items(payload)
