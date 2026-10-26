@@ -13,11 +13,17 @@ import 'package:star_kids_mobile/core/design_system/sk_theme.dart';
 
 /// V1 has no online payments. The payment screens stay in the code (dormant, see roadmap N09), but no route
 /// opens them in V1: every payment route falls back to the V1 home.
+/// Lets pending timers of the screens run out, then disposes the tree (flutter_test requires no pending timers).
+Future<void> _dispose(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 20));
+  await tester.pumpWidget(const SizedBox());
+}
+
 void main() {
+  // Routes that must never reach a payment: they fall back to the V1 home. Tickets and passes have read-only V1 screens
+  // (checked separately below) and never the legacy purchase screens.
   const paymentRoutes = [
-    AppRoutes.tickets,
     AppRoutes.ticketDetail,
-    AppRoutes.passes,
     AppRoutes.payments,
     AppRoutes.checkout,
   ];
@@ -42,6 +48,32 @@ void main() {
       expect(find.byType(TicketDetailPage), findsNothing);
       expect(find.byType(PassDetailPage), findsNothing);
       expect(find.byType(V1RootPage), findsOneWidget);
+      await _dispose(tester);
+    });
+  }
+
+  for (final route in [AppRoutes.tickets, AppRoutes.passes]) {
+    testWidgets('V1 route $route opens a read-only screen, not a purchase screen', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          onGenerateRoute: V1AppRouter.onGenerateRoute,
+          initialRoute: route,
+          builder: (context, appChild) => SKTheme(
+            dark: false,
+            colors: SKColorScheme.light(),
+            child: appChild!,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(TicketsPage), findsNothing);
+      expect(find.byType(PassDetailPage), findsNothing);
+      expect(find.text('Купить'), findsNothing);
+      expect(find.text('Оплатить'), findsNothing);
+      expect(find.text('Перейти к оплате'), findsNothing);
+      await _dispose(tester);
     });
   }
 }

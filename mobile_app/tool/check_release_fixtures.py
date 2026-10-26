@@ -24,8 +24,9 @@ FORBIDDEN = [
     'Выходные в Boom Bala',
     'Повод вернуться всей семьей в выходные',
 ]
-# Must be present in every release build (V1 home screen title). Proves that the scan can find a string at all.
-CONTROL = 'Семейные планы на сегодня'
+# Must be present in every release build: the V1 home text for a new client (a real, always-shipped string). Proves that the
+# scan can find a string at all.
+CONTROL = 'Выберите филиал и посмотрите праздники, билеты и меню.'
 
 
 def present(data: bytes, text: str) -> bool:
