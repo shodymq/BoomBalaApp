@@ -1,0 +1,317 @@
+# Unified FastAPI API V1
+
+**Статус:** контракт для согласования и последующей реализации. Этот документ не означает, что
+production уже переведён на FastAPI.
+
+**Источник:** `BoomBalaApp` `origin/main` (`9b65ae5` на момент подготовки), сайт PR #32
+`shodymq/boombala` и проверенные инварианты `platform/src/core/bookings.ts` +
+`platform/migrations/006_bookings.sql`.
+
+## 1. Границы V1
+
+FastAPI является целевым единым backend для сайта и Flutter. Next.js остаётся публичным
+frontend/BFF и основной CRM-панелью сотрудников до отдельного решения N14. Vue Admin не
+получает второго writer для тех же заявок или броней.
+
+В V1:
+
+- нет новых онлайн-платежей;
+- один `MobileUser` является родительской identity для сайта и Flutter;
+- заявка и подтверждённая бронь — разные состояния;
+- публичная доступность не содержит персональных данных;
+- анонимный контакт не связывается с аккаунтом только по введённому телефону.
+
+Все идентификаторы ниже являются серверными значениями. Если значение ещё не найдено в
+каталоге/БД, клиент не имеет права подставлять slug или «временный» UUID.
+
+## 2. Версия и маршруты
+
+Все маршруты имеют префикс `/api/v1`.
+
+### Уже существующие маршруты (совместимость)
+
+Эти маршруты найдены в текущем FastAPI-коде и не считаются доказательством production phone
+OTP:
+
+| Метод | Путь | Назначение |
+|---|---|---|
+| `POST` | `/mobile/auth/request-otp` | Запрос challenge; mock разрешён только development/test |
+| `POST` | `/mobile/auth/verify-otp` | Проверка challenge и выдача mobile session |
+| `POST` | `/mobile/auth/refresh` | Ротация access/refresh |
+| `POST` | `/mobile/auth/logout` | Отзыв access session |
+| `GET` | `/mobile/auth/current-user` или `/mobile/auth/me` | Текущий `MobileUser` |
+| `GET/POST/PATCH/DELETE` | `/mobile/me/children...` | Дети владельца аккаунта |
+| `POST` | `/mobile/leads/contact` | Contact lead |
+| `POST` | `/mobile/leads/birthday` | Birthday lead |
+| `GET` | `/mobile/leads/birthday` и `/{id}` | Заявки authenticated parent |
+
+Существующий `BirthdayLeadCreate` не покрывает форму сайта: в нём отсутствуют room, slot,
+consent и UTM, а `branchId` обязателен. До появления адаптера production-site не переключается
+на этот route.
+
+### V1-контракт
+
+| Метод | Путь | Доступ | Назначение |
+|---|---|---|---|
+| `GET` | `/public/availability` | public read-only | Свободные комнаты/слоты и определённая цена |
+| `POST` | `/public/leads/birthday` | только site BFF service auth | Заявка из публичного сайта |
+| `POST` | `/mobile/leads/birthday` | Bearer `MobileUser` или явно разрешённый anonymous flow | Та же canonical lead сущность из Flutter |
+| `GET` | `/mobile/leads/birthday` | Bearer `MobileUser` | Заявки родителя, только его данные |
+| `GET` | `/mobile/leads/birthday/{leadId}` | Bearer `MobileUser` | Одна заявка родителя |
+
+`/public/leads/birthday` не принимает bearer из браузера. Next.js BFF валидирует форму,
+антиспам и consent, затем делает server-to-server запрос. Точный cutover включается только
+после shadow-сравнения и отдельного решения N15.
+
+## 3. Identity и сессии
+
+### Canonical identity
+
+`MobileUser.id` — единственный стабильный идентификатор родителя. Он используется в Flutter,
+в site BFF session и в связях с `MobileChild`, leads и consent history. Отдельный постоянный
+`WebUser` для того же человека не создаётся.
+
+Сайт и Flutter имеют разные transport sessions, но после успешной проверки OTP обе сессии
+разрешаются к одному `MobileUser.id`:
+
+- Flutter: Bearer access token + rotating refresh token;
+- сайт: server-side BFF session, cookie `HttpOnly; Secure; SameSite=Lax` с opaque token;
+- access/refresh токены FastAPI не возвращаются в браузер и не кладутся в localStorage;
+- logout отзывает BFF session и FastAPI refresh/session chain;
+- смена/добавление ребёнка работает по `MobileUser.id`, поэтому другое устройство не создаёт
+  новую семью.
+
+Существующие стабильные `MobileUser` и `MobileChild` IDs сохраняются при миграции. Слияние
+старых anonymous contacts выполняется только через доказанное владение телефоном и отдельное
+аудируемое решение, не по совпадению строки телефона.
+
+### Phone OTP
+
+Текущие тела совместимости:
+
+```json
+POST /api/v1/mobile/auth/request-otp
+{"phone":"+77001234567"}
+```
+
+```json
+POST /api/v1/mobile/auth/verify-otp
+{"phone":"+77001234567","code":"123456","verification_id":"..."}
+```
+
+Production contract требует нормализацию Казахстана к E.164, одноразовый challenge, hash кода
+в БД, TTL, лимит попыток, resend cooldown, лимиты по IP+телефону+device и одинаковое
+неразглашающее сообщение для неизвестного номера. OTP не пишется в логи, ответы и tracing.
+
+`OTP_MOCK_MODE`/`otp_mock_mode` разрешён только в development/test. Для staging/production
+он должен быть false, а SMS provider credentials и E2E доставки обязательны. Реальный
+провайдер Казахстана в этом PR не объявляется подключённым: provider, договор, sender ID,
+credentials и тестовый номер — BLOCKER N08.
+
+## 4. Сайт → FastAPI
+
+Сайт отправляет запросы только из Next.js server runtime. Browser не видит service secret.
+
+До реализации и ротации credentials предлагается следующий обязательный механизм:
+
+```text
+X-Service-Id: <non-secret service id>
+X-Request-Id: <uuid>
+X-Request-Timestamp: <unix seconds>
+X-Request-Nonce: <unique nonce>
+X-Request-Signature: hex(HMAC-SHA256(secret,
+  method + "\n" + path + "\n" + timestamp + "\n" + nonce + "\n" + sha256(body)))
+```
+
+FastAPI проверяет allowlist service id, timestamp window, nonce replay, signature и body hash.
+Секрет хранится только в server env, ротируется с overlap и не попадает в client bundle.
+Простого заголовка, который можно воспроизвести из браузера, недостаточно.
+
+Пока этот dependency не реализован и не проверен на staging, `/public/leads/birthday` остаётся
+выключенным. Публичный availability допускает unauthenticated read-only вызов только с
+rate-limit, cache/no-store policy и fail-closed обработкой БД; сайт всё равно вызывает его
+через BFF, чтобы не раскрывать topology.
+
+Антиспам для site BFF: same-origin/CSRF check для cookie flow, нормализованный IP, rate limit
+по IP и по нормализованному телефону, honeypot, ограничение тела, `Idempotency-Key`, короткий
+timeout, запрет PII в логах. Это дополняет, а не заменяет server authentication.
+
+## 5. Общие IDs и каталог
+
+| Сущность | Canonical API поле | Правило |
+|---|---|---|
+| Филиал | `branchId` | Обязателен для lead/availability; default branch не выдумывается |
+| Пакет | `packageId` | Серверный ID каталога; текущие site values вроде `wow-party` требуют явной mapping table |
+| Комната | `roomId` | Серверный ID комнаты, scoped к филиалу; label не является ID |
+| Слот | `slotId` | ID из каталога слотов; legacy numeric/code значения мапятся таблицей, не hardcode в клиенте |
+| Цена | `priceKzt`, `priceSource` | Только если для выбранных branch/package/date правила определены |
+
+Текущая boombala booking schema имеет `bb.rooms`, `bb.time_slots`, `bb.packages`, но не
+выражает multi-branch ownership каталога. Ветка FastAPI `birthday-booking-v1` имеет `branch_id`,
+но hardcodes room `1..4` и slot codes и не содержит price snapshot. Это несовместимые
+представления, а не готовый общий каталог.
+
+**BLOCKER CATALOG-001:** получить реальный mapping branch/package/room/slot из production
+каталога и утвердить branch-scoped schema. До этого API возвращает `not_configured`/`unavailable`,
+а не придуманную свободу или цену.
+
+## 6. Поля формы сайта → canonical lead
+
+Каноническая команда заявки должна поддерживать:
+
+```json
+{
+  "branchId": "<catalog id>",
+  "packageId": "<catalog id>",
+  "roomId": "<catalog id or null>",
+  "slotId": "<catalog id or null>",
+  "requestedDate": "YYYY-MM-DD",
+  "children": 2,
+  "name": "Parent name",
+  "phone": "+77001234567",
+  "consent": [{"documentId":"<uuid>","version":3,"event":"given"}],
+  "page": "/birthday",
+  "referrer": "https://example.invalid/",
+  "utm": {"source":"...","medium":"...","campaign":"..."}
+}
+```
+
+`roomId` и `slotId` — предпочтение заявки и не занимают ячейку. Только confirmed booking
+создаёт reservation. `children` — число детей, не guestCount; если бизнесу нужны оба значения,
+они имеют разные поля.
+
+Текущая форма `src/app/api/lead/route.ts` отправляет `date`, `package`, `room`, `slot`,
+`children`, `consent`, page/referrer/UTM и idempotency. Адаптер обязан сохранить provenance и
+не помещать эти поля в свободный `comment`.
+
+## 7. Availability и booking invariants
+
+### Public availability
+
+```text
+GET /api/v1/public/availability?branchId=<id>&date=2026-11-01
+GET /api/v1/public/availability?branchId=<id>&month=2026-11
+```
+
+Ровно один из `date` или `month` обязателен. Можно передать повторяемые `roomId`, `slotId` и
+`packageId` для фильтрации. Ответ не содержит name/phone/customer/leadId/reservationId.
+
+Дневной ответ содержит `branchId`, `date`, комнаты, слоты, `status` (`free`, `busy`,
+`unavailable`) и цены только при найденном активном price rule. При ошибке БД, неизвестной
+схеме, неполном каталоге или timeout ответ — HTTP 503 с `availability_unavailable`; пустой
+массив нельзя интерпретировать как «всё свободно».
+
+Месячный ответ содержит только aggregate counts/status по дате и слоту. Никаких заявок,
+телефонов и customer labels.
+
+### Canonical reservation model
+
+Логическая модель — перенос проверенных инвариантов `bb.slot_reservations` в branch-scoped
+FastAPI schema, а не параллельное сохранение `birthday_bookings` и `birthday_slot_blocks`.
+Целевой migration contract использует следующие физические сущности в общей PostgreSQL БД:
+
+- `birthday_booking_rooms`: `id`, `branch_id`, name, active flag;
+- `birthday_booking_slots`: `id`, time bounds, active flag;
+- `birthday_slot_reservations`: booking/block, branch/date/room/slot, request/contact/package,
+  immutable price snapshot, release/audit fields;
+- existing `branches`, `birthday_packages`, `birthday_requests` остаются владельцами своих
+  identities и не дублируются в reservation tables.
+
+Никаких rows каталога или branch mappings не добавляется этой контрактной документацией.
+Миграция должна сначала сверить реальные `bb.rooms`, `bb.time_slots`, `bb.packages` и
+FastAPI IDs, затем заполнить mapping в отдельном approved migration plan.
+
+Инварианты canonical reservation:
+
+- `lead_request` не занимает слот;
+- `reservation.kind` — `booking` или `block`; оба вида занимают одну и ту же ячейку;
+- активная уникальность: `(branch_id, booking_date, room_id, slot_id)` where `released_at IS NULL`;
+- один active reservation на заявку;
+- confirmation и price snapshot в одной транзакции;
+- цена фиксируется при подтверждении и не меняется от последующих правил;
+- отмена/release сохраняет строку истории, не делает delete;
+- PostgreSQL unique violation — нормальный `409 slot_taken`, включая race 10+ writers;
+- pending lead не влияет на public availability;
+- booking writer один: CRM/admin service до успешного cutover, затем FastAPI.
+
+Ветка `codex/birthday-booking-v1` полезна как evidence для locking/branch checks, но её
+отдельные tables не становятся вторым источником: hardcoded room/slot, отсутствие price
+snapshot, delete при cancel и раздельные unique constraints для booking/block требуют адаптации.
+
+## 8. Errors и correlation
+
+Каждый ответ принимает `X-Request-ID` (UUID или ограниченный безопасный формат), генерирует его
+при отсутствии, возвращает тот же `X-Request-ID` и пишет только correlation/route/status/latency.
+`X-Correlation-ID` принимается как compatibility alias, но наружу возвращается canonical
+`X-Request-ID`.
+
+Основной формат:
+
+```json
+{
+  "error": {
+    "code": "availability_unavailable",
+    "message": "Availability is temporarily unavailable.",
+    "details": []
+  }
+}
+```
+
+Коды V1: `validation_error` (422), `authentication_required` (401),
+`authorization_required` (403), `rate_limited` (429), `slot_taken` (409),
+`idempotency_conflict` (409), `not_configured` (503), `availability_unavailable` (503),
+`internal_server_error` (500). Сообщения не содержат phone, token, SQL, URL secret или PII.
+
+Текущий birthday route имеет legacy validation shape `{message, errors}`. Он сохраняется для
+совместимости до versioned cutover; новые public endpoints используют основной `error` shape.
+
+## 9. Idempotency
+
+Для `POST` заявки и будущей confirmation-команды обязателен `Idempotency-Key` (UUID/opaque,
+8–128 chars). Ключ scoped к `actor + operation + endpoint` и хранится вместе с canonical
+request fingerprint и результатом:
+
+- повтор с тем же ключом и тем же fingerprint возвращает первоначальный результат;
+- тот же ключ с другим body даёт `409 idempotency_conflict`;
+- запись ключа и заявки выполняется в одной транзакции;
+- timeout после commit безопасно повторить;
+- отсутствие ключа не заменяется случайным значением на backend для write contract.
+
+Платёжные idempotency/history tables не удаляются и не используются для новых продаж.
+
+## 10. PII и consent history
+
+Источники истины:
+
+- `MobileUser`/`MobileChild` — verified family profile;
+- anonymous `Contact`/lead — отдельная запись с `source` и `phone_verification=unverified`;
+- `lead_request` — бизнес-заявка и attribution, не identity merge;
+- `legal_documents` + append-only `consent_events` — точная версия документа и событие given/revoked;
+- QR consent registration не является ticket, payment или Visit.
+
+Каждое согласие ссылается на immutable `documentId` и `version`, хранит method/source/time и
+связь с lead/registration. `consent: true` без document version нельзя считать юридическим
+доказательством. Маркетинговое согласие и обязательное согласие на обработку данных — разные
+events.
+
+Автоматическое присоединение anonymous contact к `MobileUser` разрешено только после успешного
+OTP challenge для того же нормализованного телефона и явного правила ownership; совпадение
+телефона в старой заявке само по себе недостаточно.
+
+## 11. Blockers перед включением сайта
+
+1. `SITE-AUTH-001`: реализовать и проверить service HMAC/nonce replay, rotation и server-only env.
+2. `CATALOG-001`: утвердить реальные branch/package/room/slot IDs и branch-scoped catalog.
+3. `BOOKING-001`: принять migration из `bb.slot_reservations` в FastAPI schema; не мержить
+   hardcoded `birthday-booking-v1` как параллельный writer.
+4. `CONSENT-001`: сопоставить checkbox сайта с published legal document version.
+5. `CORR-001`: добавить FastAPI middleware для request ID и единый error envelope.
+6. `OTP-001`: реальный Kazakhstan SMS provider, credentials и E2E; до этого OTP production OFF.
+7. `SITE-CUTOVER-001`: shadow compare, outbox/retry и доказательство одной записи без dual writer.
+
+## 12. Acceptance для Claude Code
+
+Claude Code должен использовать этот файл как source of truth. Нельзя добавлять endpoint,
+ID mapping, mock OTP, default branch или fixture catalog, которых здесь нет. Для любой
+неизвестной записи остановиться на `not_configured`/`unavailable` и открыть blocker.
+
