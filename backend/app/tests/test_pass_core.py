@@ -104,6 +104,7 @@ class PassCoreTests(unittest.TestCase):
     def _payment_service(self) -> MobilePaymentService:
         settings = Settings(
             app_env='test', ticket_qr_secret='t' * 48,
+            online_payments_enabled=True,
             freedompay_merchant_id='merchant', freedompay_secret_key='secret',
             freedompay_result_url='https://api.test/result',
             freedompay_success_url='starkids://payments/success',

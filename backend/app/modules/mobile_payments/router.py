@@ -7,7 +7,7 @@ from ..mobile_auth.dependencies import (
     AuthenticatedMobileContext,
     get_current_mobile_auth_context,
 )
-from .dependencies import get_mobile_payment_service
+from .dependencies import get_mobile_payment_service, require_online_payments_enabled
 from .schemas import (
     FreedomPaymentInitRequest,
     FreedomPaymentInitResponse,
@@ -39,6 +39,7 @@ public_router = APIRouter()
 def quote_payment(
     payload: PaymentQuoteRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     service: MobilePaymentService = Depends(get_mobile_payment_service),
 ) -> PaymentQuoteResponse:
     return service.quote_ticket_payment(user=auth_context.user, payload=payload)
@@ -52,6 +53,7 @@ def quote_payment(
 def init_payment(
     payload: PaymentInitRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     service: MobilePaymentService = Depends(get_mobile_payment_service),
 ) -> PaymentInitResponse:
     return service.init_freedom_ticket_payment(user=auth_context.user, payload=payload)
@@ -65,6 +67,7 @@ def init_payment(
 def quote_freedom_payment(
     payload: FreedomPaymentQuoteRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     service: MobilePaymentService = Depends(get_mobile_payment_service),
 ) -> FreedomPaymentQuoteResponse:
     return service.quote_ticket_payment(user=auth_context.user, payload=payload)
@@ -83,6 +86,7 @@ def quote_freedom_payment(
 def init_freedom_payment(
     payload: FreedomPaymentInitRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     service: MobilePaymentService = Depends(get_mobile_payment_service),
 ) -> FreedomPaymentInitResponse:
     return service.init_freedom_ticket_payment(

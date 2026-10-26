@@ -6,7 +6,10 @@ from ...db.models.customer_pass import CustomerPass
 from ..admin_auth.dependencies import require_admin_roles
 from ..admin_auth.schemas import AdminCurrentUserResponse
 from ..mobile_auth.dependencies import AuthenticatedMobileContext, get_current_mobile_auth_context
-from ..mobile_payments.dependencies import get_mobile_payment_service
+from ..mobile_payments.dependencies import (
+    get_mobile_payment_service,
+    require_online_payments_enabled,
+)
 from ..mobile_payments.schemas import FreedomPaymentInitResponse
 from ..mobile_payments.service import MobilePaymentService
 from .dependencies import get_pass_service
@@ -67,6 +70,7 @@ def get_pass_qr(
 def quote_pass(
     payload: PassQuoteRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     service: PassService = Depends(get_pass_service),
 ) -> PassQuoteResponse:
     child, plan, branch = service.validate_purchase(
@@ -83,6 +87,7 @@ def quote_pass(
 def init_pass(
     payload: PassInitRequest,
     auth_context: AuthenticatedMobileContext = Depends(get_current_mobile_auth_context),
+    _: None = Depends(require_online_payments_enabled),
     payment_service: MobilePaymentService = Depends(get_mobile_payment_service),
 ) -> FreedomPaymentInitResponse:
     return payment_service.init_freedom_pass_payment(user=auth_context.user, payload=payload)
