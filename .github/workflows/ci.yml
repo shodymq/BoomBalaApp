@@ -36,6 +36,16 @@ jobs:
           APP_ENV: test
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
         run: python -m alembic upgrade head
+      - name: Create isolated booking proof database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_booking_proof"
+      - name: Upgrade booking proof database
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
+        run: python -m alembic upgrade head
       - name: Run backend tests
         working-directory: backend
         env:
@@ -51,6 +61,7 @@ jobs:
           OTP_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           FIRST_SECOND_VISIT_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           REACTIVATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          BIRTHDAY_BOOKING_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 
   admin:
