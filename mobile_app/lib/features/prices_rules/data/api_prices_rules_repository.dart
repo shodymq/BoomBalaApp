@@ -18,6 +18,16 @@ class ApiPricesRulesRepository implements PricesRulesRepository {
 
   @override
   Future<BranchPricesRules> getForBranch(String branchId) async {
+    final remote = await _fetchRemote(branchId);
+    if (remote != null) {
+      return remote;
+    }
+    return _fallbackOrThrow(branchId);
+  }
+
+  /// Returns null on any failure so the fallback is invoked exactly once,
+  /// outside the try block. A fallback error must not be caught and retried.
+  Future<BranchPricesRules?> _fetchRemote(String branchId) async {
     try {
       final response = await _apiClient.getJson(
         '/branches/$branchId/prices-rules',
@@ -25,12 +35,12 @@ class ApiPricesRulesRepository implements PricesRulesRepository {
       final json = response.jsonBody;
 
       if (!response.isSuccess || json == null) {
-        return _fallbackOrThrow(branchId);
+        return null;
       }
 
       return BranchPricesRulesDto.fromJson(json).toDomain();
     } catch (_) {
-      return _fallbackOrThrow(branchId);
+      return null;
     }
   }
 

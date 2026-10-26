@@ -38,7 +38,7 @@ class PermissionHandlerNotificationPermissionGateway
     }
 
     try {
-      return openAppSettings();
+      return await openAppSettings();
     } catch (_) {
       return false;
     }
