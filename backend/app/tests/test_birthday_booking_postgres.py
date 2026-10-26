@@ -1,6 +1,7 @@
 """Concurrency proof for the canonical booking writer.
 
 Run against a disposable PostgreSQL database with:
+    DATABASE_URL=postgresql+psycopg://... alembic upgrade head
     BIRTHDAY_BOOKING_POSTGRES_URL=postgresql+psycopg://... python -m unittest ...
 """
 
@@ -12,7 +13,6 @@ import unittest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.db.models import Base
 from app.db.models.admin_user import AdminUser
 from app.db.models.birthday_booking_audit import BirthdayBookingAudit
 from app.db.models.birthday_booking_command import BirthdayBookingCommand
@@ -24,7 +24,11 @@ from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
 from app.modules.admin_auth.schemas import AdminCurrentUserResponse
 from app.modules.admin_leads.branch_scope import AdminLeadAccess
-from app.modules.birthday_bookings.schemas import BirthdayBookingConfirmRequest
+from app.modules.birthday_bookings.schemas import (
+    BirthdayBookingConfirmRequest,
+    BirthdayReservationReleaseRequest,
+    BirthdaySlotBlockRequest,
+)
 from app.modules.birthday_bookings.service import BirthdayBookingService
 
 
@@ -46,17 +50,19 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
             expire_on_commit=False,
             class_=Session,
         )
-        Base.metadata.create_all(cls.engine)
         cls._clear()
         with cls.SessionLocal() as session:
+            session.add(
+                Branch(
+                    id='pg-branch', slug='pg-branch', name='PG', city='Almaty',
+                    address='Test', short_label='PG', working_hours='10:00-22:00',
+                    description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
+                    gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
+                )
+            )
+            session.commit()
             session.add_all(
                 [
-                    Branch(
-                        id='pg-branch', slug='pg-branch', name='PG', city='Almaty',
-                        address='Test', short_label='PG', working_hours='10:00-22:00',
-                        description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
-                        gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
-                    ),
                     AdminUser(
                         id='pg-admin', email='pg-booking@example.com', full_name='PG Admin',
                         password_hash='test', role='super_admin', is_active=True,
@@ -90,7 +96,6 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls._clear()
-        Base.metadata.drop_all(cls.engine)
         cls.engine.dispose()
 
     @classmethod
@@ -129,6 +134,7 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                             roomId='pg-room',
                             slotId='pg-slot',
                             packageId='pg-package',
+            agreedPriceKzt=180000,
                             idempotencyKey=f'pg-confirm-{index:02d}',
                         ),
                         access=access,
@@ -142,12 +148,72 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
 
         self.assertEqual(results.count('confirmed'), 1, results)
         self.assertEqual(results.count('slot_taken:409'), 9, results)
+        successful_index = results.index('confirmed')
+        retry_payload = BirthdayBookingConfirmRequest(
+            requestId=f'pg-request-{successful_index}',
+            bookingDate='2099-05-15',
+            roomId='pg-room',
+            slotId='pg-slot',
+            packageId='pg-package',
+            agreedPriceKzt=180000,
+            idempotencyKey=f'pg-confirm-{successful_index:02d}',
+        )
+        with self.SessionLocal() as session:
+            retry = BirthdayBookingService(session).confirm(retry_payload, access=access)
+            self.assertEqual(retry.status, 'confirmed')
+
+            released = BirthdayBookingService(session).release(
+                retry.id,
+                BirthdayReservationReleaseRequest(
+                    idempotencyKey='pg-release-01', reason='retry proof'
+                ),
+                access=access,
+            )
+            self.assertEqual(released.status, 'released')
+
+            blocked = BirthdayBookingService(session).block(
+                BirthdaySlotBlockRequest(
+                    branchId='pg-branch', bookingDate='2099-05-15', roomId='pg-room',
+                    slotId='pg-slot', reason='manual block proof', idempotencyKey='pg-block-01',
+                ),
+                access=access,
+            )
+            self.assertEqual(blocked.status, 'blocked')
+
+            with self.assertRaises(Exception) as conflict:
+                BirthdayBookingService(session).confirm(
+                    BirthdayBookingConfirmRequest(
+                        requestId='pg-request-1', bookingDate='2099-05-15', roomId='pg-room',
+                        slotId='pg-slot', packageId='pg-package', agreedPriceKzt=180000,
+                        idempotencyKey='pg-confirm-after-block',
+                    ),
+                    access=access,
+                )
+            self.assertEqual(getattr(conflict.exception, 'code', None), 'slot_taken')
+
+            BirthdayBookingService(session).release(
+                blocked.id,
+                BirthdayReservationReleaseRequest(
+                    idempotencyKey='pg-release-02', reason='block removed'
+                ),
+                access=access,
+            )
+            rebooked = BirthdayBookingService(session).confirm(
+                BirthdayBookingConfirmRequest(
+                    requestId='pg-request-1', bookingDate='2099-05-15', roomId='pg-room',
+                    slotId='pg-slot', packageId='pg-package', agreedPriceKzt=180000,
+                    idempotencyKey='pg-confirm-rebook',
+                ),
+                access=access,
+            )
+            self.assertEqual(rebooked.status, 'confirmed')
+
         with self.SessionLocal() as session:
             self.assertEqual(
-                session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 1
+                session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 3
             )
             self.assertEqual(
-                session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 1
+                session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 5
             )
 
 
