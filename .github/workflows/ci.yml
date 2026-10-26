@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'integration/**']
   push:
     branches: [main]
 
@@ -48,6 +48,9 @@ jobs:
           PUSH_CAMPAIGNS_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           BIRTHDAY_REMINDERS_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           NOTIFICATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          OTP_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          FIRST_SECOND_VISIT_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          REACTIVATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 
   admin:
@@ -62,6 +65,9 @@ jobs:
       - name: Build admin panel
         working-directory: admin_panel
         run: npm ci && npm run build
+      - name: Check admin API adapter paths
+        working-directory: admin_panel
+        run: npm run check:api-paths
 
   mobile:
     runs-on: ubuntu-latest
