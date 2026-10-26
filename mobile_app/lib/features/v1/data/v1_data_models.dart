@@ -15,8 +15,8 @@ class V1BirthdayRequestSummary {
   final String status;
 }
 
-class V1HomeFixture {
-  const V1HomeFixture({
+class V1HomeData {
+  const V1HomeData({
     required this.events,
     required this.promotions,
     this.upcomingRequest,
@@ -27,8 +27,8 @@ class V1HomeFixture {
   final V1BirthdayRequestSummary? upcomingRequest;
 }
 
-class V1ProfileFixture {
-  const V1ProfileFixture({
+class V1ProfileData {
+  const V1ProfileData({
     required this.name,
     required this.phone,
     required this.branchLabel,

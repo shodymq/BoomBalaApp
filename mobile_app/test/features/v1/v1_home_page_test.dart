@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:star_kids_mobile/features/v1/data/v1_fixture_data_source.dart';
+import 'package:star_kids_mobile/features/v1/data/v1_data_source.dart';
 import 'package:star_kids_mobile/features/v1/presentation/pages/v1_home_page.dart';
 
 import '../../helpers/test_app_harness.dart';
@@ -11,11 +11,11 @@ void main() {
   testWidgets('Home shows loading state while fixtures are pending', (
     tester,
   ) async {
-    final completer = Completer<V1HomeFixture>();
+    final completer = Completer<V1HomeData>();
     await tester.pumpWidget(
       buildTestApp(
         child: V1HomePage(
-          source: FakeV1FixtureDataSource(home: () => completer.future),
+          source: FakeV1DataSource(home: () => completer.future),
         ),
       ),
     );
@@ -27,9 +27,9 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(
         child: V1HomePage(
-          source: FakeV1FixtureDataSource(
+          source: FakeV1DataSource(
             home: () => Future.value(
-              const V1HomeFixture(events: [], promotions: []),
+              const V1HomeData(events: [], promotions: []),
             ),
           ),
         ),
@@ -45,9 +45,9 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(
         child: V1HomePage(
-          source: FakeV1FixtureDataSource(
+          source: FakeV1DataSource(
             home: () =>
-                Future<V1HomeFixture>.error(StateError('fixture error')),
+                Future<V1HomeData>.error(StateError('fixture error')),
           ),
         ),
       ),

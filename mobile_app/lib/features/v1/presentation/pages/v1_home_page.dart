@@ -3,21 +3,21 @@ import 'package:flutter/material.dart';
 import '../../../../core/design_system/widgets/sk_card.dart';
 import '../../../../core/design_system/widgets/star_kids_promo_card.dart';
 import '../../../../core/design_system/widgets/star_kids_section_header.dart';
-import '../../data/v1_fixture_data_source.dart';
+import '../../data/v1_data_source.dart';
 import '../widgets/v1_state_view.dart';
 import 'v1_page_scaffold.dart';
 
 class V1HomePage extends StatefulWidget {
   const V1HomePage({super.key, required this.source});
 
-  final V1FixtureDataSource source;
+  final V1DataSource source;
 
   @override
   State<V1HomePage> createState() => _V1HomePageState();
 }
 
 class _V1HomePageState extends State<V1HomePage> {
-  late Future<V1HomeFixture> _future;
+  late Future<V1HomeData> _future;
 
   @override
   void initState() {
@@ -33,7 +33,7 @@ class _V1HomePageState extends State<V1HomePage> {
   Widget build(BuildContext context) {
     return V1PageScaffold(
       title: 'Boom Bala',
-      body: FutureBuilder<V1HomeFixture>(
+      body: FutureBuilder<V1HomeData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -63,7 +63,7 @@ class _V1HomePageState extends State<V1HomePage> {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({required this.data});
 
-  final V1HomeFixture data;
+  final V1HomeData data;
 
   @override
   Widget build(BuildContext context) {

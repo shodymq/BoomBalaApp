@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design_system/widgets/star_kids_branch_card.dart';
 import '../../../branches/domain/branch_option.dart';
-import '../../data/v1_fixture_data_source.dart';
+import '../../data/v1_data_source.dart';
 import '../widgets/v1_state_view.dart';
 import 'v1_navigation_arguments.dart';
 import 'v1_page_scaffold.dart';
@@ -10,7 +10,7 @@ import 'v1_page_scaffold.dart';
 class V1BranchSelectionPage extends StatefulWidget {
   const V1BranchSelectionPage({super.key, required this.source});
 
-  final V1FixtureDataSource source;
+  final V1DataSource source;
 
   @override
   State<V1BranchSelectionPage> createState() => _V1BranchSelectionPageState();

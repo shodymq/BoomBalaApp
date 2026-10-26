@@ -6,6 +6,38 @@ abstract final class AppEnvironment {
     defaultValue: false,
   );
 
+  /// Demo (fixture) data for the V1 screens. Only for development and tests, and only when asked for explicitly with
+  /// `--dart-define=MOBILE_DEMO_DATA=true`. A release build never uses it, whatever the flag says.
+  static const demoDataRequested = bool.fromEnvironment(
+    'MOBILE_DEMO_DATA',
+    defaultValue: false,
+  );
+
+  /// Compile-time decision. In a product (release) build this is the constant `false`, so the Dart compiler drops every
+  /// branch that depends on it, together with the demo fixtures it would have used. Do not turn it into a runtime getter:
+  /// that would keep the fixtures in the release binary.
+  static const bool demoDataCompiledIn = !bool.fromEnvironment('dart.vm.product') &&
+      demoDataRequested &&
+      (appEnv == 'development' || appEnv == 'test');
+
+  static bool get demoDataAllowed => demoDataCompiledIn;
+
+  /// Development and test builds only. In a product build this is the constant `false`: code that depends on it (for
+  /// example the seed branch used before the server answers) is removed by the compiler, not merely skipped.
+  static const bool developmentFixturesCompiledIn =
+      !bool.fromEnvironment('dart.vm.product') &&
+      (appEnv == 'development' || appEnv == 'test');
+
+  static bool shouldAllowDemoData({
+    required bool releaseMode,
+    required bool requested,
+    required String appEnv,
+  }) {
+    if (releaseMode || !requested) return false;
+    final env = appEnv.trim().toLowerCase();
+    return env == 'development' || env == 'test';
+  }
+
   static const legacyUiEnabled = bool.fromEnvironment(
     'MOBILE_LEGACY_UI',
     defaultValue: false,
