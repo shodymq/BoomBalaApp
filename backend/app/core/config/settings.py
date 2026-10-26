@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     freedompay_mock_mode: bool = False
     freedompay_request_timeout_seconds: int = 15
     payment_provider: Literal['freedompay', 'kaspi'] = 'freedompay'
+    online_payments_enabled: bool = False
     kaspi_service_name: str | None = None
     kaspi_service_id: str | None = None
     kaspi_account_parameter_id: str = 'account'

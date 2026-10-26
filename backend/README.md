@@ -53,6 +53,13 @@ requires the configured service name, service id, account parameter id, and
 the provider CIDR allowlist. The allowlist must be taken from Kaspi's current
 technical contract; no production IP range is embedded in the application.
 
+`ONLINE_PAYMENTS_ENABLED=false` is the fail-closed default for new ticket and
+pass online sales. It rejects quote/init requests with `503` and the stable
+error code `online_payments_disabled` before a payment reservation or provider
+call. Existing payment status, provider callbacks, expiry cleanup,
+reconciliation, ticket issuance, and visit/redemption flows remain available
+so already-started operations are not disrupted.
+
 The Kaspi `pay` callback is the only authoritative payment transition. Return
 URLs and client polling never mark a payment as paid. Refund/reversal is not
 implemented in V1.

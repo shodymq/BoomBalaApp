@@ -20,6 +20,13 @@ from ..loyalty.dependencies import get_loyalty_service
 from ..loyalty.service import LoyaltyService
 from ..passes.qr_service import PassQrService
 from ..passes.service import PassService
+from .gate import ensure_online_payments_enabled
+
+
+def require_online_payments_enabled(
+    settings: Settings = Depends(get_settings),
+) -> None:
+    ensure_online_payments_enabled(settings)
 
 
 def get_freedompay_client(settings: Settings = Depends(get_settings)) -> FreedomPayClientProtocol:
