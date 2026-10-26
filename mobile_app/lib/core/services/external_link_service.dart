@@ -20,7 +20,7 @@ abstract final class ExternalLinkService {
 
   static Future<bool> _launchUri(Uri uri) async {
     try {
-      return launchUrl(uri, mode: LaunchMode.externalApplication);
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       return false;
     }
