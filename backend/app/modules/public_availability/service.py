@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import date, datetime, timedelta
 import re
 from typing import Sequence
@@ -144,8 +143,8 @@ class PublicAvailabilityService:
                 PublicAvailabilityPackage(
                     id=package.id,
                     name=package.name,
-                    priceKzt=package.price_from,
-                    priceSource='catalog_base',
+                    priceKzt=package.price_from if package.price_from > 0 else None,
+                    priceSource='base' if package.price_from > 0 else None,
                 )
                 for package in packages
             ],

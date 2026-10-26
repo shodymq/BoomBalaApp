@@ -87,6 +87,12 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
                         guest_capacity_label='до 10 детей', description='Test', highlights=[],
                         image_url=None, is_featured=False, is_active=True, display_order=1,
                     ),
+                    BirthdayPackage(
+                        id='package-unpriced', branch_id='branch-main', slug='package-unpriced',
+                        name='Not priced', price_from=0, price_label='уточняется',
+                        guest_capacity_label='уточняется', description='Test', highlights=[],
+                        image_url=None, is_featured=False, is_active=True, display_order=2,
+                    ),
                     BirthdayBookingRoom(
                         id='room-main-a', branch_id='branch-main', name='Room A', display_order=1,
                         is_active=True,
@@ -149,7 +155,14 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
                 ('room-main-b', 'slot-evening'): 'busy',
             },
         )
-        self.assertEqual([package['id'] for package in body['packages']], ['package-main'])
+        self.assertEqual(
+            [package['id'] for package in body['packages']],
+            ['package-main', 'package-unpriced'],
+        )
+        self.assertEqual(body['packages'][0]['priceKzt'], 55000)
+        self.assertEqual(body['packages'][0]['priceSource'], 'base')
+        self.assertEqual(body['packages'][1]['priceKzt'], None)
+        self.assertEqual(body['packages'][1]['priceSource'], None)
         self.assertNotIn('phone', response.text.lower())
         self.assertNotIn('customer', response.text.lower())
         self.assertNotIn('reservation', response.text.lower())
@@ -173,6 +186,15 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
         self.assertEqual([room['id'] for room in body['rooms']], ['room-main-a'])
         self.assertEqual([slot['id'] for slot in body['slots']], ['slot-morning'])
         self.assertEqual(len(body['availability']), 31)
+
+        unpriced = self.client.get(
+            '/api/v1/public/availability',
+            params={'branchId': 'branch-main', 'date': '2099-05-15', 'packageId': 'package-unpriced'},
+        )
+        self.assertEqual(unpriced.status_code, 200)
+        self.assertEqual(unpriced.json()['packages'], [
+            {'id': 'package-unpriced', 'name': 'Not priced', 'priceKzt': None, 'priceSource': None},
+        ])
 
     def test_exactly_one_range_parameter_is_required(self) -> None:
         response = self.client.get('/api/v1/public/availability', params={'branchId': 'branch-main'})

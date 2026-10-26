@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 
 AvailabilityStatus = Literal['free', 'busy']
+PriceSource = Literal['date', 'weekday', 'base']
 
 
 class PublicAvailabilityRoom(BaseModel):
@@ -30,7 +31,7 @@ class PublicAvailabilityPackage(BaseModel):
     id: str
     name: str
     priceKzt: int | None = Field(default=None, ge=1)
-    priceSource: str | None = None
+    priceSource: PriceSource | None = None
 
 
 class PublicAvailabilityResponse(BaseModel):
