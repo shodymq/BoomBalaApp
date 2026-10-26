@@ -15,6 +15,7 @@ import 'app_routes.dart';
 
 abstract final class V1AppRouter {
   static final V1DataSource _source = resolveV1DataSource();
+  static final V1RequestDeps _requestDeps = resolveV1RequestDeps();
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final route = switch (settings.name) {
@@ -52,7 +53,8 @@ abstract final class V1AppRouter {
         ),
       AppRoutes.requests => _page(
           V1BirthdayRequestPage(
-            package: settings.arguments is V1BirthdayRequestArguments
+            deps: _requestDeps,
+            initialPackage: settings.arguments is V1BirthdayRequestArguments
                 ? (settings.arguments as V1BirthdayRequestArguments).package
                 : null,
           ),

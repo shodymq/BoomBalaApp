@@ -1,4 +1,7 @@
+import '../../core/api/api_client.dart';
+import '../../features/availability/data/api_availability_repository.dart';
 import '../../features/v1/data/v1_api_data_source.dart';
+import '../../features/v1/presentation/pages/v1_birthday_request_page.dart';
 import '../../features/v1/data/v1_data_source.dart';
 import '../../features/v1/data/v1_demo_data_source.dart';
 import '../config/app_environment.dart';
@@ -15,5 +18,19 @@ V1DataSource resolveV1DataSource() {
     news: ServiceRegistry.newsRepository,
     requests: ServiceRegistry.requestHistoryRepository,
     profile: ServiceRegistry.profileRepository,
+  );
+}
+
+/// Everything the V1 birthday request needs. Production wiring only; no demo data here.
+V1RequestDeps resolveV1RequestDeps() {
+  return V1RequestDeps(
+    branches: ServiceRegistry.branchRepository,
+    packages: ServiceRegistry.birthdayPackageRepository,
+    children: ServiceRegistry.childrenRepository,
+    requests: ServiceRegistry.birthdayRequestRepository,
+    profile: ServiceRegistry.profileRepository,
+    availability: ApiAvailabilityRepository(
+      apiClient: ApiClient(baseUrl: AppEnvironment.apiRootBaseUrl),
+    ),
   );
 }
