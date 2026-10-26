@@ -25,7 +25,7 @@ class ApiPricesRulesRepository implements PricesRulesRepository {
       final json = response.jsonBody;
 
       if (!response.isSuccess || json == null) {
-        return _fallbackOrThrow(branchId);
+        return await _fallbackOrThrow(branchId);
       }
 
       return BranchPricesRulesDto.fromJson(json).toDomain();
