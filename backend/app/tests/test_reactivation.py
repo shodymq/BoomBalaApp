@@ -18,6 +18,7 @@ from app.db.models.mobile_user import MobileUser
 from app.db.models.push_campaign import PushCampaign
 from app.db.models.push_campaign_delivery import PushCampaignDelivery
 from app.db.models.visit import Visit
+from app.modules.admin_push_campaigns import service as push_campaign_service
 from app.modules.admin_push_campaigns.service import PushCampaignService
 from app.modules.reactivation.service import JOURNEY_KEY, ReactivationService
 from app.services.push.delivery_result import PushDeliveryResult
@@ -105,6 +106,11 @@ class ReactivationServiceTests(unittest.TestCase):
 
     def _service(self, session: Session, delivery: FakeDelivery | None = None) -> ReactivationService:
         return ReactivationService(session, PushCampaignService(session, delivery or FakeDelivery()))
+
+    def _process_due(self, service: ReactivationService, *, now: datetime) -> int:
+        with patch.object(push_campaign_service, 'datetime', wraps=datetime) as datetime_mock:
+            datetime_mock.now.return_value = now
+            return service.push_campaigns.process_due()
 
     def test_zero_and_one_visit_are_not_eligible(self) -> None:
         now = datetime(2026, 9, 21, 12, tzinfo=UTC)
@@ -194,7 +200,7 @@ class ReactivationServiceTests(unittest.TestCase):
                 conversion = self._visit(session, user, now + timedelta(days=5))
                 session.commit()
                 service.process(now=now + timedelta(days=5))
-                service.push_campaigns.process_due()
+                self._process_due(service, now=now + timedelta(days=5))
             execution = session.scalar(select(LifecycleJourneyExecution).where(LifecycleJourneyExecution.mobile_user_id == user.id))
             session.refresh(campaign)
             self.assertEqual(execution.conversion_visit_id, conversion.id)
@@ -250,11 +256,11 @@ class ReactivationServiceTests(unittest.TestCase):
                 service = self._service(session)
                 service.process(now=now)
                 with patch.object(PushCampaignService, 'provider_configured', new_callable=PropertyMock, return_value=False):
-                    service.push_campaigns.process_due()
+                    self._process_due(service, now=now)
                 campaign = session.scalar(select(PushCampaign).where(PushCampaign.origin == 'system_reactivation'))
                 self.assertEqual(campaign.status, 'processing')
                 with patch.object(PushCampaignService, 'provider_configured', new_callable=PropertyMock, return_value=True):
-                    service.push_campaigns.process_due()
+                    self._process_due(service, now=now)
             self.assertEqual(session.query(PushCampaign).filter_by(origin='system_reactivation').count(), 1)
             self.assertEqual(session.query(PushCampaign).filter_by(status='sent').count(), 1)
 
