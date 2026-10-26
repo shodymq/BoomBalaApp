@@ -214,7 +214,7 @@ GET /api/v1/public/availability?branchId=<id>&month=2026-11
   ],
   "packages": [
     {"id":"<package id>","name":"Party","priceKzt":null,"priceSource":null},
-    {"id":"<other package id>","name":"Premium","priceKzt":55000,"priceSource":"base"}
+    {"id":"<other package id>","name":"Premium","priceKzt":null,"priceSource":null}
   ]
 }
 ```
@@ -262,6 +262,11 @@ Next.js adapter PR #34 преобразует этот ответ в legacy `Ava
 FastAPI не будет одновременно поддерживать `branch_id`, `freeRoomIds`, `prices` map или
 числовой slot ID как альтернативные публичные контракты.
 
+`priceKzt` в примерах намеренно `null`: реальные суммы не фиксируются документацией. При
+наличии утверждённого правила FastAPI возвращает положительный integer из каталога и его
+`priceSource` (`date`, `weekday` или `base`). При отсутствии правила клиент показывает пакет
+как недоступный для покупки, а не как бесплатный.
+
 ### Canonical reservation model
 
 Логическая модель — перенос проверенных инвариантов `bb.slot_reservations` в branch-scoped
@@ -296,6 +301,85 @@ FastAPI IDs, затем заполнить mapping в отдельном approve
 отдельные tables не становятся вторым источником: hardcoded room/slot, отсутствие price
 snapshot, delete при cancel и раздельные unique constraints для booking/block требуют адаптации.
 
+### Canonical admin booking mutations
+
+До утверждённого `CATALOG-001` и отдельного согласования cutover эти routes не включаются для
+production traffic. `BIRTHDAY_BOOKING_ENABLED` по умолчанию `false`; staging/production при
+выключенном флаге возвращают `503 booking_not_enabled`. Они являются
+единственным FastAPI writer-контрактом для новой реализации; существующий Next.js writer
+остаётся владельцем до отдельного cutover. Одновременная запись из двух систем запрещена.
+
+```text
+POST /api/v1/admin/birthday-bookings/confirm
+POST /api/v1/admin/birthday-slots/block
+POST /api/v1/admin/birthday-reservations/{reservationId}/release
+```
+
+Авторизация — существующая CRM admin session/Bearer, разрешённая через
+`get_admin_lead_access`; browser не вызывает эти routes напрямую. `super_admin` и
+`sales_manager` имеют глобальный scope, `operator` ограничен назначенным филиалом.
+
+Подтверждение принимает заявку, выбранные catalog IDs и обязательный ключ повтора:
+
+```json
+{
+  "requestId": "<birthday request id>",
+  "bookingDate": "YYYY-MM-DD",
+  "roomId": "<branch-scoped room id>",
+  "slotId": "<catalog slot id>",
+  "packageId": "<branch-scoped package id>",
+  "idempotencyKey": "<opaque key, 8-128 chars>",
+  "note": null
+}
+```
+
+Успешный ответ фиксирует цену на момент confirmation. Значения, начинающиеся с `<...>`,
+являются placeholders и не должны попадать в запрос:
+
+```json
+{
+  "id": "<reservation id>",
+  "kind": "booking",
+  "status": "confirmed",
+  "requestId": "<birthday request id>",
+  "branchId": "<branch id>",
+  "bookingDate": "YYYY-MM-DD",
+  "roomId": "<room id>",
+  "slotId": "<slot id>",
+  "packageId": "<package id>",
+  "priceKzt": "<positive catalog price integer>",
+  "priceSource": "base",
+  "note": null,
+  "releasedAt": null
+}
+```
+
+В этом contract example строка `<positive catalog price integer>` — placeholder для числа из
+catalog mapping, не реальная цена. Production response содержит положительный integer. Если цена не определена, endpoint
+возвращает `409 price_not_configured` и reservation не создаётся.
+
+Блокировка принимает `branchId`, дату, room/slot, reason и idempotency key; ответ имеет
+`kind: "block"`, `status: "blocked"`, `packageId: null`, `priceKzt: null` и
+`priceSource: null`. Release возвращает ту же reservation с `status: "released"`, сохраняет
+строку и audit trail, освобождая active occupancy. Pending lead никогда не создаёт
+reservation и не блокирует слот.
+
+Правила confirmation:
+
+- `birthday_slot_reservations` — единственная occupancy authority для booking и block;
+- PostgreSQL unique partial constraint на `(branch_id, booking_date, room_id, slot_id)` с
+  `released_at IS NULL` возвращает `409 slot_taken`, включая конкурентные попытки;
+- confirmation, request status `booked`, immutable price snapshot, idempotency result и audit
+  row фиксируются одной транзакцией;
+- release не удаляет строку; она записывает `released_at`, actor и reason;
+- idempotency scope: `(adminUserId, operation, idempotencyKey)` плюс request fingerprint;
+  одинаковый fingerprint повторяет ответ, другой fingerprint возвращает
+  `409 idempotency_conflict`;
+- ошибки booking: `birthday_request_not_found` (404), `branch_access_denied` (403),
+  `room_not_configured`/`slot_not_configured`/`price_not_configured` (409),
+  `request_already_booked`/`reservation_already_released` (409),
+  `booking_date_in_past` (422), `slot_taken` (409), `booking_not_enabled` (503).
+
 ## 8. Errors и correlation
 
 Каждый ответ принимает `X-Request-ID` (UUID или ограниченный безопасный формат), генерирует его
@@ -317,7 +401,8 @@ snapshot, delete при cancel и раздельные unique constraints для
 
 Коды V1: `validation_error` (422), `authentication_required` (401),
 `authorization_required` (403), `rate_limited` (429), `slot_taken` (409),
-`idempotency_conflict` (409), `not_configured` (503), `availability_unavailable` (503),
+`idempotency_conflict` (409), `price_not_configured` (409), `request_already_booked` (409),
+`reservation_already_released` (409), `not_configured` (503), `availability_unavailable` (503),
 `internal_server_error` (500). Сообщения не содержат phone, token, SQL, URL secret или PII.
 
 Текущий birthday route имеет legacy validation shape `{message, errors}`. Он сохраняется для
