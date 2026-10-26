@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
+import hashlib
 import os
 import threading
 import unittest
@@ -63,7 +64,10 @@ class BirthdayReminderPostgresConcurrencyTests(unittest.TestCase):
         # Pick a deterministic treatment bucket so this concurrency proof
         # exercises the one-campaign path while still verifying the durable
         # assignment is created once.
-        while int(__import__('hashlib').sha256(f'birthday-revenue-v1:{user_id}:2026-09-20'.encode()).hexdigest()[:8], 16) % 100 < 20:
+        while int.from_bytes(
+            hashlib.sha256(f'birthday-revenue-v1:{user_id}:2026-09-20'.encode()).digest()[:8],
+            'big',
+        ) % 100 < 20:
             suffix = uuid4().hex
             user_id = f'birthday-pg-user-{suffix[:12]}'
         session_id = f'birthday-pg-session-{suffix[:12]}'
