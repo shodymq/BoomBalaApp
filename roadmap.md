@@ -172,7 +172,7 @@ QR-плакат → открытая форма согласия и правил
 6. Проверить 8 ГБ и границы staging (один VPS допускается при изоляции).
 7. Зафиксировать риск TLS, firewall, monitoring, backup, платежных secrets.
 
-**Артефакт:** docs/infrastructure/AS_IS_AUDIT.md с командами без секретов, архитектурой AS-IS, планом безопасных исправлений.  
+**Артефакт:** docs/infrastructure/AS_IS_AUDIT.md (будущий артефакт, ещё не создан) с командами без секретов, архитектурой AS-IS, планом безопасных исправлений.
 **Acceptance:** точно известно, какие production данные/процессы нельзя трогать.
 
 ### N05 — CI + PR hygiene [P0; owner: App agent; depends: none]
@@ -194,10 +194,10 @@ QR-плакат → открытая форма согласия и правил
 ### N07 — Target architecture + data ownership contract [BLOCKER; owners: оба агента; depends: N04]
 **Предварительно:** FastAPI — кандидат в единый backend из-за семейных сущностей, билетов, visits и платежной истории, но выбор подтверждается сравнимыми трудозатратами. Сайт Next.js можно оставить отдельным frontend; монорепозиторий не является задачей.
 **Артефакты:**
-- docs/architecture/TARGET_ARCHITECTURE.md (AS-IS и TO-BE).
-- docs/architecture/ENTITY_OWNERSHIP.md (один writer на сущность в каждой фазе).
-- docs/architecture/API_CONTRACTS.md (версии, auth, error semantics, idempotency).
-- docs/architecture/MIGRATION_MAP.md (old IDs → new IDs; KEEP/PORT/ADAPT/REMOVE).
+- docs/architecture/TARGET_ARCHITECTURE.md (будущий артефакт, ещё не создан; AS-IS и TO-BE).
+- docs/architecture/ENTITY_OWNERSHIP.md (будущий артефакт, ещё не создан; один writer на сущность в каждой фазе).
+- docs/architecture/API_CONTRACTS.md (будущий артефакт, ещё не создан; версии, auth, error semantics, idempotency).
+- docs/architecture/MIGRATION_MAP.md (будущий артефакт, ещё не создан; old IDs → new IDs; KEEP/PORT/ADAPT/REMOVE).
 - Принять решение, какую существующую Admin Panel сохранять; не писать третью.
 
 **Acceptance:** утверждены единые источники данных для parent/child/contact, branch, package, room, slot, lead, booking, news, consent, visit; два агента не пишут конкурентные модули.
