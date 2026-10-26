@@ -132,6 +132,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             'roomId': 'room-booking',
             'slotId': slot_id,
             'packageId': 'package-booking',
+            'agreedPriceKzt': 180000,
             'idempotencyKey': key,
         }
 
@@ -144,12 +145,16 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(first.json(), second.json())
         self.assertEqual(first.json()['status'], 'confirmed')
-        self.assertEqual(first.json()['priceKzt'], 55000)
+        self.assertEqual(first.json()['priceKzt'], 180000)
+        self.assertEqual(first.json()['priceSource'], 'manager_agreed')
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 1)
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 1)
             request = session.get(BirthdayRequest, 'request-one')
             self.assertEqual(request.status, 'booked')
+            self.assertEqual(request.package_price_snapshot, None)
+            self.assertEqual(request.agreed_amount_tenge, 180000)
+            self.assertEqual(request.expected_amount_tenge, 180000)
 
     def test_conflicting_writer_gets_slot_taken_and_release_keeps_history(self) -> None:
         confirmed = self.client.post(
@@ -207,7 +212,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(duplicate.status_code, 409)
         self.assertEqual(duplicate.json()['error']['code'], 'slot_taken')
 
-    def test_unknown_price_does_not_create_booking(self) -> None:
+    def test_catalog_from_price_is_not_used_as_final_price(self) -> None:
         with self.SessionLocal() as session:
             package = session.get(BirthdayPackage, 'package-booking')
             package.price_from = 0
@@ -217,8 +222,18 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             '/api/v1/admin/birthday-bookings/confirm',
             json=self._confirm_payload(),
         )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()['error']['code'], 'price_not_configured')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['priceKzt'], 180000)
+        self.assertEqual(response.json()['priceSource'], 'manager_agreed')
+
+    def test_missing_agreed_price_is_rejected_before_booking(self) -> None:
+        payload = self._confirm_payload()
+        del payload['agreedPriceKzt']
+        response = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=payload,
+        )
+        self.assertEqual(response.status_code, 422)
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
 
