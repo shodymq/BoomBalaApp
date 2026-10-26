@@ -3,6 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 
 void main() {
+  test('dev login is compile-time disabled by default', () {
+    expect(AppEnvironment.devLoginEnabled, isFalse);
+    expect(AppEnvironment.v1UiEnabled, isFalse);
+  });
+
+  test('release rejects a configured dev login flag', () {
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: false,
+      ),
+      returnsNormally,
+    );
+  });
+
   test('birthday requests use the live backend by default', () {
     expect(AppEnvironment.useMockBirthdayRequests, isFalse);
   });

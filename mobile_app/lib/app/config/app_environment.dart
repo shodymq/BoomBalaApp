@@ -1,6 +1,18 @@
 import 'package:flutter/foundation.dart';
 
 abstract final class AppEnvironment {
+  static const devLoginEnabled = bool.fromEnvironment(
+    'MOBILE_DEV_LOGIN',
+    defaultValue: false,
+  );
+
+  static const v1UiEnabled = bool.fromEnvironment(
+    'MOBILE_V1_UI',
+    defaultValue: false,
+  );
+
+  static bool get useV1Root => kReleaseMode || v1UiEnabled;
+
   static const appEnv = String.fromEnvironment(
     'MOBILE_APP_ENV',
     defaultValue: 'development',
@@ -126,6 +138,10 @@ abstract final class AppEnvironment {
   );
 
   static void validateReleaseConfiguration() {
+    validateDevLoginConfiguration(
+      releaseMode: kReleaseMode,
+      configuredDevLoginEnabled: devLoginEnabled,
+    );
     // Accessing apiBaseUrl performs the existing production API validation.
     apiBaseUrl;
     validatePrivacyConfiguration(
@@ -145,6 +161,15 @@ abstract final class AppEnvironment {
           'Google sign-in client IDs are required in production.',
         );
       }
+    }
+  }
+
+  static void validateDevLoginConfiguration({
+    required bool releaseMode,
+    required bool configuredDevLoginEnabled,
+  }) {
+    if (releaseMode && configuredDevLoginEnabled) {
+      throw StateError('MOBILE_DEV_LOGIN must be disabled in release builds.');
     }
   }
 
