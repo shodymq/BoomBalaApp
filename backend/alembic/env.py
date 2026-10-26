@@ -11,6 +11,8 @@ from app.db.models import (  # noqa: F401
     admin_session,
     admin_user,
     birthday_package,
+    birthday_booking_command,
+    birthday_booking_audit,
     birthday_booking_room,
     birthday_booking_slot,
     birthday_slot_reservation,

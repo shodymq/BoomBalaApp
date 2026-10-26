@@ -1,0 +1,537 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+import hashlib
+import json
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ...core.exceptions.http import DomainHTTPException, NotFoundException
+from ...db.models.birthday_booking_audit import BirthdayBookingAudit
+from ...db.models.birthday_booking_command import BirthdayBookingCommand
+from ...db.models.birthday_booking_room import BirthdayBookingRoom
+from ...db.models.birthday_booking_slot import BirthdayBookingSlot
+from ...db.models.birthday_package import BirthdayPackage
+from ...db.models.birthday_request import BirthdayRequest
+from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
+from ...db.models.branch import Branch
+from ..admin_leads.branch_scope import AdminLeadAccess
+from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
+from .schemas import (
+    BirthdayBookingConfirmRequest,
+    BirthdayReservationReleaseRequest,
+    BirthdayReservationResponse,
+    BirthdaySlotBlockRequest,
+)
+
+BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
+BLOCK_ROLES = {'super_admin', 'operator'}
+
+
+class BirthdayBookingService:
+    """The only FastAPI writer for canonical birthday reservations."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def confirm(
+        self,
+        payload: BirthdayBookingConfirmRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayReservationResponse:
+        self._require_role(access, BOOKING_ROLES)
+        request_hash = self._hash_payload(payload.model_dump(mode='json'))
+        response: BirthdayReservationResponse | None = None
+        conflict: DomainHTTPException | None = None
+
+        with self.session.begin_nested():
+            request = self.session.scalar(
+                select(BirthdayRequest)
+                .where(BirthdayRequest.id == payload.requestId)
+                .with_for_update()
+            )
+            if request is None:
+                raise NotFoundException(
+                    code='birthday_request_not_found',
+                    message='Birthday request was not found.',
+                )
+            branch = self._lock_branch(self._resolve_branch(access, request.branch_id))
+            if request.status not in ACTIVE_BIRTHDAY_LEAD_STATUSES:
+                raise DomainHTTPException(
+                    code='birthday_request_not_bookable',
+                    message='This birthday request cannot be confirmed.',
+                    status_code=409,
+                )
+            command, created = self._get_or_create_command(
+                operation='confirm',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                admin_user_id=access.admin_user.id,
+            )
+            if not created:
+                response = self._command_response(command)
+            else:
+                room = self.session.scalar(
+                    select(BirthdayBookingRoom).where(
+                        BirthdayBookingRoom.id == payload.roomId,
+                        BirthdayBookingRoom.branch_id == branch.id,
+                        BirthdayBookingRoom.is_active.is_(True),
+                    )
+                )
+                slot = self._active_slot(payload.slotId)
+                package = self.session.scalar(
+                    select(BirthdayPackage).where(
+                        BirthdayPackage.id == payload.packageId,
+                        BirthdayPackage.branch_id == branch.id,
+                        BirthdayPackage.is_active.is_(True),
+                    )
+                )
+                if room is None:
+                    raise DomainHTTPException(
+                        code='room_not_configured',
+                        message='The selected room is not configured for this branch.',
+                        status_code=409,
+                    )
+                if slot is None:
+                    raise DomainHTTPException(
+                        code='slot_not_configured',
+                        message='The selected slot is not configured.',
+                        status_code=409,
+                    )
+                if package is None or package.price_from <= 0:
+                    raise DomainHTTPException(
+                        code='price_not_configured',
+                        message='A confirmed booking requires a configured package price.',
+                        status_code=409,
+                    )
+                self._ensure_not_past(payload.bookingDate)
+                existing_request_booking = self.session.scalar(
+                    select(BirthdaySlotReservation).where(
+                        BirthdaySlotReservation.birthday_request_id == request.id,
+                        BirthdaySlotReservation.released_at.is_(None),
+                    ).with_for_update()
+                )
+                if existing_request_booking is not None:
+                    raise DomainHTTPException(
+                        code='request_already_booked',
+                        message='This birthday request already has an active booking.',
+                        status_code=409,
+                    )
+
+                reservation = BirthdaySlotReservation(
+                    kind='booking',
+                    branch_id=branch.id,
+                    booking_date=payload.bookingDate,
+                    room_id=room.id,
+                    slot_id=slot.id,
+                    birthday_request_id=request.id,
+                    package_id=package.id,
+                    price_kzt=package.price_from,
+                    price_source='base',
+                    note=payload.note.strip() if payload.note else None,
+                    created_by_admin_id=access.admin_user.id,
+                )
+                try:
+                    with self.session.begin_nested():
+                        self.session.add(reservation)
+                        self.session.flush()
+                except IntegrityError:
+                    conflict = DomainHTTPException(
+                        code='slot_taken',
+                        message='The selected birthday slot is already occupied.',
+                        status_code=409,
+                    )
+                    self._complete_failed_command(command, conflict.code)
+                else:
+                    request.status = 'booked'
+                    request.booked_at = datetime.now(UTC)
+                    response = self._reservation_response(reservation, status='confirmed')
+                    self._complete_command(command, reservation, response)
+                    self._add_audit(
+                        reservation,
+                        access.admin_user.id,
+                        payload.idempotencyKey,
+                        action='booking.confirmed',
+                        after=self._audit_after(reservation, response),
+                    )
+
+        self.session.commit()
+        if conflict is not None:
+            raise conflict
+        assert response is not None
+        return response
+
+    def block(
+        self,
+        payload: BirthdaySlotBlockRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayReservationResponse:
+        self._require_role(access, BLOCK_ROLES)
+        request_hash = self._hash_payload(payload.model_dump(mode='json'))
+        response: BirthdayReservationResponse | None = None
+        conflict: DomainHTTPException | None = None
+
+        with self.session.begin_nested():
+            branch = self._lock_branch(self._resolve_branch(access, payload.branchId))
+            self._ensure_not_past(payload.bookingDate)
+            command, created = self._get_or_create_command(
+                operation='block',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                admin_user_id=access.admin_user.id,
+            )
+            if not created:
+                response = self._command_response(command)
+            else:
+                room = self.session.scalar(
+                    select(BirthdayBookingRoom).where(
+                        BirthdayBookingRoom.id == payload.roomId,
+                        BirthdayBookingRoom.branch_id == branch.id,
+                        BirthdayBookingRoom.is_active.is_(True),
+                    )
+                )
+                slot = self._active_slot(payload.slotId)
+                if room is None:
+                    raise DomainHTTPException(
+                        code='room_not_configured',
+                        message='The selected room is not configured for this branch.',
+                        status_code=409,
+                    )
+                if slot is None:
+                    raise DomainHTTPException(
+                        code='slot_not_configured',
+                        message='The selected slot is not configured.',
+                        status_code=409,
+                    )
+                reservation = BirthdaySlotReservation(
+                    kind='block',
+                    branch_id=branch.id,
+                    booking_date=payload.bookingDate,
+                    room_id=room.id,
+                    slot_id=slot.id,
+                    note=payload.reason.strip(),
+                    created_by_admin_id=access.admin_user.id,
+                )
+                try:
+                    with self.session.begin_nested():
+                        self.session.add(reservation)
+                        self.session.flush()
+                except IntegrityError:
+                    conflict = DomainHTTPException(
+                        code='slot_taken',
+                        message='The selected birthday slot is already occupied.',
+                        status_code=409,
+                    )
+                    self._complete_failed_command(command, conflict.code)
+                else:
+                    response = self._reservation_response(reservation, status='blocked')
+                    self._complete_command(command, reservation, response)
+                    self._add_audit(
+                        reservation,
+                        access.admin_user.id,
+                        payload.idempotencyKey,
+                        action='booking.blocked',
+                        after=self._audit_after(reservation, response),
+                    )
+
+        self.session.commit()
+        if conflict is not None:
+            raise conflict
+        assert response is not None
+        return response
+
+    def release(
+        self,
+        reservation_id: str,
+        payload: BirthdayReservationReleaseRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayReservationResponse:
+        self._require_role(access, BOOKING_ROLES)
+        request_hash = self._hash_payload(
+            {'reservationId': reservation_id, **payload.model_dump(mode='json')}
+        )
+        with self.session.begin_nested():
+            reservation = self.session.scalar(
+                select(BirthdaySlotReservation)
+                .where(BirthdaySlotReservation.id == reservation_id)
+                .with_for_update()
+            )
+            if reservation is None:
+                raise NotFoundException(
+                    code='reservation_not_found',
+                    message='Birthday reservation was not found.',
+                )
+            self._lock_branch(self._resolve_branch(access, reservation.branch_id))
+            command, created = self._get_or_create_command(
+                operation='release',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                admin_user_id=access.admin_user.id,
+            )
+            if not created:
+                response = self._command_response(command)
+            else:
+                if reservation.released_at is not None:
+                    raise DomainHTTPException(
+                        code='reservation_already_released',
+                        message='The birthday reservation was already released.',
+                        status_code=409,
+                    )
+                before = self._audit_before(reservation)
+                reservation.released_at = datetime.now(UTC)
+                reservation.released_by_admin_id = access.admin_user.id
+                reservation.release_reason = payload.reason.strip() if payload.reason else None
+                if reservation.birthday_request_id:
+                    request = self.session.get(BirthdayRequest, reservation.birthday_request_id)
+                    if request is not None and request.status == 'booked':
+                        request.status = 'cancelled'
+                response = self._reservation_response(reservation, status='released')
+                self._complete_command(command, reservation, response)
+                self._add_audit(
+                    reservation,
+                    access.admin_user.id,
+                    payload.idempotencyKey,
+                    action='booking.released',
+                    before=before,
+                    after=self._audit_after(reservation, response),
+                )
+
+        self.session.commit()
+        assert response is not None
+        return response
+
+    def _get_or_create_command(
+        self,
+        *,
+        operation: str,
+        idempotency_key: str,
+        request_hash: str,
+        admin_user_id: str,
+    ) -> tuple[BirthdayBookingCommand, bool]:
+        existing = self.session.scalar(
+            select(BirthdayBookingCommand)
+            .where(
+                BirthdayBookingCommand.admin_user_id == admin_user_id,
+                BirthdayBookingCommand.operation == operation,
+                BirthdayBookingCommand.idempotency_key == idempotency_key,
+            )
+            .with_for_update()
+        )
+        if existing is not None:
+            self._assert_command_hash(existing, request_hash)
+            if existing.status == 'succeeded':
+                return existing, False
+            if existing.status == 'failed':
+                raise DomainHTTPException(
+                    code=existing.error_code or 'booking_command_failed',
+                    message='The same booking command previously failed.',
+                    status_code=409,
+                )
+            raise DomainHTTPException(
+                code='idempotency_in_progress',
+                message='The same booking command is still in progress.',
+                status_code=409,
+            )
+        try:
+            with self.session.begin_nested():
+                command = BirthdayBookingCommand(
+                    admin_user_id=admin_user_id,
+                    operation=operation,
+                    idempotency_key=idempotency_key,
+                    request_hash=request_hash,
+                )
+                self.session.add(command)
+                self.session.flush()
+        except IntegrityError:
+            existing = self.session.scalar(
+                select(BirthdayBookingCommand)
+                .where(
+                    BirthdayBookingCommand.admin_user_id == admin_user_id,
+                    BirthdayBookingCommand.operation == operation,
+                    BirthdayBookingCommand.idempotency_key == idempotency_key,
+                )
+                .with_for_update()
+            )
+            if existing is None:
+                raise DomainHTTPException(
+                    code='idempotency_unavailable',
+                    message='The booking command could not be safely retried.',
+                    status_code=503,
+                )
+            self._assert_command_hash(existing, request_hash)
+            if existing.status == 'succeeded':
+                return existing, False
+            raise DomainHTTPException(
+                code='idempotency_in_progress',
+                message='The same booking command is still in progress.',
+                status_code=409,
+            )
+        return command, True
+
+    @staticmethod
+    def _assert_command_hash(command: BirthdayBookingCommand, request_hash: str) -> None:
+        if command.request_hash != request_hash:
+            raise DomainHTTPException(
+                code='idempotency_conflict',
+                message='The idempotency key is bound to a different command.',
+                status_code=409,
+            )
+
+    @staticmethod
+    def _complete_command(
+        command: BirthdayBookingCommand,
+        reservation: BirthdaySlotReservation,
+        response: BirthdayReservationResponse,
+    ) -> None:
+        command.status = 'succeeded'
+        command.reservation_id = reservation.id
+        command.response_json = response.model_dump(mode='json')
+        command.completed_at = datetime.now(UTC)
+
+    @staticmethod
+    def _complete_failed_command(command: BirthdayBookingCommand, code: str) -> None:
+        command.status = 'failed'
+        command.error_code = code
+        command.completed_at = datetime.now(UTC)
+
+    @staticmethod
+    def _command_response(command: BirthdayBookingCommand) -> BirthdayReservationResponse:
+        if not command.response_json:
+            raise DomainHTTPException(
+                code='idempotency_unavailable',
+                message='The saved booking response is unavailable.',
+                status_code=503,
+            )
+        return BirthdayReservationResponse.model_validate(command.response_json)
+
+    def _lock_branch(self, branch_id: str) -> Branch:
+        branch = self.session.scalar(
+            select(Branch)
+            .where(Branch.id == branch_id, Branch.is_active.is_(True))
+            .with_for_update()
+        )
+        if branch is None:
+            raise NotFoundException(code='branch_not_found', message='Branch was not found.')
+        return branch
+
+    def _active_slot(self, slot_id: str) -> BirthdayBookingSlot | None:
+        return self.session.scalar(
+            select(BirthdayBookingSlot).where(
+                BirthdayBookingSlot.id == slot_id,
+                BirthdayBookingSlot.is_active.is_(True),
+            )
+        )
+
+    @staticmethod
+    def _resolve_branch(access: AdminLeadAccess, branch_id: str) -> str:
+        resolved = access.resolve_requested_branch(branch_id)
+        if not resolved:
+            raise DomainHTTPException(
+                code='branch_required',
+                message='A branch is required for a booking operation.',
+                status_code=422,
+            )
+        return resolved
+
+    @staticmethod
+    def _require_role(access: AdminLeadAccess, allowed_roles: set[str]) -> None:
+        if access.admin_user.role not in allowed_roles:
+            raise DomainHTTPException(
+                code='authorization_required',
+                message='Administrator authorization is required.',
+                status_code=403,
+            )
+
+    @staticmethod
+    def _ensure_not_past(value: date) -> None:
+        if value < datetime.now(UTC).date():
+            raise DomainHTTPException(
+                code='booking_date_in_past',
+                message='A past date cannot be booked.',
+                status_code=422,
+            )
+
+    @staticmethod
+    def _hash_payload(payload: dict[str, object]) -> str:
+        encoded = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')
+        ).encode()
+        return hashlib.sha256(encoded).hexdigest()
+
+    @staticmethod
+    def _reservation_response(
+        reservation: BirthdaySlotReservation,
+        *,
+        status: str,
+    ) -> BirthdayReservationResponse:
+        return BirthdayReservationResponse(
+            id=reservation.id,
+            kind=reservation.kind,
+            status=status,
+            requestId=reservation.birthday_request_id,
+            branchId=reservation.branch_id,
+            bookingDate=reservation.booking_date,
+            roomId=reservation.room_id,
+            slotId=reservation.slot_id,
+            packageId=reservation.package_id,
+            priceKzt=reservation.price_kzt,
+            priceSource=reservation.price_source,
+            note=reservation.note,
+            releasedAt=reservation.released_at,
+        )
+
+    def _add_audit(
+        self,
+        reservation: BirthdaySlotReservation,
+        admin_user_id: str,
+        idempotency_key: str,
+        *,
+        action: str,
+        before: dict[str, object] | None = None,
+        after: dict[str, object] | None = None,
+    ) -> None:
+        self.session.add(
+            BirthdayBookingAudit(
+                reservation_id=reservation.id,
+                branch_id=reservation.branch_id,
+                admin_user_id=admin_user_id,
+                action=action,
+                idempotency_key=idempotency_key,
+                before_json=before,
+                after_json=after,
+            )
+        )
+
+    @staticmethod
+    def _audit_before(reservation: BirthdaySlotReservation) -> dict[str, object]:
+        return {
+            'status': 'active',
+            'kind': reservation.kind,
+            'branchId': reservation.branch_id,
+            'bookingDate': reservation.booking_date.isoformat(),
+            'roomId': reservation.room_id,
+            'slotId': reservation.slot_id,
+        }
+
+    @staticmethod
+    def _audit_after(
+        reservation: BirthdaySlotReservation,
+        response: BirthdayReservationResponse,
+    ) -> dict[str, object]:
+        return {
+            'status': response.status,
+            'kind': reservation.kind,
+            'branchId': reservation.branch_id,
+            'bookingDate': reservation.booking_date.isoformat(),
+            'roomId': reservation.room_id,
+            'slotId': reservation.slot_id,
+            'packageId': reservation.package_id,
+            'priceKzt': reservation.price_kzt,
+            'priceSource': reservation.price_source,
+            'releasedAt': reservation.released_at.isoformat() if reservation.released_at else None,
+        }
