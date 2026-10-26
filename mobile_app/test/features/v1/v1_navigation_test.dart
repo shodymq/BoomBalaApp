@@ -51,6 +51,10 @@ void main() {
     for (final routeName in [
       AppRoutes.tickets,
       AppRoutes.ticketDetail,
+      AppRoutes.passes,
+      AppRoutes.payments,
+      AppRoutes.loyalty,
+      AppRoutes.checkout,
       AppRoutes.customerQr,
       AppRoutes.menu,
       AppRoutes.notifications,

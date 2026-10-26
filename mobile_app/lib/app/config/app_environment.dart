@@ -6,12 +6,22 @@ abstract final class AppEnvironment {
     defaultValue: false,
   );
 
-  static const v1UiEnabled = bool.fromEnvironment(
-    'MOBILE_V1_UI',
+  static const legacyUiEnabled = bool.fromEnvironment(
+    'MOBILE_LEGACY_UI',
     defaultValue: false,
   );
 
-  static bool get useV1Root => kReleaseMode || v1UiEnabled;
+  static bool get useV1Root => shouldUseV1Root(
+        releaseMode: kReleaseMode,
+        configuredLegacyUiEnabled: legacyUiEnabled,
+      );
+
+  static bool shouldUseV1Root({
+    required bool releaseMode,
+    required bool configuredLegacyUiEnabled,
+  }) {
+    return releaseMode || !configuredLegacyUiEnabled;
+  }
 
   static const appEnv = String.fromEnvironment(
     'MOBILE_APP_ENV',

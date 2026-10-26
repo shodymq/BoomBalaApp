@@ -8,6 +8,10 @@ abstract final class AppRoutes {
   static const promotionDetail = '/promotions/detail';
   static const tickets = '/tickets';
   static const ticketDetail = '/tickets/detail';
+  static const passes = '/passes';
+  static const payments = '/payments';
+  static const loyalty = '/loyalty';
+  static const checkout = '/checkout';
   static const menu = '/menu';
   static const contacts = '/contacts';
   static const requests = '/requests';

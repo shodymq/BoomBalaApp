@@ -3,9 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 
 void main() {
-  test('dev login is compile-time disabled by default', () {
+  test('V1 root is the default and legacy requires an explicit flag', () {
     expect(AppEnvironment.devLoginEnabled, isFalse);
-    expect(AppEnvironment.v1UiEnabled, isFalse);
+    expect(AppEnvironment.legacyUiEnabled, isFalse);
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: false,
+        configuredLegacyUiEnabled: false,
+      ),
+      isTrue,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: false,
+        configuredLegacyUiEnabled: true,
+      ),
+      isFalse,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: true,
+        configuredLegacyUiEnabled: true,
+      ),
+      isTrue,
+    );
   });
 
   test('release rejects a configured dev login flag', () {
