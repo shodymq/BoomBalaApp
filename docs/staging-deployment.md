@@ -25,7 +25,9 @@ Before touching the VPS, obtain:
 - a persistent disk or volume for `/var/lib/boom-bala/media` and
   `/var/backups/boom-bala/postgres`.
 
-Do not put any of these credentials in the repository.
+Do not put any of these credentials in the repository. The staging release
+defaults in the checked-in environment template keep online payments and the
+canonical birthday booking writer disabled.
 
 ## 2. Install operating-system packages
 
@@ -87,6 +89,10 @@ sudoedit /etc/boom-bala/staging.env
 
 `APP_ENV=staging` enables production-like fail-closed checks while allowing
 `FREEDOMPAY_TESTING_MODE=true`; `FREEDOMPAY_MOCK_MODE` must remain `false`.
+Keep `ONLINE_PAYMENTS_ENABLED=false` and `BIRTHDAY_BOOKING_ENABLED=false` for
+the release foundation. No new payment or canonical booking can be created
+until a separately approved cutover changes those flags. Existing payment
+callbacks/reconciliation code remains installed for historical obligations.
 Set unique values for `JWT_SECRET_KEY` and `TICKET_QR_SECRET`. The QR secret
 must be random, at least the length enforced by the backend, kept outside git,
 and stable across restarts of this environment. Replacing it invalidates
@@ -183,10 +189,11 @@ curl --fail --silent --show-error \
   https://ops-staging.boombala.kz/login
 ```
 
-Expected health response is HTTP 200 with `{"status":"ok"}`. Then perform a
-single FreedomPay sandbox purchase with the result URL from the template and
-verify the existing callback, payment, ticket, and QR flow. A mobile staging
-release uses the centralized environment config, but is blocked until Legal
+Expected health response is HTTP 200 with `{"status":"ok"}`. Verify that
+new payment quote/init routes return `503 online_payments_disabled` and that
+canonical booking mutations return `503 booking_not_enabled`; do not perform
+a payment or booking in this release foundation. A mobile staging release
+uses the centralized environment config, but is blocked until Legal
 supplies an approved HTTPS privacy URL and consent version. Do not substitute
 the ops domain or another placeholder. Server and admin staging deployment do
 not depend on this mobile release blocker. Once Legal has approved both values,
