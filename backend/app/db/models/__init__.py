@@ -10,6 +10,9 @@ from .branch_ticket_note import BranchTicketNote
 from .branch_rule import BranchRule
 from .branch_tariff import BranchTariff
 from .birthday_package import BirthdayPackage
+from .birthday_booking_room import BirthdayBookingRoom
+from .birthday_booking_slot import BirthdayBookingSlot
+from .birthday_slot_reservation import BirthdaySlotReservation
 from .birthday_request import BirthdayRequest
 from .branch import Branch
 from .contact_lead import ContactLead
@@ -58,6 +61,9 @@ __all__ = [
     'BranchTariff',
     'BranchRule',
     'BirthdayPackage',
+    'BirthdayBookingRoom',
+    'BirthdayBookingSlot',
+    'BirthdaySlotReservation',
     'BirthdayRequest',
     'ContactLead',
     'Promotion',
