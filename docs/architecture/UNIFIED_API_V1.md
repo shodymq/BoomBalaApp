@@ -328,13 +328,19 @@ POST /api/v1/admin/birthday-reservations/{reservationId}/release
   "roomId": "<branch-scoped room id>",
   "slotId": "<catalog slot id>",
   "packageId": "<branch-scoped package id>",
+  "agreedPriceKzt": "<positive integer supplied by an authorized manager>",
   "idempotencyKey": "<opaque key, 8-128 chars>",
   "note": null
 }
 ```
 
-Успешный ответ фиксирует цену на момент confirmation. Значения, начинающиеся с `<...>`,
-являются placeholders и не должны попадать в запрос:
+`agreedPriceKzt` обязателен для confirmation и принимается только от роли, уже имеющей право
+подтверждения (`operator`, `sales_manager`, `super_admin`). Это согласованная итоговая сумма,
+а не автоматически вычисленное значение из каталога. `BirthdayPackage.price_from` — только
+публичная цена «от» и никогда не подставляется в reservation как выручка.
+
+Успешный ответ фиксирует согласованную цену на момент confirmation. Значения, начинающиеся с
+`<...>`, являются placeholders и не должны попадать в запрос:
 
 ```json
 {
@@ -347,16 +353,19 @@ POST /api/v1/admin/birthday-reservations/{reservationId}/release
   "roomId": "<room id>",
   "slotId": "<slot id>",
   "packageId": "<package id>",
-  "priceKzt": "<positive catalog price integer>",
-  "priceSource": "base",
+  "priceKzt": "<positive manager-agreed integer>",
+  "priceSource": "manager_agreed",
   "note": null,
   "releasedAt": null
 }
 ```
 
-В этом contract example строка `<positive catalog price integer>` — placeholder для числа из
-catalog mapping, не реальная цена. Production response содержит положительный integer. Если цена не определена, endpoint
-возвращает `409 price_not_configured` и reservation не создаётся.
+В этом contract example строка `<positive manager-agreed integer>` — placeholder, не реальная
+цена. Production response содержит положительный integer, переданный authorized manager.
+Отсутствующее, нулевое или отрицательное значение отклоняется как `422 validation_error`;
+reservation не создаётся. Отсутствие package/catalog mapping даёт `409 package_not_configured`.
+Согласованная сумма также записывается в `birthday_requests.agreed_amount_tenge` и
+`expected_amount_tenge`; исходный `package_price_snapshot` не переписывается.
 
 Блокировка принимает `branchId`, дату, room/slot, reason и idempotency key; ответ имеет
 `kind: "block"`, `status: "blocked"`, `packageId: null`, `priceKzt: null` и
@@ -369,14 +378,14 @@ reservation и не блокирует слот.
 - `birthday_slot_reservations` — единственная occupancy authority для booking и block;
 - PostgreSQL unique partial constraint на `(branch_id, booking_date, room_id, slot_id)` с
   `released_at IS NULL` возвращает `409 slot_taken`, включая конкурентные попытки;
-- confirmation, request status `booked`, immutable price snapshot, idempotency result и audit
+- confirmation, request status `booked`, immutable manager-agreed price snapshot, idempotency result и audit
   row фиксируются одной транзакцией;
 - release не удаляет строку; она записывает `released_at`, actor и reason;
 - idempotency scope: `(adminUserId, operation, idempotencyKey)` плюс request fingerprint;
   одинаковый fingerprint повторяет ответ, другой fingerprint возвращает
   `409 idempotency_conflict`;
 - ошибки booking: `birthday_request_not_found` (404), `branch_access_denied` (403),
-  `room_not_configured`/`slot_not_configured`/`price_not_configured` (409),
+  `room_not_configured`/`slot_not_configured`/`package_not_configured` (409),
   `request_already_booked`/`reservation_already_released` (409),
   `booking_date_in_past` (422), `slot_taken` (409), `booking_not_enabled` (503).
 
@@ -401,7 +410,7 @@ reservation и не блокирует слот.
 
 Коды V1: `validation_error` (422), `authentication_required` (401),
 `authorization_required` (403), `rate_limited` (429), `slot_taken` (409),
-`idempotency_conflict` (409), `price_not_configured` (409), `request_already_booked` (409),
+`idempotency_conflict` (409), `package_not_configured` (409), `request_already_booked` (409),
 `reservation_already_released` (409), `not_configured` (503), `availability_unavailable` (503),
 `internal_server_error` (500). Сообщения не содержат phone, token, SQL, URL secret или PII.
 

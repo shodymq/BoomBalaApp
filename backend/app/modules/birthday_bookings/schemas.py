@@ -10,6 +10,8 @@ class BirthdayBookingConfirmRequest(BaseModel):
     roomId: str = Field(min_length=1, max_length=32)
     slotId: str = Field(min_length=1, max_length=32)
     packageId: str = Field(min_length=1, max_length=32)
+    # price_from is a catalog "from" value and is never a confirmed total.
+    agreedPriceKzt: int = Field(gt=0, le=10_000_000)
     idempotencyKey: str = Field(min_length=8, max_length=128)
     note: str | None = Field(default=None, max_length=300)
 
@@ -39,6 +41,6 @@ class BirthdayReservationResponse(BaseModel):
     slotId: str
     packageId: str | None = None
     priceKzt: int | None = None
-    priceSource: Literal['date', 'weekday', 'base'] | None = None
+    priceSource: Literal['date', 'weekday', 'base', 'manager_agreed'] | None = None
     note: str | None = None
     releasedAt: datetime | None = None
