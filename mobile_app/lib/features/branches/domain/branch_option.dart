@@ -24,4 +24,19 @@ class BranchOption {
   final List<String> galleryImagePaths;
   final List<String> facilities;
   final String shortLabel;
+
+  /// Placeholder shown only before the server answers in a release build. Never a real branch.
+  static const empty = BranchOption(
+    id: '',
+    name: '',
+    address: '',
+    workingHours: '',
+    description: '',
+    phone: '',
+    whatsAppPhone: '',
+    heroImagePath: '',
+    galleryImagePaths: [],
+    facilities: [],
+    shortLabel: '',
+  );
 }

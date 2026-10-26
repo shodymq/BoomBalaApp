@@ -3,31 +3,31 @@ import 'dart:async';
 import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
 import 'package:star_kids_mobile/features/branches/domain/branch_option.dart';
 import 'package:star_kids_mobile/features/promotions/domain/promotion_offer.dart';
-import 'package:star_kids_mobile/features/v1/data/v1_fixture_data_source.dart';
+import 'package:star_kids_mobile/features/v1/data/v1_data_source.dart';
 
-class FakeV1FixtureDataSource implements V1FixtureDataSource {
-  FakeV1FixtureDataSource({
-    Future<V1HomeFixture> Function()? home,
+class FakeV1DataSource implements V1DataSource {
+  FakeV1DataSource({
+    Future<V1HomeData> Function()? home,
     Future<List<BirthdayPackage>> Function()? birthdayPackages,
     Future<List<PromotionOffer>> Function()? promotions,
     Future<List<BranchOption>> Function()? branches,
-    Future<V1ProfileFixture?> Function()? profile,
+    Future<V1ProfileData?> Function()? profile,
   })  : _home = home,
         _birthdayPackages = birthdayPackages,
         _promotions = promotions,
         _branches = branches,
         _profile = profile;
 
-  final Future<V1HomeFixture> Function()? _home;
+  final Future<V1HomeData> Function()? _home;
   final Future<List<BirthdayPackage>> Function()? _birthdayPackages;
   final Future<List<PromotionOffer>> Function()? _promotions;
   final Future<List<BranchOption>> Function()? _branches;
-  final Future<V1ProfileFixture?> Function()? _profile;
+  final Future<V1ProfileData?> Function()? _profile;
 
   @override
-  Future<V1HomeFixture> loadHome() =>
+  Future<V1HomeData> loadHome() =>
       _home?.call() ??
-      Future.value(const V1HomeFixture(events: [], promotions: []));
+      Future.value(const V1HomeData(events: [], promotions: []));
 
   @override
   Future<List<BirthdayPackage>> loadBirthdayPackages() =>
@@ -42,7 +42,7 @@ class FakeV1FixtureDataSource implements V1FixtureDataSource {
       _branches?.call() ?? Future.value(const <BranchOption>[]);
 
   @override
-  Future<V1ProfileFixture?> loadProfile() =>
+  Future<V1ProfileData?> loadProfile() =>
       _profile?.call() ?? Future.value(null);
 }
 

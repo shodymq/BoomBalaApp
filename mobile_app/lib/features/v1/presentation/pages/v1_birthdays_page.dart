@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design_system/widgets/star_kids_birthday_package_card.dart';
 import '../../../birthdays/domain/birthday_package.dart';
-import '../../data/v1_fixture_data_source.dart';
+import '../../data/v1_data_source.dart';
 import '../widgets/v1_state_view.dart';
 import 'v1_navigation_arguments.dart';
 import 'v1_page_scaffold.dart';
@@ -10,7 +10,7 @@ import 'v1_page_scaffold.dart';
 class V1BirthdaysPage extends StatefulWidget {
   const V1BirthdaysPage({super.key, required this.source});
 
-  final V1FixtureDataSource source;
+  final V1DataSource source;
 
   @override
   State<V1BirthdaysPage> createState() => _V1BirthdaysPageState();

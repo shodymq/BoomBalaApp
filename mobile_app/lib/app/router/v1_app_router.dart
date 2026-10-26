@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../features/v1/data/v1_fixture_data_source.dart';
+import '../../features/v1/data/v1_data_source.dart';
+import 'v1_data_source_resolver.dart';
 import '../../features/v1/presentation/pages/v1_birthday_request_page.dart';
 import '../../features/v1/presentation/pages/v1_birthdays_page.dart';
 import '../../features/v1/presentation/pages/v1_branch_details_page.dart';
@@ -13,32 +14,32 @@ import '../../features/v1/presentation/pages/v1_root_page.dart';
 import 'app_routes.dart';
 
 abstract final class V1AppRouter {
-  static const _source = LocalV1FixtureDataSource();
+  static final V1DataSource _source = resolveV1DataSource();
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final route = switch (settings.name) {
       AppRoutes.home => _root(
           current: 'home',
-          child: const V1HomePage(source: _source),
+          child: V1HomePage(source: _source),
           settings: settings,
         ),
       AppRoutes.birthdays => _root(
           current: 'birthdays',
-          child: const V1BirthdaysPage(source: _source),
+          child: V1BirthdaysPage(source: _source),
           settings: settings,
         ),
       AppRoutes.promotions || AppRoutes.promotionDetail => _root(
           current: 'promotions',
-          child: const V1PromotionsPage(source: _source),
+          child: V1PromotionsPage(source: _source),
           settings: settings,
         ),
       AppRoutes.profile => _root(
           current: 'profile',
-          child: const V1ProfilePage(source: _source),
+          child: V1ProfilePage(source: _source),
           settings: settings,
         ),
       AppRoutes.branchSelection => _page(
-          const V1BranchSelectionPage(source: _source),
+          V1BranchSelectionPage(source: _source),
           settings,
         ),
       AppRoutes.branchDetails => _page(
@@ -59,7 +60,7 @@ abstract final class V1AppRouter {
         ),
       _ => _root(
           current: 'home',
-          child: const V1HomePage(source: _source),
+          child: V1HomePage(source: _source),
           settings: const RouteSettings(name: AppRoutes.home),
         ),
     };

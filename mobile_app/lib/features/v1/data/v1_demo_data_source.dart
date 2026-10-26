@@ -1,25 +1,17 @@
 import '../../birthdays/domain/birthday_package.dart';
 import '../../branches/domain/branch_option.dart';
 import '../../promotions/domain/promotion_offer.dart';
-import 'v1_fixture_contract.dart';
-import 'v1_fixtures.dart';
+import 'v1_data_source.dart';
+import 'v1_demo_fixtures.dart';
 
-export 'v1_fixture_contract.dart';
-
-abstract interface class V1FixtureDataSource {
-  Future<V1HomeFixture> loadHome();
-  Future<List<BirthdayPackage>> loadBirthdayPackages();
-  Future<List<PromotionOffer>> loadPromotions();
-  Future<List<BranchOption>> loadBranches();
-  Future<V1ProfileFixture?> loadProfile();
-}
-
-class LocalV1FixtureDataSource implements V1FixtureDataSource {
-  const LocalV1FixtureDataSource();
+/// DEVELOPMENT AND TEST ONLY. Never used in a release build or against a real backend: see
+/// `AppEnvironment.demoDataAllowed` and `V1DataSourceResolver`.
+class V1DemoDataSource implements V1DataSource {
+  const V1DemoDataSource();
 
   @override
-  Future<V1HomeFixture> loadHome() async {
-    return const V1HomeFixture(
+  Future<V1HomeData> loadHome() async {
+    return const V1HomeData(
       events: v1HomeFixtureEvents,
       promotions: v1PromotionFixtureOffers,
       upcomingRequest: v1UpcomingBirthdayRequestFixture,
@@ -42,7 +34,7 @@ class LocalV1FixtureDataSource implements V1FixtureDataSource {
   }
 
   @override
-  Future<V1ProfileFixture?> loadProfile() async {
+  Future<V1ProfileData?> loadProfile() async {
     return v1ProfileFixture;
   }
 }

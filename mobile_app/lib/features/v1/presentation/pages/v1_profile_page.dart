@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/design_system/widgets/sk_card.dart';
-import '../../data/v1_fixture_data_source.dart';
+import '../../data/v1_data_source.dart';
 import '../widgets/v1_state_view.dart';
 import 'v1_page_scaffold.dart';
 
 class V1ProfilePage extends StatefulWidget {
   const V1ProfilePage({super.key, required this.source});
 
-  final V1FixtureDataSource source;
+  final V1DataSource source;
 
   @override
   State<V1ProfilePage> createState() => _V1ProfilePageState();
 }
 
 class _V1ProfilePageState extends State<V1ProfilePage> {
-  late Future<V1ProfileFixture?> _future;
+  late Future<V1ProfileData?> _future;
 
   @override
   void initState() {
@@ -31,7 +31,7 @@ class _V1ProfilePageState extends State<V1ProfilePage> {
   Widget build(BuildContext context) {
     return V1PageScaffold(
       title: 'Профиль',
-      body: FutureBuilder<V1ProfileFixture?>(
+      body: FutureBuilder<V1ProfileData?>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

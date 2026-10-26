@@ -17,7 +17,11 @@ class SelectedBranchController extends ChangeNotifier {
   final BranchRepository _branchRepository;
 
   bool _hasStoredSelection = false;
-  BranchOption _selectedBranch = getBranchById(defaultBranchId);
+  // Development and tests may start with the seed branch; a release build starts with an empty branch until the server
+  // answers. Seed data is never shown to a release user.
+  BranchOption _selectedBranch = AppEnvironment.developmentFixturesCompiledIn
+      ? getBranchById(defaultBranchId)
+      : BranchOption.empty;
 
   String get selectedBranchId => _selectedBranch.id;
 
@@ -83,7 +87,8 @@ class SelectedBranchController extends ChangeNotifier {
     try {
       return await _branchRepository.getBranch(branchId);
     } catch (_) {
-      if (!AppEnvironment.allowsDevelopmentFixtures) {
+      if (!AppEnvironment.developmentFixturesCompiledIn ||
+          !AppEnvironment.allowsDevelopmentFixtures) {
         throw StateError('Branch data is unavailable');
       }
       try {

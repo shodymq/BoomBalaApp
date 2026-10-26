@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design_system/widgets/star_kids_promo_card.dart';
 import '../../../promotions/domain/promotion_offer.dart';
-import '../../data/v1_fixture_data_source.dart';
+import '../../data/v1_data_source.dart';
 import '../widgets/v1_state_view.dart';
 import 'v1_page_scaffold.dart';
 
 class V1PromotionsPage extends StatefulWidget {
   const V1PromotionsPage({super.key, required this.source});
 
-  final V1FixtureDataSource source;
+  final V1DataSource source;
 
   @override
   State<V1PromotionsPage> createState() => _V1PromotionsPageState();
