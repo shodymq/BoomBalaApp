@@ -24,6 +24,21 @@ abstract final class AppEnvironment {
 
   /// Development and test builds only. In a product build this is the constant `false`: code that depends on it (for
   /// example the seed branch used before the server answers) is removed by the compiler, not merely skipped.
+  /// The public availability calendar. Off until the FastAPI endpoint is deployed on the target environment.
+  static const calendarEnabled = bool.fromEnvironment(
+    'MOBILE_CALENDAR',
+    defaultValue: false,
+  );
+
+  /// The API root (`.../api/v1`), for public routes that are not under `/mobile`.
+  static String get apiRootBaseUrl {
+    final base = apiBaseUrl;
+    const suffix = '/mobile';
+    return base.endsWith(suffix)
+        ? base.substring(0, base.length - suffix.length)
+        : base;
+  }
+
   static const bool developmentFixturesCompiledIn =
       !bool.fromEnvironment('dart.vm.product') &&
       (appEnv == 'development' || appEnv == 'test');
