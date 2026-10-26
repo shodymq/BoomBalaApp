@@ -12,6 +12,7 @@ from .core.config.validation import (
 )
 from .core.exceptions.handlers import register_exception_handlers
 from .core.logging.setup import configure_logging
+from .core.middleware.request_id import request_id_middleware
 
 configure_logging()
 settings = get_settings()
@@ -25,6 +26,7 @@ app = FastAPI(
     redoc_url='/redoc',
 )
 register_exception_handlers(app)
+app.middleware('http')(request_id_middleware)
 
 app.add_middleware(
     CORSMiddleware,
