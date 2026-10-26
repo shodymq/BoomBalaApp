@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "check:api-paths": "node scripts/check-api-paths.mjs"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.8",
