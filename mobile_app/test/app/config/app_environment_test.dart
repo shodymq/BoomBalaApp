@@ -3,6 +3,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 
 void main() {
+  test('V1 root is the default and legacy requires an explicit flag', () {
+    expect(AppEnvironment.devLoginEnabled, isFalse);
+    expect(AppEnvironment.legacyUiEnabled, isFalse);
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: false,
+        configuredLegacyUiEnabled: false,
+      ),
+      isTrue,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: false,
+        configuredLegacyUiEnabled: true,
+      ),
+      isFalse,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(
+        releaseMode: true,
+        configuredLegacyUiEnabled: true,
+      ),
+      isTrue,
+    );
+  });
+
+  test('release rejects a configured dev login flag', () {
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: false,
+      ),
+      returnsNormally,
+    );
+  });
+
   test('birthday requests use the live backend by default', () {
     expect(AppEnvironment.useMockBirthdayRequests, isFalse);
   });

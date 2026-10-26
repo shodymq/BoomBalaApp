@@ -7,6 +7,8 @@ import 'di/service_registry.dart';
 import 'account_state_coordinator.dart';
 import 'router/app_router.dart';
 import 'router/app_routes.dart';
+import 'router/v1_app_router.dart';
+import 'config/app_environment.dart';
 import 'router/notification_navigation_coordinator.dart';
 import 'theme/app_theme.dart';
 import '../core/design_system/sk_color_scheme.dart';
@@ -79,6 +81,13 @@ class _StarKidsAppState extends State<StarKidsApp> {
 
     final navigator = StarKidsApp.navigatorKey.currentState;
     if (event.isPaid) {
+      if (AppEnvironment.useV1Root) {
+        navigator?.pushNamedAndRemoveUntil(
+          AppRoutes.home,
+          (route) => false,
+        );
+        return;
+      }
       navigator?.pushNamedAndRemoveUntil(
         AppRoutes.tickets,
         (route) => false,
@@ -194,13 +203,32 @@ class _StarKidsAppState extends State<StarKidsApp> {
           initialRoute: isAuthenticated && !onboarding.isRequired
               ? _authenticatedInitialRoute(requestedLaunchRoute)
               : null,
-          onGenerateRoute: isAuthenticated ? AppRouter.onGenerateRoute : null,
+          onGenerateRoute: isAuthenticated
+              ? AppEnvironment.useV1Root
+                  ? V1AppRouter.onGenerateRoute
+                  : AppRouter.onGenerateRoute
+              : null,
         );
       },
     );
   }
 
   String _authenticatedInitialRoute(String requestedRoute) {
+    if (AppEnvironment.useV1Root) {
+      const v1Routes = {
+        AppRoutes.home,
+        AppRoutes.birthdays,
+        AppRoutes.promotions,
+        AppRoutes.profile,
+        AppRoutes.branchSelection,
+        AppRoutes.branchDetails,
+        AppRoutes.requests,
+      };
+      return v1Routes.contains(requestedRoute)
+          ? requestedRoute
+          : AppRoutes.home;
+    }
+
     const authenticatedRoutes = {
       AppRoutes.home,
       AppRoutes.birthdays,
