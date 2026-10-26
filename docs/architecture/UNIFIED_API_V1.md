@@ -303,7 +303,9 @@ snapshot, delete при cancel и раздельные unique constraints для
 
 ### Canonical admin booking mutations
 
-До утверждённого `CATALOG-001` эти routes не включаются для production traffic. Они являются
+До утверждённого `CATALOG-001` и отдельного согласования cutover эти routes не включаются для
+production traffic. `BIRTHDAY_BOOKING_ENABLED` по умолчанию `false`; staging/production при
+выключенном флаге возвращают `503 booking_not_enabled`. Они являются
 единственным FastAPI writer-контрактом для новой реализации; существующий Next.js writer
 остаётся владельцем до отдельного cutover. Одновременная запись из двух систем запрещена.
 
@@ -376,7 +378,7 @@ reservation и не блокирует слот.
 - ошибки booking: `birthday_request_not_found` (404), `branch_access_denied` (403),
   `room_not_configured`/`slot_not_configured`/`price_not_configured` (409),
   `request_already_booked`/`reservation_already_released` (409),
-  `booking_date_in_past` (422), `slot_taken` (409).
+  `booking_date_in_past` (422), `slot_taken` (409), `booking_not_enabled` (503).
 
 ## 8. Errors и correlation
 
