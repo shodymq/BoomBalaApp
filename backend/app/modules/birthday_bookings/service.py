@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ...core.config.settings import get_settings
 from ...core.exceptions.http import DomainHTTPException, NotFoundException
 from ...db.models.birthday_booking_audit import BirthdayBookingAudit
 from ...db.models.birthday_booking_command import BirthdayBookingCommand
@@ -42,6 +43,7 @@ class BirthdayBookingService:
         *,
         access: AdminLeadAccess,
     ) -> BirthdayReservationResponse:
+        self._ensure_enabled()
         self._require_role(access, BOOKING_ROLES)
         request_hash = self._hash_payload(payload.model_dump(mode='json'))
         response: BirthdayReservationResponse | None = None
@@ -170,6 +172,7 @@ class BirthdayBookingService:
         *,
         access: AdminLeadAccess,
     ) -> BirthdayReservationResponse:
+        self._ensure_enabled()
         self._require_role(access, BLOCK_ROLES)
         request_hash = self._hash_payload(payload.model_dump(mode='json'))
         response: BirthdayReservationResponse | None = None
@@ -251,6 +254,7 @@ class BirthdayBookingService:
         *,
         access: AdminLeadAccess,
     ) -> BirthdayReservationResponse:
+        self._ensure_enabled()
         self._require_role(access, BOOKING_ROLES)
         request_hash = self._hash_payload(
             {'reservationId': reservation_id, **payload.model_dump(mode='json')}
@@ -454,6 +458,16 @@ class BirthdayBookingService:
                 code='booking_date_in_past',
                 message='A past date cannot be booked.',
                 status_code=422,
+            )
+
+    @staticmethod
+    def _ensure_enabled() -> None:
+        settings = get_settings()
+        if not (settings.is_development or settings.is_test or settings.birthday_booking_enabled):
+            raise DomainHTTPException(
+                code='booking_not_enabled',
+                message='Canonical birthday booking is not enabled for this environment.',
+                status_code=503,
             )
 
     @staticmethod
