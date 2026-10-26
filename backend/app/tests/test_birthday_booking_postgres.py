@@ -134,7 +134,7 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                             roomId='pg-room',
                             slotId='pg-slot',
                             packageId='pg-package',
-            agreedPriceKzt=180000,
+                            agreedPriceKzt=180000,
                             idempotencyKey=f'pg-confirm-{index:02d}',
                         ),
                         access=access,
