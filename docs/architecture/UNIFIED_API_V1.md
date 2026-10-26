@@ -186,23 +186,81 @@ timeout, запрет PII в логах. Это дополняет, а не за
 
 ## 7. Availability и booking invariants
 
-### Public availability
+### Public availability — frozen FastAPI shape
 
 ```text
 GET /api/v1/public/availability?branchId=<id>&date=2026-11-01
 GET /api/v1/public/availability?branchId=<id>&month=2026-11
 ```
 
-Ровно один из `date` или `month` обязателен. Можно передать повторяемые `roomId`, `slotId` и
-`packageId` для фильтрации. Ответ не содержит name/phone/customer/leadId/reservationId.
+Ровно один из `date` или `month` обязателен. Публичное имя query-параметра — **`branchId`**;
+`branch_id` не является частью V1. `roomId`, `slotId` и `packageId` можно передавать повторно.
+Все slot IDs в FastAPI — строки из каталога. Это не означает, что старый сайт обязан менять
+свои числовые IDs: преобразование выполняется в Next.js adapter.
 
-Дневной ответ содержит `branchId`, `date`, комнаты, слоты, `status` (`free`, `busy`,
-`unavailable`) и цены только при найденном активном price rule. При ошибке БД, неизвестной
-схеме, неполном каталоге или timeout ответ — HTTP 503 с `availability_unavailable`; пустой
-массив нельзя интерпретировать как «всё свободно».
+День и месяц используют одну нормализованную структуру FastAPI. В месячном ответе `date` не
+заполняется, а каждый cell содержит собственную дату:
 
-Месячный ответ содержит только aggregate counts/status по дате и слоту. Никаких заявок,
-телефонов и customer labels.
+```json
+{
+  "branchId": "<catalog branch id>",
+  "date": "2026-11-01",
+  "month": null,
+  "rooms": [{"id":"<room id>","name":"Room A"}],
+  "slots": [{"id":"<slot id>","code":"morning","startsAt":"10:00","endsAt":"14:00"}],
+  "availability": [
+    {"date":"2026-11-01","roomId":"<room id>","slotId":"<slot id>","status":"free"},
+    {"date":"2026-11-01","roomId":"<room id>","slotId":"<other slot id>","status":"busy"}
+  ],
+  "packages": [
+    {"id":"<package id>","name":"Party","priceKzt":null,"priceSource":null},
+    {"id":"<other package id>","name":"Premium","priceKzt":55000,"priceSource":"base"}
+  ]
+}
+```
+
+```json
+{
+  "branchId": "<catalog branch id>",
+  "date": null,
+  "month": "2026-11",
+  "rooms": [{"id":"<room id>","name":"Room A"}],
+  "slots": [{"id":"<slot id>","code":"morning","startsAt":"10:00","endsAt":"14:00"}],
+  "availability": [
+    {"date":"2026-11-01","roomId":"<room id>","slotId":"<slot id>","status":"free"},
+    {"date":"2026-11-02","roomId":"<room id>","slotId":"<slot id>","status":"busy"}
+  ],
+  "packages": []
+}
+```
+
+`status` бывает только `free` или `busy` в успешном ответе. Недоступность — не cell status:
+ошибка БД, unknown catalog, incomplete mapping или timeout возвращают HTTP 503:
+
+```json
+{
+  "error": {
+    "code": "availability_unavailable",
+    "message": "Availability is temporarily unavailable.",
+    "details": []
+  }
+}
+```
+
+Каждый ответ, включая ошибку, возвращает `X-Request-ID`. Цена отсутствует как
+`priceKzt: null, priceSource: null`; такая цена не должна отображаться как ноль.
+
+Next.js adapter PR #34 преобразует этот ответ в legacy `AvailabilityPanel` shape:
+
+- `branchId` → внутренний configured branch value;
+- `availability[]` группируется по `slotId`, а `free` cells становятся `freeRoomIds`;
+- `packages[]` превращается в legacy `prices` map, `priceSource` (`base|weekday|date`) сохраняется;
+- месяц группируется в `days[date][slotId] = число free rooms` и `roomCount`;
+- строковый FastAPI `slotId` преобразуется в legacy numeric ID только через явную mapping table;
+- adapter не генерирует free data и не принимает `customer`, `phone`, `note` или reservation IDs.
+
+FastAPI не будет одновременно поддерживать `branch_id`, `freeRoomIds`, `prices` map или
+числовой slot ID как альтернативные публичные контракты.
 
 ### Canonical reservation model
 
