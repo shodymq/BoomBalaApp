@@ -326,6 +326,9 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
       await ServiceRegistry.paymentReturnCoordinator.completeRegisteredPayment(
         payment.paymentId,
       );
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _paymentPhase = _TicketPaymentPhase.paid;
         _paymentMessage =
