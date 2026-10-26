@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     birthday_reminder_7_body: str = 'Посмотрите варианты праздника в Boom Bala'
     birthday_reminder_1_title: str = 'Завтра особенный день 🎉'
     birthday_reminder_1_body: str = 'Посмотрите, как можно отметить его в Boom Bala'
+    birthday_booking_enabled: bool = False
 
     clerk_secret_key: str | None = None
     clerk_issuer: str | None = None
