@@ -73,4 +73,4 @@ jobs:
           cache: true
       - name: Analyze and test mobile app
         working-directory: mobile_app
-        run: flutter pub get && flutter analyze --no-fatal-infos --no-fatal-warnings lib test && flutter test
+        run: flutter pub get && flutter analyze lib test && flutter test
