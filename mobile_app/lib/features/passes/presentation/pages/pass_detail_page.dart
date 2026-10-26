@@ -177,10 +177,10 @@ class _PassDetailPageState extends State<PassDetailPage> {
               action: SecondaryButton(
                   label: 'Повторить', fullWidth: true, onPressed: _refreshQr))
         else
-          _StateCard(
+          const _StateCard(
               title: 'QR-код недоступен',
               description: 'Абонемент больше нельзя использовать.',
-              action: const SizedBox.shrink()),
+              action: SizedBox.shrink()),
       ],
     );
   }
