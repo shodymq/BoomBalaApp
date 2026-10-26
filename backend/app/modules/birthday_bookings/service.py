@@ -103,10 +103,10 @@ class BirthdayBookingService:
                         message='The selected slot is not configured.',
                         status_code=409,
                     )
-                if package is None or package.price_from <= 0:
+                if package is None:
                     raise DomainHTTPException(
-                        code='price_not_configured',
-                        message='A confirmed booking requires a configured package price.',
+                        code='package_not_configured',
+                        message='The selected birthday package is not configured for this branch.',
                         status_code=409,
                     )
                 self._ensure_not_past(payload.bookingDate)
@@ -131,8 +131,8 @@ class BirthdayBookingService:
                     slot_id=slot.id,
                     birthday_request_id=request.id,
                     package_id=package.id,
-                    price_kzt=package.price_from,
-                    price_source='base',
+                    price_kzt=payload.agreedPriceKzt,
+                    price_source='manager_agreed',
                     note=payload.note.strip() if payload.note else None,
                     created_by_admin_id=access.admin_user.id,
                 )
@@ -150,6 +150,11 @@ class BirthdayBookingService:
                 else:
                     request.status = 'booked'
                     request.booked_at = datetime.now(UTC)
+                    # The lead's package_price_snapshot remains the public
+                    # catalog "from" value. These fields record the final
+                    # manager-agreed amount for the booked request.
+                    request.agreed_amount_tenge = payload.agreedPriceKzt
+                    request.expected_amount_tenge = payload.agreedPriceKzt
                     response = self._reservation_response(reservation, status='confirmed')
                     self._complete_command(command, reservation, response)
                     self._add_audit(
