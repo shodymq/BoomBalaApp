@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     otp_request_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_verify_limit_per_ip_phone: int = Field(default=10, gt=0, le=100)
     otp_verify_window_seconds: int = Field(default=600, gt=0, le=86400)
+    dev_login_enabled: bool = False
+    dev_login_allowed_cidrs: str = '127.0.0.1/32,::1/128'
+    dev_login_credential_ttl_seconds: int = Field(default=300, gt=0, le=900)
     jwt_access_token_ttl_minutes: int = 30
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
@@ -149,6 +152,10 @@ class Settings(BaseSettings):
     @property
     def trusted_proxy_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
         return parse_trusted_proxy_cidrs(self.trusted_proxy_cidrs)
+
+    @property
+    def dev_login_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        return parse_trusted_proxy_cidrs(self.dev_login_allowed_cidrs)
 
     @property
     def is_development(self) -> bool:

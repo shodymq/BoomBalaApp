@@ -71,6 +71,9 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     storage_error = _storage_configuration_error(settings)
     if storage_error:
         raise ProductionConfigurationError(storage_error)
+    dev_login_error = _dev_login_configuration_error(settings)
+    if dev_login_error:
+        raise ProductionConfigurationError(dev_login_error)
 
     # Settings validates the allowlist at construction time.  Keep the
     # explicit branches here as a defense in depth for callers that mutate a
@@ -190,6 +193,23 @@ def _trusted_proxy_configuration_error(
         return 'TRUSTED_PROXY_CIDRS must contain valid IP networks'
     if any(network.prefixlen == 0 for network in networks):
         return 'TRUSTED_PROXY_CIDRS must not contain catch-all networks'
+    return None
+
+
+def _dev_login_configuration_error(settings: Settings) -> str | None:
+    if not settings.dev_login_enabled:
+        return None
+    if not (settings.is_development or settings.is_test):
+        return 'DEV_LOGIN_ENABLED is allowed only in development and test'
+    raw = (settings.dev_login_allowed_cidrs or '').strip()
+    if not raw:
+        return 'DEV_LOGIN_ALLOWED_CIDRS is required when DEV_LOGIN_ENABLED=true'
+    try:
+        networks = parse_trusted_proxy_cidrs(raw)
+    except ValueError:
+        return 'DEV_LOGIN_ALLOWED_CIDRS must contain valid IP networks'
+    if any(network.prefixlen == 0 for network in networks):
+        return 'DEV_LOGIN_ALLOWED_CIDRS must not contain catch-all networks'
     return None
 
 

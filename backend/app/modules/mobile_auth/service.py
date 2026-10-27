@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from datetime import timedelta
+from ipaddress import ip_address
 import logging
 import re
 import secrets
@@ -59,10 +60,12 @@ from .schemas import (
     OTPRequest,
     OTPRequestResponse,
     OTPVerifyRequest,
+    DevLoginRequest,
 )
 from ..loyalty.service import LoyaltyService
 
 MOBILE_AUTH_ROLE = 'mobile_user'
+DEV_LOGIN_PURPOSE = 'dev_login'
 PHONE_PATTERN = re.compile(r'^\+7\d{10}$')
 logger = logging.getLogger(__name__)
 
@@ -223,6 +226,54 @@ class MobileAuthService:
         )
         token_pair = self._create_session_for_user(user)
         return self._build_auth_response(user, token_pair)
+
+    def dev_login(
+        self,
+        payload: DevLoginRequest,
+        *,
+        context: AuthRequestContext | None = None,
+    ) -> MobileAuthResponse:
+        """Exchange a locally-issued, single-use credential for a normal session.
+
+        The credential is created by the local developer CLI, never by an HTTP
+        endpoint.  This path deliberately does not create or link users.
+        """
+        self._ensure_dev_login_available(context or AuthRequestContext(ip_address='unknown'))
+        phone = self.normalize_phone(payload.phone)
+        now = datetime.now(UTC)
+        challenge = self.otp_challenge_repository.get_for_update(
+            payload.verification_id,
+            phone=phone,
+            purpose=DEV_LOGIN_PURPOSE,
+        )
+        if (
+            challenge is None
+            or challenge.consumed_at is not None
+            or self._normalize_datetime(challenge.expires_at) <= now
+            or challenge.attempt_count >= challenge.max_attempts
+        ):
+            raise self.invalid_dev_login_exception()
+        if not verify_secret_value(
+            payload.credential,
+            challenge.code_hash,
+            secret_key=self.settings.jwt_secret_key,
+            purpose=DEV_LOGIN_PURPOSE,
+        ):
+            challenge.attempt_count += 1
+            challenge.consumed_at = now
+            self.otp_challenge_repository.db.commit()
+            raise self.invalid_dev_login_exception()
+
+        user = self.user_repository.get_by_id(challenge.mobile_user_id or '')
+        if user is None or not user.is_active or user.phone != phone:
+            challenge.consumed_at = now
+            self.otp_challenge_repository.db.commit()
+            raise self.invalid_dev_login_exception()
+
+        challenge.consumed_at = now
+        self.otp_challenge_repository.db.commit()
+        self.user_repository.record_successful_login(user)
+        return self._build_auth_response(user, self._create_session_for_user(user))
 
     def register_with_email(
         self,
@@ -410,6 +461,22 @@ class MobileAuthService:
         )
 
     @staticmethod
+    def invalid_dev_login_exception() -> DomainHTTPException:
+        return DomainHTTPException(
+            code='dev_login_invalid',
+            message='Development login credential is invalid or expired.',
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    @staticmethod
+    def dev_login_unavailable_exception() -> DomainHTTPException:
+        return DomainHTTPException(
+            code='dev_login_unavailable',
+            message='Development login is unavailable.',
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @staticmethod
     def invalid_credentials_exception() -> DomainHTTPException:
         return DomainHTTPException(
             code='invalid_credentials',
@@ -506,7 +573,24 @@ class MobileAuthService:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-    def _normalize_phone(self, phone: str) -> str:
+    def _ensure_dev_login_available(self, context: AuthRequestContext) -> None:
+        if not (self.settings.is_development or self.settings.is_test):
+            raise self.dev_login_unavailable_exception()
+        if not self.settings.dev_login_enabled:
+            raise self.dev_login_unavailable_exception()
+        try:
+            client_ip = ip_address(context.ip_address)
+            if not any(client_ip in network for network in self.settings.dev_login_networks):
+                raise self.dev_login_unavailable_exception()
+        except ValueError as exc:
+            raise DomainHTTPException(
+                code='dev_login_configuration_error',
+                message='Development login is not configured safely.',
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            ) from exc
+
+    @staticmethod
+    def normalize_phone(phone: str) -> str:
         digits = ''.join(char for char in phone if char.isdigit())
 
         if digits.startswith('8'):
@@ -528,6 +612,9 @@ class MobileAuthService:
                 ],
             )
         return normalized
+
+    def _normalize_phone(self, phone: str) -> str:
+        return self.normalize_phone(phone)
 
     def _verify_clerk_session(
         self,
