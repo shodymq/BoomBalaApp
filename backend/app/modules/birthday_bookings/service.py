@@ -14,6 +14,7 @@ from ...db.models.birthday_booking_audit import BirthdayBookingAudit
 from ...db.models.birthday_booking_command import BirthdayBookingCommand
 from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
+from ...db.models.birthday_payment_fact import BirthdayPaymentFact
 from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_request import BirthdayRequest
 from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
@@ -26,6 +27,7 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
+from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
 
 BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
 BLOCK_ROLES = {'super_admin', 'operator'}
@@ -314,6 +316,98 @@ class BirthdayBookingService:
         assert response is not None
         return response
 
+    def record_manual_payment(
+        self,
+        request_id: str,
+        payload: BirthdayManualPaymentRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayManualPaymentResponse:
+        """Record manager evidence without changing booking or lead status."""
+        self._ensure_enabled()
+        self._require_role(access, BOOKING_ROLES)
+        received_at = payload.receivedAt or datetime.now(UTC)
+        if received_at.tzinfo is None:
+            received_at = received_at.replace(tzinfo=UTC)
+        request_hash = self._hash_payload(
+            {
+                'requestId': request_id,
+                'amountKzt': payload.amountKzt,
+                'method': payload.method,
+                'receivedAt': received_at.astimezone(UTC).isoformat(),
+                'note': payload.note.strip() if payload.note else None,
+            }
+        )
+        with self.session.begin_nested():
+            request = self.session.scalar(
+                select(BirthdayRequest)
+                .where(BirthdayRequest.id == request_id)
+                .with_for_update()
+            )
+            if request is None:
+                raise NotFoundException(
+                    code='birthday_request_not_found',
+                    message='Birthday request was not found.',
+                )
+            self._lock_branch(self._resolve_branch(access, request.branch_id))
+            if request.status not in ACTIVE_BIRTHDAY_LEAD_STATUSES:
+                raise DomainHTTPException(
+                    code='birthday_request_not_payable',
+                    message='A manual payment cannot be recorded for this request.',
+                    status_code=409,
+                )
+            existing = self.session.scalar(
+                select(BirthdayPaymentFact)
+                .where(
+                    BirthdayPaymentFact.recorded_by_admin_id == access.admin_user.id,
+                    BirthdayPaymentFact.idempotency_key == payload.idempotencyKey,
+                )
+                .with_for_update()
+            )
+            if existing is not None:
+                if existing.request_hash != request_hash:
+                    raise DomainHTTPException(
+                        code='idempotency_conflict',
+                        message='The idempotency key is bound to a different payment fact.',
+                        status_code=409,
+                    )
+                return self._manual_payment_response(existing)
+
+            fact = BirthdayPaymentFact(
+                birthday_request_id=request.id,
+                amount_kzt=payload.amountKzt,
+                method=payload.method,
+                received_at=received_at.astimezone(UTC),
+                recorded_by_admin_id=access.admin_user.id,
+                source='manager_manual',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                note=payload.note.strip() if payload.note else None,
+            )
+            try:
+                self.session.add(fact)
+                self.session.flush()
+            except IntegrityError:
+                existing = self.session.scalar(
+                    select(BirthdayPaymentFact)
+                    .where(
+                        BirthdayPaymentFact.recorded_by_admin_id == access.admin_user.id,
+                        BirthdayPaymentFact.idempotency_key == payload.idempotencyKey,
+                    )
+                    .with_for_update()
+                )
+                if existing is None or existing.request_hash != request_hash:
+                    raise DomainHTTPException(
+                        code='idempotency_unavailable',
+                        message='The payment fact could not be safely retried.',
+                        status_code=503,
+                    )
+                return self._manual_payment_response(existing)
+            response = self._manual_payment_response(fact)
+
+        self.session.commit()
+        return response
+
     def _get_or_create_command(
         self,
         *,
@@ -524,6 +618,20 @@ class BirthdayBookingService:
                 before_json=before,
                 after_json=after,
             )
+        )
+
+    @staticmethod
+    def _manual_payment_response(fact: BirthdayPaymentFact) -> BirthdayManualPaymentResponse:
+        return BirthdayManualPaymentResponse(
+            id=fact.id,
+            requestId=fact.birthday_request_id,
+            amountKzt=fact.amount_kzt,
+            method=fact.method,
+            receivedAt=fact.received_at,
+            recordedByAdminId=fact.recorded_by_admin_id,
+            source='manager_manual',
+            idempotencyKey=fact.idempotency_key,
+            createdAt=fact.created_at,
         )
 
     @staticmethod
