@@ -53,11 +53,12 @@ class MobileSessionRecovery {
       final response = await refreshOnce(current.refreshToken);
       if (response.isSuccess) {
         final refreshed = _sessionFromTokenResponse(response.jsonBody);
-        if (refreshed != null) {
-          await _sessionStorage.saveSession(refreshed);
-          return buildMobileAuthAuthorizationHeader(refreshed)['Authorization'];
-        }
-        return null;
+        if (refreshed == null) return null;
+        // A logout that ran while the refresh was in flight wins: do not resurrect the session.
+        final stored = await _sessionStorage.readSession();
+        if (stored == null) return null;
+        await _sessionStorage.saveSession(refreshed);
+        return buildMobileAuthAuthorizationHeader(refreshed)['Authorization'];
       }
 
       if (response.statusCode == 401) {

@@ -264,7 +264,11 @@ class ApiMobileAuthRepository implements MobileAuthRepository, MobileDevLoginRep
       if (currentUserResponse.isSuccess) {
         final currentUser = _parseCurrentUser(currentUserResponse.jsonBody);
         if (currentUser != null) {
-          final updatedSession = session.copyWith(
+          // Merge the profile into the stored session, not the launch-time copy: a refresh that ran meanwhile may have
+          // rotated the tokens, and saving the old pair would make the next launch refresh with a spent token.
+          final stored = await _sessionStorage.readSession();
+          if (stored == null) return const Success<MobileAuthSession?>(null);
+          final updatedSession = stored.copyWith(
             user: currentUser,
             phone: currentUser.phone,
             email: currentUser.email,
@@ -275,7 +279,10 @@ class ApiMobileAuthRepository implements MobileAuthRepository, MobileDevLoginRep
       }
 
       if (currentUserResponse.statusCode == 401) {
-        final refreshResponse = await _refreshOnce(session.refreshToken);
+        final current = await _sessionStorage.readSession();
+        final refreshResponse = await _refreshOnce(
+          (current ?? session).refreshToken,
+        );
 
         if (refreshResponse.isSuccess) {
           final refreshedSession = await _storeTokenResponse(

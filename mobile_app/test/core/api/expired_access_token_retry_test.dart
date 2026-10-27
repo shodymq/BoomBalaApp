@@ -187,6 +187,25 @@ void main() {
     expect(storage.session?.refreshToken, 'r1', reason: 'a network error must not log the parent out');
   });
 
+  test('a logout that happens during the refresh is not undone by the refreshed tokens', () async {
+    final storage = _MemoryStorage(_session());
+    final backend = _Backend();
+    final recovery = MobileSessionRecovery(
+      sessionStorage: storage,
+      refresh: (token) async {
+        // The parent logs out while the refresh request is still in flight.
+        await storage.clearSession();
+        return ApiClientResponse(statusCode: 200, data: _tokens('new', 'r2'));
+      },
+    );
+    final client = _client(backend, recovery);
+
+    final response = await client.getJson('/children', headers: {'Authorization': 'Bearer old'});
+
+    expect(response.statusCode, 401);
+    expect(storage.session, isNull, reason: 'the refreshed session must not be stored after logout');
+  });
+
   test('requests without a bearer token never trigger a refresh', () async {
     final storage = _MemoryStorage(_session());
     final backend = _Backend();

@@ -22,6 +22,11 @@ const _branch = 'branch-main';
 const _date = '2099-05-15';
 
 void main() {
+  // This file talks to a real loopback server; the widget test binding would answer every request with 400.
+  setUpAll(() {
+    HttpOverrides.global = null;
+  });
+
   group('frozen contract: parsing', () {
     test('a day answer parses into rooms, slots, cells and packages', () {
       final r = parseAvailability(_body('date_busy_and_free'));

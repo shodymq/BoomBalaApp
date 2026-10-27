@@ -16,8 +16,10 @@ import 'package:star_kids_mobile/features/requests/domain/birthday_request_submi
 
 void main() {
   group('ApiBirthdayRequestRepository', () {
-    setUp(() {
+    setUp(() async {
       SharedPreferences.setMockInitialValues({});
+      // The test keychain is shared by the whole file: start every test without a stored session.
+      await MobileAuthSessionStorage().clearSession();
     });
 
     test('omits an optional preferred date from the request body', () async {
