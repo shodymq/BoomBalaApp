@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/di/service_registry.dart';
+import '../../../auth/presentation/controllers/mobile_auth_controller.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
@@ -86,6 +87,7 @@ class _HomePageState extends State<HomePage> {
   CurrentVisit? _currentVisit;
   VisitHistory? _visitHistory;
   int _secondaryRefreshVersion = 0;
+  late MobileAuthStatus _lastAuthStatus;
 
   @override
   void initState() {
@@ -116,6 +118,19 @@ class _HomePageState extends State<HomePage> {
     unawaited(_requestHistoryController.load());
     unawaited(_loyaltyController.load());
     unawaited(_childrenController.load());
+    _lastAuthStatus = ServiceRegistry.mobileAuthController.status;
+    ServiceRegistry.mobileAuthController.addListener(_onAuthChanged);
+  }
+
+  /// The first loads can run before the stored session is readable. When the session arrives, load the family data again.
+  void _onAuthChanged() {
+    final status = ServiceRegistry.mobileAuthController.status;
+    final becameAuthenticated = status == MobileAuthStatus.authenticated &&
+        _lastAuthStatus != MobileAuthStatus.authenticated;
+    _lastAuthStatus = status;
+    if (becameAuthenticated && mounted) {
+      unawaited(_refreshHome());
+    }
   }
 
   Future<void> _loadIssuedTickets() async {
@@ -191,6 +206,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    ServiceRegistry.mobileAuthController.removeListener(_onAuthChanged);
     if (_ownsNewsController) {
       _newsController.dispose();
     }
