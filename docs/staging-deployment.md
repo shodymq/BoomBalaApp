@@ -180,6 +180,28 @@ Confirm that the backup directory is on persistent storage and is itself
 included in the VPS backup policy. Repository configuration cannot prove an
 off-host copy.
 
+### Restore drill (staging only)
+
+Restore a selected archive into a new database name. Never restore over
+`boom_bala_staging` or any production database during a drill:
+
+```bash
+BACKUP_FILE=/var/backups/boom-bala/postgres/boom-bala-<timestamp>.sql.gz
+RESTORE_DB=boom_bala_staging_restore_<timestamp>
+
+sudo -u postgres createdb --owner=boom-bala "${RESTORE_DB}"
+gunzip -c "${BACKUP_FILE}" \
+  | sudo -u postgres psql --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
+sudo -u postgres psql --dbname="${RESTORE_DB}" -c \
+  "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema = 'public';"
+```
+
+Record the archive checksum, restore timestamp, database name, table count and
+the `alembic_version` value. Run the API smoke checks against this restored
+database only after wiring a temporary protected environment file; remove the
+temporary database after the drill using its exact name. A restore is not
+accepted until a real row count/spot-check and `/healthz` both succeed.
+
 ## 9. Smoke checks
 
 ```bash
