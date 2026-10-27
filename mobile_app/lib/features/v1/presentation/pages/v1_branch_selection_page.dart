@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/di/service_registry.dart';
 import '../../../../core/design_system/widgets/star_kids_branch_card.dart';
 import '../../../branches/domain/branch_option.dart';
 import '../../data/v1_data_source.dart';
@@ -59,10 +60,18 @@ class _V1BranchSelectionPageState extends State<V1BranchSelectionPage> {
                 address: branch.address,
                 workingHours: branch.workingHours,
                 tagLabel: branch.shortLabel,
-                onTap: () => Navigator.of(context).pushNamed(
-                  '/branches/details',
-                  arguments: V1BranchDetailsArguments(branch),
-                ),
+                onTap: () async {
+                  // The parent's choice: saved before the details open, so home, offers and the request use it.
+                  await ServiceRegistry.selectedBranchController.selectBranch(
+                    branch.id,
+                    selectedBranch: branch,
+                  );
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushNamed(
+                    '/branches/details',
+                    arguments: V1BranchDetailsArguments(branch),
+                  );
+                },
               );
             },
           );

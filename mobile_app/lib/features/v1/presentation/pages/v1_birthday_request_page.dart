@@ -197,19 +197,22 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
                   : 'Выбрано: $_date. Менеджер подтвердит дату.',
             ),
           ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () async {
-            final picked = await showDatePicker(
-              context: context,
-              firstDate: _today,
-              lastDate: _today.add(const Duration(days: 365)),
-              initialDate: _today,
-            );
-            if (picked != null) setState(() => _date = _iso(picked));
-          },
-          child: const Text('Выбрать дату'),
-        ),
+        // With the calendar on, the calendar is the only date input: a free picker would let a busy day through.
+        if (!AppEnvironment.calendarEnabled) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                firstDate: _today,
+                lastDate: _today.add(const Duration(days: 365)),
+                initialDate: _today,
+              );
+              if (picked != null) setState(() => _date = _iso(picked));
+            },
+            child: const Text('Выбрать дату'),
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: _guestsController,
@@ -338,7 +341,7 @@ class _Done extends StatelessWidget {
         children: [
           Text('Заявка принята', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          const Text('Менеджер свяжется с вами. Статус заявки — в разделе «Мои заявки».'),
+          const Text('Менеджер свяжется с вами. Статус заявки появится на главной.'),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: () => Navigator.of(context).maybePop(),

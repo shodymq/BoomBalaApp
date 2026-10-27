@@ -51,7 +51,12 @@ class ApiV1DataSource implements V1DataSource {
   Future<List<BranchOption>> loadBranches() => branches.listBranches();
 
   @override
-  Future<List<BirthdayPackage>> loadBirthdayPackages() => packages.listPackages();
+  Future<List<BirthdayPackage>> loadBirthdayPackages() async {
+    // Packages are priced per branch; the list shows the branch the parent chose, never every branch at once.
+    final branchId = selectedBranchId();
+    if (branchId.isEmpty) return const [];
+    return packages.listPackages(branchId: branchId);
+  }
 
   @override
   Future<List<PromotionOffer>> loadPromotions() async {
