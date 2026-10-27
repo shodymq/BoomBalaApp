@@ -130,6 +130,8 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
                 'phone': '+77070000000',
                 'branchId': 'branch-main',
                 'preferredDate': str(date.today()),
+                'roomId': 'legacy-room-preference',
+                'slotId': 'legacy-slot-preference',
                 'guestCount': 12,
                 'comment': 'Нужен аниматор и фотозона.',
                 'packageId': 'package-main',
@@ -158,6 +160,8 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
             self.assertEqual(saved.birthday_package_id, 'package-main')
             self.assertEqual(saved.guest_count, 12)
             self.assertEqual(saved.notes, 'Нужен аниматор и фотозона.')
+            self.assertEqual(saved.preferred_room_id, 'legacy-room-preference')
+            self.assertEqual(saved.preferred_slot_id, 'legacy-slot-preference')
 
     def test_success_response_shape_matches_frontend_contract_exactly(self) -> None:
         response = self.client.post(

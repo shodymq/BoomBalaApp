@@ -81,6 +81,10 @@ class BirthdayRequest(Base):
     child_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     guest_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     requested_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # User-selected preferences only. They are not reservations and are kept
+    # without catalog foreign keys until the branch-scoped mapping is approved.
+    preferred_room_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    preferred_slot_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     contact_method: Mapped[str] = mapped_column(String(32), default='phone')
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(64), default='mobile_app')

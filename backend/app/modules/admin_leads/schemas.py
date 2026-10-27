@@ -74,6 +74,8 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     childId: str | None = None
     childName: str | None = None
     childBirthDate: date | None = None
+    roomId: str | None = None
+    slotId: str | None = None
     requestedDate: date | None = None
     guestCount: int | None = None
     branch: AdminLeadBranchSummary | None = None
