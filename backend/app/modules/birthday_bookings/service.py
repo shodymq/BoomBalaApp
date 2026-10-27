@@ -61,12 +61,6 @@ class BirthdayBookingService:
                     message='Birthday request was not found.',
                 )
             branch = self._lock_branch(self._resolve_branch(access, request.branch_id))
-            if request.status not in ACTIVE_BIRTHDAY_LEAD_STATUSES:
-                raise DomainHTTPException(
-                    code='birthday_request_not_bookable',
-                    message='This birthday request cannot be confirmed.',
-                    status_code=409,
-                )
             command, created = self._get_or_create_command(
                 operation='confirm',
                 idempotency_key=payload.idempotencyKey,
@@ -76,6 +70,12 @@ class BirthdayBookingService:
             if not created:
                 response = self._command_response(command)
             else:
+                if request.status not in ACTIVE_BIRTHDAY_LEAD_STATUSES:
+                    raise DomainHTTPException(
+                        code='birthday_request_not_bookable',
+                        message='This birthday request cannot be confirmed.',
+                        status_code=409,
+                    )
                 room = self.session.scalar(
                     select(BirthdayBookingRoom).where(
                         BirthdayBookingRoom.id == payload.roomId,
