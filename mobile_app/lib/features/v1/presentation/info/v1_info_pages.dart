@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../core/design_system/widgets/sk_card.dart';
 import '../../../../core/utils/result.dart';
 import '../../../branches/domain/branch_repository.dart';
@@ -13,6 +14,7 @@ import '../../../tickets/domain/branch_ticket_config.dart';
 import '../../../tickets/domain/issued_ticket.dart';
 import '../../../tickets/domain/issued_ticket_repository.dart';
 import '../../../tickets/domain/ticket_config_repository.dart';
+import '../../../tickets/presentation/models/ticket_detail_page_args.dart';
 import '../pages/v1_page_scaffold.dart';
 import '../widgets/v1_state_view.dart';
 
@@ -30,13 +32,23 @@ String tenge(int amount) {
 
 String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 
-/// Loads one screen's data, then shows loading / error (with retry) / the content.
+/// Loads one screen's data, then shows loading / error (with retry) / empty / the content.
+///
+/// A successful answer is always content, even when it is `null` (a branch without a menu is a real answer). Only an
+/// error is shown as an error, so a failed call never looks like an empty screen.
 class V1AsyncBody<T> extends StatefulWidget {
-  const V1AsyncBody({super.key, required this.load, required this.builder, this.isEmpty});
+  const V1AsyncBody({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.isEmpty,
+    this.emptyMessage = 'Пока здесь ничего нет.',
+  });
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
   final bool Function(T data)? isEmpty;
+  final String emptyMessage;
 
   @override
   State<V1AsyncBody<T>> createState() => _V1AsyncBodyState<T>();
@@ -51,20 +63,24 @@ class _V1AsyncBodyState<T> extends State<V1AsyncBody<T>> {
     _future = widget.load();
   }
 
-  void _retry() => setState(() => _future = widget.load());
+  void _retry() {
+    setState(() {
+      _future = widget.load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<T>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const V1StateView.loading();
-        if (snapshot.hasError || !snapshot.hasData) {
+        if (snapshot.connectionState != ConnectionState.done) return const V1StateView.loading();
+        if (snapshot.hasError) {
           return V1StateView.error(error: 'Не удалось загрузить данные. Проверьте связь.', onRetry: _retry);
         }
         final data = snapshot.data as T;
         if (widget.isEmpty != null && widget.isEmpty!(data)) {
-          return const V1StateView.empty(message: 'Пока здесь ничего нет');
+          return V1StateView.empty(message: widget.emptyMessage);
         }
         return widget.builder(context, data);
       },
@@ -82,11 +98,20 @@ class _TicketsData {
 }
 
 class V1TicketsPage extends StatelessWidget {
-  const V1TicketsPage({super.key, required this.tickets, required this.ticketConfig, required this.branches});
+  const V1TicketsPage({
+    super.key,
+    required this.tickets,
+    required this.ticketConfig,
+    required this.branches,
+    required this.selectedBranchId,
+  });
 
   final IssuedTicketRepository tickets;
   final TicketConfigRepository ticketConfig;
   final BranchRepository branches;
+
+  /// The branch the parent chose; its prices are the ones shown.
+  final String Function() selectedBranchId;
 
   @override
   Widget build(BuildContext context) {
@@ -95,10 +120,10 @@ class V1TicketsPage extends StatelessWidget {
       body: V1AsyncBody<_TicketsData>(
         load: () async {
           final list = await tickets.listIssuedTickets();
-          final branchList = await branches.listBranches();
-          final config = branchList.isEmpty
+          final branchId = selectedBranchId();
+          final config = branchId.isEmpty
               ? const BranchTicketConfig(branchId: '', items: [], notes: [])
-              : await ticketConfig.getForBranch(branchList.first.id);
+              : await ticketConfig.getForBranch(branchId);
           return _TicketsData(list, config);
         },
         builder: (context, data) => ListView(
@@ -111,13 +136,25 @@ class V1TicketsPage extends StatelessWidget {
             else
               for (final t in data.tickets)
                 SkCard(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(t.title),
-                    subtitle: Text([
-                      if (t.visitDate != null) 'Дата: ${_date(t.visitDate!)}',
-                      t.isIssued ? 'Действителен' : 'Не действует',
-                    ].join(' · ')),
+                  // Material keeps the tap ink visible on top of the card's decoration.
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(t.title),
+                      subtitle: Text([
+                        if (t.visitDate != null) 'Дата: ${_date(t.visitDate!)}',
+                        t.isIssued ? 'Действителен' : 'Не действует',
+                      ].join(' · ')),
+                      // A valid ticket opens its QR; an unused or expired one has nothing to show at the door.
+                      trailing: t.isIssued ? const Icon(Icons.qr_code_2_rounded) : null,
+                      onTap: t.isIssued
+                          ? () => Navigator.of(context).pushNamed(
+                                AppRoutes.ticketDetail,
+                                arguments: TicketDetailPageArgs(ticketId: t.ticketId),
+                              )
+                          : null,
+                    ),
                   ),
                 ),
             const SizedBox(height: 20),
@@ -202,15 +239,18 @@ class V1PassesPage extends StatelessWidget {
             const SizedBox(height: 20),
             Text('Варианты', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            for (final plan in data.plans)
-              SkCard(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(plan.name),
-                  subtitle: Text('${plan.visitLimit} посещений · ${plan.validityDays} дней'),
-                  trailing: Text(tenge(plan.priceTenge)),
+            if (data.plans.isEmpty)
+              const Text('Варианты абонементов уточните в центре.')
+            else
+              for (final plan in data.plans)
+                SkCard(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(plan.name),
+                    subtitle: Text('${plan.visitLimit} посещений · ${plan.validityDays} дней'),
+                    trailing: Text(tenge(plan.priceTenge)),
+                  ),
                 ),
-              ),
             const SizedBox(height: 12),
             const Text('Абонемент оформляется в центре Boom Bala. Оплата в приложении пока недоступна.'),
           ],
@@ -223,10 +263,13 @@ class V1PassesPage extends StatelessWidget {
 // ── Menu: read-only ──────────────────────────────────────────────────────────────────────────────────
 
 class V1MenuPage extends StatelessWidget {
-  const V1MenuPage({super.key, required this.menu, required this.branches});
+  const V1MenuPage({super.key, required this.menu, required this.branches, required this.selectedBranchId});
 
   final MenuRepository menu;
   final BranchRepository branches;
+
+  /// The branch the parent chose; its menu is the one shown.
+  final String Function() selectedBranchId;
 
   @override
   Widget build(BuildContext context) {
@@ -234,11 +277,12 @@ class V1MenuPage extends StatelessWidget {
       title: 'Меню кафе',
       body: V1AsyncBody<BranchMenu?>(
         load: () async {
-          final list = await branches.listBranches();
-          if (list.isEmpty) return null;
-          return menu.getForBranch(list.first.id);
+          final branchId = selectedBranchId();
+          if (branchId.isEmpty) return null;
+          return menu.getForBranch(branchId);
         },
         isEmpty: (m) => m == null || m.categories.every((c) => c.items.isEmpty),
+        emptyMessage: 'Меню пока не опубликовано. Уточните в центре.',
         builder: (context, m) => ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -275,6 +319,7 @@ class V1NotificationsPage extends StatelessWidget {
       body: V1AsyncBody<List<NewsItem>>(
         load: () => news.listNotificationHistory(limit: 30, offset: 0),
         isEmpty: (items) => items.isEmpty,
+        emptyMessage: 'Уведомлений пока нет.',
         builder: (context, items) => ListView(
           padding: const EdgeInsets.all(20),
           children: [

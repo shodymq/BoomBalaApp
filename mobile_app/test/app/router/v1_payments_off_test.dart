@@ -21,9 +21,8 @@ Future<void> _dispose(WidgetTester tester) async {
 
 void main() {
   // Routes that must never reach a payment: they fall back to the V1 home. Tickets and passes have read-only V1 screens
-  // (checked separately below) and never the legacy purchase screens.
+  // (checked separately below). The ticket QR route is a V1 screen with no purchase on it (v1_home_regressions_test).
   const paymentRoutes = [
-    AppRoutes.ticketDetail,
     AppRoutes.payments,
     AppRoutes.checkout,
   ];

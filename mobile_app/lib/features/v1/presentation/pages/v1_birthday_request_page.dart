@@ -29,6 +29,7 @@ class V1RequestDeps {
     required this.requests,
     required this.profile,
     required this.availability,
+    required this.selectedBranchId,
   });
 
   final BranchRepository branches;
@@ -37,6 +38,9 @@ class V1RequestDeps {
   final BirthdayRequestRepository requests;
   final ProfileRepository profile;
   final ApiAvailabilityRepository availability;
+
+  /// The branch the parent chose. The request is sent to that branch and no other.
+  final String Function() selectedBranchId;
 }
 
 /// A birthday request as a parent sends it. What the server does not accept is not on this screen: no room, no slot
@@ -112,11 +116,11 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
   }
 
   Future<_Loaded> _load() async {
-    final branches = await widget.deps.branches.listBranches();
-    if (branches.isEmpty) {
-      throw StateError('Филиалы недоступны');
+    final branchId = widget.deps.selectedBranchId();
+    if (branchId.isEmpty) {
+      throw StateError('Филиал не выбран');
     }
-    final branch = branches.first;
+    final branch = await widget.deps.branches.getBranch(branchId);
     final packages = await widget.deps.packages.listPackages(branchId: branch.id);
     final children = _unwrap(await widget.deps.children.fetchChildren(), 'Дети временно недоступны');
     final profile = _unwrap(await widget.deps.profile.fetchProfile(), 'Профиль временно недоступен');
@@ -238,7 +242,9 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
   }
 
   void _reload() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   Future<void> _submit(_Loaded data) async {

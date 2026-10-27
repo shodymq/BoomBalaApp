@@ -36,35 +36,28 @@ class V1HomeSnapshot {
 }
 
 /// What the hero of the home is about. The first matching one wins; it is the most important thing for this family now.
-enum V1HeroKind { validTicket, confirmedBooking, bookingRequest, newClient, services }
+enum V1HeroKind { validTicket, bookingRequest, newClient, services }
 
 class V1HeroPlan {
-  const V1HeroPlan(this.kind, {this.ticket, this.booking, this.request});
+  const V1HeroPlan(this.kind, {this.ticket, this.request});
 
   final V1HeroKind kind;
   final IssuedTicket? ticket;
-  final RequestHistoryItem? booking;
   final RequestHistoryItem? request;
 }
 
-/// A booking the centre has confirmed (or taken payment for in the past) and that is not in the past yet.
-bool isConfirmedBooking(RequestHistoryItem item, DateTime today) {
+/// A birthday request the family still has in hand: the centre has not finished or dropped it, and its requested day is
+/// not in the past. The parent API carries request status only, not the reservation, so this never claims that a
+/// reservation exists: the hero shows the status the centre set.
+bool isActiveBirthdayRequest(RequestHistoryItem item, DateTime today) {
   if (item.type != RequestType.birthdayRequest) return false;
-  final confirmed = item.status == RequestStatus.booked ||
-      item.status == RequestStatus.confirmed ||
-      item.status == RequestStatus.paid;
-  if (!confirmed) return false;
-  final date = item.requestedDate;
-  return date == null || !_dayOnly(date).isBefore(_dayOnly(today));
-}
-
-/// A birthday request that still waits for the centre (not confirmed, not finished).
-bool isOpenBirthdayRequest(RequestHistoryItem item) {
-  if (item.type != RequestType.birthdayRequest) return false;
-  return switch (item.status) {
-    RequestStatus.newRequest || RequestStatus.contacted || RequestStatus.qualified || RequestStatus.inProgress => true,
+  final closed = switch (item.status) {
+    RequestStatus.completed || RequestStatus.lost || RequestStatus.closed || RequestStatus.cancelled => true,
     _ => false,
   };
+  if (closed) return false;
+  final date = item.requestedDate;
+  return date == null || !_dayOnly(date).isBefore(_dayOnly(today));
 }
 
 DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -81,13 +74,9 @@ V1HeroPlan choosePriority(V1HomeSnapshot s, {required DateTime today}) {
   if (validTickets.isNotEmpty) return V1HeroPlan(V1HeroKind.validTicket, ticket: validTickets.first);
 
   final requests = s.requests.value ?? const <RequestHistoryItem>[];
-  final bookings = requests.where((r) => isConfirmedBooking(r, today)).toList()
+  final active = requests.where((r) => isActiveBirthdayRequest(r, today)).toList()
     ..sort((a, b) => (a.requestedDate ?? a.createdAt).compareTo(b.requestedDate ?? b.createdAt));
-  if (bookings.isNotEmpty) return V1HeroPlan(V1HeroKind.confirmedBooking, booking: bookings.first);
-
-  final open = requests.where(isOpenBirthdayRequest).toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  if (open.isNotEmpty) return V1HeroPlan(V1HeroKind.bookingRequest, request: open.first);
+  if (active.isNotEmpty) return V1HeroPlan(V1HeroKind.bookingRequest, request: active.first);
 
   // A block that decides the hero failed: the home must not claim "nothing here" (the family may well have tickets or
   // bookings). It falls back to the neutral offer of services.

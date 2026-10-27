@@ -49,7 +49,6 @@ void main() {
 
   test('V1 redirects payment and legacy routes to home', () {
     for (final routeName in [
-      AppRoutes.ticketDetail,
       AppRoutes.payments,
       AppRoutes.loyalty,
       AppRoutes.checkout,

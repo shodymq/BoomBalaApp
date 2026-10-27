@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../features/tickets/presentation/models/ticket_detail_page_args.dart';
+import '../../features/tickets/presentation/pages/ticket_detail_page.dart';
 import '../../features/v1/data/v1_data_source.dart';
 import 'v1_data_source_resolver.dart';
 import '../../features/v1/home/v1_home_loader.dart';
@@ -28,14 +30,8 @@ abstract final class V1AppRouter {
           child: V1HomePage(loader: _homeLoader),
           settings: settings,
         ),
-      AppRoutes.tickets => _page(
-          V1TicketsPage(
-            tickets: ServiceRegistry.issuedTicketRepository,
-            ticketConfig: ServiceRegistry.ticketConfigRepository,
-            branches: ServiceRegistry.branchRepository,
-          ),
-          settings,
-        ),
+      AppRoutes.tickets => _page(_tickets(), settings),
+      AppRoutes.ticketDetail => _ticketDetail(settings),
       AppRoutes.passes => _page(
           V1PassesPage(passes: ServiceRegistry.passRepository),
           settings,
@@ -44,6 +40,7 @@ abstract final class V1AppRouter {
           V1MenuPage(
             menu: ServiceRegistry.menuRepository,
             branches: ServiceRegistry.branchRepository,
+            selectedBranchId: resolveSelectedBranchId,
           ),
           settings,
         ),
@@ -94,6 +91,23 @@ abstract final class V1AppRouter {
         ),
     };
     return route;
+  }
+
+  static Widget _tickets() => V1TicketsPage(
+        tickets: ServiceRegistry.issuedTicketRepository,
+        ticketConfig: ServiceRegistry.ticketConfigRepository,
+        branches: ServiceRegistry.branchRepository,
+        selectedBranchId: resolveSelectedBranchId,
+      );
+
+  /// The working ticket with its QR, from the existing ticket API. It has no purchase on it. Without a ticket id the
+  /// parent gets the list, never a dead end.
+  static Route<dynamic> _ticketDetail(RouteSettings settings) {
+    final args = settings.arguments;
+    if (args is TicketDetailPageArgs && args.ticketId.trim().isNotEmpty) {
+      return _page(TicketDetailPage(ticketId: args.ticketId), settings);
+    }
+    return _page(_tickets(), settings);
   }
 
   static Route<dynamic> _root({

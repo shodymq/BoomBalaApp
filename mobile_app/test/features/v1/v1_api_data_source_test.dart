@@ -129,6 +129,7 @@ ApiV1DataSource _source({
   Result<UserProfile>? profile,
   bool newsFails = false,
   _Promotions? promotions,
+  String selectedBranchId = 'srv-branch-42',
 }) {
   return ApiV1DataSource(
     branches: _Branches(branches),
@@ -137,11 +138,25 @@ ApiV1DataSource _source({
     news: _News(fail: newsFails),
     requests: _Requests(requests),
     profile: _Profile(profile ?? const Success(UserProfile(id: 'u-1', firstName: 'Айгерим', lastName: 'Серикова', phone: '+77001234567'))),
+    selectedBranchId: () => selectedBranchId,
   );
 }
 
 void main() {
-  test('home: news become events, promotions come from the first branch, no fixture data appears', () async {
+  test('promotions come from the branch the parent selected, not the first branch in the list', () async {
+    final promotions = _Promotions();
+    await _source(promotions: promotions, selectedBranchId: 'srv-branch-chosen').loadPromotions();
+    expect(promotions.requestedBranches, ['srv-branch-chosen']);
+  });
+
+  test('no selected branch means no promotions, and no call to the server', () async {
+    final promotions = _Promotions();
+    final list = await _source(promotions: promotions, selectedBranchId: '').loadPromotions();
+    expect(list, isEmpty);
+    expect(promotions.requestedBranches, isEmpty);
+  });
+
+  test('home: news become events, promotions come from the selected branch, no fixture data appears', () async {
     final promotions = _Promotions();
     final home = await _source(promotions: promotions).loadHome();
     expect(home.events.single.title, 'Серверная новость');
@@ -151,9 +166,9 @@ void main() {
     expect(home.upcomingRequest, isNull);
   });
 
-  test('home: an empty branch list means no promotions, not a made-up branch', () async {
+  test('home: no selected branch means no promotions, not a made-up branch', () async {
     final promotions = _Promotions();
-    final home = await _source(branches: const [], promotions: promotions).loadHome();
+    final home = await _source(selectedBranchId: '', promotions: promotions).loadHome();
     expect(home.promotions, isEmpty);
     expect(promotions.requestedBranches, isEmpty);
   });

@@ -66,21 +66,31 @@ void main() {
     expect(plan.kind, isNot(V1HeroKind.validTicket));
   });
 
-  test('a confirmed birthday shows its details, not a request status', () {
+  test('a booked request is shown with the status the centre set, not as a confirmed reservation', () {
     final plan = choosePriority(
       _snap(requests: ok([_req(RequestStatus.booked, date: DateTime(2099, 6, 1))])),
       today: _today,
     );
-    expect(plan.kind, V1HeroKind.confirmedBooking);
-    expect(plan.booking!.requestedDate, DateTime(2099, 6, 1));
+    expect(plan.kind, V1HeroKind.bookingRequest);
+    expect(plan.request!.status, RequestStatus.booked);
   });
 
-  test('a past confirmed birthday is not shown as upcoming', () {
+  test('a request whose requested day has passed is not shown as upcoming', () {
     final plan = choosePriority(
       _snap(requests: ok([_req(RequestStatus.booked, date: DateTime(2099, 5, 1))])),
       today: _today,
     );
-    expect(plan.kind, isNot(V1HeroKind.confirmedBooking));
+    expect(plan.kind, isNot(V1HeroKind.bookingRequest));
+  });
+
+  test('a completed or dropped request is not shown as active', () {
+    for (final status in [RequestStatus.completed, RequestStatus.lost, RequestStatus.cancelled, RequestStatus.closed]) {
+      final plan = choosePriority(
+        _snap(requests: ok([_req(status, date: DateTime(2099, 6, 1))])),
+        today: _today,
+      );
+      expect(plan.kind, isNot(V1HeroKind.bookingRequest), reason: status.name);
+    }
   });
 
   test('an open request shows its real status', () {

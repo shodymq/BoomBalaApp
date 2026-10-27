@@ -34,6 +34,7 @@ class ApiV1DataSource implements V1DataSource {
     required this.news,
     required this.requests,
     required this.profile,
+    required this.selectedBranchId,
   });
 
   final BranchRepository branches;
@@ -42,6 +43,7 @@ class ApiV1DataSource implements V1DataSource {
   final NewsRepository news;
   final RequestHistoryRepository requests;
   final ProfileRepository profile;
+  final String Function() selectedBranchId;
 
   static const _newsLimit = 10;
 
@@ -53,10 +55,10 @@ class ApiV1DataSource implements V1DataSource {
 
   @override
   Future<List<PromotionOffer>> loadPromotions() async {
-    // Promotions are per branch on the server. V1 shows the first active branch; without a branch there is nothing to show.
-    final list = await branches.listBranches();
-    if (list.isEmpty) return const [];
-    return promotions.listPromotions(list.first.id);
+    // Promotions are per branch. They belong to the branch the parent chose; without one there is nothing to show.
+    final branchId = selectedBranchId();
+    if (branchId.isEmpty) return const [];
+    return promotions.listPromotions(branchId);
   }
 
   @override

@@ -1,5 +1,4 @@
 import '../../../core/utils/result.dart';
-import '../../branches/domain/branch_repository.dart';
 import '../../children/domain/child.dart';
 import '../../children/domain/children_repository.dart';
 import '../../news/domain/news_item.dart';
@@ -20,16 +19,18 @@ class V1HomeLoader {
     required this.requests,
     required this.children,
     required this.news,
-    required this.branches,
     required this.promotions,
+    required this.selectedBranchId,
   });
 
   final IssuedTicketRepository tickets;
   final RequestHistoryRepository requests;
   final ChildrenRepository children;
   final NewsRepository news;
-  final BranchRepository branches;
   final PromotionRepository promotions;
+
+  /// The branch the parent chose (SelectedBranchController), read at load time. Offers belong to that branch.
+  final String Function() selectedBranchId;
 
   Future<V1HomeSnapshot> load() async {
     final results = await Future.wait<Object>([
@@ -47,9 +48,9 @@ class V1HomeLoader {
       }),
       _block(() => news.listPromotedNews(limit: 5, offset: 0)),
       _block(() async {
-        final list = await branches.listBranches();
-        if (list.isEmpty) return <PromotionOffer>[];
-        return promotions.listPromotions(list.first.id);
+        final branchId = selectedBranchId();
+        if (branchId.isEmpty) return <PromotionOffer>[];
+        return promotions.listPromotions(branchId);
       }),
     ]);
     return V1HomeSnapshot(

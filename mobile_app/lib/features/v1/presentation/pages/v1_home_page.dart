@@ -7,6 +7,7 @@ import '../../../children/domain/child.dart';
 import '../../../news/domain/news_item.dart';
 import '../../../promotions/domain/promotion_offer.dart';
 import '../../../request_history/domain/request_history_item.dart';
+import '../../../tickets/presentation/models/ticket_detail_page_args.dart';
 import '../../home/v1_home_loader.dart';
 import '../../home/v1_home_model.dart';
 import '../widgets/v1_state_view.dart';
@@ -29,6 +30,9 @@ class V1HomePage extends StatefulWidget {
 class _V1HomePageState extends State<V1HomePage> {
   late Future<V1HomeSnapshot> _future;
 
+  /// The last answer. It stays on screen while a refresh runs, so the content does not blank under the spinner.
+  V1HomeSnapshot? _last;
+
   @override
   void initState() {
     super.initState();
@@ -40,7 +44,18 @@ class _V1HomePageState extends State<V1HomePage> {
     return DateTime(n.year, n.month, n.day);
   }
 
-  void _reload() => setState(() => _future = widget.loader.load());
+  /// Starts a load and completes only when it has finished. The pull-to-refresh spinner waits for this future.
+  Future<void> _reload() async {
+    final next = widget.loader.load();
+    setState(() {
+      _future = next;
+    });
+    try {
+      _last = await next;
+    } catch (_) {
+      // The error is shown by the builder; the refresh gesture itself just ends.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,18 +64,21 @@ class _V1HomePageState extends State<V1HomePage> {
       body: FutureBuilder<V1HomeSnapshot>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const V1StateView.loading(message: 'Загружаем главную…');
-          }
-          if (!snapshot.hasData) {
+          if (snapshot.hasError) {
             return V1StateView.error(
               error: 'Не удалось открыть главную. Проверьте связь.',
-              onRetry: _reload,
+              onRetry: () => setState(() {
+                _future = widget.loader.load();
+              }),
             );
           }
+          final data = snapshot.data ?? _last;
+          if (data == null) {
+            return const V1StateView.loading(message: 'Загружаем главную…');
+          }
           return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: _HomeContent(snapshot: snapshot.data!, today: _today),
+            onRefresh: _reload,
+            child: _HomeContent(snapshot: data, today: _today),
           );
         },
       ),
@@ -127,25 +145,16 @@ class _Hero extends StatelessWidget {
             t.title,
             if (t.visitDate != null) 'Дата: ${_fmt(t.visitDate!)}',
           ].join('\n'),
-          action: 'Открыть билеты',
-          route: AppRoutes.tickets,
-        );
-      case V1HeroKind.confirmedBooking:
-        final b = plan.booking!;
-        return _HeroCard(
-          title: 'Праздник подтверждён',
-          body: _bookingLines(b).join('\n'),
-          action: 'Выбрать другой день',
-          route: AppRoutes.birthdays,
+          action: 'Показать QR',
+          route: AppRoutes.ticketDetail,
+          arguments: TicketDetailPageArgs(ticketId: t.ticketId),
         );
       case V1HeroKind.bookingRequest:
+        // The status is the one the centre set. The app does not say "confirmed": the parent API has no reservation.
         final r = plan.request!;
         return _HeroCard(
           title: 'Заявка на праздник',
-          body: [
-            r.status.label,
-            ..._bookingLines(r).skip(1),
-          ].join('\n'),
+          body: _bookingLines(r).join('\n'),
           action: 'Календарь праздников',
           route: AppRoutes.birthdays,
         );
@@ -170,8 +179,9 @@ class _Hero extends StatelessWidget {
 }
 
 List<String> _bookingLines(RequestHistoryItem b) => [
-      b.status.label,
-      if (b.requestedDate != null) 'Дата: ${_fmt(b.requestedDate!)}',
+      b.status.userFacingLabel,
+      // The day the parent asked for. It is not a confirmed booking date.
+      if (b.requestedDate != null) 'Желаемая дата: ${_fmt(b.requestedDate!)}',
       if (b.package != null) b.package!.name,
       if (b.childName != null && b.childName!.isNotEmpty) b.childName!,
       if (b.branch != null) b.branch!.name,
@@ -185,6 +195,7 @@ class _HeroCard extends StatelessWidget {
     required this.body,
     required this.action,
     required this.route,
+    this.arguments,
     this.secondary,
     this.secondaryRoute,
   });
@@ -193,6 +204,7 @@ class _HeroCard extends StatelessWidget {
   final String body;
   final String action;
   final String route;
+  final Object? arguments;
   final String? secondary;
   final String? secondaryRoute;
 
@@ -212,7 +224,7 @@ class _HeroCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton(
-                onPressed: () => Navigator.of(context).pushNamed(route),
+                onPressed: () => Navigator.of(context).pushNamed(route, arguments: arguments),
                 child: Text(action),
               ),
               if (secondary != null && secondaryRoute != null)

@@ -10,8 +10,6 @@ import 'package:star_kids_mobile/app/theme/app_theme.dart';
 import 'package:star_kids_mobile/core/design_system/sk_color_scheme.dart';
 import 'package:star_kids_mobile/core/design_system/sk_theme.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
-import 'package:star_kids_mobile/features/branches/domain/branch_option.dart';
-import 'package:star_kids_mobile/features/branches/domain/branch_repository.dart';
 import 'package:star_kids_mobile/features/children/domain/child.dart';
 import 'package:star_kids_mobile/features/children/domain/children_repository.dart';
 import 'package:star_kids_mobile/features/news/domain/news_item.dart';
@@ -76,21 +74,14 @@ class _News implements NewsRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
-class _Branches implements BranchRepository {
-  _Branches(this.load);
-
-  final Future<List<BranchOption>> Function() load;
-
-  @override
-  Future<List<BranchOption>> listBranches() => load();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
-}
-
 class _Promotions implements PromotionRepository {
+  final requestedBranches = <String>[];
+
   @override
-  Future<List<PromotionOffer>> listPromotions(String branchId) async => const [];
+  Future<List<PromotionOffer>> listPromotions(String branchId) async {
+    requestedBranches.add(branchId);
+    return const [];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
@@ -128,14 +119,16 @@ V1HomeLoader _loader({
   Future<RequestHistoryFetchResult> Function()? requests,
   Future<Result<List<Child>>> Function()? children,
   Future<List<NewsItem>> Function()? news,
+  _Promotions? promotions,
+  String selectedBranchId = 'branch-chosen',
 }) {
   return V1HomeLoader(
     tickets: _Tickets(tickets ?? () async => const []),
     requests: _Requests(requests ?? () async => const RequestHistoryFetchUnauthenticated()),
     children: _Children(children ?? () async => const Success(<Child>[])),
     news: _News(news ?? () async => const []),
-    branches: _Branches(() async => const []),
-    promotions: _Promotions(),
+    promotions: promotions ?? _Promotions(),
+    selectedBranchId: () => selectedBranchId,
   );
 }
 
@@ -192,7 +185,6 @@ void main() {
       expect(find.text('Добро пожаловать в Boom Bala'), findsOneWidget);
       expect(find.text('Выбрать филиал'), findsOneWidget);
       expect(find.text('Ваш билет'), findsNothing);
-      expect(find.text('Праздник подтверждён'), findsNothing);
       expect(find.text('Заявка на праздник'), findsNothing);
       expect(find.text('Сейчас новых предложений нет.'), findsOneWidget);
       expect(find.text('Добавьте ребёнка, чтобы видеть его праздники.'), findsOneWidget);
@@ -206,18 +198,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ваш билет'), findsOneWidget);
-      expect(find.text('Открыть билеты'), findsOneWidget);
-      expect(find.text('Праздник подтверждён'), findsNothing);
+      expect(find.text('Показать QR'), findsOneWidget);
+      expect(find.text('Заявка на праздник'), findsNothing);
     });
 
-    testWidgets('a confirmed booking shows its own hero', (tester) async {
+    testWidgets('a booked request shows the status the centre set, not a confirmed reservation', (tester) async {
       await _pump(tester, _app(_home(_loader(
         requests: () async => RequestHistoryFetchSuccess(items: [_booking()], total: 1),
       ))));
       await tester.pumpAndSettle();
 
-      expect(find.text('Праздник подтверждён'), findsOneWidget);
-      expect(find.text('Выбрать другой день'), findsOneWidget);
+      expect(find.text('Заявка на праздник'), findsOneWidget);
+      expect(find.text('Календарь праздников'), findsOneWidget);
       expect(find.text('Ваш билет'), findsNothing);
     });
 
@@ -228,7 +220,7 @@ void main() {
       ))));
       await tester.pumpAndSettle();
 
-      expect(find.text('Праздник подтверждён'), findsOneWidget);
+      expect(find.text('Заявка на праздник'), findsOneWidget);
       expect(find.text('Ваш билет'), findsNothing);
       expect(find.text('Что запланируем?'), findsNothing);
     });
@@ -341,7 +333,7 @@ void main() {
       'Повод вернуться всей семьей в выходные',
     ];
     // Online payment and loyalty entry points. Payments are off in V1: no CTA may say these.
-    const paymentWords = ['Оплат', 'оплат', 'Купить', 'Kaspi', 'Бонус', 'QR', 'Checkout'];
+    const paymentWords = ['Оплат', 'оплат', 'Купить', 'Kaspi', 'Бонус', 'Checkout'];
 
     String visibleText(WidgetTester tester) => tester
         .widgetList<Text>(find.byType(Text))

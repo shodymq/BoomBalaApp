@@ -110,13 +110,15 @@ final _ok = Success(BirthdayRequestSubmission(
   nextStep: 'manager_call',
 ));
 
-V1RequestDeps _deps({_Requests? requests, List<Child>? children}) => V1RequestDeps(
+V1RequestDeps _deps({_Requests? requests, List<Child>? children, String selectedBranchId = 'srv-branch-42'}) =>
+    V1RequestDeps(
       branches: _Branches(),
       packages: _Packages(),
       children: _Children(items: children),
       requests: requests ?? _Requests([_ok]),
       profile: _Profile(),
       availability: ApiAvailabilityRepository(apiClient: ApiClient(baseUrl: 'http://127.0.0.1:1/api/v1')),
+      selectedBranchId: () => selectedBranchId,
     );
 
 Future<void> _pumpPage(WidgetTester tester, V1RequestDeps deps) async {

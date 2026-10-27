@@ -19,8 +19,12 @@ V1DataSource resolveV1DataSource() {
     news: ServiceRegistry.newsRepository,
     requests: ServiceRegistry.requestHistoryRepository,
     profile: ServiceRegistry.profileRepository,
+    selectedBranchId: resolveSelectedBranchId,
   );
 }
+
+/// The branch the parent chose. Read at call time, so a branch change is seen on the next load.
+String resolveSelectedBranchId() => ServiceRegistry.selectedBranchController.selectedBranchId;
 
 /// Everything the V1 birthday request needs. Production wiring only; no demo data here.
 V1RequestDeps resolveV1RequestDeps() {
@@ -33,6 +37,7 @@ V1RequestDeps resolveV1RequestDeps() {
     availability: ApiAvailabilityRepository(
       apiClient: ApiClient(baseUrl: AppEnvironment.apiRootBaseUrl),
     ),
+    selectedBranchId: resolveSelectedBranchId,
   );
 }
 
@@ -43,7 +48,7 @@ V1HomeLoader resolveV1HomeLoader() {
     requests: ServiceRegistry.requestHistoryRepository,
     children: ServiceRegistry.childrenRepository,
     news: ServiceRegistry.newsRepository,
-    branches: ServiceRegistry.branchRepository,
     promotions: ServiceRegistry.promotionRepository,
+    selectedBranchId: resolveSelectedBranchId,
   );
 }
