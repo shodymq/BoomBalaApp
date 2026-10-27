@@ -25,10 +25,14 @@ import 'package:star_kids_mobile/features/tickets/domain/issued_ticket.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket_repository.dart';
 import 'package:star_kids_mobile/features/visits/domain/current_visit.dart';
 import 'package:star_kids_mobile/features/visits/domain/current_visit_repository.dart';
+import 'package:star_kids_mobile/core/payments/mobile_payment_gate.dart';
 
 import '../../helpers/test_app_harness.dart';
 
 void main() {
+  setUp(() => MobilePaymentGate.overrideForTests = true);
+  tearDown(() => MobilePaymentGate.overrideForTests = null);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {

@@ -1,4 +1,5 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/payments/mobile_payment_gate.dart';
 import '../../../core/utils/result.dart';
 import '../../auth/data/mobile_auth_authorization.dart';
 import '../../auth/data/mobile_auth_session_storage.dart';
@@ -22,6 +23,9 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
     required DateTime visitDate,
     required int requestedBonusAmount,
   }) async {
+    if (!MobilePaymentGate.checkoutAvailable) {
+      return const Failure(MobilePaymentGate.disabledMessage);
+    }
     final session = await _sessionStorage.readSession();
     if (session == null) {
       return const Failure<TicketCheckoutQuote>(
@@ -61,6 +65,9 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
     required String idempotencyKey,
     required int requestedBonusAmount,
   }) async {
+    if (!MobilePaymentGate.checkoutAvailable) {
+      return const Failure(MobilePaymentGate.disabledMessage);
+    }
     final session = await _sessionStorage.readSession();
     if (session == null) {
       return const Failure<TicketPaymentStart>(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -21,6 +22,7 @@ Future<bool> showPassPurchaseFlowSheet(
   BuildContext context, {
   PassRepository? repository,
 }) async {
+  if (!MobilePaymentGate.checkoutAvailable) return false;
   final result = await showGlassBottomSheet<bool>(
     context: context,
     title: 'Купить абонемент',

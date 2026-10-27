@@ -29,6 +29,7 @@ import '../../../children/presentation/controllers/children_controller.dart';
 import '../../../news/presentation/controllers/news_feed_controller.dart';
 import '../../../news/presentation/widgets/home_news_section.dart';
 import '../../../promotions/domain/promotion_offer.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 import '../../../tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
 import '../../../tickets/data/api_issued_ticket_repository.dart';
 import '../../../tickets/domain/issued_ticket.dart';
@@ -409,11 +410,11 @@ class _HomePageState extends State<HomePage> {
           label: 'Повторить',
           onPressed: _loadIssuedTickets,
         ),
-        secondaryAction: PrimaryButton(
+        secondaryAction: MobilePaymentGate.checkoutAvailable ? PrimaryButton(
           label: 'Купить билет',
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
-        ),
+        ) : null,
       );
     }
     if (upcoming.isEmpty) {
@@ -421,12 +422,14 @@ class _HomePageState extends State<HomePage> {
         key: const ValueKey('home-no-tickets'),
         icon: Icons.local_activity_outlined,
         title: 'Планируете посещение?',
-        description: 'Купите билет заранее — он появится здесь после оплаты.',
-        action: PrimaryButton(
+        description: MobilePaymentGate.checkoutAvailable
+            ? 'Купите билет заранее — он появится здесь после оплаты.'
+            : 'Билеты и абонементы оформляются в центре Boom Bala.',
+        action: MobilePaymentGate.checkoutAvailable ? PrimaryButton(
           label: 'Купить билет',
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
-        ),
+        ) : null,
       );
     }
     final ticket = upcoming.first;
@@ -449,6 +452,7 @@ class _HomePageState extends State<HomePage> {
           onAllTickets: () => _openRoot(AppRoutes.tickets),
         ),
         const SizedBox(height: SKSpacing.x3),
+        if (MobilePaymentGate.checkoutAvailable)
         SecondaryButton(
           label: 'Купить ещё билет',
           icon: Icons.add_rounded,
@@ -938,13 +942,16 @@ class _NewFamilyHero extends StatelessWidget {
                     ),
                     const SizedBox(height: SKSpacing.x2),
                     Text(
-                      'Выберите дату и оформите первый билет Boom Bala.',
+                      MobilePaymentGate.checkoutAvailable
+                          ? 'Выберите дату и оформите первый билет Boom Bala.'
+                          : 'Билеты и цены — в центре Boom Bala.',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             color: Colors.white.withValues(alpha: 0.86),
                           ),
                     ),
                   ],
                   const Spacer(),
+                  if (MobilePaymentGate.checkoutAvailable)
                   PrimaryButton(
                     label: 'Купить билет',
                     icon: Icons.arrow_forward_rounded,

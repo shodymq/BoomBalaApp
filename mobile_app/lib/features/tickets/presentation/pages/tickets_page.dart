@@ -19,6 +19,7 @@ import '../../domain/issued_ticket.dart';
 import '../../domain/issued_ticket_repository.dart';
 import '../models/tickets_page_args.dart';
 import '../sheets/ticket_purchase_flow_sheet.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 import 'ticket_detail_page.dart';
 
 class TicketsPage extends StatefulWidget {
@@ -197,10 +198,12 @@ class _TicketsPageState extends State<TicketsPage> {
     if (_tickets.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'У вас пока нет билетов',
-          description:
-              'Купите билет, и он появится здесь после подтверждения оплаты.',
-          action:
-              PrimaryButton(label: 'Купить билет', onPressed: _openPurchase)));
+          description: MobilePaymentGate.checkoutAvailable
+              ? 'Купите билет, и он появится здесь после подтверждения оплаты.'
+              : 'Билеты приобретаются в центре Boom Bala.',
+          action: MobilePaymentGate.checkoutAvailable
+              ? PrimaryButton(label: 'Купить билет', onPressed: _openPurchase)
+              : const SizedBox.shrink()));
     }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -211,8 +214,9 @@ class _TicketsPageState extends State<TicketsPage> {
             Expanded(
                 child: Text('Билеты к посещению',
                     style: Theme.of(context).textTheme.headlineSmall)),
-            TextButton(
-                onPressed: _openPurchase, child: const Text('Купить билет'))
+            if (MobilePaymentGate.checkoutAvailable)
+              TextButton(
+                  onPressed: _openPurchase, child: const Text('Купить билет'))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._tickets.asMap().entries.map((entry) => Padding(
@@ -246,7 +250,7 @@ class _TicketsPageState extends State<TicketsPage> {
           description: _plans.isEmpty
               ? 'Для выбранного филиала сейчас нет доступных планов.'
               : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
-          action: _plans.isEmpty
+          action: _plans.isEmpty || !MobilePaymentGate.checkoutAvailable
               ? const SizedBox.shrink()
               : PrimaryButton(
                   label: 'Купить абонемент', onPressed: _openPassPurchase)));
@@ -260,8 +264,9 @@ class _TicketsPageState extends State<TicketsPage> {
             Expanded(
                 child: Text('Абонементы',
                     style: Theme.of(context).textTheme.headlineSmall)),
-            TextButton(
-                onPressed: _openPassPurchase, child: const Text('Купить'))
+            if (MobilePaymentGate.checkoutAvailable)
+              TextButton(
+                  onPressed: _openPassPurchase, child: const Text('Купить'))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._passes.map((pass) => Padding(

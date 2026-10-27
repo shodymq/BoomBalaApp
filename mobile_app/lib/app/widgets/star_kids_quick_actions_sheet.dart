@@ -6,6 +6,7 @@ import '../../core/design_system/widgets/glass_bottom_sheet.dart';
 import '../../features/requests/domain/request_type.dart';
 import '../../features/requests/presentation/models/request_page_args.dart';
 import '../../features/tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 
 enum _QuickAction { customerQr, tickets, buyTicket, birthday }
 
@@ -62,6 +63,7 @@ class _QuickActionsList extends StatelessWidget {
             subtitle: 'Открыть билеты и абонементы',
             onTap: () => Navigator.of(context).pop(_QuickAction.tickets),
           ),
+          if (MobilePaymentGate.checkoutAvailable)
           _QuickActionTile(
             icon: Icons.shopping_bag_rounded,
             title: 'Купить входной билет',
