@@ -282,6 +282,9 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 1
             )
+            self.assertEqual(
+                session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0
+            )
             request = session.get(BirthdayRequest, 'request-one')
             self.assertEqual(request.status, 'new')
             self.assertIsNone(request.deposit_amount_tenge)
