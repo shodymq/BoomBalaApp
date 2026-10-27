@@ -151,3 +151,14 @@ class MobileBookingReadTests(unittest.TestCase):
         response = self.client.get('/api/v1/mobile/me/bookings')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['total'], 1)
+
+    def test_other_mobile_user_cannot_see_the_booking(self) -> None:
+        self.__class__.current_user = MobileCurrentUserResponse(
+            id='mobile-parent-two', phone='+77070000002', email=None,
+        )
+        response = self.client.get('/api/v1/mobile/me/bookings')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'items': [], 'total': 0})
+        self.__class__.current_user = MobileCurrentUserResponse(
+            id='mobile-parent-one', phone='+77070000001', email=None,
+        )
