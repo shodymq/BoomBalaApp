@@ -19,10 +19,31 @@ from .schemas import (
     OTPRequest,
     OTPRequestResponse,
     OTPVerifyRequest,
+    DevLoginRequest,
 )
 from .service import MobileAuthService
 
 router = APIRouter()
+dev_router = APIRouter()
+
+
+@dev_router.post(
+    '/dev-login',
+    response_model=MobileAuthResponse,
+    response_model_exclude_none=True,
+    responses={
+        401: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def dev_login(
+    payload: DevLoginRequest,
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+) -> MobileAuthResponse:
+    return service.dev_login(payload, context=context)
 
 
 @router.post(

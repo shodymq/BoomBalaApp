@@ -17,6 +17,12 @@ class OTPVerifyRequest(BaseModel):
     verification_id: str = Field(min_length=1, max_length=64)
 
 
+class DevLoginRequest(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+    verification_id: str = Field(min_length=1, max_length=64)
+    credential: str = Field(min_length=32, max_length=128)
+
+
 class MobileEmailRegistrationRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
