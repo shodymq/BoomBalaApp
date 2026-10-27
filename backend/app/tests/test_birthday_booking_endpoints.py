@@ -14,6 +14,7 @@ from app.db.models.birthday_booking_command import BirthdayBookingCommand
 from app.db.models.birthday_booking_room import BirthdayBookingRoom
 from app.db.models.birthday_booking_slot import BirthdayBookingSlot
 from app.db.models.birthday_package import BirthdayPackage
+from app.db.models.birthday_payment_fact import BirthdayPaymentFact
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
@@ -72,6 +73,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             for model in (
                 BirthdayBookingAudit,
                 BirthdayBookingCommand,
+                BirthdayPaymentFact,
                 BirthdaySlotReservation,
                 BirthdayRequest,
                 BirthdayBookingRoom,
@@ -257,6 +259,49 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
+    def test_manual_payment_is_idempotent_and_does_not_confirm_request(self) -> None:
+        payload = {
+            'amountKzt': 20000,
+            'method': 'cash',
+            'receivedAt': '2099-01-01T10:00:00Z',
+            'idempotencyKey': 'payment-0001',
+            'note': 'receipt 123',
+        }
+        first = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments', json=payload
+        )
+        second = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments', json=payload
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(first.json()['source'], 'manager_manual')
+        with self.SessionLocal() as session:
+            self.assertEqual(
+                session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 1
+            )
+            request = session.get(BirthdayRequest, 'request-one')
+            self.assertEqual(request.status, 'new')
+            self.assertIsNone(request.deposit_amount_tenge)
+
+    def test_manual_payment_reuses_key_only_for_same_fact(self) -> None:
+        payload = {
+            'amountKzt': 20000,
+            'method': 'cash',
+            'idempotencyKey': 'payment-0002',
+        }
+        first = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments', json=payload
+        )
+        conflict = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments',
+            json={**payload, 'amountKzt': 30000},
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()['error']['code'], 'idempotency_conflict')
 
     def test_pending_lead_does_not_occupy_public_slot(self) -> None:
         response = self.client.get(

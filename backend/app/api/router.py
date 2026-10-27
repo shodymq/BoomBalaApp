@@ -29,6 +29,7 @@ from ..modules.mobile_payments.router import public_router as public_payments_ro
 from ..modules.mobile_profile.router import router as mobile_profile_router
 from ..modules.mobile_onboarding.router import router as mobile_onboarding_router
 from ..modules.mobile_request_history.router import router as mobile_request_history_router
+from ..modules.mobile_bookings.router import router as mobile_bookings_router
 from ..modules.news.router import router as news_router
 from ..modules.notifications.router import router as notifications_router
 from ..modules.loyalty.router import mobile_router as mobile_loyalty_router
@@ -63,6 +64,7 @@ api_router.include_router(
     prefix='/mobile',
     tags=['mobile-requests-history'],
 )
+api_router.include_router(mobile_bookings_router, prefix='/mobile', tags=['mobile-bookings'])
 api_router.include_router(
     notifications_router,
     prefix='/mobile',

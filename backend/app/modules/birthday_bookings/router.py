@@ -10,6 +10,7 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
+from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
 from .service import BirthdayBookingService
 
 router = APIRouter()
@@ -76,3 +77,23 @@ def release_birthday_reservation(
     service: BirthdayBookingService = Depends(get_birthday_booking_service),
 ) -> BirthdayReservationResponse:
     return service.release(reservation_id, payload, access=access)
+
+
+@router.post(
+    '/birthday-requests/{request_id}/manual-payments',
+    response_model=BirthdayManualPaymentResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def record_manual_birthday_payment(
+    payload: BirthdayManualPaymentRequest,
+    request_id: str = Path(min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayManualPaymentResponse:
+    return service.record_manual_payment(request_id, payload, access=access)
