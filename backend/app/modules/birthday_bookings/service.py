@@ -78,6 +78,20 @@ class BirthdayBookingService:
                         message='This birthday request cannot be confirmed.',
                         status_code=409,
                     )
+                prepayment_fact_id = self.session.scalar(
+                    select(BirthdayPaymentFact.id)
+                    .where(
+                        BirthdayPaymentFact.birthday_request_id == request.id,
+                        BirthdayPaymentFact.amount_kzt > 0,
+                    )
+                    .limit(1)
+                )
+                if prepayment_fact_id is None:
+                    raise DomainHTTPException(
+                        code='birthday_prepayment_required',
+                        message='A confirmed positive prepayment is required before booking.',
+                        status_code=409,
+                    )
                 room = self.session.scalar(
                     select(BirthdayBookingRoom).where(
                         BirthdayBookingRoom.id == payload.roomId,

@@ -6,11 +6,11 @@ Run against a disposable PostgreSQL database with:
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import time
+from datetime import UTC, datetime, time
 import os
 import unittest
 
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models.admin_user import AdminUser
@@ -19,6 +19,7 @@ from app.db.models.birthday_booking_command import BirthdayBookingCommand
 from app.db.models.birthday_booking_room import BirthdayBookingRoom
 from app.db.models.birthday_booking_slot import BirthdayBookingSlot
 from app.db.models.birthday_package import BirthdayPackage
+from app.db.models.birthday_payment_fact import BirthdayPaymentFact
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
@@ -82,11 +83,30 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                         is_active=True,
                     ),
                 ]
-                + [
+            )
+            session.flush()
+            session.add_all(
+                [
                     BirthdayRequest(
                         id=f'pg-request-{index}', branch_id='pg-branch',
                         birthday_package_id='pg-package', customer_name=f'Parent {index}',
                         phone=f'+77070000{index:03d}', status='new', source='test',
+                    )
+                    for index in range(10)
+                ]
+            )
+            session.flush()
+            session.add_all(
+                [
+                    BirthdayPaymentFact(
+                        birthday_request_id=f'pg-request-{index}',
+                        amount_kzt=20000,
+                        method='cash',
+                        received_at=datetime(2099, 1, 1, 10, tzinfo=UTC),
+                        recorded_by_admin_id='pg-admin',
+                        source='manager_manual',
+                        idempotency_key=f'pg-payment-{index:02d}',
+                        request_hash='a' * 64,
                     )
                     for index in range(10)
                 ]
@@ -101,18 +121,16 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
     @classmethod
     def _clear(cls) -> None:
         with cls.SessionLocal() as session:
-            for model in (
-                BirthdayBookingAudit,
-                BirthdayBookingCommand,
-                BirthdaySlotReservation,
-                BirthdayRequest,
-                BirthdayBookingRoom,
-                BirthdayBookingSlot,
-                BirthdayPackage,
-                AdminUser,
-                Branch,
-            ):
-                session.query(model).delete()
+            # The proof database is disposable. TRUNCATE bypasses row-level
+            # append-only triggers while preserving those triggers for the
+            # actual booking/payment assertions.
+            session.execute(text(
+                'TRUNCATE TABLE '
+                'birthday_booking_audit, birthday_booking_commands, '
+                'birthday_slot_reservations, birthday_payment_facts, '
+                'birthday_requests, birthday_booking_rooms, birthday_booking_slots, '
+                'birthday_packages, admin_users, branches CASCADE'
+            ))
             session.commit()
 
     def test_ten_concurrent_confirmations_leave_one_occupant(self) -> None:
