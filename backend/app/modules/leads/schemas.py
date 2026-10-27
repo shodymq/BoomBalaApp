@@ -27,6 +27,8 @@ class BirthdayLeadCreate(BaseModel):
     phone: str = Field(min_length=10, max_length=20, pattern=PHONE_PATTERN)
     branchId: str = Field(min_length=1, max_length=120)
     preferredDate: date | None = None
+    roomId: str | None = Field(default=None, min_length=1, max_length=32)
+    slotId: str | None = Field(default=None, min_length=1, max_length=32)
     guestCount: int | None = Field(default=None, ge=1, le=60)
     comment: str | None = Field(default=None, max_length=1000)
     packageId: str | None = Field(default=None, min_length=1, max_length=32)
@@ -74,6 +76,8 @@ class BirthdayLeadResponse(BaseModel):
     packageId: str | None = None
     packageName: str | None = None
     requestedDate: date | None = None
+    roomId: str | None = None
+    slotId: str | None = None
     guestCount: int | None = None
     comment: str | None = None
     createdAt: datetime

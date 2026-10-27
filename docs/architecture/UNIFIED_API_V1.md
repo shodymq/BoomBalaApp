@@ -180,6 +180,12 @@ timeout, запрет PII в логах. Это дополняет, а не за
 создаёт reservation. `children` — число детей, не guestCount; если бизнесу нужны оба значения,
 они имеют разные поля.
 
+FastAPI сохраняет эти предпочтения в `birthday_requests.preferred_room_id` и
+`birthday_requests.preferred_slot_id` без FK до утверждения branch-scoped catalog mapping.
+Это позволяет не терять legacy значения сайта, но не делает их валидными для бронирования:
+подтверждение проверяет отдельные canonical `roomId`/`slotId` каталога, а pending lead
+никогда не создаёт occupancy.
+
 Текущая форма `src/app/api/lead/route.ts` отправляет `date`, `package`, `room`, `slot`,
 `children`, `consent`, page/referrer/UTM и idempotency. Адаптер обязан сохранить provenance и
 не помещать эти поля в свободный `comment`.
@@ -261,6 +267,11 @@ Next.js adapter PR #34 преобразует этот ответ в legacy `Ava
 
 FastAPI не будет одновременно поддерживать `branch_id`, `freeRoomIds`, `prices` map или
 числовой slot ID как альтернативные публичные контракты.
+
+`priceSource` в публичном FastAPI V1 имеет ровно значения `date`, `weekday`, `base` или
+`null`. `catalog_base` не является API-значением: если legacy fixture или внутренний
+каталог использует это имя, адаптер обязан нормализовать его в `base` до ответа клиенту.
+FastAPI не принимает `catalog_base` и не публикует его.
 
 `priceKzt` в примерах намеренно `null`: реальные суммы не фиксируются документацией. При
 наличии утверждённого правила FastAPI возвращает положительный integer из каталога и его
