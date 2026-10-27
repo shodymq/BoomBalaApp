@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from ..core.config.settings import get_settings
 from ..modules.admin_auth.router import router as admin_auth_router
 from ..modules.admin_birthday_packages.router import router as admin_birthday_packages_router
 from ..modules.admin_branches.router import router as admin_branches_router
@@ -20,6 +21,7 @@ from ..modules.content.router import router as content_router
 from ..modules.health.router import router as health_router
 from ..modules.home.router import router as home_router
 from ..modules.leads.router import router as leads_router
+from ..modules.mobile_auth.router import dev_router as mobile_dev_auth_router
 from ..modules.mobile_auth.router import router as mobile_auth_router
 from ..modules.mobile_children.router import router as mobile_children_router
 from ..modules.mobile_payments.router import mobile_router as mobile_payments_router
@@ -40,6 +42,12 @@ api_router = APIRouter()
 
 api_router.include_router(health_router)
 api_router.include_router(mobile_auth_router, prefix='/mobile/auth', tags=['mobile-auth'])
+if get_settings().is_development or get_settings().is_test:
+    api_router.include_router(
+        mobile_dev_auth_router,
+        prefix='/mobile/auth',
+        tags=['mobile-auth-development'],
+    )
 api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile-profile'])
 api_router.include_router(mobile_onboarding_router, prefix='/mobile/onboarding', tags=['mobile-onboarding'])
 api_router.include_router(mobile_children_router, prefix='/mobile', tags=['mobile-children'])

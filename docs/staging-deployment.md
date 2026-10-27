@@ -102,13 +102,14 @@ Run migrations as an explicit deploy step, not from every web process:
 
 ```bash
 cd /opt/boom-bala/backend
-sudo -u boom-bala env $(sudo sed 's/#.*//' /etc/boom-bala/staging.env | xargs) \
-  /opt/boom-bala/backend/.venv/bin/python -m alembic upgrade head
+sudo -u boom-bala sh -c 'set -a; . /etc/boom-bala/staging.env; set +a; \
+  /opt/boom-bala/backend/.venv/bin/python -m alembic upgrade head'
 ```
 
-For secrets containing shell metacharacters, use a protected interactive
-shell or an equivalent environment loader rather than the illustrative `env`
-shortcut above. Verify the migration result with `alembic current`.
+This loads secrets from the protected file without placing them in the shell
+command line. For secrets containing shell metacharacters, use a protected
+environment-file loader with equivalent behavior. Verify the migration result
+with `alembic current` through the same loader.
 
 ## 5. Build the admin SPA
 
@@ -201,6 +202,34 @@ the `alembic_version` value. Run the API smoke checks against this restored
 database only after wiring a temporary protected environment file; remove the
 temporary database after the drill using its exact name. A restore is not
 accepted until a real row count/spot-check and `/healthz` both succeed.
+
+### Dev-login safety check
+
+The local developer-login route is intentionally not included in the staging
+or production application router. `DEV_LOGIN_ENABLED=true` also causes
+startup configuration validation to fail for `APP_ENV=staging` or
+`APP_ENV=production`; Flutter flags cannot change this server-side boundary.
+Before starting the service, verify the protected environment file:
+
+```bash
+sudo awk -F= '/^(APP_ENV|DEV_LOGIN_ENABLED|OTP_MOCK_MODE|ONLINE_PAYMENTS_ENABLED|BIRTHDAY_BOOKING_ENABLED)=/ {print $1 "=" $2}' /etc/boom-bala/staging.env
+```
+
+The expected values are `APP_ENV=staging`, `DEV_LOGIN_ENABLED=false`,
+`OTP_MOCK_MODE=false`, `ONLINE_PAYMENTS_ENABLED=false`, and
+`BIRTHDAY_BOOKING_ENABLED=false`. After Caddy is live, this request must be a
+plain 404 (the route is absent, not merely hidden by Flutter):
+
+```bash
+curl --silent --show-error --output /tmp/dev-login-response.json \
+  --write-out '%{http_code}\n' \
+  -X POST https://api-staging.boombala.kz/api/v1/mobile/auth/dev-login \
+  -H 'content-type: application/json' \
+  --data '{"phone":"+70000000000","verification_id":"dev_probe","credential":"invalid-invalid-invalid-invalid-invalid-invalid"}'
+```
+
+Do not run the local credential-issuing script on staging. It is a developer
+workstation command and refuses non-development/test environments.
 
 ## 9. Smoke checks
 
