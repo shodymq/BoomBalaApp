@@ -122,6 +122,14 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
             errors.append(
                 'FreedomPay merchant, secret, base, result, success and failure settings are required'
             )
+        elif any(
+            _is_placeholder_credential(value)
+            for value in (
+                settings.freedompay_merchant_id,
+                settings.freedompay_secret_key,
+            )
+        ):
+            errors.append('FreedomPay merchant and secret must not use placeholder values')
     elif settings.payment_provider == 'kaspi':
         kaspi_error = _kaspi_configuration_error(settings)
         if kaspi_error:
@@ -273,6 +281,11 @@ def _is_unsafe_ticket_qr_secret(value: str | None) -> bool:
 def _is_placeholder_url(value: str) -> bool:
     parsed = urlparse(value)
     return (parsed.hostname or '').lower() in _PLACEHOLDER_HOSTS
+
+
+def _is_placeholder_credential(value: str | None) -> bool:
+    normalized = (value or '').strip().upper()
+    return normalized.startswith(('CHANGE_ME', 'REPLACE_ME', 'YOUR_', 'PLACEHOLDER'))
 
 
 def _redis_configuration_error(value: str | None) -> str | None:
