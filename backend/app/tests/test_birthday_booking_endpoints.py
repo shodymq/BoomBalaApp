@@ -138,7 +138,31 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             'idempotencyKey': key,
         }
 
+    def _record_deposit(self, *, request_id='request-one', key='payment-for-request-one') -> None:
+        response = self.client.post(
+            f'/api/v1/admin/birthday-requests/{request_id}/manual-payments',
+            json={
+                'amountKzt': 20000,
+                'method': 'cash',
+                'receivedAt': '2099-01-01T10:00:00Z',
+                'idempotencyKey': key,
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_confirm_requires_positive_prepayment_fact(self) -> None:
+        response = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=self._confirm_payload(),
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
     def test_confirm_is_idempotent_and_snapshots_price(self) -> None:
+        self._record_deposit()
         payload = self._confirm_payload()
         first = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=payload)
         second = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=payload)
@@ -159,6 +183,8 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertEqual(request.expected_amount_tenge, 180000)
 
     def test_conflicting_writer_gets_slot_taken_and_release_keeps_history(self) -> None:
+        self._record_deposit()
+        self._record_deposit(request_id='request-two', key='payment-for-request-two')
         confirmed = self.client.post(
             '/api/v1/admin/birthday-bookings/confirm',
             json=self._confirm_payload(),
@@ -187,6 +213,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             )
 
     def test_confirm_retry_returns_saved_response_after_release(self) -> None:
+        self._record_deposit()
         payload = self._confirm_payload()
         confirmed = self.client.post(
             '/api/v1/admin/birthday-bookings/confirm',
@@ -236,6 +263,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(duplicate.json()['error']['code'], 'slot_taken')
 
     def test_catalog_from_price_is_not_used_as_final_price(self) -> None:
+        self._record_deposit()
         with self.SessionLocal() as session:
             package = session.get(BirthdayPackage, 'package-booking')
             package.price_from = 0
@@ -322,6 +350,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
 
     def test_same_idempotency_key_with_different_body_is_rejected(self) -> None:
+        self._record_deposit()
         first = self.client.post(
             '/api/v1/admin/birthday-bookings/confirm',
             json=self._confirm_payload(),
