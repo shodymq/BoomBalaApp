@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/result.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
+import '../../domain/mobile_dev_login_repository.dart';
 import '../../domain/otp_challenge.dart';
 
 enum MobileAuthStatus {
@@ -350,6 +351,52 @@ class MobileAuthController extends ChangeNotifier {
       phone: challenge.phone,
       code: code,
       verificationId: challenge.verificationId,
+    );
+
+    if (operationGeneration != _authOperationGeneration) {
+      return;
+    }
+
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _pendingChallenge = null;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+
+    _errorMessage = (result as Failure<MobileAuthSession>).message;
+    _status = MobileAuthStatus.error;
+    notifyListeners();
+  }
+
+  /// Local development sign-in only. The credential comes from the local CLI, is used once, and is never stored.
+  /// Refused unless the repository supports it (the real API repository does, and only in a debug development build).
+  Future<void> signInWithDevCredential({
+    required String phone,
+    required String verificationId,
+    required String credential,
+  }) async {
+    final repository = _repository;
+    if (repository is! MobileDevLoginRepository) {
+      _errorMessage = 'Локальный вход недоступен в этой сборке.';
+      _status = MobileAuthStatus.error;
+      notifyListeners();
+      return;
+    }
+
+    _errorMessage = null;
+    final operationGeneration = ++_authOperationGeneration;
+    _status = MobileAuthStatus.verifying;
+    _isRefreshingProfile = false;
+    _isLoggingOut = false;
+    notifyListeners();
+
+    final devRepository = repository as MobileDevLoginRepository;
+    final result = await devRepository.signInWithDevCredential(
+      phone: phone,
+      verificationId: verificationId,
+      credential: credential,
     );
 
     if (operationGeneration != _authOperationGeneration) {

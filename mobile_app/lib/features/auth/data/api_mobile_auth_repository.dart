@@ -2,13 +2,14 @@ import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
 import '../domain/mobile_auth_repository.dart';
 import '../domain/mobile_auth_session.dart';
+import '../domain/mobile_dev_login_repository.dart';
 import '../domain/mobile_auth_user.dart';
 import '../domain/otp_challenge.dart';
 import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
 
-class ApiMobileAuthRepository implements MobileAuthRepository {
+class ApiMobileAuthRepository implements MobileAuthRepository, MobileDevLoginRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
@@ -148,6 +149,51 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
     } catch (_) {
       return const Failure<OtpChallenge>(
         'Не удалось отправить код. Проверьте интернет и попробуйте снова.',
+      );
+    }
+  }
+
+  @override
+  Future<Result<MobileAuthSession>> signInWithDevCredential({
+    required String phone,
+    required String verificationId,
+    required String credential,
+  }) async {
+    try {
+      final response = await _apiClient.postJson(
+        '/auth/dev-login',
+        body: {
+          'phone': phone,
+          'verification_id': verificationId,
+          'credential': credential,
+        },
+      );
+
+      if (response.isSuccess) {
+        final session = await _storeTokenResponse(response.jsonBody);
+        if (session != null) {
+          return Success<MobileAuthSession>(session);
+        }
+      }
+
+      if (response.statusCode == 401) {
+        return const Failure<MobileAuthSession>(
+          'Недействительный credential. Создайте новый в локальном CLI.',
+        );
+      }
+
+      if (response.statusCode == 404 || response.statusCode == 503) {
+        return const Failure<MobileAuthSession>(
+          'Локальный вход недоступен на этом сервере.',
+        );
+      }
+
+      return const Failure<MobileAuthSession>(
+        'Не удалось войти. Проверьте локальный сервер.',
+      );
+    } catch (_) {
+      return const Failure<MobileAuthSession>(
+        'Не удалось войти. Проверьте локальный сервер.',
       );
     }
   }
