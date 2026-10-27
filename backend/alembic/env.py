@@ -16,6 +16,7 @@ from app.db.models import (  # noqa: F401
     birthday_booking_room,
     birthday_booking_slot,
     birthday_slot_reservation,
+    birthday_payment_fact,
     birthday_request,
     branch,
     branch_menu_category,
