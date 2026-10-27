@@ -29,6 +29,7 @@ class V1RequestDeps {
     required this.requests,
     required this.profile,
     required this.availability,
+    required this.selectedBranchId,
   });
 
   final BranchRepository branches;
@@ -37,6 +38,9 @@ class V1RequestDeps {
   final BirthdayRequestRepository requests;
   final ProfileRepository profile;
   final ApiAvailabilityRepository availability;
+
+  /// The branch the parent chose. The request is sent to that branch and no other.
+  final String Function() selectedBranchId;
 }
 
 /// A birthday request as a parent sends it. What the server does not accept is not on this screen: no room, no slot
@@ -112,11 +116,11 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
   }
 
   Future<_Loaded> _load() async {
-    final branches = await widget.deps.branches.listBranches();
-    if (branches.isEmpty) {
-      throw StateError('Филиалы недоступны');
+    final branchId = widget.deps.selectedBranchId();
+    if (branchId.isEmpty) {
+      throw StateError('Филиал не выбран');
     }
-    final branch = branches.first;
+    final branch = await widget.deps.branches.getBranch(branchId);
     final packages = await widget.deps.packages.listPackages(branchId: branch.id);
     final children = _unwrap(await widget.deps.children.fetchChildren(), 'Дети временно недоступны');
     final profile = _unwrap(await widget.deps.profile.fetchProfile(), 'Профиль временно недоступен');
@@ -193,19 +197,22 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
                   : 'Выбрано: $_date. Менеджер подтвердит дату.',
             ),
           ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () async {
-            final picked = await showDatePicker(
-              context: context,
-              firstDate: _today,
-              lastDate: _today.add(const Duration(days: 365)),
-              initialDate: _today,
-            );
-            if (picked != null) setState(() => _date = _iso(picked));
-          },
-          child: const Text('Выбрать дату'),
-        ),
+        // With the calendar on, the calendar is the only date input: a free picker would let a busy day through.
+        if (!AppEnvironment.calendarEnabled) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                firstDate: _today,
+                lastDate: _today.add(const Duration(days: 365)),
+                initialDate: _today,
+              );
+              if (picked != null) setState(() => _date = _iso(picked));
+            },
+            child: const Text('Выбрать дату'),
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: _guestsController,
@@ -238,7 +245,9 @@ class _V1BirthdayRequestPageState extends State<V1BirthdayRequestPage> {
   }
 
   void _reload() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   Future<void> _submit(_Loaded data) async {
@@ -332,7 +341,7 @@ class _Done extends StatelessWidget {
         children: [
           Text('Заявка принята', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          const Text('Менеджер свяжется с вами. Статус заявки — в разделе «Мои заявки».'),
+          const Text('Менеджер свяжется с вами. Статус заявки появится на главной.'),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: () => Navigator.of(context).maybePop(),

@@ -62,6 +62,10 @@ class _EmailAuthGatePageState extends State<EmailAuthGatePage>
 
     if (_authController.pendingChallenge != null) {
       await _authController.verifyOtp(_otpController.text);
+      // Signed in: the root app shows home; this dev-only page was pushed over the social gate, so it leaves too.
+      if (_authController.isAuthenticated && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
       return;
     }
 

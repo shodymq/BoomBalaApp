@@ -49,20 +49,29 @@ void main() {
 
   test('V1 redirects payment and legacy routes to home', () {
     for (final routeName in [
-      AppRoutes.tickets,
-      AppRoutes.ticketDetail,
-      AppRoutes.passes,
       AppRoutes.payments,
       AppRoutes.loyalty,
       AppRoutes.checkout,
       AppRoutes.customerQr,
+    ]) {
+      final route = V1AppRouter.onGenerateRoute(
+        RouteSettings(name: routeName),
+      );
+      expect(route.settings.name, AppRoutes.home);
+    }
+  });
+
+  test('V1 opens its read-only information screens for tickets, passes, menu and notifications', () {
+    for (final routeName in [
+      AppRoutes.tickets,
+      AppRoutes.passes,
       AppRoutes.menu,
       AppRoutes.notifications,
     ]) {
       final route = V1AppRouter.onGenerateRoute(
         RouteSettings(name: routeName),
       );
-      expect(route.settings.name, AppRoutes.home);
+      expect(route.settings.name, routeName);
     }
   });
 }

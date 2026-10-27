@@ -64,8 +64,10 @@ class _V1BirthdaysPageState extends State<V1BirthdaysPage> {
                   '/requests',
                   arguments: V1BirthdayRequestArguments(package),
                 ),
+                // The request goes to the branch the parent chose; the branch screen is one tap away on Home.
                 onActionTap: () => Navigator.of(context).pushNamed(
-                  '/branches/select',
+                  '/requests',
+                  arguments: V1BirthdayRequestArguments(package),
                 ),
               );
             },
