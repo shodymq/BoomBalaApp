@@ -339,7 +339,7 @@ class _IssuedTicketCard extends StatelessWidget {
               Expanded(
                   child: Text(ticket.title,
                       style: Theme.of(context).textTheme.titleLarge)),
-              Text(ticket.isIssued ? 'Действует' : ticket.status,
+              Text(issuedTicketStatusLabel(ticket.status),
                   style: Theme.of(context)
                       .textTheme
                       .labelLarge

@@ -432,20 +432,6 @@ class _MenuItemCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Spacer(),
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isDark ? SK.darkBgSoft : SK.accentSoft,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: SK.accent,
-                        size: 20,
-                      ),
-                    ),
                   ],
                 ),
               ],
