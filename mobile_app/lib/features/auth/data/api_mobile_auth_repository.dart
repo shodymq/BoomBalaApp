@@ -8,21 +8,27 @@ import '../domain/otp_challenge.dart';
 import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
+import 'mobile_session_recovery.dart';
 
 class ApiMobileAuthRepository implements MobileAuthRepository, MobileDevLoginRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
+    MobileSessionRecovery? recovery,
   })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+        _sessionStorage = sessionStorage,
+        _recovery = recovery;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
+  final MobileSessionRecovery? _recovery;
 
   /// Refresh tokens are single-use. Concurrent callers share one refresh request instead of spending the same token twice.
   Future<ApiClientResponse>? _inFlightRefresh;
 
   Future<ApiClientResponse> _refreshOnce(String refreshToken) {
+    final recovery = _recovery;
+    if (recovery != null) return recovery.refreshOnce(refreshToken);
     final inFlight = _inFlightRefresh;
     if (inFlight != null) return inFlight;
     final request = _refreshSessionResponse(refreshToken).whenComplete(() {
