@@ -184,6 +184,27 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                 session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 2
             )
 
+    def test_confirm_retry_returns_saved_response_after_release(self) -> None:
+        payload = self._confirm_payload()
+        confirmed = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=payload,
+        )
+        self.assertEqual(confirmed.status_code, 200)
+
+        released = self.client.post(
+            f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
+            json={'idempotencyKey': 'release-after-confirm-0001'},
+        )
+        self.assertEqual(released.status_code, 200)
+
+        retry = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=payload,
+        )
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json(), confirmed.json())
+
     def test_manual_block_uses_same_occupancy_constraint(self) -> None:
         blocked = self.client.post(
             '/api/v1/admin/birthday-slots/block',
