@@ -45,6 +45,14 @@ jobs:
           APP_ENV: test
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
         run: python -m alembic upgrade head
+      - name: Downgrade and re-upgrade migration chain
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+        run: |
+          python -m alembic downgrade 20261027_0052
+          python -m alembic upgrade head
       - name: Create isolated booking proof database
         env:
           PGPASSWORD: postgres
