@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -36,6 +37,16 @@ class BirthdayLeadCreate(BaseModel):
     sourceCampaignId: str | None = Field(default=None, min_length=1, max_length=32)
     birthdayCycleId: str | None = Field(default=None, min_length=1, max_length=32)
     idempotencyKey: str | None = Field(default=None, min_length=8, max_length=128)
+    source: Literal['website', 'mobile_app', 'birthday_crm'] = 'mobile_app'
+    sourcePage: str | None = Field(default=None, max_length=200)
+    sourceReferrer: str | None = Field(default=None, max_length=300)
+    utmSource: str | None = Field(default=None, max_length=100)
+    utmMedium: str | None = Field(default=None, max_length=100)
+    utmCampaign: str | None = Field(default=None, max_length=100)
+    consent: bool = False
+    consentDocumentKind: str | None = Field(default=None, min_length=1, max_length=64)
+    consentDocumentVersion: int | None = Field(default=None, ge=1, le=100_000)
+    consentMethod: Literal['web_checkbox'] | None = None
 
     @field_validator('preferredDate')
     @classmethod
