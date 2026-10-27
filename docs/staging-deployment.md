@@ -25,7 +25,9 @@ Before touching the VPS, obtain:
 - a persistent disk or volume for `/var/lib/boom-bala/media` and
   `/var/backups/boom-bala/postgres`.
 
-Do not put any of these credentials in the repository.
+Do not put any of these credentials in the repository. The staging release
+defaults in the checked-in environment template keep online payments and the
+canonical birthday booking writer disabled.
 
 ## 2. Install operating-system packages
 
@@ -87,6 +89,10 @@ sudoedit /etc/boom-bala/staging.env
 
 `APP_ENV=staging` enables production-like fail-closed checks while allowing
 `FREEDOMPAY_TESTING_MODE=true`; `FREEDOMPAY_MOCK_MODE` must remain `false`.
+Keep `ONLINE_PAYMENTS_ENABLED=false` and `BIRTHDAY_BOOKING_ENABLED=false` for
+the release foundation. No new payment or canonical booking can be created
+until a separately approved cutover changes those flags. Existing payment
+callbacks/reconciliation code remains installed for historical obligations.
 Set unique values for `JWT_SECRET_KEY` and `TICKET_QR_SECRET`. The QR secret
 must be random, at least the length enforced by the backend, kept outside git,
 and stable across restarts of this environment. Replacing it invalidates
@@ -174,6 +180,28 @@ Confirm that the backup directory is on persistent storage and is itself
 included in the VPS backup policy. Repository configuration cannot prove an
 off-host copy.
 
+### Restore drill (staging only)
+
+Restore a selected archive into a new database name. Never restore over
+`boom_bala_staging` or any production database during a drill:
+
+```bash
+BACKUP_FILE=/var/backups/boom-bala/postgres/boom-bala-<timestamp>.sql.gz
+RESTORE_DB=boom_bala_staging_restore_<timestamp>
+
+sudo -u postgres createdb --owner=boom-bala "${RESTORE_DB}"
+gunzip -c "${BACKUP_FILE}" \
+  | sudo -u postgres psql --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
+sudo -u postgres psql --dbname="${RESTORE_DB}" -c \
+  "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema = 'public';"
+```
+
+Record the archive checksum, restore timestamp, database name, table count and
+the `alembic_version` value. Run the API smoke checks against this restored
+database only after wiring a temporary protected environment file; remove the
+temporary database after the drill using its exact name. A restore is not
+accepted until a real row count/spot-check and `/healthz` both succeed.
+
 ## 9. Smoke checks
 
 ```bash
@@ -183,10 +211,11 @@ curl --fail --silent --show-error \
   https://ops-staging.boombala.kz/login
 ```
 
-Expected health response is HTTP 200 with `{"status":"ok"}`. Then perform a
-single FreedomPay sandbox purchase with the result URL from the template and
-verify the existing callback, payment, ticket, and QR flow. A mobile staging
-release uses the centralized environment config, but is blocked until Legal
+Expected health response is HTTP 200 with `{"status":"ok"}`. Verify that
+new payment quote/init routes return `503 online_payments_disabled` and that
+canonical booking mutations return `503 booking_not_enabled`; do not perform
+a payment or booking in this release foundation. A mobile staging release
+uses the centralized environment config, but is blocked until Legal
 supplies an approved HTTPS privacy URL and consent version. Do not substitute
 the ops domain or another placeholder. Server and admin staging deployment do
 not depend on this mobile release blocker. Once Legal has approved both values,

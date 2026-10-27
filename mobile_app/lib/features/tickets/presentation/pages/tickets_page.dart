@@ -66,23 +66,26 @@ class _TicketsPageState extends State<TicketsPage> {
       final tickets =
           List<IssuedTicket>.of(await _repository.listIssuedTickets())
             ..sort(_compareTickets);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _tickets = tickets;
           _ticketsLoading = false;
         });
+      }
     } on IssuedTicketApiException catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _ticketsLoading = false;
           _ticketsError = error.message;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _ticketsLoading = false;
           _ticketsError = 'Не удалось загрузить билеты. Попробуйте еще раз.';
         });
+      }
     }
   }
 
@@ -184,19 +187,21 @@ class _TicketsPageState extends State<TicketsPage> {
 
   Widget _ticketsBody(BuildContext context) {
     if (_ticketsLoading && _tickets.isEmpty) return _loadingList();
-    if (_ticketsError != null && _tickets.isEmpty)
+    if (_ticketsError != null && _tickets.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'Не удалось загрузить билеты',
           description: _ticketsError!,
           action: SecondaryButton(
               label: 'Повторить', fullWidth: true, onPressed: _loadTickets)));
-    if (_tickets.isEmpty)
+    }
+    if (_tickets.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'У вас пока нет билетов',
           description:
               'Купите билет, и он появится здесь после подтверждения оплаты.',
           action:
               PrimaryButton(label: 'Купить билет', onPressed: _openPurchase)));
+    }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -221,19 +226,21 @@ class _TicketsPageState extends State<TicketsPage> {
 
   Widget _passesBody(BuildContext context) {
     if (_passesLoading && _passes.isEmpty) return _loadingList();
-    if (_passesError != null && _passes.isEmpty)
+    if (_passesError != null && _passes.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'Не удалось загрузить абонементы',
           description: _passesError!,
           action: SecondaryButton(
               label: 'Повторить', fullWidth: true, onPressed: _loadPasses)));
-    if (_plansError != null && _passes.isEmpty)
+    }
+    if (_plansError != null && _passes.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'Не удалось загрузить планы',
           description: _plansError!,
           action: SecondaryButton(
               label: 'Повторить', fullWidth: true, onPressed: _loadPasses)));
-    if (_passes.isEmpty)
+    }
+    if (_passes.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'Абонементов пока нет',
           description: _plans.isEmpty
@@ -243,6 +250,7 @@ class _TicketsPageState extends State<TicketsPage> {
               ? const SizedBox.shrink()
               : PrimaryButton(
                   label: 'Купить абонемент', onPressed: _openPassPurchase)));
+    }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(

@@ -121,6 +121,8 @@ class AdminLeadInboxService:
             childId=record.child_id,
             childName=record.child_name,
             childBirthDate=record.child_birth_date,
+            roomId=record.preferred_room_id,
+            slotId=record.preferred_slot_id,
             requestedDate=record.requested_date,
             guestCount=record.guest_count,
             branch=self._serialize_branch(record),

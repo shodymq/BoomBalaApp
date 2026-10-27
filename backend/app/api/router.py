@@ -13,6 +13,7 @@ from ..modules.admin_push_campaigns.router import router as admin_push_campaigns
 from ..modules.admin_reconciliation.router import router as admin_reconciliation_router
 from ..modules.admin_staff.router import router as admin_staff_router
 from ..modules.admin_tickets.router import router as admin_tickets_router
+from ..modules.birthday_bookings.router import router as birthday_bookings_router
 from ..modules.birthdays.router import router as birthdays_router
 from ..modules.branches.router import router as branches_router
 from ..modules.content.router import router as content_router
@@ -31,6 +32,7 @@ from ..modules.notifications.router import router as notifications_router
 from ..modules.loyalty.router import mobile_router as mobile_loyalty_router
 from ..modules.loyalty.router import admin_router as admin_loyalty_router
 from ..modules.promotions.router import router as promotions_router
+from ..modules.public_availability.router import router as public_availability_router
 from ..modules.passes.router import mobile_router as mobile_passes_router
 from ..modules.passes.router import admin_router as admin_passes_router
 
@@ -70,6 +72,11 @@ api_router.include_router(
     prefix='/public',
     tags=['public-payments'],
 )
+api_router.include_router(
+    public_availability_router,
+    prefix='/public',
+    tags=['public-availability'],
+)
 api_router.include_router(admin_auth_router, prefix='/admin/auth', tags=['admin-auth'])
 api_router.include_router(admin_branches_router, prefix='/admin', tags=['admin-branches'])
 api_router.include_router(
@@ -87,5 +94,10 @@ api_router.include_router(admin_dashboard_router, prefix='/admin', tags=['admin-
 api_router.include_router(admin_staff_router, prefix='/admin', tags=['admin-staff'])
 api_router.include_router(admin_leads_router, prefix='/admin', tags=['admin-leads'])
 api_router.include_router(admin_tickets_router, prefix='/admin', tags=['admin-tickets'])
+api_router.include_router(
+    birthday_bookings_router,
+    prefix='/admin',
+    tags=['admin-birthday-bookings'],
+)
 api_router.include_router(admin_passes_router, prefix='/admin', tags=['admin-passes'])
 api_router.include_router(admin_loyalty_router, prefix='/admin', tags=['admin-loyalty'])

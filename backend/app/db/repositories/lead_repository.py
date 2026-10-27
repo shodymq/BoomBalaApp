@@ -59,6 +59,8 @@ class LeadRepository(Repository):
             customer_name=payload['customer_name'],
             phone=payload['phone'],
             requested_date=payload.get('requested_date'),
+            preferred_room_id=payload.get('preferred_room_id'),
+            preferred_slot_id=payload.get('preferred_slot_id'),
             guest_count=payload.get('guest_count'),
             notes=payload.get('notes'),
             child_id=payload.get('child_id'),

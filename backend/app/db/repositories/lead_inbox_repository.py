@@ -38,6 +38,8 @@ class LeadInboxRecord:
     child_id: str | None
     child_name: str | None
     child_birth_date: date | None
+    preferred_room_id: str | None
+    preferred_slot_id: str | None
     admin_note: str | None
     agreed_amount_tenge: int | None
     expected_amount_tenge: int | None
@@ -324,6 +326,8 @@ class LeadInboxRepository(Repository):
             child_id=birthday_request.child_id,
             child_name=birthday_request.child_name_snapshot,
             child_birth_date=birthday_request.child_birth_date_snapshot,
+            preferred_room_id=birthday_request.preferred_room_id,
+            preferred_slot_id=birthday_request.preferred_slot_id,
             birthday_cycle_id=birthday_request.birthday_cycle_id,
             source_campaign_id=birthday_request.source_campaign_id,
             admin_note=birthday_request.admin_note,
@@ -371,6 +375,8 @@ class LeadInboxRepository(Repository):
             child_id=None,
             child_name=None,
             child_birth_date=None,
+            preferred_room_id=None,
+            preferred_slot_id=None,
             admin_note=None,
             agreed_amount_tenge=None,
             expected_amount_tenge=None,

@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     freedompay_mock_mode: bool = False
     freedompay_request_timeout_seconds: int = 15
     payment_provider: Literal['freedompay', 'kaspi'] = 'freedompay'
+    online_payments_enabled: bool = False
     kaspi_service_name: str | None = None
     kaspi_service_id: str | None = None
     kaspi_account_parameter_id: str = 'account'
@@ -74,6 +75,7 @@ class Settings(BaseSettings):
     birthday_reminder_7_body: str = 'Посмотрите варианты праздника в Boom Bala'
     birthday_reminder_1_title: str = 'Завтра особенный день 🎉'
     birthday_reminder_1_body: str = 'Посмотрите, как можно отметить его в Boom Bala'
+    birthday_booking_enabled: bool = False
 
     clerk_secret_key: str | None = None
     clerk_issuer: str | None = None

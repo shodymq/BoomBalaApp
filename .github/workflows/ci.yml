@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'integration/**']
   push:
     branches: [main]
 
@@ -23,6 +23,15 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +45,30 @@ jobs:
           APP_ENV: test
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
         run: python -m alembic upgrade head
+      - name: Create isolated booking proof database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_booking_proof"
+      - name: Create isolated payment and pass proof databases
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE kaspi_proof"
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE pass_proof"
+      - name: Upgrade booking proof database
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
+        run: python -m alembic upgrade head
+      - name: Upgrade payment and pass proof databases
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/kaspi_proof
+        run: |
+          python -m alembic upgrade head
+          DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/pass_proof python -m alembic upgrade head
       - name: Run backend tests
         working-directory: backend
         env:
@@ -48,6 +81,13 @@ jobs:
           PUSH_CAMPAIGNS_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           BIRTHDAY_REMINDERS_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           NOTIFICATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          OTP_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          FIRST_SECOND_VISIT_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          REACTIVATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
+          BIRTHDAY_BOOKING_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
+          KASPI_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/kaspi_proof
+          PASS_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/pass_proof
+          RATE_LIMIT_REDIS_TEST_URL: redis://localhost:6379/15
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 
   admin:
@@ -62,6 +102,9 @@ jobs:
       - name: Build admin panel
         working-directory: admin_panel
         run: npm ci && npm run build
+      - name: Check admin API adapter paths
+        working-directory: admin_panel
+        run: npm run check:api-paths
 
   mobile:
     runs-on: ubuntu-latest

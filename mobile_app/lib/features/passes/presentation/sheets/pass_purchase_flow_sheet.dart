@@ -386,7 +386,9 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
   Future<void> _handleReturn(PaymentReturnEvent event) async {
     if (!mounted ||
         event.checkoutKind != PaymentCheckoutKind.pass ||
-        event.paymentId != _paymentId) return;
+        event.paymentId != _paymentId) {
+      return;
+    }
     if (event.isPaid) {
       await ServiceRegistry.paymentReturnCoordinator.completeRegisteredPayment(
         event.paymentId,
@@ -482,12 +484,13 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
       }
       await Future<void>.delayed(const Duration(seconds: 1));
     }
-    if (mounted)
+    if (mounted) {
       setState(() {
         _phase = _PassPaymentPhase.paid;
         _paymentMessage =
             'Оплата прошла. Абонемент появится в разделе «Абонементы», как только выпуск завершится.';
       });
+    }
   }
 
   String _newIdempotencyKey() =>
@@ -495,43 +498,50 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading || _plansLoading)
+    if (_loading || _plansLoading) {
       return const Padding(
         padding: EdgeInsets.all(SKSpacing.x6),
         child: Center(child: CircularProgressIndicator()),
       );
-    if (_childrenError != null)
+    }
+    if (_childrenError != null) {
       return Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
         child: _LoadErrorCard(message: _childrenError!, onRetry: _load),
       );
-    if (_children.isEmpty)
+    }
+    if (_children.isEmpty) {
       return _NoChildren(
         onOpenProfile: () {
           Navigator.of(context).pop();
           Navigator.of(context).pushNamed(AppRoutes.profile);
         },
       );
-    if (_baselineError != null)
+    }
+    if (_baselineError != null) {
       return Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
         child: _LoadErrorCard(message: _baselineError!, onRetry: _load),
       );
-    if (_plansError != null)
+    }
+    if (_plansError != null) {
       return Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
         child: _LoadErrorCard(message: _plansError!, onRetry: _load),
       );
-    if (_error != null && _plans.isEmpty)
+    }
+    if (_error != null && _plans.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
         child: Text(_error!),
       );
-    if (_plans.isEmpty)
+    }
+    if (_plans.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(SKSpacing.x5),
         child: Text('Сейчас нет доступных абонементов для выбранного филиала.'),
       );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SKSpacing.x5,
@@ -548,7 +558,8 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
           ),
           const SizedBox(height: SKSpacing.x2),
           DropdownButtonFormField<Child>(
-            value: _selectedChild,
+            key: ValueKey(_selectedChild?.id),
+            initialValue: _selectedChild,
             items: _children
                 .map(
                   (child) =>
