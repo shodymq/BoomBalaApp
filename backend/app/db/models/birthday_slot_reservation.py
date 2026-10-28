@@ -24,19 +24,14 @@ class BirthdaySlotReservation(Base):
     __tablename__ = 'birthday_slot_reservations'
     __table_args__ = (
         Index(
-            'birthday_reservations_active_cell_idx',
-            'branch_id', 'booking_date', 'room_id', 'slot_id',
-            unique=True,
-            postgresql_where=text('released_at IS NULL'),
-            sqlite_where=text('released_at IS NULL'),
-        ),
-        Index(
             'birthday_reservations_active_request_idx',
             'birthday_request_id',
             unique=True,
             postgresql_where=text('released_at IS NULL AND birthday_request_id IS NOT NULL'),
             sqlite_where=text('released_at IS NULL AND birthday_request_id IS NOT NULL'),
         ),
+        # Room overlap is enforced by ex_birthday_reservations_room_overlap (GiST exclusion, migration 20261028_0056).
+        CheckConstraint('(ends_at > starts_at)', name='ck_birthday_reservation_interval_order'),
         CheckConstraint("kind IN ('booking', 'block')", name='ck_birthday_reservation_kind'),
         CheckConstraint(
             "kind = 'block' OR (package_id IS NOT NULL AND price_kzt IS NOT NULL AND price_source IS NOT NULL)",
@@ -57,9 +52,12 @@ class BirthdaySlotReservation(Base):
     room_id: Mapped[str] = mapped_column(
         String(32), ForeignKey('birthday_booking_rooms.id', ondelete='RESTRICT'), nullable=False
     )
-    slot_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey('birthday_booking_slots.id', ondelete='RESTRICT'), nullable=False
+    # Set for catalog-slot bookings; null for free-time bookings, whose occupancy is the interval below.
+    slot_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey('birthday_booking_slots.id', ondelete='RESTRICT'), nullable=True
     )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     birthday_request_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey('birthday_requests.id', ondelete='RESTRICT'), nullable=True
     )

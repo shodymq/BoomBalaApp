@@ -1,19 +1,28 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class BirthdayBookingConfirmRequest(BaseModel):
     requestId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    slotId: str = Field(min_length=1, max_length=32)
+    # Free-time booking: a start "HH:MM" on a 15-minute step; the window is four hours.
+    startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
+    # Catalog slot: kept for existing callers. Exactly one of startTime or slotId is required.
+    slotId: str | None = Field(default=None, min_length=1, max_length=32)
     packageId: str = Field(min_length=1, max_length=32)
     # price_from is a catalog "from" value and is never a confirmed total.
     agreedPriceKzt: int = Field(gt=0, le=10_000_000)
     idempotencyKey: str = Field(min_length=8, max_length=128)
     note: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode='after')
+    def _exactly_one_timing(self) -> 'BirthdayBookingConfirmRequest':
+        if (self.startTime is None) == (self.slotId is None):
+            raise ValueError('Provide exactly one of startTime or slotId.')
+        return self
 
 
 class BirthdaySlotBlockRequest(BaseModel):
@@ -38,7 +47,9 @@ class BirthdayReservationResponse(BaseModel):
     branchId: str
     bookingDate: date
     roomId: str
-    slotId: str
+    slotId: str | None = None
+    startsAt: datetime | None = None
+    endsAt: datetime | None = None
     packageId: str | None = None
     priceKzt: int | None = None
     priceSource: Literal['date', 'weekday', 'base', 'manager_agreed'] | None = None

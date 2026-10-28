@@ -1,5 +1,6 @@
-from datetime import date, time
+from datetime import date, datetime, time
 import unittest
+from zoneinfo import ZoneInfo
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
@@ -18,6 +19,11 @@ from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
 from app.main import app
 from app.modules.public_availability.service import PublicAvailabilityService
+
+
+def _almaty(day, hour):
+    """Interval endpoints for seeded reservations: the same wall-clock hours the seeded slots use."""
+    return datetime.combine(day, time(hour), tzinfo=ZoneInfo('Asia/Almaty'))
 
 
 class PublicAvailabilityEndpointTests(unittest.TestCase):
@@ -123,12 +129,12 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
                 [
                     BirthdaySlotReservation(
                         id='reservation-booked', kind='booking', branch_id='branch-main',
-                        booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning',
+                        booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14),
                         package_id='package-main', price_kzt=55000, price_source='catalog_base',
                     ),
                     BirthdaySlotReservation(
                         id='reservation-blocked', kind='block', branch_id='branch-main',
-                        booking_date=date(2099, 5, 15), room_id='room-main-b', slot_id='slot-evening',
+                        booking_date=date(2099, 5, 15), room_id='room-main-b', slot_id='slot-evening', starts_at=_almaty(date(2099, 5, 15), 18), ends_at=_almaty(date(2099, 5, 15), 22),
                         note='Maintenance',
                     ),
                 ]
@@ -215,24 +221,6 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()['error']['code'], 'availability_unavailable')
 
-    def test_active_cell_index_rejects_two_occupants(self) -> None:
-        with self.SessionLocal() as session:
-            session.add(
-                BirthdaySlotReservation(
-                    id='reservation-one', kind='block', branch_id='branch-main',
-                    booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning',
-                )
-            )
-            session.commit()
-            session.add(
-                BirthdaySlotReservation(
-                    id='reservation-two', kind='block', branch_id='branch-main',
-                    booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning',
-                )
-            )
-            with self.assertRaises(IntegrityError):
-                session.commit()
-            session.rollback()
 
 
 class PublicAvailabilityFailureTests(unittest.TestCase):

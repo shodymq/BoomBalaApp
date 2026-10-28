@@ -22,6 +22,13 @@ from ...db.models.branch import Branch
 from ...core.time.business_time import business_today
 from ..admin_leads.branch_scope import AdminLeadAccess
 from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
+from .intervals import (
+    ensure_not_in_past,
+    ensure_within_working_hours,
+    parse_start_time,
+    window_from_slot,
+    window_from_start,
+)
 from .schemas import (
     BirthdayBookingConfirmRequest,
     BirthdayReservationReleaseRequest,
@@ -32,6 +39,9 @@ from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPayment
 
 BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
 BLOCK_ROLES = {'super_admin', 'operator'}
+
+
+ROOM_OVERLAP_CONSTRAINT = 'ex_birthday_reservations_room_overlap'
 
 
 class BirthdayBookingService:
@@ -101,7 +111,7 @@ class BirthdayBookingService:
                         BirthdayBookingRoom.is_active.is_(True),
                     )
                 )
-                slot = self._active_slot(payload.slotId)
+                slot = self._active_slot(payload.slotId) if payload.slotId else None
                 package = self.session.scalar(
                     select(BirthdayPackage).where(
                         BirthdayPackage.id == payload.packageId,
@@ -115,12 +125,6 @@ class BirthdayBookingService:
                         message='The selected room is not configured for this branch.',
                         status_code=409,
                     )
-                if slot is None:
-                    raise DomainHTTPException(
-                        code='slot_not_configured',
-                        message='The selected slot is not configured.',
-                        status_code=409,
-                    )
                 if package is None:
                     raise DomainHTTPException(
                         code='package_not_configured',
@@ -128,6 +132,22 @@ class BirthdayBookingService:
                         status_code=409,
                     )
                 self._ensure_not_past(payload.bookingDate)
+                if payload.startTime is not None:
+                    starts_at, ends_at = window_from_start(
+                        payload.bookingDate, parse_start_time(payload.startTime)
+                    )
+                    ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
+                    ensure_not_in_past(starts_at)
+                else:
+                    if slot is None:
+                        raise DomainHTTPException(
+                            code='slot_not_configured',
+                            message='The selected slot is not configured.',
+                            status_code=409,
+                        )
+                    starts_at, ends_at = window_from_slot(
+                        payload.bookingDate, slot.starts_at, slot.ends_at
+                    )
                 existing_request_booking = self.session.scalar(
                     select(BirthdaySlotReservation).where(
                         BirthdaySlotReservation.birthday_request_id == request.id,
@@ -141,12 +161,15 @@ class BirthdayBookingService:
                         status_code=409,
                     )
 
+                self._ensure_room_free(room.id, starts_at, ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='booking',
                     branch_id=branch.id,
                     booking_date=payload.bookingDate,
                     room_id=room.id,
-                    slot_id=slot.id,
+                    slot_id=slot.id if slot else None,
+                    starts_at=starts_at,
+                    ends_at=ends_at,
                     birthday_request_id=request.id,
                     package_id=package.id,
                     price_kzt=payload.agreedPriceKzt,
@@ -158,12 +181,19 @@ class BirthdayBookingService:
                     with self.session.begin_nested():
                         self.session.add(reservation)
                         self.session.flush()
-                except IntegrityError:
-                    conflict = DomainHTTPException(
-                        code='slot_taken',
-                        message='The selected birthday slot is already occupied.',
-                        status_code=409,
-                    )
+                except IntegrityError as error:
+                    if ROOM_OVERLAP_CONSTRAINT in str(error.orig):
+                        conflict = DomainHTTPException(
+                            code='time_conflict',
+                            message='The room is already booked for an overlapping time.',
+                            status_code=409,
+                        )
+                    else:
+                        conflict = DomainHTTPException(
+                            code='slot_taken',
+                            message='The selected birthday slot is already occupied.',
+                            status_code=409,
+                        )
                     self._complete_failed_command(command, conflict.code)
                 else:
                     request.status = 'booked'
@@ -233,12 +263,18 @@ class BirthdayBookingService:
                         message='The selected slot is not configured.',
                         status_code=409,
                     )
+                block_starts_at, block_ends_at = window_from_slot(
+                    payload.bookingDate, slot.starts_at, slot.ends_at
+                )
+                self._ensure_room_free(room.id, block_starts_at, block_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='block',
                     branch_id=branch.id,
                     booking_date=payload.bookingDate,
                     room_id=room.id,
                     slot_id=slot.id,
+                    starts_at=block_starts_at,
+                    ends_at=block_ends_at,
                     note=payload.reason.strip(),
                     created_by_admin_id=access.admin_user.id,
                 )
@@ -528,6 +564,31 @@ class BirthdayBookingService:
             )
         return BirthdayReservationResponse.model_validate(command.response_json)
 
+    def _ensure_room_free(self, room_id: str, starts_at: datetime, ends_at: datetime) -> None:
+        """Fast, clear 409 before the write. The room row lock serialises writers of one room; the database exclusion
+        constraint remains the backstop for any path that skips this method."""
+        self.session.scalar(
+            select(BirthdayBookingRoom.id)
+            .where(BirthdayBookingRoom.id == room_id)
+            .with_for_update()
+        )
+        overlapping = self.session.scalar(
+            select(BirthdaySlotReservation.id)
+            .where(
+                BirthdaySlotReservation.room_id == room_id,
+                BirthdaySlotReservation.released_at.is_(None),
+                BirthdaySlotReservation.starts_at < ends_at,
+                BirthdaySlotReservation.ends_at > starts_at,
+            )
+            .limit(1)
+        )
+        if overlapping is not None:
+            raise DomainHTTPException(
+                code='time_conflict',
+                message='The room is already booked for an overlapping time.',
+                status_code=409,
+            )
+
     def _lock_branch(self, branch_id: str) -> Branch:
         branch = self.session.scalar(
             select(Branch)
@@ -607,6 +668,8 @@ class BirthdayBookingService:
             bookingDate=reservation.booking_date,
             roomId=reservation.room_id,
             slotId=reservation.slot_id,
+            startsAt=reservation.starts_at,
+            endsAt=reservation.ends_at,
             packageId=reservation.package_id,
             priceKzt=reservation.price_kzt,
             priceSource=reservation.price_source,

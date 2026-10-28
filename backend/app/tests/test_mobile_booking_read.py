@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 import unittest
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -20,6 +21,11 @@ from app.db.models.mobile_user import MobileUser
 from app.main import app
 from app.modules.mobile_auth.dependencies import get_current_mobile_user
 from app.modules.mobile_auth.schemas import MobileCurrentUserResponse
+
+
+def _almaty(day, hour):
+    """Interval endpoints for seeded reservations: the same wall-clock hours the seeded slots use."""
+    return datetime.combine(day, time(hour), tzinfo=ZoneInfo('Asia/Almaty'))
 
 
 class MobileBookingReadTests(unittest.TestCase):
@@ -114,7 +120,7 @@ class MobileBookingReadTests(unittest.TestCase):
                 ),
                 BirthdaySlotReservation(
                     id='reservation-parent-one', kind='booking', branch_id='branch-parent',
-                    booking_date=date(2099, 5, 15), room_id='room-parent', slot_id='slot-parent',
+                    booking_date=date(2099, 5, 15), room_id='room-parent', slot_id='slot-parent', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14),
                     birthday_request_id='request-parent-one', package_id='package-parent',
                     price_kzt=180000, price_source='manager_agreed',
                     created_at=datetime(2099, 1, 1),

@@ -236,7 +236,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             json=self._confirm_payload(request_id='request-two', key='confirm-0002'),
         )
         self.assertEqual(conflict.status_code, 409)
-        self.assertEqual(conflict.json()['error']['code'], 'slot_taken')
+        self.assertEqual(conflict.json()['error']['code'], 'time_conflict')
 
         released = self.client.post(
             f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
@@ -300,7 +300,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(blocked.status_code, 200)
         self.assertEqual(blocked.json()['kind'], 'block')
         self.assertEqual(duplicate.status_code, 409)
-        self.assertEqual(duplicate.json()['error']['code'], 'slot_taken')
+        self.assertEqual(duplicate.json()['error']['code'], 'time_conflict')
 
     def test_catalog_from_price_is_not_used_as_final_price(self) -> None:
         self._record_deposit()
