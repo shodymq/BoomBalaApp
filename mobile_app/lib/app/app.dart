@@ -21,6 +21,7 @@ import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/tickets/domain/ticket_purchase.dart';
 import '../features/tickets/presentation/controllers/payment_return_coordinator.dart';
 import '../features/tickets/presentation/models/tickets_page_args.dart';
+import 'navigation/root_tabs.dart';
 
 final String _requestedLaunchRoute =
     WidgetsBinding.instance.platformDispatcher.defaultRouteName;
@@ -82,21 +83,20 @@ class _StarKidsAppState extends State<StarKidsApp> {
     final navigator = StarKidsApp.navigatorKey.currentState;
     if (event.isPaid) {
       if (AppEnvironment.useV1Root) {
-        navigator?.pushNamedAndRemoveUntil(
-          AppRoutes.home,
-          (route) => false,
-        );
+        if (navigator != null) openRootRoute(navigator, AppRoutes.home);
         return;
       }
-      navigator?.pushNamedAndRemoveUntil(
-        AppRoutes.tickets,
-        (route) => false,
-        arguments: TicketsPageArgs(
-          initialSection: event.checkoutKind == PaymentCheckoutKind.pass
-              ? TicketsSection.passes
-              : TicketsSection.tickets,
-        ),
-      );
+      if (navigator != null) {
+        openRootRoute(
+          navigator,
+          AppRoutes.tickets,
+          arguments: TicketsPageArgs(
+            initialSection: event.checkoutKind == PaymentCheckoutKind.pass
+                ? TicketsSection.passes
+                : TicketsSection.tickets,
+          ),
+        );
+      }
       return;
     }
 

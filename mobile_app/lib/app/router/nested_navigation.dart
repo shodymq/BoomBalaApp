@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_routes.dart';
+import '../navigation/root_tabs.dart';
 
 /// Back behavior for secondary destinations.
 ///
@@ -13,7 +14,7 @@ void popNestedOrHome(BuildContext context) {
     navigator.pop();
     return;
   }
-  navigator.pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
+  openRootRoute(navigator, AppRoutes.home);
 }
 
 class NestedBackButton extends StatelessWidget {

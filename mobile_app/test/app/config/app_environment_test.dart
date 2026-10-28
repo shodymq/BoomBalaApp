@@ -3,29 +3,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 
 void main() {
-  test('V1 root is the default and legacy requires an explicit flag', () {
+  test('the full app is the default root; the V1 preview is development-only and explicit', () {
     expect(AppEnvironment.devLoginEnabled, isFalse);
-    expect(AppEnvironment.legacyUiEnabled, isFalse);
+    expect(AppEnvironment.v1PreviewRequested, isFalse);
     expect(
-      AppEnvironment.shouldUseV1Root(
-        releaseMode: false,
-        configuredLegacyUiEnabled: false,
-      ),
-      isTrue,
-    );
-    expect(
-      AppEnvironment.shouldUseV1Root(
-        releaseMode: false,
-        configuredLegacyUiEnabled: true,
-      ),
+      AppEnvironment.shouldUseV1Root(releaseMode: false, v1PreviewRequested: false),
       isFalse,
     );
     expect(
-      AppEnvironment.shouldUseV1Root(
-        releaseMode: true,
-        configuredLegacyUiEnabled: true,
-      ),
+      AppEnvironment.shouldUseV1Root(releaseMode: false, v1PreviewRequested: true),
       isTrue,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: true, v1PreviewRequested: true),
+      isFalse,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: true, v1PreviewRequested: false),
+      isFalse,
+    );
+  });
+
+  test('online payments are off by default and a release build refuses to enable them', () {
+    expect(AppEnvironment.onlinePaymentsEnabled, isFalse);
+    expect(
+      () => AppEnvironment.validateOnlinePaymentsConfiguration(
+        releaseMode: true,
+        configuredOnlinePaymentsEnabled: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => AppEnvironment.validateOnlinePaymentsConfiguration(
+        releaseMode: true,
+        configuredOnlinePaymentsEnabled: false,
+      ),
+      returnsNormally,
     );
   });
 

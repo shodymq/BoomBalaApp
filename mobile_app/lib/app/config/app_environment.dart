@@ -53,21 +53,41 @@ abstract final class AppEnvironment {
     return env == 'development' || env == 'test';
   }
 
-  static const legacyUiEnabled = bool.fromEnvironment(
-    'MOBILE_LEGACY_UI',
+  /// The full Boom Bala app is the product. The simplified V1 root is a development preview only, opened explicitly with
+  /// `MOBILE_V1_PREVIEW=true`. A release build never uses it, whatever the flag says.
+  static const v1PreviewRequested = bool.fromEnvironment(
+    'MOBILE_V1_PREVIEW',
     defaultValue: false,
   );
 
   static bool get useV1Root => shouldUseV1Root(
         releaseMode: kReleaseMode,
-        configuredLegacyUiEnabled: legacyUiEnabled,
+        v1PreviewRequested: v1PreviewRequested,
       );
 
   static bool shouldUseV1Root({
     required bool releaseMode,
-    required bool configuredLegacyUiEnabled,
+    required bool v1PreviewRequested,
   }) {
-    return releaseMode || !configuredLegacyUiEnabled;
+    return !releaseMode && v1PreviewRequested;
+  }
+
+  /// Online ticket and pass sales. OFF by default and fail-closed: the payment gate refuses every checkout while this is
+  /// false. A release build refuses to start with it on (see validateReleaseConfiguration).
+  static const onlinePaymentsEnabled = bool.fromEnvironment(
+    'MOBILE_ONLINE_PAYMENTS',
+    defaultValue: false,
+  );
+
+  static void validateOnlinePaymentsConfiguration({
+    required bool releaseMode,
+    required bool configuredOnlinePaymentsEnabled,
+  }) {
+    if (releaseMode && configuredOnlinePaymentsEnabled) {
+      throw StateError(
+        'MOBILE_ONLINE_PAYMENTS must not be enabled in a release build: online sales are not approved yet.',
+      );
+    }
   }
 
   static const appEnv = String.fromEnvironment(
@@ -198,6 +218,10 @@ abstract final class AppEnvironment {
     validateDevLoginConfiguration(
       releaseMode: kReleaseMode,
       configuredDevLoginEnabled: devLoginEnabled,
+    );
+    validateOnlinePaymentsConfiguration(
+      releaseMode: kReleaseMode,
+      configuredOnlinePaymentsEnabled: onlinePaymentsEnabled,
     );
     // Accessing apiBaseUrl performs the existing production API validation.
     apiBaseUrl;

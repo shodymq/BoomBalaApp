@@ -10,10 +10,14 @@ import 'package:star_kids_mobile/features/tickets/presentation/models/tickets_pa
 import 'package:star_kids_mobile/features/passes/domain/pass.dart';
 import 'package:star_kids_mobile/features/passes/domain/pass_repository.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
+import 'package:star_kids_mobile/core/payments/mobile_payment_gate.dart';
 
 import '../../helpers/test_app_harness.dart';
 
 void main() {
+  setUp(() => MobilePaymentGate.overrideForTests = true);
+  tearDown(() => MobilePaymentGate.overrideForTests = null);
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

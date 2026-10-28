@@ -16,6 +16,7 @@ import '../../../news/presentation/widgets/news_image_resolver.dart';
 import '../../domain/app_notification.dart';
 import '../../domain/notification_destination.dart';
 import '../controllers/notification_history_controller.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
@@ -190,7 +191,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
         eventType: NewsEventType.click,
       ));
     }
-    Navigator.of(context).pushNamed(
+    openRootRoute(
+      Navigator.of(context),
       destination.routeName,
       arguments: destination.type == NotificationDestinationType.newsDetail
           ? NewsDetailsPageArgs(

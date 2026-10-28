@@ -25,3 +25,14 @@ class IssuedTicket {
 
   bool get isIssued => status == 'issued';
 }
+
+/// The parent-facing label of a ticket status. Raw backend values never reach the screen.
+String issuedTicketStatusLabel(String status) {
+  return switch (status) {
+    'issued' => 'Действует',
+    'redeemed' => 'Использован',
+    'expired' => 'Срок истёк',
+    'cancelled' || 'canceled' || 'voided' || 'refunded' => 'Отменён',
+    _ => 'Статус уточните в центре',
+  };
+}

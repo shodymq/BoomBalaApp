@@ -10,6 +10,7 @@ import '../../../../core/design_system/widgets/star_kids_motion.dart';
 import '../../../../core/design_system/widgets/star_kids_section_header.dart';
 import '../../../../core/design_system/widgets/stable_future_builder.dart';
 import '../../domain/branch_option.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 class BranchSelectionPage extends StatelessWidget {
   const BranchSelectionPage({super.key});
@@ -90,10 +91,9 @@ class BranchSelectionPage extends StatelessWidget {
                                             return;
                                           }
 
-                                          Navigator.of(
+                                          openRootRoute(Navigator.of(
                                             context,
-                                          ).pushReplacementNamed(
-                                              AppRoutes.home);
+                                          ), AppRoutes.home);
                                         },
                                       ),
                                     ),

@@ -11,7 +11,7 @@ import '../../data/apple_clerk_session_token_requester.dart';
 import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
-import 'email_auth_gate_page.dart';
+import 'dev_login_page.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -99,19 +99,19 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                           label: const Text('Войти с Apple'),
                         ),
                       ],
-                      // Development only: the phone OTP login against a local backend. Release builds reject
-                      // MOBILE_DEV_LOGIN at startup (AppEnvironment.validateReleaseConfiguration) and never show this.
-                      if (AppEnvironment.devLoginEnabled && !kReleaseMode) ...[
+                      // Development only: the local developer login (PR #23 contract). It needs a one-time credential
+                      // from the local CLI, never a phone number alone. Release builds never show it.
+                      if (AppEnvironment.devLoginEnabled && kDebugMode) ...[
                         const SizedBox(height: SK.s3),
                         TextButton(
                           onPressed: loading
                               ? null
                               : () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                      builder: (_) => const EmailAuthGatePage(),
+                                      builder: (_) => const DevLoginPage(),
                                     ),
                                   ),
-                          child: const Text('Вход по телефону (dev)'),
+                          child: const Text('Локальный вход (dev)'),
                         ),
                       ],
                       if (_auth.errorMessage != null) ...[

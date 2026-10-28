@@ -2,21 +2,48 @@ import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
 import '../domain/mobile_auth_repository.dart';
 import '../domain/mobile_auth_session.dart';
+import '../domain/mobile_dev_login_repository.dart';
 import '../domain/mobile_auth_user.dart';
 import '../domain/otp_challenge.dart';
 import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
+import 'mobile_session_recovery.dart';
 
-class ApiMobileAuthRepository implements MobileAuthRepository {
+class ApiMobileAuthRepository implements MobileAuthRepository, MobileDevLoginRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
+    MobileSessionRecovery? recovery,
   })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+        _sessionStorage = sessionStorage,
+        _recovery = recovery;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
+  final MobileSessionRecovery? _recovery;
+
+  /// Refresh tokens are single-use. Concurrent callers share one refresh request instead of spending the same token twice.
+  Future<ApiClientResponse>? _inFlightRefresh;
+
+  Future<ApiClientResponse> _refreshOnce(String refreshToken) {
+    final recovery = _recovery;
+    if (recovery != null) return recovery.refreshOnce(refreshToken);
+    final inFlight = _inFlightRefresh;
+    if (inFlight != null) return inFlight;
+    final request = _refreshSessionResponse(refreshToken).whenComplete(() {
+      _inFlightRefresh = null;
+    });
+    _inFlightRefresh = request;
+    return request;
+  }
+
+  /// A 401 for a refresh token that is no longer stored means another caller already rotated it: keep the new session.
+  Future<MobileAuthSession?> _storedSessionIfRotated(String usedRefreshToken) async {
+    final stored = await _sessionStorage.readSession();
+    if (stored == null || stored.refreshToken == usedRefreshToken) return null;
+    return stored;
+  }
 
   @override
   Future<Result<MobileAuthSession>> registerWithEmail({
@@ -133,6 +160,51 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
   }
 
   @override
+  Future<Result<MobileAuthSession>> signInWithDevCredential({
+    required String phone,
+    required String verificationId,
+    required String credential,
+  }) async {
+    try {
+      final response = await _apiClient.postJson(
+        '/auth/dev-login',
+        body: {
+          'phone': phone,
+          'verification_id': verificationId,
+          'credential': credential,
+        },
+      );
+
+      if (response.isSuccess) {
+        final session = await _storeTokenResponse(response.jsonBody);
+        if (session != null) {
+          return Success<MobileAuthSession>(session);
+        }
+      }
+
+      if (response.statusCode == 401) {
+        return const Failure<MobileAuthSession>(
+          'Недействительный credential. Создайте новый в локальном CLI.',
+        );
+      }
+
+      if (response.statusCode == 404 || response.statusCode == 503) {
+        return const Failure<MobileAuthSession>(
+          'Локальный вход недоступен на этом сервере.',
+        );
+      }
+
+      return const Failure<MobileAuthSession>(
+        'Не удалось войти. Проверьте локальный сервер.',
+      );
+    } catch (_) {
+      return const Failure<MobileAuthSession>(
+        'Не удалось войти. Проверьте локальный сервер.',
+      );
+    }
+  }
+
+  @override
   Future<Result<MobileAuthSession>> verifyOtp({
     required String phone,
     required String code,
@@ -192,7 +264,11 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       if (currentUserResponse.isSuccess) {
         final currentUser = _parseCurrentUser(currentUserResponse.jsonBody);
         if (currentUser != null) {
-          final updatedSession = session.copyWith(
+          // Merge the profile into the stored session, not the launch-time copy: a refresh that ran meanwhile may have
+          // rotated the tokens, and saving the old pair would make the next launch refresh with a spent token.
+          final stored = await _sessionStorage.readSession();
+          if (stored == null) return const Success<MobileAuthSession?>(null);
+          final updatedSession = stored.copyWith(
             user: currentUser,
             phone: currentUser.phone,
             email: currentUser.email,
@@ -203,8 +279,9 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       }
 
       if (currentUserResponse.statusCode == 401) {
-        final refreshResponse = await _refreshSessionResponse(
-          session.refreshToken,
+        final current = await _sessionStorage.readSession();
+        final refreshResponse = await _refreshOnce(
+          (current ?? session).refreshToken,
         );
 
         if (refreshResponse.isSuccess) {
@@ -217,6 +294,10 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
         }
 
         if (refreshResponse.statusCode == 401) {
+          final rotated = await _storedSessionIfRotated(session.refreshToken);
+          if (rotated != null) {
+            return Success<MobileAuthSession?>(rotated);
+          }
           await _sessionStorage.clearSession();
           return const Success<MobileAuthSession?>(null);
         }
@@ -239,7 +320,7 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
   @override
   Future<Result<MobileAuthSession>> refreshSession(String refreshToken) async {
     try {
-      final response = await _refreshSessionResponse(refreshToken);
+      final response = await _refreshOnce(refreshToken);
 
       if (response.isSuccess) {
         final session = await _storeTokenResponse(response.jsonBody);
@@ -249,6 +330,10 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       }
 
       if (response.statusCode == 401) {
+        final rotated = await _storedSessionIfRotated(refreshToken);
+        if (rotated != null) {
+          return Success<MobileAuthSession>(rotated);
+        }
         await _sessionStorage.clearSession();
         return const Failure<MobileAuthSession>(
           'Сессия больше не действительна. Войдите снова.',

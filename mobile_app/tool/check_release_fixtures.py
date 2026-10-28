@@ -26,7 +26,7 @@ FORBIDDEN = [
 ]
 # Must be present in every release build: the V1 home text for a new client (a real, always-shipped string). Proves that the
 # scan can find a string at all.
-CONTROL = 'Выберите филиал и посмотрите праздники, билеты и меню.'
+CONTROL = 'Планируете посещение?'
 
 
 def present(data: bytes, text: str) -> bool:
