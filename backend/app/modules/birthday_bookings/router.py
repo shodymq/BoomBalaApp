@@ -11,6 +11,7 @@ from .schemas import (
     BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
     BirthdayTimelineResponse,
+    BirthdayBookingCatalogResponse,
     BirthdayBookingConfirmRequest,
     BirthdayReservationReleaseRequest,
     BirthdayReservationResponse,
@@ -26,6 +27,23 @@ def get_birthday_booking_service(
     session: Session = Depends(get_db_session),
 ) -> BirthdayBookingService:
     return BirthdayBookingService(session)
+
+
+@router.get(
+    '/birthday-bookings/catalog',
+    response_model=BirthdayBookingCatalogResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+    },
+)
+def get_birthday_booking_catalog(
+    branchId: str | None = Query(default=None, min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayBookingCatalogResponse:
+    return service.catalog(branch_id=branchId, access=access)
 
 
 @router.post(

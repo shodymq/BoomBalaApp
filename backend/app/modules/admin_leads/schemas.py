@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
@@ -86,6 +87,8 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     expectedAmountTenge: int | None = None
     depositAmountTenge: int | None = None
     paidAmountTenge: int | None = None
+    manualPaymentFactAmountKzt: int = 0
+    manualPaymentFactStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
     lostReason: str | None = None
     comment: str | None = None
     adminNote: str | None = None

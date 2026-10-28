@@ -14,6 +14,7 @@ from ...db.models.birthday_booking_audit import BirthdayBookingAudit
 from ...db.models.birthday_booking_command import BirthdayBookingCommand
 from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
+from ...db.models.admin_user import AdminUser
 from ...db.models.birthday_payment_fact import BirthdayPaymentFact
 from ...db.models.birthday_payment_audit import BirthdayPaymentAudit
 from ...db.models.birthday_package import BirthdayPackage
@@ -38,6 +39,10 @@ from .schemas import (
     BirthdayTimelineReservation,
     BirthdayTimelineResponse,
     BirthdayTimelineRoom,
+    BirthdayBookingCatalogBranch,
+    BirthdayBookingCatalogPackage,
+    BirthdayBookingCatalogResponse,
+    BirthdayBookingCatalogRoom,
     BirthdayBookingConfirmRequest,
     BirthdayReservationReleaseRequest,
     BirthdayReservationResponse,
@@ -51,6 +56,19 @@ CLIENT_DATA_ROLES = {'super_admin', 'sales_manager'}
 
 
 ROOM_OVERLAP_CONSTRAINT = 'ex_birthday_reservations_room_overlap'
+
+
+def _as_business_time(value: datetime) -> datetime:
+    """Return timeline timestamps with an explicit Asia/Almaty offset.
+
+    PostgreSQL preserves timezone information, while SQLite intentionally used by
+    endpoint tests returns naive values.  The public contract must not vary by
+    database driver, so naive persisted values are interpreted as business-local
+    time and aware values are normalized to the same timezone.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=BUSINESS_TZ)
+    return value.astimezone(BUSINESS_TZ)
 
 
 class BirthdayBookingService:
@@ -560,6 +578,11 @@ class BirthdayBookingService:
         can_see_clients = access.admin_user.role in CLIENT_DATA_ROLES
         day_start = datetime.combine(booking_date, time(0), tzinfo=BUSINESS_TZ)
         day_end = day_start + timedelta(days=1)
+        branch = self.session.scalar(
+            select(Branch).where(Branch.id == resolved_branch, Branch.is_active.is_(True))
+        )
+        if branch is None:
+            raise NotFoundException(code='branch_not_found', message='Branch was not found.')
         rooms = list(
             self.session.scalars(
                 select(BirthdayBookingRoom)
@@ -568,18 +591,19 @@ class BirthdayBookingService:
             ).all()
         )
         rows = self.session.execute(
-            select(BirthdaySlotReservation, BirthdayRequest, BirthdayPackage)
+            select(BirthdaySlotReservation, BirthdayRequest, BirthdayPackage, AdminUser)
             .outerjoin(BirthdayRequest, BirthdayRequest.id == BirthdaySlotReservation.birthday_request_id)
             .outerjoin(BirthdayPackage, BirthdayPackage.id == BirthdaySlotReservation.package_id)
+            .outerjoin(AdminUser, AdminUser.id == BirthdaySlotReservation.created_by_admin_id)
             .where(
                 BirthdaySlotReservation.branch_id == resolved_branch,
                 BirthdaySlotReservation.starts_at < day_end,
-                BirthdaySlotReservation.ends_at > day_start,
+                BirthdaySlotReservation.occupied_ends_at > day_start,
             )
             .order_by(BirthdaySlotReservation.starts_at, BirthdaySlotReservation.id)
         ).all()
         reservations: list[BirthdayTimelineReservation] = []
-        for reservation, request, package in rows:
+        for reservation, request, package, created_by in rows:
             paid = self.session.scalar(
                 select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0)).where(
                     BirthdayPaymentFact.birthday_request_id == reservation.birthday_request_id,
@@ -592,31 +616,118 @@ class BirthdayBookingService:
                 status = 'confirmed'
             else:
                 status = 'blocked'
+            paid_kzt = int(paid or 0)
             reservations.append(
                 BirthdayTimelineReservation(
                     id=reservation.id,
                     kind=reservation.kind,
                     status=status,
                     roomId=reservation.room_id,
-                    startsAt=reservation.starts_at,
-                    endsAt=reservation.ends_at,
+                    startsAt=_as_business_time(reservation.starts_at),
+                    endsAt=_as_business_time(reservation.ends_at),
+                    occupiedEndsAt=_as_business_time(reservation.occupied_ends_at),
                     slotId=reservation.slot_id,
                     packageName=package.name if package is not None else None,
                     priceKzt=reservation.price_kzt,
                     priceSource=reservation.price_source,
-                    paidKzt=int(paid or 0),
+                    paidKzt=paid_kzt,
+                    paymentStatus='prepaid' if paid_kzt > 0 else 'unpaid',
                     note=reservation.note,
                     requestId=reservation.birthday_request_id,
                     customerName=request.customer_name if (request is not None and can_see_clients) else None,
                     customerPhone=request.phone if (request is not None and can_see_clients) else None,
                     createdByAdminId=reservation.created_by_admin_id,
+                    createdByName=created_by.full_name if created_by is not None else None,
                 )
             )
         return BirthdayTimelineResponse(
             branchId=resolved_branch,
             date=booking_date,
+            bufferMinutes=branch.booking_buffer_minutes or 0,
             rooms=[BirthdayTimelineRoom(id=room.id, name=room.name) for room in rooms],
             reservations=reservations,
+        )
+
+    def catalog(
+        self,
+        *,
+        branch_id: str | None,
+        access: AdminLeadAccess,
+    ) -> BirthdayBookingCatalogResponse:
+        """Read-only booking catalog scoped by the authenticated staff actor."""
+        self._require_role(access, BOOKING_ROLES)
+        resolved_branch = access.resolve_requested_branch(branch_id)
+        branches_statement = select(Branch).where(Branch.is_active.is_(True))
+        if resolved_branch is not None:
+            branches_statement = branches_statement.where(Branch.id == resolved_branch)
+        branches = list(
+            self.session.scalars(
+                branches_statement.order_by(Branch.display_order, Branch.name, Branch.id)
+            ).all()
+        )
+        if resolved_branch is not None and not branches:
+            raise NotFoundException(code='branch_not_found', message='Branch was not found.')
+        branch_ids = [branch.id for branch in branches]
+        rooms = []
+        packages = []
+        if branch_ids:
+            rooms = list(
+                self.session.scalars(
+                    select(BirthdayBookingRoom)
+                    .where(
+                        BirthdayBookingRoom.branch_id.in_(branch_ids),
+                        BirthdayBookingRoom.is_active.is_(True),
+                    )
+                    .order_by(
+                        BirthdayBookingRoom.branch_id,
+                        BirthdayBookingRoom.display_order,
+                        BirthdayBookingRoom.name,
+                        BirthdayBookingRoom.id,
+                    )
+                ).all()
+            )
+            packages = list(
+                self.session.scalars(
+                    select(BirthdayPackage)
+                    .where(
+                        BirthdayPackage.branch_id.in_(branch_ids),
+                        BirthdayPackage.is_active.is_(True),
+                    )
+                    .order_by(
+                        BirthdayPackage.branch_id,
+                        BirthdayPackage.display_order,
+                        BirthdayPackage.name,
+                        BirthdayPackage.id,
+                    )
+                ).all()
+            )
+        return BirthdayBookingCatalogResponse(
+            branches=[
+                BirthdayBookingCatalogBranch(
+                    id=branch.id,
+                    slug=branch.slug,
+                    name=branch.name,
+                    city=branch.city,
+                    workingHours=branch.working_hours,
+                    bufferMinutes=branch.booking_buffer_minutes or 0,
+                )
+                for branch in branches
+            ],
+            rooms=[
+                BirthdayBookingCatalogRoom(id=room.id, branchId=room.branch_id, name=room.name)
+                for room in rooms
+            ],
+            packages=[
+                BirthdayBookingCatalogPackage(
+                    id=package.id,
+                    branchId=package.branch_id,
+                    name=package.name,
+                    priceFrom=package.price_from,
+                    priceLabel=package.price_label,
+                    guestCapacityLabel=package.guest_capacity_label,
+                )
+                for package in packages
+            ],
         )
 
     def record_manual_payment(

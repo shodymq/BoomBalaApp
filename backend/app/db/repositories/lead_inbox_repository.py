@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import Select, func, select
 
 from ..models.birthday_package import BirthdayPackage
+from ..models.birthday_payment_fact import BirthdayPaymentFact
 from ..models.birthday_request import BirthdayRequest
 from ..models.branch import Branch
 from ..models.contact_lead import ContactLead
@@ -60,6 +61,20 @@ class LeadInboxRecord:
 
 
 class LeadInboxRepository(Repository):
+    def get_manager_manual_payment_summary(
+        self,
+        request_id: str,
+    ) -> tuple[int, str]:
+        amount = self.db.scalar(
+            select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0)).where(
+                BirthdayPaymentFact.birthday_request_id == request_id,
+                BirthdayPaymentFact.source == 'manager_manual',
+                BirthdayPaymentFact.amount_kzt > 0,
+            )
+        )
+        amount_kzt = int(amount or 0)
+        return amount_kzt, 'prepaid' if amount_kzt > 0 else 'unpaid'
+
     def list_records(
         self,
         *,

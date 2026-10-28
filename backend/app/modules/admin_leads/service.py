@@ -111,6 +111,7 @@ class AdminLeadInboxService:
         )
         if record is None or record.type != LEAD_TYPE_BIRTHDAY_REQUEST:
             raise NotFoundException(code='birthday_lead_not_found', message='Birthday request was not found.')
+        manual_payment_amount, manual_payment_status = self.repository.get_manager_manual_payment_summary(record.id)
         return AdminBirthdayLeadDetailResponse(
             id=record.id,
             status=record.status,
@@ -141,6 +142,8 @@ class AdminLeadInboxService:
             expectedAmountTenge=record.expected_amount_tenge,
             depositAmountTenge=record.deposit_amount_tenge,
             paidAmountTenge=record.paid_amount_tenge,
+            manualPaymentFactAmountKzt=manual_payment_amount,
+            manualPaymentFactStatus=manual_payment_status,
             lostReason=record.lost_reason,
             comment=record.notes,
             adminNote=record.admin_note,
