@@ -120,7 +120,7 @@ class MobileBookingReadTests(unittest.TestCase):
                 ),
                 BirthdaySlotReservation(
                     id='reservation-parent-one', kind='booking', branch_id='branch-parent',
-                    booking_date=date(2099, 5, 15), room_id='room-parent', slot_id='slot-parent', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14),
+                    booking_date=date(2099, 5, 15), room_id='room-parent', slot_id='slot-parent', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14), occupied_ends_at=_almaty(date(2099, 5, 15), 14),
                     birthday_request_id='request-parent-one', package_id='package-parent',
                     price_kzt=180000, price_source='manager_agreed',
                     created_at=datetime(2099, 1, 1),
