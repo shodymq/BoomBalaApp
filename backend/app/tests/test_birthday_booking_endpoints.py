@@ -94,6 +94,12 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                         description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
                         gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
                     ),
+                    Branch(
+                        id='branch-other', slug='branch-other', name='Other', city='Almaty',
+                        address='Other', short_label='Other', working_hours='10:00-22:00',
+                        description='Other', phone='+77070000001', whatsapp_phone='+77070000001',
+                        gallery_image_urls=[], facilities=[], display_order=2, is_active=True,
+                    ),
                     AdminUser(
                         id='admin-booking', email='booking@example.com', full_name='Booking Admin',
                         password_hash='test', role='super_admin', is_active=True,
@@ -104,8 +110,18 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                         guest_capacity_label='test', description='Test', highlights=[],
                         is_featured=False, is_active=True, display_order=1,
                     ),
+                    BirthdayPackage(
+                        id='package-other', branch_id='branch-other', slug='package-other',
+                        name='Other Party', price_from=65000, price_label='from 65 000',
+                        guest_capacity_label='up to 10', description='Other', highlights=[],
+                        is_featured=False, is_active=True, display_order=1,
+                    ),
                     BirthdayBookingRoom(
                         id='room-booking', branch_id='branch-booking', name='Room',
+                        display_order=1, is_active=True,
+                    ),
+                    BirthdayBookingRoom(
+                        id='room-other', branch_id='branch-other', name='Other Room',
                         display_order=1, is_active=True,
                     ),
                     BirthdayBookingSlot(
@@ -224,6 +240,70 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertEqual(request.agreed_amount_tenge, 180000)
             self.assertEqual(request.expected_amount_tenge, 180000)
 
+    def test_booking_catalog_is_read_only_and_scoped_to_booking_access(self) -> None:
+        response = self.client.get('/api/v1/admin/birthday-bookings/catalog')
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual({branch['id'] for branch in body['branches']}, {'branch-booking', 'branch-other'})
+        self.assertEqual({room['id'] for room in body['rooms']}, {'room-booking', 'room-other'})
+        self.assertEqual({package['id'] for package in body['packages']}, {'package-booking', 'package-other'})
+        self.assertEqual(body['packages'][0]['priceFrom'], 55000)
+
+        original_access = type(self).access
+        try:
+            type(self).access = AdminLeadAccess(
+                admin_user=AdminCurrentUserResponse(
+                    id='admin-sales', email='sales@example.com', full_name='Sales', role='sales_manager'
+                ),
+                branch_id=None,
+            )
+            sales_response = self.client.get(
+                '/api/v1/admin/birthday-bookings/catalog', params={'branchId': 'branch-other'}
+            )
+            self.assertEqual(sales_response.status_code, 200, sales_response.text)
+            self.assertEqual([branch['id'] for branch in sales_response.json()['branches']], ['branch-other'])
+
+            type(self).access = AdminLeadAccess(
+                admin_user=AdminCurrentUserResponse(
+                    id='admin-operator', email='operator@example.com', full_name='Operator', role='operator',
+                    branch_id='branch-booking',
+                ),
+                branch_id='branch-booking',
+            )
+            operator_response = self.client.get('/api/v1/admin/birthday-bookings/catalog')
+            self.assertEqual(operator_response.status_code, 200, operator_response.text)
+            self.assertEqual([branch['id'] for branch in operator_response.json()['branches']], ['branch-booking'])
+            self.assertEqual(
+                self.client.get(
+                    '/api/v1/admin/birthday-bookings/catalog', params={'branchId': 'branch-other'}
+                ).json()['error']['code'],
+                'branch_access_denied',
+            )
+        finally:
+            type(self).access = original_access
+
+    def test_timeline_exposes_buffer_actor_and_manual_payment_status(self) -> None:
+        with self.SessionLocal() as session:
+            session.get(Branch, 'branch-booking').booking_buffer_minutes = 30
+            session.commit()
+        self._record_deposit()
+        confirmed = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+
+        timeline = self.client.get(
+            '/api/v1/admin/birthday-bookings/timeline',
+            params={'branchId': 'branch-booking', 'date': '2099-05-15'},
+        )
+        self.assertEqual(timeline.status_code, 200, timeline.text)
+        item = timeline.json()['reservations'][0]
+        self.assertEqual(timeline.json()['bufferMinutes'], 30)
+        self.assertEqual(item['paymentStatus'], 'prepaid')
+        self.assertEqual(item['paidKzt'], 20000)
+        self.assertEqual(item['createdByName'], 'Booking Admin')
+        self.assertTrue(item['occupiedEndsAt'].endswith('T14:30:00+05:00'))
+
     def test_conflicting_writer_gets_slot_taken_and_release_keeps_history(self) -> None:
         self._record_deposit()
         self._record_deposit(request_id='request-two', key='payment-for-request-two')
@@ -239,6 +319,28 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         )
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()['error']['code'], 'time_conflict')
+        with self.SessionLocal() as session:
+            request = session.get(BirthdayRequest, 'request-two')
+            self.assertEqual(request.status, 'new')
+            self.assertEqual(
+                session.scalar(
+                    select(func.sum(BirthdayPaymentFact.amount_kzt)).where(
+                        BirthdayPaymentFact.birthday_request_id == 'request-two',
+                        BirthdayPaymentFact.source == 'manager_manual',
+                    )
+                ),
+                20000,
+            )
+        lead_detail = self.client.get('/api/v1/admin/leads/request-two/birthday')
+        self.assertEqual(lead_detail.status_code, 200, lead_detail.text)
+        self.assertEqual(lead_detail.json()['manualPaymentFactStatus'], 'prepaid')
+        self.assertEqual(lead_detail.json()['manualPaymentFactAmountKzt'], 20000)
+        retry_on_other_slot = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=self._confirm_payload(request_id='request-two', key='confirm-0002-retry', slot_id='slot-block'),
+        )
+        self.assertEqual(retry_on_other_slot.status_code, 200, retry_on_other_slot.text)
+        self.assertEqual(retry_on_other_slot.json()['status'], 'confirmed')
 
         released = self.client.post(
             f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
@@ -251,7 +353,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertIsNotNone(reservation)
             self.assertIsNotNone(reservation.released_at)
             self.assertEqual(
-                session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 2
+                session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 3
             )
 
     def test_confirm_retry_returns_saved_response_after_release(self) -> None:

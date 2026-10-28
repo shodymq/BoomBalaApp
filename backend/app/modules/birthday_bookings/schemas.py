@@ -111,23 +111,57 @@ class BirthdayTimelineReservation(BaseModel):
     roomId: str
     startsAt: datetime
     endsAt: datetime
+    occupiedEndsAt: datetime
     slotId: str | None = None
     packageName: str | None = None
     priceKzt: int | None = None
     priceSource: str | None = None
     paidKzt: int = 0
+    paymentStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
     note: str | None = None
     requestId: str | None = None
     # Personal data: only for roles that work with clients (super_admin, sales_manager).
     customerName: str | None = None
     customerPhone: str | None = None
     createdByAdminId: str | None = None
+    createdByName: str | None = None
 
 
 class BirthdayTimelineResponse(BaseModel):
     branchId: str
     date: date
     timezone: Literal['Asia/Almaty'] = 'Asia/Almaty'
+    bufferMinutes: int
     rooms: list[BirthdayTimelineRoom]
     reservations: list[BirthdayTimelineReservation]
+
+
+class BirthdayBookingCatalogBranch(BaseModel):
+    id: str
+    slug: str
+    name: str
+    city: str
+    workingHours: str
+    bufferMinutes: int
+
+
+class BirthdayBookingCatalogRoom(BaseModel):
+    id: str
+    branchId: str
+    name: str
+
+
+class BirthdayBookingCatalogPackage(BaseModel):
+    id: str
+    branchId: str
+    name: str
+    priceFrom: int
+    priceLabel: str
+    guestCapacityLabel: str
+
+
+class BirthdayBookingCatalogResponse(BaseModel):
+    branches: list[BirthdayBookingCatalogBranch]
+    rooms: list[BirthdayBookingCatalogRoom]
+    packages: list[BirthdayBookingCatalogPackage]
 
