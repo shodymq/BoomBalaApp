@@ -7,6 +7,7 @@ import '../../features/requests/domain/request_type.dart';
 import '../../features/requests/presentation/models/request_page_args.dart';
 import '../../features/tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
 import '../../../../core/payments/mobile_payment_gate.dart';
+import '../navigation/root_tabs.dart';
 
 enum _QuickAction { customerQr, tickets, buyTicket, birthday }
 
@@ -24,7 +25,7 @@ Future<void> showStarKidsQuickActionsSheet(BuildContext context) async {
     case _QuickAction.customerQr:
       await Navigator.of(context).pushNamed(AppRoutes.customerQr);
     case _QuickAction.tickets:
-      await Navigator.of(context).pushNamed(AppRoutes.tickets);
+      openRootRoute(Navigator.of(context), AppRoutes.tickets);
     case _QuickAction.buyTicket:
       await showTicketPurchaseFlowSheet(context);
     case _QuickAction.birthday:

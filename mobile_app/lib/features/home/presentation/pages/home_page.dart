@@ -44,6 +44,7 @@ import '../../../loyalty/presentation/pages/loyalty_page.dart';
 import '../models/home_primary_state.dart';
 import '../models/home_visit_copy.dart';
 import '../widgets/home_birthday_lead_card.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -232,7 +233,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final completed = await showTicketPurchaseFlowSheet(context);
       if (completed && mounted) {
-        await Navigator.of(context).pushReplacementNamed(AppRoutes.tickets);
+        openRootRoute(Navigator.of(context), AppRoutes.tickets);
       }
     } finally {
       _isOpeningDestination = false;
@@ -240,9 +241,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openRoot(String route) {
-    if (_isOpeningDestination) return;
-    _isOpeningDestination = true;
-    Navigator.of(context).pushReplacementNamed(route);
+    openRootRoute(Navigator.of(context), route);
   }
 
   Future<void> _openTicket(IssuedTicket ticket) async {
@@ -1408,7 +1407,7 @@ class _AppDrawer extends StatelessWidget {
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
-            navigator.pushReplacementNamed(AppRoutes.profile);
+            openRootRoute(navigator, AppRoutes.profile);
           },
         ),
         GlassDrawerRow(

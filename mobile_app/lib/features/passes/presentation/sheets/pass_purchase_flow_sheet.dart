@@ -17,6 +17,7 @@ import '../../domain/pass.dart';
 import '../../domain/pass_repository.dart';
 import '../../../tickets/domain/ticket_purchase.dart';
 import '../../../tickets/presentation/controllers/payment_return_coordinator.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 Future<bool> showPassPurchaseFlowSheet(
   BuildContext context, {
@@ -516,7 +517,7 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
       return _NoChildren(
         onOpenProfile: () {
           Navigator.of(context).pop();
-          Navigator.of(context).pushNamed(AppRoutes.profile);
+          openRootRoute(Navigator.of(context), AppRoutes.profile);
         },
       );
     }

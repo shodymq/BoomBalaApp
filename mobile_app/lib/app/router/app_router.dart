@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../features/birthdays/presentation/pages/birthdays_page.dart';
 import '../../features/branches/presentation/pages/branch_selection_page.dart';
 import '../../features/branches/presentation/pages/branch_details_page.dart';
 import '../../features/contacts/presentation/pages/contacts_map_page.dart';
-import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/menu/presentation/pages/menu_page.dart';
 import '../../features/news/presentation/models/news_details_page_args.dart';
 import '../../features/news/presentation/pages/news_details_page.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
-import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/customer_qr_page.dart';
 import '../../features/promotions/presentation/pages/promotions_page.dart';
 import '../../features/promotions/presentation/models/promotion_detail_page_args.dart';
@@ -23,17 +20,11 @@ import '../../features/request_history/presentation/pages/request_history_page.d
 import '../../features/requests/presentation/models/request_page_args.dart';
 import '../../features/requests/presentation/pages/request_page.dart';
 import '../../core/design_system/widgets/star_kids_motion.dart';
+import '../navigation/root_shell.dart';
+import '../navigation/root_tabs.dart';
 import 'app_routes.dart';
 
 abstract final class AppRouter {
-  /// Bottom-bar destinations. Switching between them must show the new screen at once, so they get no transition.
-  static const _rootRoutes = <String>{
-    AppRoutes.home,
-    AppRoutes.tickets,
-    AppRoutes.birthdays,
-    AppRoutes.profile,
-  };
-
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case AppRoutes.onboarding:
@@ -41,16 +32,17 @@ abstract final class AppRouter {
       case AppRoutes.branchSelection:
         return _page(const BranchSelectionPage(), settings);
       case AppRoutes.home:
-        return _page(const HomePage(), settings);
+        return _rootShellRoute(RootTab.home, settings);
       case AppRoutes.branchDetails:
         return _page(const BranchDetailsPage(), settings);
       case AppRoutes.birthdays:
-        return _page(
-          settings.arguments is RequestPageArgs
-              ? RequestPage(args: settings.arguments as RequestPageArgs)
-              : const BirthdaysPage(),
-          settings,
-        );
+        if (settings.arguments is RequestPageArgs) {
+          return _page(
+            RequestPage(args: settings.arguments as RequestPageArgs),
+            settings,
+          );
+        }
+        return _rootShellRoute(RootTab.birthdays, settings);
       case AppRoutes.promotions:
         return _page(const PromotionsPage(), settings);
       case AppRoutes.promotionDetail:
@@ -61,14 +53,7 @@ abstract final class AppRouter {
         }
         return _page(PromotionDetailPage(args: args), settings);
       case AppRoutes.tickets:
-        return _page(
-          TicketsPage(
-            initialSection: settings.arguments is TicketsPageArgs
-                ? (settings.arguments as TicketsPageArgs).initialSection
-                : TicketsSection.tickets,
-          ),
-          settings,
-        );
+        return _rootShellRoute(RootTab.tickets, settings);
       case AppRoutes.ticketDetail:
         final args = settings.arguments;
         if (args is! TicketDetailPageArgs || args.ticketId.trim().isEmpty) {
@@ -100,25 +85,31 @@ abstract final class AppRouter {
           settings,
         );
       case AppRoutes.profile:
-        return _page(const ProfilePage(), settings);
+        return _rootShellRoute(RootTab.profile, settings);
       case AppRoutes.myRequests:
         return _page(const RequestHistoryPage(), settings);
       case AppRoutes.customerQr:
         return _page(const CustomerQrPage(), settings);
       default:
-        return _page(const HomePage(), settings);
+        return _rootShellRoute(RootTab.home, settings);
     }
   }
 
   static Route<dynamic> _page(Widget page, RouteSettings settings) {
-    if (_rootRoutes.contains(settings.name)) {
-      return PageRouteBuilder<dynamic>(
-        settings: settings,
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => page,
-      );
-    }
     return buildStarKidsPageRoute<dynamic>(page: page, settings: settings);
+  }
+
+  /// The four bottom-bar destinations share one shell route, which switches tabs in place with no transition.
+  static Route<dynamic> _rootShellRoute(RootTab tab, RouteSettings settings) {
+    final args = settings.arguments;
+    return PageRouteBuilder<dynamic>(
+      settings: settings,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, __, ___) => RootShell(
+        initialTab: tab,
+        ticketsSection: args is TicketsPageArgs ? args.initialSection : null,
+      ),
+    );
   }
 }

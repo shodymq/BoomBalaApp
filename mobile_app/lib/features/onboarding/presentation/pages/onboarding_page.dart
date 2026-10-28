@@ -9,6 +9,7 @@ import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../../children/domain/child.dart';
 import '../../domain/onboarding_repository.dart';
 import '../controllers/onboarding_controller.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 /// Short, parent-focused family setup shown after authentication for accounts
 /// that have not completed onboarding yet.
@@ -153,9 +154,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ServiceRegistry.profileController.hydrate(completion.profile);
         ServiceRegistry.childrenController.hydrate(completion.children);
       }
-      Navigator.of(
+      openRootRoute(Navigator.of(
         context,
-      ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      ), AppRoutes.home);
     } else {
       setState(
         () => _error = _controller.errorMessage ??
