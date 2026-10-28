@@ -31,6 +31,8 @@ from .intervals import (
     window_from_start,
 )
 from .schemas import (
+    BirthdayStaffRequestCreate,
+    BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
     BirthdayTimelineReservation,
     BirthdayTimelineResponse,
@@ -225,6 +227,75 @@ class BirthdayBookingService:
         assert response is not None
         return response
 
+    def create_staff_request(
+        self,
+        payload: BirthdayStaffRequestCreate,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayStaffRequestResponse:
+        """A request for a client who called or came in. Idempotent by key within the branch. Provenance is kept in
+        `source` as crm:<staff id>; no consent is recorded."""
+        self._ensure_enabled()
+        self._require_role(access, BOOKING_ROLES)
+        with self.session.begin_nested():
+            branch_id = self._resolve_branch(access, payload.branchId)
+            existing = self.session.scalar(
+                select(BirthdayRequest).where(
+                    BirthdayRequest.branch_id == branch_id,
+                    BirthdayRequest.idempotency_key == payload.idempotencyKey,
+                    BirthdayRequest.source.like('crm:%'),
+                )
+            )
+            if existing is not None:
+                return self._staff_request_response(existing)
+            package = self.session.scalar(
+                select(BirthdayPackage).where(
+                    BirthdayPackage.id == payload.packageId,
+                    BirthdayPackage.branch_id == branch_id,
+                    BirthdayPackage.is_active.is_(True),
+                )
+            )
+            if package is None:
+                raise DomainHTTPException(
+                    code='package_not_configured',
+                    message='The selected birthday package is not configured for this branch.',
+                    status_code=409,
+                )
+            request = BirthdayRequest(
+                branch_id=branch_id,
+                birthday_package_id=package.id,
+                customer_name=payload.customerName.strip(),
+                phone=payload.phone.strip(),
+                child_name=payload.childName.strip() if payload.childName else None,
+                child_age=payload.childAge,
+                guest_count=payload.guestCount,
+                requested_date=payload.requestedDate,
+                contact_method='phone',
+                notes=payload.notes.strip() if payload.notes else None,
+                source=f'crm:{access.admin_user.id}'[:64],
+                status='new',
+                idempotency_key=payload.idempotencyKey,
+                package_name_snapshot=package.name,
+                package_price_snapshot=package.price_from,
+            )
+            self.session.add(request)
+            self.session.flush()
+            response = self._staff_request_response(request)
+        self.session.commit()
+        return response
+
+    @staticmethod
+    def _staff_request_response(request: BirthdayRequest) -> BirthdayStaffRequestResponse:
+        return BirthdayStaffRequestResponse(
+            id=request.id,
+            status=request.status,
+            branchId=request.branch_id,
+            packageId=request.birthday_package_id,
+            requestedDate=request.requested_date,
+            guestCount=request.guest_count,
+            source=request.source,
+        )
+
     def block(
         self,
         payload: BirthdaySlotBlockRequest,
@@ -256,29 +327,36 @@ class BirthdayBookingService:
                         BirthdayBookingRoom.is_active.is_(True),
                     )
                 )
-                slot = self._active_slot(payload.slotId)
+                slot = self._active_slot(payload.slotId) if payload.slotId else None
                 if room is None:
                     raise DomainHTTPException(
                         code='room_not_configured',
                         message='The selected room is not configured for this branch.',
                         status_code=409,
                     )
-                if slot is None:
-                    raise DomainHTTPException(
-                        code='slot_not_configured',
-                        message='The selected slot is not configured.',
-                        status_code=409,
+                if payload.startTime is not None:
+                    block_starts_at, block_ends_at = window_from_start(
+                        payload.bookingDate, parse_start_time(payload.startTime)
                     )
-                block_starts_at, block_ends_at = window_from_slot(
-                    payload.bookingDate, slot.starts_at, slot.ends_at
-                )
+                    ensure_within_working_hours(block_starts_at, block_ends_at, branch.working_hours)
+                    ensure_not_in_past(block_starts_at)
+                else:
+                    if slot is None:
+                        raise DomainHTTPException(
+                            code='slot_not_configured',
+                            message='The selected slot is not configured.',
+                            status_code=409,
+                        )
+                    block_starts_at, block_ends_at = window_from_slot(
+                        payload.bookingDate, slot.starts_at, slot.ends_at
+                    )
                 self._ensure_room_free(room.id, block_starts_at, block_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='block',
                     branch_id=branch.id,
                     booking_date=payload.bookingDate,
                     room_id=room.id,
-                    slot_id=slot.id,
+                    slot_id=slot.id if slot else None,
                     starts_at=block_starts_at,
                     ends_at=block_ends_at,
                     note=payload.reason.strip(),
