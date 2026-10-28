@@ -67,6 +67,7 @@ class LeadRepository(Repository):
             birthday_cycle_id=payload.get('birthday_cycle_id'),
             source_campaign_id=payload.get('source_campaign_id'),
             source=payload.get('source', 'mobile_app'),
+            source_conversation_id=payload.get('source_conversation_id'),
             source_page=payload.get('source_page'),
             source_referrer=payload.get('source_referrer'),
             utm_source=payload.get('utm_source'),

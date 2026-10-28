@@ -88,6 +88,7 @@ class BirthdayRequest(Base):
     contact_method: Mapped[str] = mapped_column(String(32), default='phone')
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(64), default='mobile_app')
+    source_conversation_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     source_page: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source_referrer: Mapped[str | None] = mapped_column(String(300), nullable=True)
     utm_source: Mapped[str | None] = mapped_column(String(100), nullable=True)

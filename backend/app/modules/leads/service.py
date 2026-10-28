@@ -197,6 +197,7 @@ class LeadService:
                     'birthday_cycle_id': attributed_cycle_id,
                     'source_campaign_id': campaign.id if campaign is not None else None,
                     'source': lead_source,
+                    'source_conversation_id': payload.conversationId,
                     'source_page': payload.sourcePage,
                     'source_referrer': payload.sourceReferrer,
                     'utm_source': payload.utmSource,

@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     # Source addresses allowed to call the staff bridge. The CRM runs on the same host, so loopback only by default.
     crm_bridge_allowed_ips: str = '127.0.0.1,::1'
     crm_bridge_access_ttl_minutes: int = 15
+    # Dedicated WhatsApp service credentials. Unset/short values fail closed.
+    whatsapp_service_token: str | None = None
+    whatsapp_allowed_ips: str = '127.0.0.1,::1'
+    whatsapp_rate_limit_per_minute: int = Field(default=30, gt=0, le=600)
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
     auth_login_max_failures: int = 5

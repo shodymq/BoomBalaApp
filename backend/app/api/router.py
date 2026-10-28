@@ -36,6 +36,7 @@ from ..modules.loyalty.router import mobile_router as mobile_loyalty_router
 from ..modules.loyalty.router import admin_router as admin_loyalty_router
 from ..modules.promotions.router import router as promotions_router
 from ..modules.public_availability.router import router as public_availability_router
+from ..modules.whatsapp.router import router as whatsapp_router
 from ..modules.passes.router import mobile_router as mobile_passes_router
 from ..modules.passes.router import admin_router as admin_passes_router
 
@@ -86,6 +87,11 @@ api_router.include_router(
     public_availability_router,
     prefix='/public',
     tags=['public-availability'],
+)
+api_router.include_router(
+    whatsapp_router,
+    prefix='/partner/whatsapp',
+    tags=['whatsapp-partner'],
 )
 api_router.include_router(admin_auth_router, prefix='/admin/auth', tags=['admin-auth'])
 api_router.include_router(admin_branches_router, prefix='/admin', tags=['admin-branches'])

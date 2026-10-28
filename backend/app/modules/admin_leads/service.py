@@ -157,6 +157,7 @@ class AdminLeadInboxService:
             paidAt=record.paid_at,
             birthdayCycleId=record.birthday_cycle_id,
             sourceCampaignId=record.source_campaign_id,
+            sourceConversationId=record.source_conversation_id,
         )
 
     def get_birthday_operations_summary(
