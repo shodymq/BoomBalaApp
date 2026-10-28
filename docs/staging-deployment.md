@@ -190,7 +190,7 @@ Restore a selected archive into a new database name. Never restore over
 BACKUP_FILE=/var/backups/boom-bala/postgres/boom-bala-<timestamp>.sql.gz
 RESTORE_DB=boom_bala_staging_restore_<timestamp>
 
-sudo -u postgres createdb --owner=boom-bala "${RESTORE_DB}"
+sudo -u postgres createdb --owner=boom_bala "${RESTORE_DB}"
 gunzip -c "${BACKUP_FILE}" \
   | sudo -u postgres psql --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
 sudo -u postgres psql --dbname="${RESTORE_DB}" -c \
