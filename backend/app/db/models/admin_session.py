@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 
 from .base import Base
 
@@ -13,6 +13,13 @@ class AdminSession(Base):
     __table_args__ = (
         CheckConstraint("source IN ('login', 'crm_bridge')", name='ck_admin_sessions_source'),
         Index('ix_admin_sessions_source_user', 'admin_user_id', 'source'),
+        Index(
+            'uq_admin_sessions_one_active_bridge',
+            'admin_user_id',
+            unique=True,
+            postgresql_where=text("source = 'crm_bridge' AND revoked_at IS NULL"),
+            sqlite_where=text("source = 'crm_bridge' AND revoked_at IS NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)

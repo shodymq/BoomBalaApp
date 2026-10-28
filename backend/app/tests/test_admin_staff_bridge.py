@@ -6,6 +6,7 @@ token is never returned, and the access token is accepted only while its session
 
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -140,13 +141,13 @@ class StaffAccessBridgeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()['error']['code'], 'bridge_source_forbidden')
 
-    def test_reissue_revokes_the_previous_token_and_keeps_one_live_bridge_session(self) -> None:
+    def test_reissue_keeps_in_flight_token_valid_and_reuses_one_live_bridge_session(self) -> None:
         first = self._post('manager-a@example.com', SERVICE_TOKEN).json()['access_token']
         second = self._post('manager-a@example.com', SERVICE_TOKEN).json()['access_token']
         self.assertEqual(
             self.client.get('/api/v1/admin/auth/current-user', headers={'Authorization': f'Bearer {first}'}).status_code,
-            401,
-            'the superseded bridge token must stop working',
+            200,
+            'reissuing a bridge token must not interrupt an in-flight request',
         )
         self.assertEqual(
             self.client.get('/api/v1/admin/auth/current-user', headers={'Authorization': f'Bearer {second}'}).status_code,
@@ -163,4 +164,29 @@ class StaffAccessBridgeTests(unittest.TestCase):
     def test_bridge_tokens_are_short_lived(self) -> None:
         response = self._post('manager-a@example.com', SERVICE_TOKEN)
         self.assertLessEqual(response.json()['expires_in_seconds'], 15 * 60)
+
+    def test_concurrent_bridge_issuance_keeps_all_access_tokens_usable(self) -> None:
+        def issue(index: int) -> str:
+            response = self._post(f'manager-a@example.com', SERVICE_TOKEN)
+            self.assertEqual(response.status_code, 200, f'bridge request {index} failed: {response.text}')
+            return response.json()['access_token']
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            tokens = list(executor.map(issue, range(4)))
+
+        for token in tokens:
+            with self.subTest(token=token[:8]):
+                current = self.client.get(
+                    '/api/v1/admin/auth/current-user',
+                    headers={'Authorization': f'Bearer {token}'},
+                )
+                self.assertEqual(current.status_code, 200, current.text)
+
+        with self.SessionLocal() as session:
+            live = session.query(AdminSession).filter(
+                AdminSession.admin_user_id == 'staff-a',
+                AdminSession.source == 'crm_bridge',
+                AdminSession.revoked_at.is_(None),
+            ).count()
+        self.assertEqual(live, 1)
 

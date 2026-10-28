@@ -282,31 +282,70 @@ class AdminAuthService:
                 message='This staff account is not linked to an active FastAPI admin.',
                 status_code=403,
             )
-        # One live bridge session per staff member; the new session expires with its short access token.
-        self.session_repository.revoke_active_bridge_sessions(user.id)
-        session_id = uuid4().hex
         ttl_minutes = min(self.settings.crm_bridge_access_ttl_minutes, self.settings.jwt_access_token_ttl_minutes)
-        token_pair = create_admin_token_pair(
-            secret_key=self.settings.jwt_secret_key,
-            user_id=user.id,
-            role=user.role,
-            session_id=session_id,
-            access_token_ttl_minutes=ttl_minutes,
-            refresh_token_ttl_days=self.settings.jwt_refresh_token_ttl_days,
-        )
-        self.session_repository.create(
-            session_id=session_id,
-            admin_user_id=user.id,
-            refresh_token_hash=hash_token_value(
-                token_pair.refresh_token,
+        expires_at = datetime.now(UTC) + timedelta(minutes=ttl_minutes)
+        existing = self.session_repository.get_active_bridge_session(user.id)
+        if existing is None:
+            candidate_session_id = uuid4().hex
+            token_pair = create_admin_token_pair(
                 secret_key=self.settings.jwt_secret_key,
-            ),
-            expires_at=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
-            source='crm_bridge',
-        )
+                user_id=user.id,
+                role=user.role,
+                session_id=candidate_session_id,
+                access_token_ttl_minutes=ttl_minutes,
+                refresh_token_ttl_days=self.settings.jwt_refresh_token_ttl_days,
+            )
+            session = self.session_repository.create_bridge_session_or_get_existing(
+                session_id=candidate_session_id,
+                admin_user_id=user.id,
+                refresh_token_hash=hash_token_value(
+                    token_pair.refresh_token,
+                    secret_key=self.settings.jwt_secret_key,
+                ),
+                expires_at=expires_at,
+            )
+            if session.id != candidate_session_id:
+                # Another CRM request won the insert race. Rebuild the JWT
+                # against the session that actually survived the unique index.
+                token_pair = create_admin_token_pair(
+                    secret_key=self.settings.jwt_secret_key,
+                    user_id=user.id,
+                    role=user.role,
+                    session_id=session.id,
+                    access_token_ttl_minutes=ttl_minutes,
+                    refresh_token_ttl_days=self.settings.jwt_refresh_token_ttl_days,
+                )
+                self.session_repository.renew_bridge_session(
+                    session,
+                    refresh_token_hash=hash_token_value(
+                        token_pair.refresh_token,
+                        secret_key=self.settings.jwt_secret_key,
+                    ),
+                    expires_at=expires_at,
+                )
+        else:
+            session = existing
+            token_pair = create_admin_token_pair(
+                secret_key=self.settings.jwt_secret_key,
+                user_id=user.id,
+                role=user.role,
+                session_id=session.id,
+                access_token_ttl_minutes=ttl_minutes,
+                refresh_token_ttl_days=self.settings.jwt_refresh_token_ttl_days,
+            )
+            # Access tokens reference the same short-lived row, so issuing a
+            # second token cannot invalidate an in-flight concurrent request.
+            self.session_repository.renew_bridge_session(
+                session,
+                refresh_token_hash=hash_token_value(
+                    token_pair.refresh_token,
+                    secret_key=self.settings.jwt_secret_key,
+                ),
+                expires_at=expires_at,
+            )
         logger.info(
             'crm staff bridge token issued',
-            extra={'admin_user_id': user.id, 'session_id': session_id, 'request_id': request_id or ''},
+            extra={'admin_user_id': user.id, 'session_id': session.id, 'request_id': request_id or ''},
         )
         return StaffAccessTokenResponse(
             access_token=token_pair.access_token,
