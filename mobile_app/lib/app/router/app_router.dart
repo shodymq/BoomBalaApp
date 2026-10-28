@@ -26,6 +26,14 @@ import '../../core/design_system/widgets/star_kids_motion.dart';
 import 'app_routes.dart';
 
 abstract final class AppRouter {
+  /// Bottom-bar destinations. Switching between them must show the new screen at once, so they get no transition.
+  static const _rootRoutes = <String>{
+    AppRoutes.home,
+    AppRoutes.tickets,
+    AppRoutes.birthdays,
+    AppRoutes.profile,
+  };
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case AppRoutes.onboarding:
@@ -103,6 +111,14 @@ abstract final class AppRouter {
   }
 
   static Route<dynamic> _page(Widget page, RouteSettings settings) {
+    if (_rootRoutes.contains(settings.name)) {
+      return PageRouteBuilder<dynamic>(
+        settings: settings,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => page,
+      );
+    }
     return buildStarKidsPageRoute<dynamic>(page: page, settings: settings);
   }
 }
