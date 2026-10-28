@@ -169,7 +169,8 @@ class BirthdayBookingService:
                         status_code=409,
                     )
 
-                self._ensure_room_free(room.id, starts_at, ends_at)
+                occupied_ends_at = self._occupied_end(branch, ends_at)
+                self._ensure_room_free(room.id, starts_at, occupied_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='booking',
                     branch_id=branch.id,
@@ -178,6 +179,7 @@ class BirthdayBookingService:
                     slot_id=slot.id if slot else None,
                     starts_at=starts_at,
                     ends_at=ends_at,
+                    occupied_ends_at=occupied_ends_at,
                     birthday_request_id=request.id,
                     package_id=package.id,
                     price_kzt=payload.agreedPriceKzt,
@@ -350,7 +352,8 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at = window_from_slot(
                         payload.bookingDate, slot.starts_at, slot.ends_at
                     )
-                self._ensure_room_free(room.id, block_starts_at, block_ends_at)
+                block_occupied_ends_at = self._occupied_end(branch, block_ends_at)
+                self._ensure_room_free(room.id, block_starts_at, block_occupied_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='block',
                     branch_id=branch.id,
@@ -359,6 +362,7 @@ class BirthdayBookingService:
                     slot_id=slot.id if slot else None,
                     starts_at=block_starts_at,
                     ends_at=block_ends_at,
+                    occupied_ends_at=block_occupied_ends_at,
                     note=payload.reason.strip(),
                     created_by_admin_id=access.admin_user.id,
                 )
@@ -514,14 +518,16 @@ class BirthdayBookingService:
                 )
                 ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
                 ensure_not_in_past(starts_at)
+                occupied_ends_at = self._occupied_end(branch, ends_at)
                 self._ensure_room_free(
-                    room.id, starts_at, ends_at, exclude_reservation_id=reservation.id
+                    room.id, starts_at, occupied_ends_at, exclude_reservation_id=reservation.id
                 )
                 before = self._audit_before(reservation)
                 reservation.booking_date = booking_date
                 reservation.room_id = room.id
                 reservation.starts_at = starts_at
                 reservation.ends_at = ends_at
+                reservation.occupied_ends_at = occupied_ends_at
                 reservation.slot_id = None
                 status = 'confirmed' if reservation.kind == 'booking' else 'blocked'
                 response = self._reservation_response(reservation, status=status)
@@ -808,11 +814,15 @@ class BirthdayBookingService:
             )
         return BirthdayReservationResponse.model_validate(command.response_json)
 
+    @staticmethod
+    def _occupied_end(branch: Branch, ends_at: datetime) -> datetime:
+        return ends_at + timedelta(minutes=branch.booking_buffer_minutes or 0)
+
     def _ensure_room_free(
         self,
         room_id: str,
         starts_at: datetime,
-        ends_at: datetime,
+        occupied_ends_at: datetime,
         *,
         exclude_reservation_id: str | None = None,
     ) -> None:
@@ -826,8 +836,8 @@ class BirthdayBookingService:
         overlap_filter = [
             BirthdaySlotReservation.room_id == room_id,
             BirthdaySlotReservation.released_at.is_(None),
-            BirthdaySlotReservation.starts_at < ends_at,
-            BirthdaySlotReservation.ends_at > starts_at,
+            BirthdaySlotReservation.starts_at < occupied_ends_at,
+            BirthdaySlotReservation.occupied_ends_at > starts_at,
         ]
         if exclude_reservation_id is not None:
             overlap_filter.append(BirthdaySlotReservation.id != exclude_reservation_id)

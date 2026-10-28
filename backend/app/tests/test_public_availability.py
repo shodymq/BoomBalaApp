@@ -129,12 +129,12 @@ class PublicAvailabilityEndpointTests(unittest.TestCase):
                 [
                     BirthdaySlotReservation(
                         id='reservation-booked', kind='booking', branch_id='branch-main',
-                        booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14),
+                        booking_date=date(2099, 5, 15), room_id='room-main-a', slot_id='slot-morning', starts_at=_almaty(date(2099, 5, 15), 10), ends_at=_almaty(date(2099, 5, 15), 14), occupied_ends_at=_almaty(date(2099, 5, 15), 14),
                         package_id='package-main', price_kzt=55000, price_source='catalog_base',
                     ),
                     BirthdaySlotReservation(
                         id='reservation-blocked', kind='block', branch_id='branch-main',
-                        booking_date=date(2099, 5, 15), room_id='room-main-b', slot_id='slot-evening', starts_at=_almaty(date(2099, 5, 15), 18), ends_at=_almaty(date(2099, 5, 15), 22),
+                        booking_date=date(2099, 5, 15), room_id='room-main-b', slot_id='slot-evening', starts_at=_almaty(date(2099, 5, 15), 18), ends_at=_almaty(date(2099, 5, 15), 22), occupied_ends_at=_almaty(date(2099, 5, 15), 22),
                         note='Maintenance',
                     ),
                 ]

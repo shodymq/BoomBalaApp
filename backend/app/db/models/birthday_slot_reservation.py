@@ -32,6 +32,7 @@ class BirthdaySlotReservation(Base):
         ),
         # Room overlap is enforced by ex_birthday_reservations_room_overlap (GiST exclusion, migration 20261028_0056).
         CheckConstraint('(ends_at > starts_at)', name='ck_birthday_reservation_interval_order'),
+        CheckConstraint('(occupied_ends_at >= ends_at)', name='ck_birthday_reservation_occupied_order'),
         CheckConstraint("kind IN ('booking', 'block')", name='ck_birthday_reservation_kind'),
         CheckConstraint(
             "kind = 'block' OR (package_id IS NOT NULL AND price_kzt IS NOT NULL AND price_source IS NOT NULL)",
@@ -58,6 +59,8 @@ class BirthdaySlotReservation(Base):
     )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # ends_at plus the branch buffer: the room is occupied until here (exclusion constraint range).
+    occupied_ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     birthday_request_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey('birthday_requests.id', ondelete='RESTRICT'), nullable=True
     )

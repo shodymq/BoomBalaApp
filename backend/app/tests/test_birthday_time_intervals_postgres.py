@@ -201,7 +201,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         with self.SessionLocal() as session:
             session.add(BirthdaySlotReservation(
                 kind='block', branch_id='iv-branch', booking_date=BOOKING_DAY, room_id='iv-room-a',
-                starts_at=datetime(2099, 5, 15, 14, 0, tzinfo=ZoneInfo('Asia/Almaty')), ends_at=datetime(2099, 5, 15, 15, 0, tzinfo=ZoneInfo('Asia/Almaty')),
+                starts_at=datetime(2099, 5, 15, 14, 0, tzinfo=ZoneInfo('Asia/Almaty')), ends_at=datetime(2099, 5, 15, 15, 0, tzinfo=ZoneInfo('Asia/Almaty')), occupied_ends_at=datetime(2099, 5, 15, 15, 0, tzinfo=ZoneInfo('Asia/Almaty')),
                 note='raw insert',
             ))
             with self.assertRaises(IntegrityError):
@@ -367,3 +367,12 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             except Exception as exc:
                 outcome = getattr(exc, 'code', 'unexpected')
         self.assertEqual(outcome, 'time_conflict')
+
+    def test_buffer_keeps_the_room_occupied_after_the_end(self) -> None:
+        with self.SessionLocal() as session:
+            session.execute(text("UPDATE branches SET booking_buffer_minutes = 30 WHERE id = 'iv-branch'"))
+            session.commit()
+        self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')   # 10:00-14:00, occupied until 14:30
+        self.assertEqual(self._confirm(1, start='14:00')[0], 'time_conflict')
+        self.assertEqual(self._confirm(2, start='14:15')[0], 'time_conflict')
+        self.assertEqual(self._confirm(3, start='14:30')[0], 'ok')   # exactly the buffer: allowed
