@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import base64
+import binascii
+import hashlib
 import hmac
 import ipaddress
+import json
 import logging
 from uuid import uuid4
 
@@ -248,6 +252,7 @@ class AdminAuthService:
         email: str,
         *,
         presented_service_token: str | None,
+        staff_assertion: str | None,
         source_ip: str | None = None,
         request_id: str | None = None,
     ) -> StaffAccessTokenResponse:
@@ -275,11 +280,18 @@ class AdminAuthService:
                 message='Service authentication failed.',
                 status_code=401,
             )
-        user = self.user_repository.find_by_email(email)
+        assertion = self._verify_staff_assertion(staff_assertion, request_id=request_id)
+        user = self.user_repository.get_by_id(assertion['staff_id'])
         if user is None or not user.is_active:
             raise DomainHTTPException(
                 code='staff_not_linked',
                 message='This staff account is not linked to an active FastAPI admin.',
+                status_code=403,
+            )
+        if user.email != assertion['email'] or user.email != email.lower().strip():
+            raise DomainHTTPException(
+                code='crm_staff_identity_mismatch',
+                message='The CRM staff assertion does not match the linked FastAPI staff account.',
                 status_code=403,
             )
         ttl_minutes = min(self.settings.crm_bridge_access_ttl_minutes, self.settings.jwt_access_token_ttl_minutes)
@@ -401,6 +413,77 @@ class AdminAuthService:
             except ValueError:
                 continue
         return False
+
+    def _verify_staff_assertion(
+        self,
+        assertion: str | None,
+        *,
+        request_id: str | None,
+    ) -> dict[str, str]:
+        secret = self.settings.crm_staff_assertion_secret
+        if not secret or len(secret) < 32:
+            raise DomainHTTPException(
+                code='crm_service_unavailable',
+                message='The CRM staff assertion key is not configured.',
+                status_code=503,
+            )
+        if not assertion:
+            raise DomainHTTPException(
+                code='crm_staff_assertion_required',
+                message='A signed CRM staff assertion is required.',
+                status_code=401,
+            )
+        parts = assertion.split('.')
+        if len(parts) != 3 or parts[0] != 'v1':
+            raise DomainHTTPException(
+                code='crm_staff_assertion_invalid',
+                message='The CRM staff assertion is invalid.',
+                status_code=401,
+            )
+        encoded_payload = parts[1]
+        expected_signature = hmac.new(
+            secret.encode('utf-8'),
+            encoded_payload.encode('ascii'),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(parts[2], expected_signature):
+            raise DomainHTTPException(
+                code='crm_staff_assertion_invalid',
+                message='The CRM staff assertion is invalid.',
+                status_code=401,
+            )
+        try:
+            padded = encoded_payload + '=' * (-len(encoded_payload) % 4)
+            claims = json.loads(base64.urlsafe_b64decode(padded.encode('ascii')))
+            staff_id = claims['staffId']
+            claimed_email = claims['email'].lower().strip()
+            issued_at = int(claims['issuedAt'])
+            expires_at = int(claims['expiresAt'])
+            claimed_request_id = claims['requestId']
+        except (AttributeError, ValueError, KeyError, TypeError, binascii.Error, json.JSONDecodeError, UnicodeError):
+            raise DomainHTTPException(
+                code='crm_staff_assertion_invalid',
+                message='The CRM staff assertion is invalid.',
+                status_code=401,
+            ) from None
+        now = int(datetime.now(UTC).timestamp())
+        if (
+            not isinstance(staff_id, str)
+            or not staff_id
+            or not isinstance(claimed_email, str)
+            or not claimed_email
+            or not isinstance(claimed_request_id, str)
+            or claimed_request_id != request_id
+            or issued_at > now + 5
+            or expires_at <= now
+            or expires_at - issued_at > self.settings.crm_staff_assertion_ttl_seconds
+        ):
+            raise DomainHTTPException(
+                code='crm_staff_assertion_expired',
+                message='The CRM staff assertion is expired or outside its request window.',
+                status_code=401,
+            )
+        return {'staff_id': staff_id, 'email': claimed_email}
 
     def _generate_token_pair(
         self,
