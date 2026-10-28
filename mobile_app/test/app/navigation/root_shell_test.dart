@@ -51,15 +51,36 @@ void main() {
     counts = {};
   });
 
+  /// Mirrors production: the shell is a named route reached through initialRoute, with '/' underneath it.
   Widget app({RootTab initial = RootTab.home}) {
     return MaterialApp(
-      routes: {
-        AppRoutes.menu: (_) => const Scaffold(body: Text('inner-menu')),
+      initialRoute: AppRoutes.home,
+      onGenerateRoute: (settings) {
+        if (settings.name == '/') {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const SizedBox.shrink(),
+          );
+        }
+        if (settings.name == AppRoutes.home) {
+          return PageRouteBuilder<void>(
+            settings: settings,
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, __, ___) => RootShell(
+              initialTab: initial,
+              pageBuilder: (tab) => _CountingPage(tab: tab, counts: counts),
+            ),
+          );
+        }
+        if (settings.name == AppRoutes.menu) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const Scaffold(body: Text('inner-menu')),
+          );
+        }
+        return null;
       },
-      home: RootShell(
-        initialTab: initial,
-        pageBuilder: (tab) => _CountingPage(tab: tab, counts: counts),
-      ),
     );
   }
 

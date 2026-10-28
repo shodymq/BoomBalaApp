@@ -70,8 +70,9 @@ void openRootRoute(
 
   final ticketsSection = arguments is TicketsPageArgs ? arguments.initialSection : null;
   if (RootTabs.instance.shellActive) {
-    // The shell is the first route: pop everything above it and switch the destination in place.
-    navigator.popUntil((route) => route.isFirst);
+    // Pop to the shell route (the topmost root-named route). Do not pop to the first route: with an initial route,
+    // Flutter keeps the '/' route below the shell.
+    navigator.popUntil((route) => rootTabForRoute(route.settings.name) != null);
     RootTabs.instance.select(tab, ticketsSection: ticketsSection);
     return;
   }
