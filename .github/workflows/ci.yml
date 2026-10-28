@@ -63,6 +63,16 @@ jobs:
         run: |
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE kaspi_proof"
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE pass_proof"
+      - name: Create isolated free-time booking proof database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_interval_proof"
+      - name: Upgrade free-time booking proof database
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_proof
+        run: python -m alembic upgrade head
       - name: Upgrade booking proof database
         working-directory: backend
         env:
@@ -95,6 +105,7 @@ jobs:
           BIRTHDAY_BOOKING_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
           KASPI_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/kaspi_proof
           PASS_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/pass_proof
+          BIRTHDAY_INTERVAL_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_proof
           RATE_LIMIT_REDIS_TEST_URL: redis://localhost:6379/15
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 

@@ -165,7 +165,7 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
             results = list(executor.map(attempt, range(10)))
 
         self.assertEqual(results.count('confirmed'), 1, results)
-        self.assertEqual(results.count('slot_taken:409'), 9, results)
+        self.assertEqual(results.count('time_conflict:409'), 9, results)
         successful_index = results.index('confirmed')
         retry_payload = BirthdayBookingConfirmRequest(
             requestId=f'pg-request-{successful_index}',
@@ -207,7 +207,7 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                     ),
                     access=access,
                 )
-            self.assertEqual(getattr(conflict.exception, 'code', None), 'slot_taken')
+            self.assertEqual(getattr(conflict.exception, 'code', None), 'time_conflict')
 
             BirthdayBookingService(session).release(
                 blocked.id,

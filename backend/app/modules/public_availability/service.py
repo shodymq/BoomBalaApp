@@ -12,6 +12,7 @@ from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
 from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
+from ..birthday_bookings.intervals import BUSINESS_TZ, window_from_slot
 from ...db.models.branch import Branch
 from .schemas import (
     PublicAvailabilityCell,
@@ -78,13 +79,14 @@ class PublicAvailabilityService:
                     status_code=503,
                 )
 
+            # Free-time bookings have no slot id: occupancy is their interval. A margin of one day on each side keeps
+            # overnight catalog slots that start on the previous day.
             reservations_query = select(BirthdaySlotReservation).where(
                 BirthdaySlotReservation.branch_id == branch_id,
-                BirthdaySlotReservation.booking_date >= start,
-                BirthdaySlotReservation.booking_date < end,
+                BirthdaySlotReservation.booking_date >= start - timedelta(days=1),
+                BirthdaySlotReservation.booking_date < end + timedelta(days=1),
                 BirthdaySlotReservation.released_at.is_(None),
                 BirthdaySlotReservation.room_id.in_([room.id for room in rooms]),
-                BirthdaySlotReservation.slot_id.in_([slot.id for slot in slots]),
             )
             reservations = self.session.scalars(reservations_query).all()
 
@@ -108,11 +110,19 @@ class PublicAvailabilityService:
                 status_code=503,
             ) from exc
 
-        occupied = {
-            (item.booking_date, item.room_id, item.slot_id)
-            for item in reservations
-        }
         days = [start + timedelta(days=offset) for offset in range((end - start).days)]
+        occupied: set[tuple[date, str, str]] = set()
+        for item in reservations:
+            # SQLite returns naive datetimes; the business clock is Asia/Almaty. PostgreSQL returns aware values.
+            item_start = item.starts_at if item.starts_at.tzinfo else item.starts_at.replace(tzinfo=BUSINESS_TZ)
+            item_end = item.ends_at if item.ends_at.tzinfo else item.ends_at.replace(tzinfo=BUSINESS_TZ)
+            # A reservation blocks every catalog cell whose window overlaps its interval: a cell is busy whenever it
+            # shares any time with a booking, not only when the slot ids match.
+            for day in (item.booking_date - timedelta(days=1), item.booking_date, item.booking_date + timedelta(days=1)):
+                for slot in slots:
+                    cell_start, cell_end = window_from_slot(day, slot.starts_at, slot.ends_at)
+                    if cell_start < item_end and item_start < cell_end:
+                        occupied.add((day, item.room_id, slot.id))
         availability = [
             PublicAvailabilityCell(
                 date=day,
