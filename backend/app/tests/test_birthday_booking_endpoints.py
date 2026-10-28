@@ -1,5 +1,6 @@
-from datetime import date, time
+from datetime import date, datetime, time
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
@@ -160,6 +161,45 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
+    def test_confirm_rejects_non_manual_payment_provenance(self) -> None:
+        with self.SessionLocal() as session:
+            session.add(
+                BirthdayPaymentFact(
+                    id='legacy-payment-fact',
+                    birthday_request_id='request-one',
+                    amount_kzt=20000,
+                    method='cash',
+                    received_at=datetime(2099, 1, 1),
+                    recorded_by_admin_id='admin-booking',
+                    source='legacy_import',
+                    idempotency_key='legacy-payment-key',
+                    request_hash='legacy-payment-hash',
+                )
+            )
+            session.commit()
+
+        response = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json=self._confirm_payload(),
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
+
+    def test_booking_past_date_uses_almaty_business_day(self) -> None:
+        self._record_deposit()
+        with patch(
+            'app.modules.birthday_bookings.service.business_today',
+            return_value=date(2099, 5, 16),
+        ):
+            response = self.client.post(
+                '/api/v1/admin/birthday-bookings/confirm',
+                json=self._confirm_payload(),
+            )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()['error']['code'], 'booking_date_in_past')
 
     def test_confirm_is_idempotent_and_snapshots_price(self) -> None:
         self._record_deposit()

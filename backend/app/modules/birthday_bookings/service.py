@@ -19,6 +19,7 @@ from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_request import BirthdayRequest
 from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
 from ...db.models.branch import Branch
+from ...core.time.business_time import business_today
 from ..admin_leads.branch_scope import AdminLeadAccess
 from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
 from .schemas import (
@@ -83,6 +84,7 @@ class BirthdayBookingService:
                     .where(
                         BirthdayPaymentFact.birthday_request_id == request.id,
                         BirthdayPaymentFact.amount_kzt > 0,
+                        BirthdayPaymentFact.source == 'manager_manual',
                     )
                     .limit(1)
                 )
@@ -566,7 +568,7 @@ class BirthdayBookingService:
 
     @staticmethod
     def _ensure_not_past(value: date) -> None:
-        if value < datetime.now(UTC).date():
+        if value < business_today():
             raise DomainHTTPException(
                 code='booking_date_in_past',
                 message='A past date cannot be booked.',

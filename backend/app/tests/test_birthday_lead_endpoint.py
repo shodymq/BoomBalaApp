@@ -163,6 +163,23 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
             self.assertEqual(saved.preferred_room_id, 'legacy-room-preference')
             self.assertEqual(saved.preferred_slot_id, 'legacy-slot-preference')
 
+    def test_requested_date_uses_almaty_business_day(self) -> None:
+        with patch(
+            'app.modules.leads.schemas.business_today',
+            return_value=date(2099, 5, 16),
+        ):
+            response = self.client.post(
+                '/api/v1/mobile/leads/birthday',
+                json={
+                    'name': 'Amina',
+                    'phone': '+77070000000',
+                    'branchId': 'branch-main',
+                    'preferredDate': '2099-05-15',
+                },
+            )
+
+        self.assertEqual(response.status_code, 422)
+
     def test_website_lead_persists_source_utm_and_consent_provenance(self) -> None:
         response = self.client.post(
             '/api/v1/mobile/leads/birthday',

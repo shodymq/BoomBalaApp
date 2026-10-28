@@ -1,6 +1,5 @@
 from datetime import date, datetime, timezone
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import (
     BaseModel,
@@ -12,6 +11,7 @@ from pydantic import (
 )
 
 from .constants import LeadStatus, LeadType
+from ...core.time.business_time import business_today
 
 PHONE_PATTERN = r'^\+?[0-9()\- ]{10,20}$'
 
@@ -51,7 +51,7 @@ class BirthdayLeadCreate(BaseModel):
     @field_validator('preferredDate')
     @classmethod
     def validate_preferred_date(cls, value: date | None) -> date | None:
-        if value is not None and value < datetime.now(ZoneInfo('Asia/Almaty')).date():
+        if value is not None and value < business_today():
             raise ValueError('preferredDate must be today or later.')
         return value
 
