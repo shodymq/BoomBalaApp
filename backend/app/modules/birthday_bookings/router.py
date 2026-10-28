@@ -1,0 +1,99 @@
+from fastapi import APIRouter, Depends, Path
+from sqlalchemy.orm import Session
+
+from ...core.database.session import get_db_session
+from ...core.exceptions.schemas import ErrorResponse
+from ..admin_leads.branch_scope import AdminLeadAccess, get_admin_lead_access
+from .schemas import (
+    BirthdayBookingConfirmRequest,
+    BirthdayReservationReleaseRequest,
+    BirthdayReservationResponse,
+    BirthdaySlotBlockRequest,
+)
+from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
+from .service import BirthdayBookingService
+
+router = APIRouter()
+
+
+def get_birthday_booking_service(
+    session: Session = Depends(get_db_session),
+) -> BirthdayBookingService:
+    return BirthdayBookingService(session)
+
+
+@router.post(
+    '/birthday-bookings/confirm',
+    response_model=BirthdayReservationResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+    },
+)
+def confirm_birthday_booking(
+    payload: BirthdayBookingConfirmRequest,
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayReservationResponse:
+    return service.confirm(payload, access=access)
+
+
+@router.post(
+    '/birthday-slots/block',
+    response_model=BirthdayReservationResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+    },
+)
+def block_birthday_slot(
+    payload: BirthdaySlotBlockRequest,
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayReservationResponse:
+    return service.block(payload, access=access)
+
+
+@router.post(
+    '/birthday-reservations/{reservation_id}/release',
+    response_model=BirthdayReservationResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+    },
+)
+def release_birthday_reservation(
+    payload: BirthdayReservationReleaseRequest,
+    reservation_id: str = Path(min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayReservationResponse:
+    return service.release(reservation_id, payload, access=access)
+
+
+@router.post(
+    '/birthday-requests/{request_id}/manual-payments',
+    response_model=BirthdayManualPaymentResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def record_manual_birthday_payment(
+    payload: BirthdayManualPaymentRequest,
+    request_id: str = Path(min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayManualPaymentResponse:
+    return service.record_manual_payment(request_id, payload, access=access)

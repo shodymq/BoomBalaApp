@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 
@@ -61,6 +63,26 @@ class LeadService:
         *,
         mobile_user_id: str | None = None,
     ) -> BirthdayLeadSubmittedResponse:
+        if payload.source == 'website':
+            missing_consent = (
+                not payload.consent
+                or not payload.consentDocumentKind
+                or payload.consentDocumentVersion is None
+                or payload.consentMethod != 'web_checkbox'
+            )
+            if missing_consent:
+                raise DomainHTTPException(
+                    code='website_consent_required',
+                    message='Website lead consent metadata is required.',
+                    status_code=422,
+                    details=[
+                        {
+                            'field': 'consent',
+                            'message': 'Consent document kind, version and method are required.',
+                        }
+                    ],
+                )
+
         if payload.idempotencyKey:
             existing = self.repository.get_birthday_lead_by_idempotency_key(
                 mobile_user_id=mobile_user_id,
@@ -151,6 +173,9 @@ class LeadService:
                 )
 
         try:
+            lead_source = payload.source
+            if campaign is not None and payload.source == 'mobile_app':
+                lead_source = 'birthday_crm'
             request = self.repository.create_birthday_lead(
                 {
                     'mobile_user_id': mobile_user_id,
@@ -159,6 +184,8 @@ class LeadService:
                     'customer_name': payload.name,
                     'phone': payload.phone,
                     'requested_date': payload.preferredDate,
+                    'preferred_room_id': payload.roomId,
+                    'preferred_slot_id': payload.slotId,
                     'guest_count': payload.guestCount,
                     'notes': payload.comment,
                     'child_id': child.id if child is not None else None,
@@ -169,7 +196,16 @@ class LeadService:
                     'package_price_snapshot': package.price_from if package is not None else None,
                     'birthday_cycle_id': attributed_cycle_id,
                     'source_campaign_id': campaign.id if campaign is not None else None,
-                    'source': 'birthday_crm' if campaign is not None else 'mobile_app',
+                    'source': lead_source,
+                    'source_page': payload.sourcePage,
+                    'source_referrer': payload.sourceReferrer,
+                    'utm_source': payload.utmSource,
+                    'utm_medium': payload.utmMedium,
+                    'utm_campaign': payload.utmCampaign,
+                    'consent_document_kind': payload.consentDocumentKind,
+                    'consent_document_version': payload.consentDocumentVersion,
+                    'consent_method': payload.consentMethod,
+                    'consent_at': datetime.now(timezone.utc) if payload.consent else None,
                 }
             )
         except IntegrityError:
@@ -226,6 +262,8 @@ class LeadService:
             packageId=request.birthday_package_id,
             packageName=request.package_name_snapshot,
             requestedDate=request.requested_date,
+            roomId=request.preferred_room_id,
+            slotId=request.preferred_slot_id,
             guestCount=request.guest_count,
             comment=request.notes,
             createdAt=request.created_at,

@@ -5,8 +5,8 @@ import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/children/domain/child.dart';
 import 'package:star_kids_mobile/features/passes/domain/pass.dart';
 import 'package:star_kids_mobile/features/passes/domain/pass_repository.dart';
-import 'package:star_kids_mobile/features/passes/presentation/sheets/pass_purchase_flow_sheet.dart';
 import 'package:star_kids_mobile/core/payments/mobile_payment_gate.dart';
+import 'package:star_kids_mobile/features/passes/presentation/sheets/pass_purchase_flow_sheet.dart';
 import '../../../../helpers/test_app_harness.dart';
 
 class _DelayedPassRepository implements PassRepository {
@@ -83,7 +83,7 @@ void main() {
         ),
       ];
       final childrenController = ServiceRegistry.childrenController;
-      childrenController.hydrate(children);
+      childrenController.resetForAccountChange();
       addTearDown(childrenController.resetForAccountChange);
 
       await tester.pumpWidget(
@@ -102,11 +102,18 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('open'));
+      final openSheet = tester.tap(find.text('open'));
+      childrenController.hydrate(children);
+      await openSheet;
       await tester.pumpAndSettle();
 
       expect(find.text('Аня'), findsOneWidget);
       expect(find.text('Бека'), findsNothing);
+      final dropdown = tester.widget<DropdownButtonFormField<Child>>(
+        find.byType(DropdownButtonFormField<Child>),
+      );
+      expect(dropdown.initialValue, same(children.first));
+      expect(dropdown.key, const ValueKey<String?>('child-1'));
     },
   );
 }

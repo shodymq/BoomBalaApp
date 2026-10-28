@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
+from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -11,6 +11,7 @@ from pydantic import (
 )
 
 from .constants import LeadStatus, LeadType
+from ...core.time.business_time import business_today
 
 PHONE_PATTERN = r'^\+?[0-9()\- ]{10,20}$'
 
@@ -27,6 +28,8 @@ class BirthdayLeadCreate(BaseModel):
     phone: str = Field(min_length=10, max_length=20, pattern=PHONE_PATTERN)
     branchId: str = Field(min_length=1, max_length=120)
     preferredDate: date | None = None
+    roomId: str | None = Field(default=None, min_length=1, max_length=32)
+    slotId: str | None = Field(default=None, min_length=1, max_length=32)
     guestCount: int | None = Field(default=None, ge=1, le=60)
     comment: str | None = Field(default=None, max_length=1000)
     packageId: str | None = Field(default=None, min_length=1, max_length=32)
@@ -34,11 +37,21 @@ class BirthdayLeadCreate(BaseModel):
     sourceCampaignId: str | None = Field(default=None, min_length=1, max_length=32)
     birthdayCycleId: str | None = Field(default=None, min_length=1, max_length=32)
     idempotencyKey: str | None = Field(default=None, min_length=8, max_length=128)
+    source: Literal['website', 'mobile_app', 'birthday_crm'] = 'mobile_app'
+    sourcePage: str | None = Field(default=None, max_length=200)
+    sourceReferrer: str | None = Field(default=None, max_length=300)
+    utmSource: str | None = Field(default=None, max_length=100)
+    utmMedium: str | None = Field(default=None, max_length=100)
+    utmCampaign: str | None = Field(default=None, max_length=100)
+    consent: bool = False
+    consentDocumentKind: str | None = Field(default=None, min_length=1, max_length=64)
+    consentDocumentVersion: int | None = Field(default=None, ge=1, le=100_000)
+    consentMethod: Literal['web_checkbox'] | None = None
 
     @field_validator('preferredDate')
     @classmethod
     def validate_preferred_date(cls, value: date | None) -> date | None:
-        if value is not None and value < datetime.now(ZoneInfo('Asia/Almaty')).date():
+        if value is not None and value < business_today():
             raise ValueError('preferredDate must be today or later.')
         return value
 
@@ -74,6 +87,8 @@ class BirthdayLeadResponse(BaseModel):
     packageId: str | None = None
     packageName: str | None = None
     requestedDate: date | None = None
+    roomId: str | None = None
+    slotId: str | None = None
     guestCount: int | None = None
     comment: str | None = None
     createdAt: datetime

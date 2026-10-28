@@ -497,3 +497,27 @@ QR-плакат → открытая форма согласия и правил
 **При каждом изменении ROADMAP:** обновить номер версии, дату, конкретные SHA и причины смены приоритета. Не отмечать DONE на основании названия файла или успешной сборки без соответствующего E2E.
 
 **NEXT ACTION:** N04 — read-only инвентаризация фактической production-инфраструктуры агентом сайта; N05 — параллельное исправление CI агентом приложения. Прежде чем писать единый backend, объединить результаты этих двух работ в N07.
+
+---
+
+## 17. Фактическое обновление после unified-platform review (2026-10-28)
+
+Это обновление не заменяет исходные milestone-условия и не объявляет staging или
+production готовыми без фактического доказательства.
+
+- `BoomBalaApp` `origin/main`: `4b2ebdb26ba2c25d5dad15ebef7f6350a4a5f51b`.
+- `boombala` `origin/main`: `a615e0e4473fb16f16c192736a72cd81bbbb9d04`.
+- Backend payment creation server-gated OFF; historical callbacks and payment
+  records preserved.
+- New birthday confirmation requires a positive `manager_manual` payment fact;
+  PostgreSQL occupancy/idempotency/race proofs remain required release evidence.
+- Next.js CRM is the retained admin interface. The FastAPI CRM adapter is
+  fail-closed and remains OFF until per-staff auth/branch delegation is proven.
+- Website unified lead adapter is OFF by default. No dual-write fallback is
+  permitted after an explicit unified path is selected.
+- N08, N10, N13, N17, N18 and N19 remain BLOCKED by external credentials,
+  catalog/data/legal reconciliation, VPS access and staging E2E evidence.
+- Production VPS, DNS, live database, secrets and writer cutover were not changed.
+
+See `docs/INTEGRATION_RELEASE_AUDIT_2026-10-28.md` for the evidence matrix,
+security findings, test results and cutover gates.

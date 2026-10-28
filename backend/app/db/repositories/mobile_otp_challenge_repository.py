@@ -7,11 +7,18 @@ from .base import Repository
 
 
 class MobileOtpChallengeRepository(Repository):
-    def invalidate_active_for_phone(self, phone: str, *, consumed_at: datetime) -> None:
+    def invalidate_active_for_phone(
+        self,
+        phone: str,
+        *,
+        consumed_at: datetime,
+        purpose: str = 'phone_otp',
+    ) -> None:
         self.db.execute(
             update(MobileOtpChallenge)
             .where(
                 MobileOtpChallenge.phone == phone,
+                MobileOtpChallenge.purpose == purpose,
                 MobileOtpChallenge.consumed_at.is_(None),
             )
             .values(consumed_at=consumed_at)
@@ -25,10 +32,14 @@ class MobileOtpChallengeRepository(Repository):
         code_hash: str,
         expires_at: datetime,
         max_attempts: int,
+        purpose: str = 'phone_otp',
+        mobile_user_id: str | None = None,
     ) -> MobileOtpChallenge:
         challenge = MobileOtpChallenge(
             id=verification_id,
             phone=phone,
+            purpose=purpose,
+            mobile_user_id=mobile_user_id,
             code_hash=code_hash,
             expires_at=expires_at,
             max_attempts=max_attempts,
@@ -36,11 +47,17 @@ class MobileOtpChallengeRepository(Repository):
         self.db.add(challenge)
         return challenge
 
-    def get_latest_active_for_phone(self, phone: str) -> MobileOtpChallenge | None:
+    def get_latest_active_for_phone(
+        self,
+        phone: str,
+        *,
+        purpose: str = 'phone_otp',
+    ) -> MobileOtpChallenge | None:
         return self.db.scalar(
             select(MobileOtpChallenge)
             .where(
                 MobileOtpChallenge.phone == phone,
+                MobileOtpChallenge.purpose == purpose,
                 MobileOtpChallenge.consumed_at.is_(None),
             )
             .order_by(MobileOtpChallenge.created_at.desc())
@@ -52,12 +69,14 @@ class MobileOtpChallengeRepository(Repository):
         verification_id: str,
         *,
         phone: str,
+        purpose: str = 'phone_otp',
     ) -> MobileOtpChallenge | None:
         return self.db.scalar(
             select(MobileOtpChallenge)
             .where(
                 MobileOtpChallenge.id == verification_id,
                 MobileOtpChallenge.phone == phone,
+                MobileOtpChallenge.purpose == purpose,
             )
             .with_for_update()
         )

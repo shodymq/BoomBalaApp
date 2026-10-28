@@ -71,6 +71,9 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     storage_error = _storage_configuration_error(settings)
     if storage_error:
         raise ProductionConfigurationError(storage_error)
+    dev_login_error = _dev_login_configuration_error(settings)
+    if dev_login_error:
+        raise ProductionConfigurationError(dev_login_error)
 
     # Settings validates the allowlist at construction time.  Keep the
     # explicit branches here as a defense in depth for callers that mutate a
@@ -122,6 +125,14 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
             errors.append(
                 'FreedomPay merchant, secret, base, result, success and failure settings are required'
             )
+        elif any(
+            _is_placeholder_credential(value)
+            for value in (
+                settings.freedompay_merchant_id,
+                settings.freedompay_secret_key,
+            )
+        ):
+            errors.append('FreedomPay merchant and secret must not use placeholder values')
     elif settings.payment_provider == 'kaspi':
         kaspi_error = _kaspi_configuration_error(settings)
         if kaspi_error:
@@ -182,6 +193,23 @@ def _trusted_proxy_configuration_error(
         return 'TRUSTED_PROXY_CIDRS must contain valid IP networks'
     if any(network.prefixlen == 0 for network in networks):
         return 'TRUSTED_PROXY_CIDRS must not contain catch-all networks'
+    return None
+
+
+def _dev_login_configuration_error(settings: Settings) -> str | None:
+    if not settings.dev_login_enabled:
+        return None
+    if not (settings.is_development or settings.is_test):
+        return 'DEV_LOGIN_ENABLED is allowed only in development and test'
+    raw = (settings.dev_login_allowed_cidrs or '').strip()
+    if not raw:
+        return 'DEV_LOGIN_ALLOWED_CIDRS is required when DEV_LOGIN_ENABLED=true'
+    try:
+        networks = parse_trusted_proxy_cidrs(raw)
+    except ValueError:
+        return 'DEV_LOGIN_ALLOWED_CIDRS must contain valid IP networks'
+    if any(network.prefixlen == 0 for network in networks):
+        return 'DEV_LOGIN_ALLOWED_CIDRS must not contain catch-all networks'
     return None
 
 
@@ -273,6 +301,11 @@ def _is_unsafe_ticket_qr_secret(value: str | None) -> bool:
 def _is_placeholder_url(value: str) -> bool:
     parsed = urlparse(value)
     return (parsed.hostname or '').lower() in _PLACEHOLDER_HOSTS
+
+
+def _is_placeholder_credential(value: str | None) -> bool:
+    normalized = (value or '').strip().upper()
+    return normalized.startswith(('CHANGE_ME', 'REPLACE_ME', 'YOUR_', 'PLACEHOLDER'))
 
 
 def _redis_configuration_error(value: str | None) -> str | None:

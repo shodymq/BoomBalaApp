@@ -184,6 +184,16 @@ class ProductionGuardTests(unittest.TestCase):
                 production_settings(freedompay_secret_key=None)
             )
 
+    def test_staging_rejects_freedompay_placeholder_credentials(self) -> None:
+        for field in ('freedompay_merchant_id', 'freedompay_secret_key'):
+            with self.subTest(field=field), self.assertRaises(ProductionConfigurationError):
+                validate_runtime_configuration(
+                    production_settings(
+                        app_env='staging',
+                        **{field: 'CHANGE_ME'},
+                    )
+                )
+
     def test_kaspi_provider_does_not_require_freedompay(self) -> None:
         status = validate_runtime_configuration(
             production_settings(

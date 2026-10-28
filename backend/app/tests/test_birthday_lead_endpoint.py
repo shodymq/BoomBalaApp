@@ -130,6 +130,8 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
                 'phone': '+77070000000',
                 'branchId': 'branch-main',
                 'preferredDate': str(date.today()),
+                'roomId': 'legacy-room-preference',
+                'slotId': 'legacy-slot-preference',
                 'guestCount': 12,
                 'comment': 'Нужен аниматор и фотозона.',
                 'packageId': 'package-main',
@@ -158,6 +160,85 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
             self.assertEqual(saved.birthday_package_id, 'package-main')
             self.assertEqual(saved.guest_count, 12)
             self.assertEqual(saved.notes, 'Нужен аниматор и фотозона.')
+            self.assertEqual(saved.preferred_room_id, 'legacy-room-preference')
+            self.assertEqual(saved.preferred_slot_id, 'legacy-slot-preference')
+
+    def test_requested_date_uses_almaty_business_day(self) -> None:
+        with patch(
+            'app.modules.leads.schemas.business_today',
+            return_value=date(2099, 5, 16),
+        ):
+            response = self.client.post(
+                '/api/v1/mobile/leads/birthday',
+                json={
+                    'name': 'Amina',
+                    'phone': '+77070000000',
+                    'branchId': 'branch-main',
+                    'preferredDate': '2099-05-15',
+                },
+            )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_website_lead_persists_source_utm_and_consent_provenance(self) -> None:
+        response = self.client.post(
+            '/api/v1/mobile/leads/birthday',
+            json={
+                'name': 'Amina',
+                'phone': '+77070000000',
+                'branchId': 'branch-main',
+                'source': 'website',
+                'sourcePage': '/birthdays?utm_source=instagram',
+                'sourceReferrer': 'https://instagram.example.test/',
+                'utmSource': 'instagram',
+                'utmMedium': 'social',
+                'utmCampaign': 'birthday-v1',
+                'consent': True,
+                'consentDocumentKind': 'personal_data_consent',
+                'consentDocumentVersion': 3,
+                'consentMethod': 'web_checkbox',
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        with self.SessionLocal() as session:
+            saved = session.scalar(
+                select(BirthdayRequest).where(BirthdayRequest.id == response.json()['requestId'])
+            )
+            self.assertIsNotNone(saved)
+            self.assertIsNone(saved.mobile_user_id)
+            self.assertEqual(saved.source, 'website')
+            self.assertEqual(saved.source_page, '/birthdays?utm_source=instagram')
+            self.assertEqual(saved.source_referrer, 'https://instagram.example.test/')
+            self.assertEqual(saved.utm_source, 'instagram')
+            self.assertEqual(saved.utm_medium, 'social')
+            self.assertEqual(saved.utm_campaign, 'birthday-v1')
+            self.assertEqual(saved.consent_document_kind, 'personal_data_consent')
+            self.assertEqual(saved.consent_document_version, 3)
+            self.assertEqual(saved.consent_method, 'web_checkbox')
+            self.assertIsNotNone(saved.consent_at)
+
+    def test_website_lead_requires_consent_metadata(self) -> None:
+        response = self.client.post(
+            '/api/v1/mobile/leads/birthday',
+            json={
+                'name': 'Amina',
+                'phone': '+77070000000',
+                'branchId': 'branch-main',
+                'source': 'website',
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json(),
+            {
+                'message': 'Validation error',
+                'errors': {
+                    'consent': ['Consent document kind, version and method are required.'],
+                },
+            },
+        )
 
     def test_success_response_shape_matches_frontend_contract_exactly(self) -> None:
         response = self.client.post(

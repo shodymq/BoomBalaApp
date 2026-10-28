@@ -561,6 +561,7 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
           ),
           const SizedBox(height: SKSpacing.x2),
           DropdownButtonFormField<Child>(
+            key: ValueKey(_selectedChild?.id),
             initialValue: _selectedChild,
             items: _children
                 .map(

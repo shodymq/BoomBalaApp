@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from ..core.config.settings import get_settings
 from ..modules.admin_auth.router import router as admin_auth_router
 from ..modules.admin_birthday_packages.router import router as admin_birthday_packages_router
 from ..modules.admin_branches.router import router as admin_branches_router
@@ -13,12 +14,14 @@ from ..modules.admin_push_campaigns.router import router as admin_push_campaigns
 from ..modules.admin_reconciliation.router import router as admin_reconciliation_router
 from ..modules.admin_staff.router import router as admin_staff_router
 from ..modules.admin_tickets.router import router as admin_tickets_router
+from ..modules.birthday_bookings.router import router as birthday_bookings_router
 from ..modules.birthdays.router import router as birthdays_router
 from ..modules.branches.router import router as branches_router
 from ..modules.content.router import router as content_router
 from ..modules.health.router import router as health_router
 from ..modules.home.router import router as home_router
 from ..modules.leads.router import router as leads_router
+from ..modules.mobile_auth.router import dev_router as mobile_dev_auth_router
 from ..modules.mobile_auth.router import router as mobile_auth_router
 from ..modules.mobile_children.router import router as mobile_children_router
 from ..modules.mobile_payments.router import mobile_router as mobile_payments_router
@@ -26,11 +29,13 @@ from ..modules.mobile_payments.router import public_router as public_payments_ro
 from ..modules.mobile_profile.router import router as mobile_profile_router
 from ..modules.mobile_onboarding.router import router as mobile_onboarding_router
 from ..modules.mobile_request_history.router import router as mobile_request_history_router
+from ..modules.mobile_bookings.router import router as mobile_bookings_router
 from ..modules.news.router import router as news_router
 from ..modules.notifications.router import router as notifications_router
 from ..modules.loyalty.router import mobile_router as mobile_loyalty_router
 from ..modules.loyalty.router import admin_router as admin_loyalty_router
 from ..modules.promotions.router import router as promotions_router
+from ..modules.public_availability.router import router as public_availability_router
 from ..modules.passes.router import mobile_router as mobile_passes_router
 from ..modules.passes.router import admin_router as admin_passes_router
 
@@ -38,6 +43,12 @@ api_router = APIRouter()
 
 api_router.include_router(health_router)
 api_router.include_router(mobile_auth_router, prefix='/mobile/auth', tags=['mobile-auth'])
+if get_settings().is_development or get_settings().is_test:
+    api_router.include_router(
+        mobile_dev_auth_router,
+        prefix='/mobile/auth',
+        tags=['mobile-auth-development'],
+    )
 api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile-profile'])
 api_router.include_router(mobile_onboarding_router, prefix='/mobile/onboarding', tags=['mobile-onboarding'])
 api_router.include_router(mobile_children_router, prefix='/mobile', tags=['mobile-children'])
@@ -53,6 +64,7 @@ api_router.include_router(
     prefix='/mobile',
     tags=['mobile-requests-history'],
 )
+api_router.include_router(mobile_bookings_router, prefix='/mobile', tags=['mobile-bookings'])
 api_router.include_router(
     notifications_router,
     prefix='/mobile',
@@ -69,6 +81,11 @@ api_router.include_router(
     public_payments_router,
     prefix='/public',
     tags=['public-payments'],
+)
+api_router.include_router(
+    public_availability_router,
+    prefix='/public',
+    tags=['public-availability'],
 )
 api_router.include_router(admin_auth_router, prefix='/admin/auth', tags=['admin-auth'])
 api_router.include_router(admin_branches_router, prefix='/admin', tags=['admin-branches'])
@@ -87,5 +104,10 @@ api_router.include_router(admin_dashboard_router, prefix='/admin', tags=['admin-
 api_router.include_router(admin_staff_router, prefix='/admin', tags=['admin-staff'])
 api_router.include_router(admin_leads_router, prefix='/admin', tags=['admin-leads'])
 api_router.include_router(admin_tickets_router, prefix='/admin', tags=['admin-tickets'])
+api_router.include_router(
+    birthday_bookings_router,
+    prefix='/admin',
+    tags=['admin-birthday-bookings'],
+)
 api_router.include_router(admin_passes_router, prefix='/admin', tags=['admin-passes'])
 api_router.include_router(admin_loyalty_router, prefix='/admin', tags=['admin-loyalty'])
