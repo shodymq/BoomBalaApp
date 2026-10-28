@@ -42,4 +42,8 @@ def create_whatsapp_birthday_lead(
     )
     # No MobileUser is inferred from the WhatsApp phone number. The lead is
     # anonymous until a separately verified account-linking flow exists.
-    return service.create_birthday_lead(payload, mobile_user_id=None)
+    return service.create_birthday_lead(
+        payload,
+        mobile_user_id=None,
+        allow_whatsapp_source=True,
+    )

@@ -119,7 +119,16 @@ class WhatsAppContractTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertIsNone(rows[0].mobile_user_id)
             self.assertEqual(rows[0].source, 'whatsapp')
+            self.assertEqual(rows[0].contact_method, 'whatsapp')
             self.assertEqual(rows[0].source_conversation_id, 'conversation-123')
+
+    def test_public_mobile_route_cannot_claim_whatsapp_provenance(self) -> None:
+        response = self.client.post(
+            '/api/v1/mobile/leads/birthday',
+            json=self._payload('wa-public-0001'),
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['message'], 'Validation error')
 
     def test_source_cannot_be_spoofed_as_website(self) -> None:
         payload = self._payload()
