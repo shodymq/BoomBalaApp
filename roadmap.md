@@ -505,7 +505,7 @@ QR-плакат → открытая форма согласия и правил
 Это обновление не заменяет исходные milestone-условия и не объявляет staging или
 production готовыми без фактического доказательства.
 
-- `BoomBalaApp` `origin/main`: `59e29514769fce6558c868592c8399acf39902a9`.
+- `BoomBalaApp` `origin/main`: `4b2ebdb26ba2c25d5dad15ebef7f6350a4a5f51b`.
 - `boombala` `origin/main`: `a615e0e4473fb16f16c192736a72cd81bbbb9d04`.
 - Backend payment creation server-gated OFF; historical callbacks and payment
   records preserved.

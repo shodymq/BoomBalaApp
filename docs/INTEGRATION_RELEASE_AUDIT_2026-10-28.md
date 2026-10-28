@@ -10,10 +10,12 @@ was not changed.
 
 | Repository | Remote examined | Current remote `main` |
 |---|---|---|
-| `shodymq/BoomBalaApp` | `https://github.com/shodymq/BoomBalaApp` | `59e29514769fce6558c868592c8399acf39902a9` |
+| `shodymq/BoomBalaApp` | `https://github.com/shodymq/BoomBalaApp` | `4b2ebdb26ba2c25d5dad15ebef7f6350a4a5f51b` |
 | `shodymq/boombala` | `https://github.com/shodymq/boombala` | `a615e0e4473fb16f16c192736a72cd81bbbb9d04` |
 
-The BoomBalaApp SHA includes the autonomous remediation PR #29. The boombala
+The BoomBalaApp SHA includes the autonomous remediation PR #29 and the audit/runbook
+PR #30. The code under review before the documentation merge was `59e2951`.
+The boombala
 remote `main` remains the pre-dependency-remediation SHA; PR #42 is intentionally
 open because Vercel production auto-deploy policy could not be independently
 verified with the connected account.
