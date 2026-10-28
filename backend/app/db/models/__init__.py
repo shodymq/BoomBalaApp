@@ -15,6 +15,7 @@ from .birthday_booking_audit import BirthdayBookingAudit
 from .birthday_booking_room import BirthdayBookingRoom
 from .birthday_booking_slot import BirthdayBookingSlot
 from .birthday_payment_fact import BirthdayPaymentFact
+from .birthday_payment_audit import BirthdayPaymentAudit
 from .birthday_slot_reservation import BirthdaySlotReservation
 from .birthday_request import BirthdayRequest
 from .branch import Branch
@@ -69,6 +70,7 @@ __all__ = [
     'BirthdayBookingRoom',
     'BirthdayBookingSlot',
     'BirthdayPaymentFact',
+    'BirthdayPaymentAudit',
     'BirthdaySlotReservation',
     'BirthdayRequest',
     'ContactLead',

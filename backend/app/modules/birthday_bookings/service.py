@@ -15,6 +15,7 @@ from ...db.models.birthday_booking_command import BirthdayBookingCommand
 from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
 from ...db.models.birthday_payment_fact import BirthdayPaymentFact
+from ...db.models.birthday_payment_audit import BirthdayPaymentAudit
 from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_request import BirthdayRequest
 from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
@@ -705,6 +706,26 @@ class BirthdayBookingService:
                         status_code=503,
                     )
                 return self._manual_payment_response(existing)
+            self.session.add(
+                BirthdayPaymentAudit(
+                    birthday_payment_fact_id=fact.id,
+                    birthday_request_id=request.id,
+                    branch_id=request.branch_id,
+                    admin_user_id=access.admin_user.id,
+                    action='payment.recorded',
+                    idempotency_key=payload.idempotencyKey,
+                    after_json={
+                        'paymentFactId': fact.id,
+                        'requestId': request.id,
+                        'branchId': request.branch_id,
+                        'amountKzt': fact.amount_kzt,
+                        'method': fact.method,
+                        'receivedAt': fact.received_at.isoformat(),
+                        'source': fact.source,
+                        'recordedByAdminId': access.admin_user.id,
+                    },
+                )
+            )
             response = self._manual_payment_response(fact)
 
         self.session.commit()
