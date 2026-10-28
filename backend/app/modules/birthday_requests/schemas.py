@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from ...core.time.business_time import business_today
+
 
 PHONE_PATTERN = r'^[0-9+\-\s()]{8,20}$'
 
@@ -22,7 +24,7 @@ class BirthdayRequestCreate(BaseModel):
     @field_validator('requested_date')
     @classmethod
     def validate_requested_date(cls, value: date | None) -> date | None:
-        if value is not None and value < date.today():
+        if value is not None and value < business_today():
             raise ValueError('requested_date must be today or later.')
         return value
 
