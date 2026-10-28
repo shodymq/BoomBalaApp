@@ -1,8 +1,11 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from .api.router import api_router
 from .core.config.settings import get_settings
@@ -10,6 +13,7 @@ from .core.config.validation import (
     log_runtime_configuration,
     validate_runtime_configuration,
 )
+from .core.database.session import get_db_session
 from .core.exceptions.handlers import register_exception_handlers
 from .core.logging.setup import configure_logging
 from .core.middleware.request_id import request_id_middleware
@@ -49,5 +53,12 @@ if settings.storage_backend.lower() == 'local':
 
 
 @app.get('/healthz', tags=['health'])
-def healthcheck() -> dict[str, str]:
+def healthcheck(session: Session = Depends(get_db_session)) -> dict[str, str]:
+    try:
+        session.execute(text('SELECT 1'))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail='database_unavailable',
+        ) from exc
     return {'status': 'ok'}
