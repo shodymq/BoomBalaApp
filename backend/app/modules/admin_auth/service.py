@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+import hmac
+import ipaddress
 import logging
 from uuid import uuid4
 
@@ -34,6 +36,7 @@ from ..auth_security.dependencies import AuthRequestContext
 from ..auth_security.service import AuthProtectionService
 from .constants import ADMIN_ROLES, DEFAULT_ADMIN_ROLE
 from .schemas import (
+    StaffAccessTokenResponse,
     AdminAuthResponse,
     AdminCurrentUserResponse,
     AdminLoginRequest,
@@ -240,6 +243,78 @@ class AdminAuthService:
             role=role,
         )
 
+    def issue_staff_access_token(
+        self,
+        email: str,
+        *,
+        presented_service_token: str | None,
+        source_ip: str | None = None,
+        request_id: str | None = None,
+    ) -> StaffAccessTokenResponse:
+        """Server-to-server bridge: the CRM has authenticated this staff member itself and asks for an access token.
+
+        The service token is compared in constant time. The email is never logged. The refresh token is stored but
+        never returned, so the bridge token cannot be renewed; the CRM asks again per request.
+        """
+        expected = self.settings.crm_service_token
+        if not expected or len(expected) < 32:
+            raise DomainHTTPException(
+                code='crm_service_unavailable',
+                message='The staff token bridge is not configured.',
+                status_code=503,
+            )
+        if not self._bridge_source_allowed(source_ip):
+            raise DomainHTTPException(
+                code='bridge_source_forbidden',
+                message='The staff token bridge is not reachable from this address.',
+                status_code=403,
+            )
+        if not presented_service_token or not hmac.compare_digest(presented_service_token, expected):
+            raise DomainHTTPException(
+                code='service_token_invalid',
+                message='Service authentication failed.',
+                status_code=401,
+            )
+        user = self.user_repository.find_by_email(email)
+        if user is None or not user.is_active:
+            raise DomainHTTPException(
+                code='staff_not_linked',
+                message='This staff account is not linked to an active FastAPI admin.',
+                status_code=403,
+            )
+        # One live bridge session per staff member; the new session expires with its short access token.
+        self.session_repository.revoke_active_bridge_sessions(user.id)
+        session_id = uuid4().hex
+        ttl_minutes = min(self.settings.crm_bridge_access_ttl_minutes, self.settings.jwt_access_token_ttl_minutes)
+        token_pair = create_admin_token_pair(
+            secret_key=self.settings.jwt_secret_key,
+            user_id=user.id,
+            role=user.role,
+            session_id=session_id,
+            access_token_ttl_minutes=ttl_minutes,
+            refresh_token_ttl_days=self.settings.jwt_refresh_token_ttl_days,
+        )
+        self.session_repository.create(
+            session_id=session_id,
+            admin_user_id=user.id,
+            refresh_token_hash=hash_token_value(
+                token_pair.refresh_token,
+                secret_key=self.settings.jwt_secret_key,
+            ),
+            expires_at=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
+            source='crm_bridge',
+        )
+        logger.info(
+            'crm staff bridge token issued',
+            extra={'admin_user_id': user.id, 'session_id': session_id, 'request_id': request_id or ''},
+        )
+        return StaffAccessTokenResponse(
+            access_token=token_pair.access_token,
+            token_type='bearer',
+            expires_in_seconds=token_pair.access_expires_in_seconds,
+            user=self._serialize_user(user),
+        )
+
     def _create_session_for_user(self, user: AdminUser) -> TokenPair:
         session_id = uuid4().hex
         token_pair = self._generate_token_pair(user=user, session_id=session_id)
@@ -269,6 +344,24 @@ class AdminAuthService:
             expires_at=token_pair.refresh_expires_at,
         )
         return token_pair
+
+    def _bridge_source_allowed(self, source_ip: str | None) -> bool:
+        if not source_ip:
+            return False
+        try:
+            candidate = ipaddress.ip_address(source_ip)
+        except ValueError:
+            return False
+        for entry in self.settings.crm_bridge_allowed_ips.split(','):
+            entry = entry.strip()
+            if not entry:
+                continue
+            try:
+                if candidate in ipaddress.ip_network(entry, strict=False):
+                    return True
+            except ValueError:
+                continue
+        return False
 
     def _generate_token_pair(
         self,

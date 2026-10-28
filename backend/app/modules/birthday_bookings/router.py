@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, Path
+from datetime import date
+
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from ...core.database.session import get_db_session
 from ...core.exceptions.schemas import ErrorResponse
 from ..admin_leads.branch_scope import AdminLeadAccess, get_admin_lead_access
 from .schemas import (
+    BirthdayReservationRescheduleRequest,
+    BirthdayTimelineResponse,
     BirthdayBookingConfirmRequest,
     BirthdayReservationReleaseRequest,
     BirthdayReservationResponse,
@@ -97,3 +101,41 @@ def record_manual_birthday_payment(
     service: BirthdayBookingService = Depends(get_birthday_booking_service),
 ) -> BirthdayManualPaymentResponse:
     return service.record_manual_payment(request_id, payload, access=access)
+
+
+@router.get(
+    '/birthday-bookings/timeline',
+    response_model=BirthdayTimelineResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+    },
+)
+def get_birthday_timeline(
+    branchId: str = Query(min_length=1, max_length=32),
+    bookingDate: date = Query(alias='date'),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayTimelineResponse:
+    return service.timeline(branch_id=branchId, booking_date=bookingDate, access=access)
+
+
+@router.post(
+    '/birthday-reservations/{reservation_id}/reschedule',
+    response_model=BirthdayReservationResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+    },
+)
+def reschedule_birthday_reservation(
+    payload: BirthdayReservationRescheduleRequest,
+    reservation_id: str = Path(min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayReservationResponse:
+    return service.reschedule(reservation_id, payload, access=access)
+

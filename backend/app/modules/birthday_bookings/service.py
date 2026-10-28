@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 import hashlib
 import json
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from ...core.time.business_time import business_today
 from ..admin_leads.branch_scope import AdminLeadAccess
 from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
 from .intervals import (
+    BUSINESS_TZ,
     ensure_not_in_past,
     ensure_within_working_hours,
     parse_start_time,
@@ -30,6 +31,10 @@ from .intervals import (
     window_from_start,
 )
 from .schemas import (
+    BirthdayReservationRescheduleRequest,
+    BirthdayTimelineReservation,
+    BirthdayTimelineResponse,
+    BirthdayTimelineRoom,
     BirthdayBookingConfirmRequest,
     BirthdayReservationReleaseRequest,
     BirthdayReservationResponse,
@@ -39,6 +44,7 @@ from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPayment
 
 BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
 BLOCK_ROLES = {'super_admin', 'operator'}
+CLIENT_DATA_ROLES = {'super_admin', 'sales_manager'}
 
 
 ROOM_OVERLAP_CONSTRAINT = 'ex_birthday_reservations_room_overlap'
@@ -368,6 +374,166 @@ class BirthdayBookingService:
         assert response is not None
         return response
 
+    def reschedule(
+        self,
+        reservation_id: str,
+        payload: BirthdayReservationRescheduleRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayReservationResponse:
+        """Atomic move of one active reservation. The room check excludes the reservation's own old window."""
+        self._ensure_enabled()
+        self._require_role(access, BOOKING_ROLES)
+        request_hash = self._hash_payload(
+            {'reservationId': reservation_id, **payload.model_dump(mode='json')}
+        )
+        response: BirthdayReservationResponse | None = None
+        with self.session.begin_nested():
+            reservation = self.session.scalar(
+                select(BirthdaySlotReservation)
+                .where(BirthdaySlotReservation.id == reservation_id)
+                .with_for_update()
+            )
+            if reservation is None:
+                raise NotFoundException(
+                    code='reservation_not_found',
+                    message='Birthday reservation was not found.',
+                )
+            branch = self._lock_branch(self._resolve_branch(access, reservation.branch_id))
+            command, created = self._get_or_create_command(
+                operation='reschedule',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                admin_user_id=access.admin_user.id,
+            )
+            if not created:
+                response = self._command_response(command)
+            else:
+                if reservation.released_at is not None:
+                    raise DomainHTTPException(
+                        code='reservation_already_released',
+                        message='The birthday reservation was already released.',
+                        status_code=409,
+                    )
+                booking_date = payload.bookingDate or reservation.booking_date
+                room_id = payload.roomId or reservation.room_id
+                room = self.session.scalar(
+                    select(BirthdayBookingRoom).where(
+                        BirthdayBookingRoom.id == room_id,
+                        BirthdayBookingRoom.branch_id == branch.id,
+                        BirthdayBookingRoom.is_active.is_(True),
+                    )
+                )
+                if room is None:
+                    raise DomainHTTPException(
+                        code='room_not_configured',
+                        message='The selected room is not configured for this branch.',
+                        status_code=409,
+                    )
+                self._ensure_not_past(booking_date)
+                starts_at, ends_at = window_from_start(
+                    booking_date, parse_start_time(payload.startTime)
+                )
+                ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
+                ensure_not_in_past(starts_at)
+                self._ensure_room_free(
+                    room.id, starts_at, ends_at, exclude_reservation_id=reservation.id
+                )
+                before = self._audit_before(reservation)
+                reservation.booking_date = booking_date
+                reservation.room_id = room.id
+                reservation.starts_at = starts_at
+                reservation.ends_at = ends_at
+                reservation.slot_id = None
+                status = 'confirmed' if reservation.kind == 'booking' else 'blocked'
+                response = self._reservation_response(reservation, status=status)
+                self._complete_command(command, reservation, response)
+                self._add_audit(
+                    reservation,
+                    access.admin_user.id,
+                    payload.idempotencyKey,
+                    action='booking.rescheduled',
+                    before=before,
+                    after=self._audit_after(reservation, response),
+                )
+
+        self.session.commit()
+        assert response is not None
+        return response
+
+    def timeline(
+        self,
+        *,
+        branch_id: str,
+        booking_date: date,
+        access: AdminLeadAccess,
+    ) -> BirthdayTimelineResponse:
+        """One business day for one branch: every room, every reservation with its exact interval, including released
+        rows so the history is visible. Released rows do not occupy time."""
+        self._require_role(access, BOOKING_ROLES)
+        resolved_branch = self._resolve_branch(access, branch_id)
+        can_see_clients = access.admin_user.role in CLIENT_DATA_ROLES
+        day_start = datetime.combine(booking_date, time(0), tzinfo=BUSINESS_TZ)
+        day_end = day_start + timedelta(days=1)
+        rooms = list(
+            self.session.scalars(
+                select(BirthdayBookingRoom)
+                .where(BirthdayBookingRoom.branch_id == resolved_branch, BirthdayBookingRoom.is_active.is_(True))
+                .order_by(BirthdayBookingRoom.display_order, BirthdayBookingRoom.id)
+            ).all()
+        )
+        rows = self.session.execute(
+            select(BirthdaySlotReservation, BirthdayRequest, BirthdayPackage)
+            .outerjoin(BirthdayRequest, BirthdayRequest.id == BirthdaySlotReservation.birthday_request_id)
+            .outerjoin(BirthdayPackage, BirthdayPackage.id == BirthdaySlotReservation.package_id)
+            .where(
+                BirthdaySlotReservation.branch_id == resolved_branch,
+                BirthdaySlotReservation.starts_at < day_end,
+                BirthdaySlotReservation.ends_at > day_start,
+            )
+            .order_by(BirthdaySlotReservation.starts_at, BirthdaySlotReservation.id)
+        ).all()
+        reservations: list[BirthdayTimelineReservation] = []
+        for reservation, request, package in rows:
+            paid = self.session.scalar(
+                select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0)).where(
+                    BirthdayPaymentFact.birthday_request_id == reservation.birthday_request_id,
+                    BirthdayPaymentFact.source == 'manager_manual',
+                )
+            ) if reservation.birthday_request_id else 0
+            if reservation.released_at is not None:
+                status = 'released'
+            elif reservation.kind == 'booking':
+                status = 'confirmed'
+            else:
+                status = 'blocked'
+            reservations.append(
+                BirthdayTimelineReservation(
+                    id=reservation.id,
+                    kind=reservation.kind,
+                    status=status,
+                    roomId=reservation.room_id,
+                    startsAt=reservation.starts_at,
+                    endsAt=reservation.ends_at,
+                    slotId=reservation.slot_id,
+                    packageName=package.name if package is not None else None,
+                    priceKzt=reservation.price_kzt,
+                    priceSource=reservation.price_source,
+                    paidKzt=int(paid or 0),
+                    note=reservation.note,
+                    requestId=reservation.birthday_request_id,
+                    customerName=request.customer_name if (request is not None and can_see_clients) else None,
+                    customerPhone=request.phone if (request is not None and can_see_clients) else None,
+                    createdByAdminId=reservation.created_by_admin_id,
+                )
+            )
+        return BirthdayTimelineResponse(
+            branchId=resolved_branch,
+            date=booking_date,
+            rooms=[BirthdayTimelineRoom(id=room.id, name=room.name) for room in rooms],
+            reservations=reservations,
+        )
+
     def record_manual_payment(
         self,
         request_id: str,
@@ -564,7 +730,14 @@ class BirthdayBookingService:
             )
         return BirthdayReservationResponse.model_validate(command.response_json)
 
-    def _ensure_room_free(self, room_id: str, starts_at: datetime, ends_at: datetime) -> None:
+    def _ensure_room_free(
+        self,
+        room_id: str,
+        starts_at: datetime,
+        ends_at: datetime,
+        *,
+        exclude_reservation_id: str | None = None,
+    ) -> None:
         """Fast, clear 409 before the write. The room row lock serialises writers of one room; the database exclusion
         constraint remains the backstop for any path that skips this method."""
         self.session.scalar(
@@ -572,15 +745,16 @@ class BirthdayBookingService:
             .where(BirthdayBookingRoom.id == room_id)
             .with_for_update()
         )
+        overlap_filter = [
+            BirthdaySlotReservation.room_id == room_id,
+            BirthdaySlotReservation.released_at.is_(None),
+            BirthdaySlotReservation.starts_at < ends_at,
+            BirthdaySlotReservation.ends_at > starts_at,
+        ]
+        if exclude_reservation_id is not None:
+            overlap_filter.append(BirthdaySlotReservation.id != exclude_reservation_id)
         overlapping = self.session.scalar(
-            select(BirthdaySlotReservation.id)
-            .where(
-                BirthdaySlotReservation.room_id == room_id,
-                BirthdaySlotReservation.released_at.is_(None),
-                BirthdaySlotReservation.starts_at < ends_at,
-                BirthdaySlotReservation.ends_at > starts_at,
-            )
-            .limit(1)
+            select(BirthdaySlotReservation.id).where(*overlap_filter).limit(1)
         )
         if overlapping is not None:
             raise DomainHTTPException(

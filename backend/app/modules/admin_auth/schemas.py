@@ -37,3 +37,18 @@ class AdminAuthResponse(BaseModel):
     expires_in_seconds: int
     refresh_expires_in_seconds: int
     user: AdminCurrentUserResponse
+
+
+class StaffAccessTokenRequest(BaseModel):
+    email: EmailStr
+    requestId: str = Field(min_length=1, max_length=64)
+
+
+class StaffAccessTokenResponse(BaseModel):
+    """Short-lived access token for an already-authenticated CRM staff member. No refresh token is issued."""
+
+    access_token: str
+    token_type: str = 'bearer'
+    expires_in_seconds: int
+    user: AdminCurrentUserResponse
+

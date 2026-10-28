@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
@@ -10,6 +10,10 @@ from .base import Base
 
 class AdminSession(Base):
     __tablename__ = 'admin_sessions'
+    __table_args__ = (
+        CheckConstraint("source IN ('login', 'crm_bridge')", name='ck_admin_sessions_source'),
+        Index('ix_admin_sessions_source_user', 'admin_user_id', 'source'),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     admin_user_id: Mapped[str] = mapped_column(
@@ -18,6 +22,8 @@ class AdminSession(Base):
         index=True,
     )
     refresh_token_hash: Mapped[str] = mapped_column(String(255))
+    # 'login' sessions come from password login; 'crm_bridge' sessions are short-lived server-to-server issuances.
+    source: Mapped[str] = mapped_column(String(16), default='login', server_default='login', nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
