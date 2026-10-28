@@ -1,0 +1,113 @@
+"""Server-to-server staff token bridge: the CRM authenticates staff; FastAPI issues a short-lived access token.
+
+Fail closed: no configured secret, a wrong secret, an unknown or inactive staff member are all refused. The refresh
+token is never returned, and the access token is accepted only while its session row is active.
+"""
+
+import os
+import unittest
+from unittest import mock
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.config.settings import get_settings
+from app.core.database.session import get_db_session
+from app.core.rate_limit.service import reset_rate_limit_state
+from app.core.security.passwords import hash_password
+from app.db.models import Base
+from app.db.models.admin_user import AdminUser
+from app.main import app
+
+
+SERVICE_TOKEN = 'x' * 40
+PATH = '/api/v1/admin/auth/service/staff-access-token'
+
+
+class StaffAccessBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+        cls.SessionLocal = sessionmaker(bind=cls.engine, autoflush=False, autocommit=False,
+                                        expire_on_commit=False, class_=Session)
+        Base.metadata.create_all(cls.engine)
+
+        def override_get_db_session():
+            session = cls.SessionLocal()
+            try:
+                yield session
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db_session] = override_get_db_session
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        app.dependency_overrides.clear()
+        cls.engine.dispose()
+
+    def setUp(self) -> None:
+        reset_rate_limit_state()
+        with self.SessionLocal() as session:
+            session.query(AdminUser).delete()
+            session.add_all([
+                AdminUser(id='staff-a', email='manager-a@example.com', full_name='Manager A',
+                          password_hash=hash_password('unused-in-bridge-1'), role='sales_manager',
+                          branch_id='branch-main', is_active=True),
+                AdminUser(id='staff-off', email='former@example.com', full_name='Former',
+                          password_hash=hash_password('unused-in-bridge-2'), role='sales_manager',
+                          branch_id='branch-main', is_active=False),
+            ])
+            session.commit()
+        self._env = mock.patch.dict(os.environ, {'CRM_SERVICE_TOKEN': SERVICE_TOKEN})
+        self._env.start()
+        get_settings.cache_clear()
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        get_settings.cache_clear()
+
+    def _post(self, email: str, token: str | None):
+        headers = {'X-CRM-Service-Token': token} if token is not None else {}
+        return self.client.post(PATH, json={'email': email, 'requestId': 'req-1'}, headers=headers)
+
+    def test_bridge_is_disabled_when_the_secret_is_missing_or_short(self) -> None:
+        with mock.patch.dict(os.environ, {'CRM_SERVICE_TOKEN': 'short'}):
+            get_settings.cache_clear()
+            response = self._post('manager-a@example.com', 'short')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['error']['code'], 'crm_service_unavailable')
+
+    def test_wrong_or_missing_service_token_is_refused(self) -> None:
+        self.assertEqual(self._post('manager-a@example.com', 'y' * 40).status_code, 401)
+        self.assertEqual(self._post('manager-a@example.com', None).status_code, 401)
+
+    def test_unknown_and_inactive_staff_get_no_token(self) -> None:
+        for email in ('nobody@example.com', 'former@example.com'):
+            with self.subTest(email=email):
+                response = self._post(email, SERVICE_TOKEN)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()['error']['code'], 'staff_not_linked')
+
+    def test_linked_staff_gets_a_short_lived_access_token_without_refresh(self) -> None:
+        response = self._post('manager-a@example.com', SERVICE_TOKEN)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertNotIn('refresh_token', body)
+        self.assertEqual(body['user']['role'], 'sales_manager')
+        self.assertEqual(body['user']['branch_id'], 'branch-main')
+        current = self.client.get(
+            '/api/v1/admin/auth/current-user',
+            headers={'Authorization': f"Bearer {body['access_token']}"},
+        )
+        self.assertEqual(current.status_code, 200)
+        self.assertEqual(current.json()['email'], 'manager-a@example.com')
+
+    def test_deactivating_the_staff_member_revokes_the_bridge_for_new_requests(self) -> None:
+        with self.SessionLocal() as session:
+            session.get(AdminUser, 'staff-a').is_active = False
+            session.commit()
+        self.assertEqual(self._post('manager-a@example.com', SERVICE_TOKEN).status_code, 403)

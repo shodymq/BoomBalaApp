@@ -55,3 +55,46 @@ class BirthdayReservationResponse(BaseModel):
     priceSource: Literal['date', 'weekday', 'base', 'manager_agreed'] | None = None
     note: str | None = None
     releasedAt: datetime | None = None
+
+
+class BirthdayReservationRescheduleRequest(BaseModel):
+    """Move an active reservation. Unset bookingDate or roomId keeps the current value; the window is four hours."""
+
+    idempotencyKey: str = Field(min_length=8, max_length=128)
+    startTime: str = Field(min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
+    bookingDate: date | None = None
+    roomId: str | None = Field(default=None, min_length=1, max_length=32)
+
+
+class BirthdayTimelineRoom(BaseModel):
+    id: str
+    name: str
+
+
+class BirthdayTimelineReservation(BaseModel):
+    id: str
+    kind: Literal['booking', 'block']
+    status: Literal['confirmed', 'blocked', 'released']
+    roomId: str
+    startsAt: datetime
+    endsAt: datetime
+    slotId: str | None = None
+    packageName: str | None = None
+    priceKzt: int | None = None
+    priceSource: str | None = None
+    paidKzt: int = 0
+    note: str | None = None
+    requestId: str | None = None
+    # Personal data: only for roles that work with clients (super_admin, sales_manager).
+    customerName: str | None = None
+    customerPhone: str | None = None
+    createdByAdminId: str | None = None
+
+
+class BirthdayTimelineResponse(BaseModel):
+    branchId: str
+    date: date
+    timezone: Literal['Asia/Almaty'] = 'Asia/Almaty'
+    rooms: list[BirthdayTimelineRoom]
+    reservations: list[BirthdayTimelineReservation]
+

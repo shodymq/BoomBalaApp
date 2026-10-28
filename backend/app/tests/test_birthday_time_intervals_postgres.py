@@ -27,6 +27,7 @@ from app.modules.admin_auth.schemas import AdminCurrentUserResponse
 from app.modules.admin_leads.branch_scope import AdminLeadAccess
 from app.modules.birthday_bookings.schemas import (
     BirthdayBookingConfirmRequest,
+    BirthdayReservationRescheduleRequest,
     BirthdayReservationReleaseRequest,
 )
 from app.modules.birthday_bookings.service import BirthdayBookingService
@@ -217,4 +218,60 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             self.assertIsNotNone(kept, 'released rows are kept as history')
             self.assertIsNotNone(kept.released_at)
 
+    def _reschedule(self, reservation_id: str, start: str, key: str, *, room: str | None = None):
+        with self.SessionLocal() as session:
+            try:
+                result = BirthdayBookingService(session).reschedule(
+                    reservation_id,
+                    BirthdayReservationRescheduleRequest(idempotencyKey=key, startTime=start, roomId=room),
+                    access=ACCESS,
+                )
+                return ('ok', result)
+            except Exception as exc:
+                return (getattr(exc, 'code', 'unexpected'), getattr(exc, 'status_code', None))
 
+    def test_reschedule_frees_the_old_window_and_may_overlap_itself(self) -> None:
+        outcome, reservation = self._confirm(0, start='13:00')
+        self.assertEqual(outcome, 'ok')
+        # Shift by one hour: overlaps its own old window, which must not count as a conflict.
+        self.assertEqual(self._reschedule(reservation.id, '14:00', 'iv-move-000001')[0], 'ok')
+        (row,) = self._reservations('iv-room-a')
+        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
+        # 10:00-14:00 only touches the moved 14:00-18:00 window, so it is allowed; a 13:00 start overlaps it.
+        self.assertEqual(self._confirm(1, start='13:00')[0], 'time_conflict')
+        self.assertEqual(self._confirm(2, start='10:00')[0], 'ok')
+
+    def test_reschedule_into_another_booking_is_refused(self) -> None:
+        self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')   # 10:00-14:00
+        outcome, moved = self._confirm(1, start='15:00')             # 15:00-19:00
+        self.assertEqual(outcome, 'ok')
+        self.assertEqual(self._reschedule(moved.id, '13:00', 'iv-move-000002')[0], 'time_conflict')
+
+    def test_reschedule_replay_with_the_same_key_changes_nothing_twice(self) -> None:
+        outcome, reservation = self._confirm(0, start='13:00')
+        self.assertEqual(outcome, 'ok')
+        first = self._reschedule(reservation.id, '14:00', 'iv-move-000003')
+        second = self._reschedule(reservation.id, '14:00', 'iv-move-000003')
+        self.assertEqual((first[0], second[0]), ('ok', 'ok'))
+        self.assertEqual(first[1].startsAt, second[1].startsAt)
+        self.assertEqual(len(self._reservations('iv-room-a')), 1)
+
+    def test_timeline_shows_intervals_and_hides_client_contacts_from_operators(self) -> None:
+        self.assertEqual(self._confirm(0, start='14:00')[0], 'ok')
+        operator = AdminLeadAccess(
+            admin_user=AdminCurrentUserResponse(
+                id='iv-operator', email='iv-operator@example.com', full_name='Operator',
+                role='operator', branch_id='iv-branch',
+            ),
+            branch_id='iv-branch',
+        )
+        with self.SessionLocal() as session:
+            view = BirthdayBookingService(session).timeline(
+                branch_id='iv-branch', booking_date=BOOKING_DAY, access=operator,
+            )
+        booked = [item for item in view.reservations if item.roomId == 'iv-room-a']
+        self.assertEqual(len(booked), 1)
+        self.assertEqual(booked[0].startsAt.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
+        self.assertEqual(booked[0].endsAt - booked[0].startsAt, timedelta(hours=4))
+        self.assertIsNone(booked[0].customerPhone)
+        self.assertIsNone(booked[0].customerName)

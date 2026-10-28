@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     dev_login_allowed_cidrs: str = '127.0.0.1/32,::1/128'
     dev_login_credential_ttl_seconds: int = Field(default=300, gt=0, le=900)
     jwt_access_token_ttl_minutes: int = 30
+    # Shared secret between the Next.js CRM server and FastAPI. Unset or shorter than 32 characters disables the staff
+    # token bridge (fail closed). Never logged, never returned.
+    crm_service_token: str | None = None
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
     auth_login_max_failures: int = 5

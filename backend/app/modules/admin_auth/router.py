@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Header, Response, status
 
 from ...core.exceptions.schemas import ErrorResponse
 from ..auth_security.dependencies import AuthRequestContext, get_auth_request_context
@@ -8,6 +8,8 @@ from .dependencies import (
     get_current_admin_user,
 )
 from .schemas import (
+    StaffAccessTokenRequest,
+    StaffAccessTokenResponse,
     AdminAuthResponse,
     AdminCurrentUserResponse,
     AdminLoginRequest,
@@ -70,3 +72,23 @@ def logout(
 ) -> Response:
     service.logout(access_token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.post(
+    '/service/staff-access-token',
+    response_model=StaffAccessTokenResponse,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def issue_staff_access_token(
+    payload: StaffAccessTokenRequest,
+    x_crm_service_token: str | None = Header(default=None, alias='X-CRM-Service-Token'),
+    service: AdminAuthService = Depends(get_admin_auth_service),
+) -> StaffAccessTokenResponse:
+    return service.issue_staff_access_token(
+        payload.email,
+        presented_service_token=x_crm_service_token,
+    )
+
