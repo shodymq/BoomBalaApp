@@ -7,6 +7,8 @@ from ...core.database.session import get_db_session
 from ...core.exceptions.schemas import ErrorResponse
 from ..admin_leads.branch_scope import AdminLeadAccess, get_admin_lead_access
 from .schemas import (
+    BirthdayStaffRequestCreate,
+    BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
     BirthdayTimelineResponse,
     BirthdayBookingConfirmRequest,
@@ -138,4 +140,23 @@ def reschedule_birthday_reservation(
     service: BirthdayBookingService = Depends(get_birthday_booking_service),
 ) -> BirthdayReservationResponse:
     return service.reschedule(reservation_id, payload, access=access)
+
+
+@router.post(
+    '/birthday-requests',
+    response_model=BirthdayStaffRequestResponse,
+    status_code=201,
+    responses={
+        401: {'model': ErrorResponse},
+        403: {'model': ErrorResponse},
+        409: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+    },
+)
+def create_staff_birthday_request(
+    payload: BirthdayStaffRequestCreate,
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayStaffRequestResponse:
+    return service.create_staff_request(payload, access=access)
 

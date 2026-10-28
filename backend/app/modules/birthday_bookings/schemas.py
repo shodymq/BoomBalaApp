@@ -29,9 +29,42 @@ class BirthdaySlotBlockRequest(BaseModel):
     branchId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    slotId: str = Field(min_length=1, max_length=32)
+    # Free-time block (four hours from startTime) or a catalog slot. Exactly one of them.
+    startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
+    slotId: str | None = Field(default=None, min_length=1, max_length=32)
     reason: str = Field(min_length=1, max_length=300)
     idempotencyKey: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode='after')
+    def _exactly_one_timing(self) -> 'BirthdaySlotBlockRequest':
+        if (self.startTime is None) == (self.slotId is None):
+            raise ValueError('Provide exactly one of startTime or slotId.')
+        return self
+
+
+class BirthdayStaffRequestCreate(BaseModel):
+    """A request entered by staff. Consent is not recorded here: a staff member cannot attest a client's consent."""
+
+    branchId: str = Field(min_length=1, max_length=32)
+    packageId: str = Field(min_length=1, max_length=32)
+    customerName: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=7, max_length=20, pattern=r'^\+?[0-9 ()-]{7,20}$')
+    childName: str | None = Field(default=None, max_length=120)
+    childAge: int | None = Field(default=None, ge=0, le=18)
+    guestCount: int | None = Field(default=None, ge=0, le=500)
+    requestedDate: date | None = None
+    notes: str | None = Field(default=None, max_length=300)
+    idempotencyKey: str = Field(min_length=8, max_length=128)
+
+
+class BirthdayStaffRequestResponse(BaseModel):
+    id: str
+    status: str
+    branchId: str
+    packageId: str | None = None
+    requestedDate: date | None = None
+    guestCount: int | None = None
+    source: str
 
 
 class BirthdayReservationReleaseRequest(BaseModel):

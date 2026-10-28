@@ -30,6 +30,8 @@ from app.modules.birthday_bookings.schemas import (
     BirthdayReservationRescheduleRequest,
     BirthdayReservationReleaseRequest,
 )
+from app.modules.birthday_bookings.payment_schemas import BirthdayManualPaymentRequest
+from app.modules.birthday_bookings.schemas import BirthdayStaffRequestCreate, BirthdaySlotBlockRequest
 from app.modules.birthday_bookings.service import BirthdayBookingService
 
 
@@ -68,6 +70,10 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 session.add_all([
                     AdminUser(id='iv-admin', email='iv-booking@example.com', full_name='IV Admin',
                               password_hash='test', role='super_admin', is_active=True),
+                    AdminUser(id='iv-manager-a', email='manager-a@iv.example', full_name='Manager A',
+                              password_hash='test', role='sales_manager', branch_id=None, is_active=True),
+                    AdminUser(id='iv-manager-b', email='manager-b@iv.example', full_name='Manager B',
+                              password_hash='test', role='sales_manager', branch_id=None, is_active=True),
                     BirthdayPackage(id='iv-package', branch_id='iv-branch', slug='iv-package', name='IV',
                                     price_from=55000, price_label='test', guest_capacity_label='test',
                                     description='Test', highlights=[], is_featured=False, is_active=True,
@@ -275,3 +281,89 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(booked[0].endsAt - booked[0].startsAt, timedelta(hours=4))
         self.assertIsNone(booked[0].customerPhone)
         self.assertIsNone(booked[0].customerName)
+
+    def _manager(self, staff_id: str, email: str) -> AdminLeadAccess:
+        return AdminLeadAccess(
+            admin_user=AdminCurrentUserResponse(
+                id=staff_id, email=email, full_name=staff_id, role='sales_manager',
+            ),
+            branch_id=None,
+        )
+
+    def _new_request(self, staff: AdminLeadAccess, phone: str) -> str:
+        with self.SessionLocal() as session:
+            created = BirthdayBookingService(session).create_staff_request(
+                BirthdayStaffRequestCreate(
+                    branchId='iv-branch', packageId='iv-package', customerName='Client',
+                    phone=phone, guestCount=20, idempotencyKey=f'iv-create-{phone}',
+                ),
+                access=staff,
+            )
+        return created.id
+
+    def _prepay(self, staff: AdminLeadAccess, request_id: str, key: str) -> None:
+        with self.SessionLocal() as session:
+            BirthdayBookingService(session).record_manual_payment(
+                request_id,
+                BirthdayManualPaymentRequest(amountKzt=20000, method='cash', idempotencyKey=key),
+                access=staff,
+            )
+
+    def _confirm_as(self, staff: AdminLeadAccess, request_id: str, start: str, key: str):
+        with self.SessionLocal() as session:
+            try:
+                result = BirthdayBookingService(session).confirm(
+                    BirthdayBookingConfirmRequest(
+                        requestId=request_id, bookingDate=BOOKING_DAY.isoformat(), roomId='iv-room-a',
+                        startTime=start, packageId='iv-package', agreedPriceKzt=180000, idempotencyKey=key,
+                    ),
+                    access=staff,
+                )
+                return ('ok', result)
+            except Exception as exc:
+                return (getattr(exc, 'code', 'unexpected'), getattr(exc, 'status_code', None))
+
+    def test_two_managers_scenario_prepayment_then_conflict_then_cancel(self) -> None:
+        manager_a = self._manager('iv-manager-a', 'manager-a@iv.example')
+        manager_b = self._manager('iv-manager-b', 'manager-b@iv.example')
+        request_a = self._new_request(manager_a, '+77071000001')
+        request_b = self._new_request(manager_b, '+77071000002')
+
+        # No prepayment, no confirmation: the booking must not be created.
+        self.assertEqual(self._confirm_as(manager_a, request_a, '14:00', 'iv-scn-a-000001')[0], 'birthday_prepayment_required')
+
+        self._prepay(manager_a, request_a, 'iv-pay-a-000001')
+        outcome, booking = self._confirm_as(manager_a, request_a, '14:00', 'iv-scn-a-000002')
+        self.assertEqual(outcome, 'ok')
+
+        self._prepay(manager_b, request_b, 'iv-pay-b-000001')
+        self.assertEqual(self._confirm_as(manager_b, request_b, '16:00', 'iv-scn-b-000001'), ('time_conflict', 409))
+
+        # Manager A cancels; the room is free for manager B's 16:00-20:00.
+        with self.SessionLocal() as session:
+            BirthdayBookingService(session).release(
+                booking.id, BirthdayReservationReleaseRequest(idempotencyKey='iv-scn-release-1'), access=manager_a,
+            )
+        self.assertEqual(self._confirm_as(manager_b, request_b, '16:00', 'iv-scn-b-000002')[0], 'ok')
+
+    def test_free_time_block_is_refused_over_a_booking(self) -> None:
+        manager_a = self._manager('iv-manager-a', 'manager-a@iv.example')
+        request_a = self._new_request(manager_a, '+77071000003')
+        self._prepay(manager_a, request_a, 'iv-pay-a-000002')
+        self.assertEqual(self._confirm_as(manager_a, request_a, '13:00', 'iv-scn-a-000003')[0], 'ok')
+        block = BirthdaySlotBlockRequest(
+            branchId='iv-branch', bookingDate=BOOKING_DAY, roomId='iv-room-a',
+            startTime='15:00', reason='maintenance', idempotencyKey='iv-block-000001',
+        )
+        # Sales managers may not block rooms at all (BLOCK_ROLES); the refusal is the authorization error.
+        with self.SessionLocal() as session:
+            with self.assertRaises(Exception) as refused:
+                BirthdayBookingService(session).block(block, access=manager_a)
+            self.assertEqual(getattr(refused.exception, 'code', None), 'authorization_required')
+        with self.SessionLocal() as session:
+            try:
+                BirthdayBookingService(session).block(block, access=ACCESS)
+                outcome = 'ok'
+            except Exception as exc:
+                outcome = getattr(exc, 'code', 'unexpected')
+        self.assertEqual(outcome, 'time_conflict')
