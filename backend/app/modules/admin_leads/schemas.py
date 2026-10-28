@@ -102,6 +102,7 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     paidAt: datetime | None = None
     birthdayCycleId: str | None = None
     sourceCampaignId: str | None = None
+    sourceConversationId: str | None = None
 
 
 class AdminLeadStatusUpdateRequest(BaseModel):

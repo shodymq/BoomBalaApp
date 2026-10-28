@@ -37,7 +37,8 @@ class BirthdayLeadCreate(BaseModel):
     sourceCampaignId: str | None = Field(default=None, min_length=1, max_length=32)
     birthdayCycleId: str | None = Field(default=None, min_length=1, max_length=32)
     idempotencyKey: str | None = Field(default=None, min_length=8, max_length=128)
-    source: Literal['website', 'mobile_app', 'birthday_crm'] = 'mobile_app'
+    source: Literal['website', 'mobile_app', 'birthday_crm', 'whatsapp'] = 'mobile_app'
+    conversationId: str | None = Field(default=None, min_length=1, max_length=128)
     sourcePage: str | None = Field(default=None, max_length=200)
     sourceReferrer: str | None = Field(default=None, max_length=300)
     utmSource: str | None = Field(default=None, max_length=100)

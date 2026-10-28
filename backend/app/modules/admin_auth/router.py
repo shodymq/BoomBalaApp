@@ -86,13 +86,17 @@ def issue_staff_access_token(
     payload: StaffAccessTokenRequest,
     request: Request,
     x_crm_service_token: str | None = Header(default=None, alias='X-CRM-Service-Token'),
+    x_crm_staff_assertion: str | None = Header(default=None, alias='X-CRM-Staff-Assertion'),
     x_request_id: str | None = Header(default=None, alias='X-Request-ID'),
     service: AdminAuthService = Depends(get_admin_auth_service),
 ) -> StaffAccessTokenResponse:
     return service.issue_staff_access_token(
         payload.email,
         presented_service_token=x_crm_service_token,
+        staff_assertion=x_crm_staff_assertion,
         source_ip=request.client.host if request.client else None,
-        request_id=(x_request_id or '')[:64] or None,
+        # The signed assertion is bound to the body requestId. X-Request-ID is
+        # a transport correlation header and must not replace that binding.
+        request_id=payload.requestId,
     )
 

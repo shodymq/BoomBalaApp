@@ -6,13 +6,18 @@ token is never returned, and the access token is accepted only while its session
 
 import os
 import unittest
+import base64
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+import hashlib
+import hmac
+import json
+import tempfile
 from unittest import mock
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.core.config.settings import get_settings
 from app.core.database.session import get_db_session
@@ -25,6 +30,7 @@ from app.main import app
 
 
 SERVICE_TOKEN = 'x' * 40
+ASSERTION_SECRET = 'a' * 40
 PATH = '/api/v1/admin/auth/service/staff-access-token'
 
 
@@ -48,7 +54,15 @@ def _client_from(address: tuple[str, int]) -> TestClient:
 class StaffAccessBridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+        # The concurrency tests must use independent SQLite connections. A
+        # StaticPool shares one connection across worker threads and can make
+        # SQLAlchemy's result processing fail with sqlite3 API misuse.
+        cls.db_file = tempfile.NamedTemporaryFile(prefix='bb-bridge-', suffix='.sqlite3', delete=False)
+        cls.db_file.close()
+        cls.engine = create_engine(
+            f'sqlite:///{cls.db_file.name}',
+            connect_args={'check_same_thread': False},
+        )
         cls.SessionLocal = sessionmaker(bind=cls.engine, autoflush=False, autocommit=False,
                                         expire_on_commit=False, class_=Session)
         Base.metadata.create_all(cls.engine)
@@ -68,6 +82,7 @@ class StaffAccessBridgeTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         app.dependency_overrides.clear()
         cls.engine.dispose()
+        os.unlink(cls.db_file.name)
 
     def setUp(self) -> None:
         reset_rate_limit_state()
@@ -82,7 +97,10 @@ class StaffAccessBridgeTests(unittest.TestCase):
                           branch_id='branch-main', is_active=False),
             ])
             session.commit()
-        self._env = mock.patch.dict(os.environ, {'CRM_SERVICE_TOKEN': SERVICE_TOKEN})
+        self._env = mock.patch.dict(os.environ, {
+            'CRM_SERVICE_TOKEN': SERVICE_TOKEN,
+            'CRM_STAFF_ASSERTION_SECRET': ASSERTION_SECRET,
+        })
         self._env.start()
         get_settings.cache_clear()
 
@@ -92,7 +110,28 @@ class StaffAccessBridgeTests(unittest.TestCase):
 
     def _post(self, email: str, token: str | None):
         headers = {'X-CRM-Service-Token': token} if token is not None else {}
+        if token is not None:
+            staff_id = {
+                'manager-a@example.com': 'staff-a',
+                'former@example.com': 'staff-off',
+            }.get(email, 'unknown-staff')
+            headers['X-CRM-Staff-Assertion'] = self._assertion(staff_id, email, 'req-1')
         return self.client.post(PATH, json={'email': email, 'requestId': 'req-1'}, headers=headers)
+
+    def _assertion(self, staff_id: str, email: str, request_id: str) -> str:
+        now = int(datetime.now(UTC).timestamp())
+        payload = {
+            'staffId': staff_id,
+            'email': email,
+            'requestId': request_id,
+            'issuedAt': now,
+            'expiresAt': now + 60,
+        }
+        encoded = base64.urlsafe_b64encode(
+            json.dumps(payload, separators=(',', ':'), sort_keys=True).encode('utf-8'),
+        ).decode('ascii').rstrip('=')
+        signature = hmac.new(ASSERTION_SECRET.encode('utf-8'), encoded.encode('ascii'), hashlib.sha256).hexdigest()
+        return f'v1.{encoded}.{signature}'
 
     def test_bridge_is_disabled_when_the_secret_is_missing_or_short(self) -> None:
         with mock.patch.dict(os.environ, {'CRM_SERVICE_TOKEN': 'short'}):
@@ -104,6 +143,36 @@ class StaffAccessBridgeTests(unittest.TestCase):
     def test_wrong_or_missing_service_token_is_refused(self) -> None:
         self.assertEqual(self._post('manager-a@example.com', 'y' * 40).status_code, 401)
         self.assertEqual(self._post('manager-a@example.com', None).status_code, 401)
+
+    def test_missing_or_mismatched_staff_assertion_is_refused(self) -> None:
+        response = self.client.post(
+            PATH,
+            json={'email': 'manager-a@example.com', 'requestId': 'req-1'},
+            headers={'X-CRM-Service-Token': SERVICE_TOKEN},
+        )
+        self.assertEqual(response.status_code, 401)
+        response = self.client.post(
+            PATH,
+            json={'email': 'manager-a@example.com', 'requestId': 'req-1'},
+            headers={
+                'X-CRM-Service-Token': SERVICE_TOKEN,
+                'X-CRM-Staff-Assertion': self._assertion('staff-a', 'former@example.com', 'req-1'),
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['error']['code'], 'crm_staff_identity_mismatch')
+
+    def test_correlation_header_cannot_change_assertion_request_binding(self) -> None:
+        response = self.client.post(
+            PATH,
+            json={'email': 'manager-a@example.com', 'requestId': 'req-1'},
+            headers={
+                'X-CRM-Service-Token': SERVICE_TOKEN,
+                'X-CRM-Staff-Assertion': self._assertion('staff-a', 'manager-a@example.com', 'req-1'),
+                'X-Request-ID': 'different-correlation-id',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
 
     def test_unknown_and_inactive_staff_get_no_token(self) -> None:
         for email in ('nobody@example.com', 'former@example.com'):

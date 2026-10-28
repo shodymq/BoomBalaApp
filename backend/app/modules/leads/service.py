@@ -62,7 +62,14 @@ class LeadService:
         payload: BirthdayLeadCreate,
         *,
         mobile_user_id: str | None = None,
+        allow_whatsapp_source: bool = False,
     ) -> BirthdayLeadSubmittedResponse:
+        if payload.source == 'whatsapp' and not allow_whatsapp_source:
+            raise DomainHTTPException(
+                code='whatsapp_service_required',
+                message='WhatsApp leads must use the authenticated WhatsApp service endpoint.',
+                status_code=403,
+            )
         if payload.source == 'website':
             missing_consent = (
                 not payload.consent
@@ -197,6 +204,8 @@ class LeadService:
                     'birthday_cycle_id': attributed_cycle_id,
                     'source_campaign_id': campaign.id if campaign is not None else None,
                     'source': lead_source,
+                    'contact_method': 'whatsapp' if payload.source == 'whatsapp' else 'phone',
+                    'source_conversation_id': payload.conversationId,
                     'source_page': payload.sourcePage,
                     'source_referrer': payload.sourceReferrer,
                     'utm_source': payload.utmSource,

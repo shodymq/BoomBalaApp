@@ -56,6 +56,7 @@ class LeadInboxRecord:
     closed_at: datetime | None
     birthday_cycle_id: str | None = None
     source_campaign_id: str | None = None
+    source_conversation_id: str | None = None
 
 
 class LeadInboxRepository(Repository):
@@ -330,6 +331,7 @@ class LeadInboxRepository(Repository):
             preferred_slot_id=birthday_request.preferred_slot_id,
             birthday_cycle_id=birthday_request.birthday_cycle_id,
             source_campaign_id=birthday_request.source_campaign_id,
+            source_conversation_id=birthday_request.source_conversation_id,
             admin_note=birthday_request.admin_note,
             agreed_amount_tenge=birthday_request.agreed_amount_tenge,
             expected_amount_tenge=(
