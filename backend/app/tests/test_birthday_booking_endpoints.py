@@ -16,6 +16,7 @@ from app.db.models.birthday_booking_room import BirthdayBookingRoom
 from app.db.models.birthday_booking_slot import BirthdayBookingSlot
 from app.db.models.birthday_package import BirthdayPackage
 from app.db.models.birthday_payment_fact import BirthdayPaymentFact
+from app.db.models.birthday_payment_audit import BirthdayPaymentAudit
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
@@ -73,6 +74,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         with self.SessionLocal() as session:
             for model in (
                 BirthdayBookingAudit,
+                BirthdayPaymentAudit,
                 BirthdayBookingCommand,
                 BirthdayPaymentFact,
                 BirthdaySlotReservation,
@@ -349,6 +351,9 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         with self.SessionLocal() as session:
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 1
+            )
+            self.assertEqual(
+                session.scalar(select(func.count()).select_from(BirthdayPaymentAudit)), 1
             )
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0
