@@ -31,6 +31,29 @@ void main() {
     },
   );
 
+  test('before load the selection is empty, so no request uses a seed branch id', () {
+    final controller = SelectedBranchController(
+      localStorage: LocalStorage(),
+      branchRepository: _FakeBranchRepository(),
+    );
+
+    expect(controller.selectedBranchId, isEmpty);
+  });
+
+  test('a stored branch the server does not know is not written back as the seed branch', () async {
+    SharedPreferences.setMockInitialValues({'preferred_branch_id': 'shymkent-mega'});
+    final controller = SelectedBranchController(
+      localStorage: LocalStorage(),
+      branchRepository: _UnavailableBranchRepository(),
+    );
+
+    await controller.load();
+
+    expect(controller.selectedBranchId, isEmpty);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('preferred_branch_id'), 'shymkent-mega');
+  });
+
   test(
     'load replaces stale stored branch with a real backend branch',
     () async {
@@ -125,5 +148,18 @@ class _FakeBranchRepository implements BranchRepository {
   @override
   Future<List<BranchOption>> listBranches() async {
     return _branches;
+  }
+}
+
+/// The server cannot be reached: every call fails, so nothing may be invented from seed data.
+class _UnavailableBranchRepository implements BranchRepository {
+  @override
+  Future<BranchOption> getBranch(String branchIdOrSlug) {
+    throw StateError('offline');
+  }
+
+  @override
+  Future<List<BranchOption>> listBranches() {
+    throw StateError('offline');
   }
 }
