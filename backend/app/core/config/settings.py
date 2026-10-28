@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Shared secret between the Next.js CRM server and FastAPI. Unset or shorter than 32 characters disables the staff
     # token bridge (fail closed). Never logged, never returned.
     crm_service_token: str | None = None
+    # Source addresses allowed to call the staff bridge. The CRM runs on the same host, so loopback only by default.
+    crm_bridge_allowed_ips: str = '127.0.0.1,::1'
+    crm_bridge_access_ttl_minutes: int = 15
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
     auth_login_max_failures: int = 5

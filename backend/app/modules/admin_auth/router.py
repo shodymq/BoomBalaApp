@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Header, Request, Response, status
 
 from ...core.exceptions.schemas import ErrorResponse
 from ..auth_security.dependencies import AuthRequestContext, get_auth_request_context
@@ -84,11 +84,15 @@ def logout(
 )
 def issue_staff_access_token(
     payload: StaffAccessTokenRequest,
+    request: Request,
     x_crm_service_token: str | None = Header(default=None, alias='X-CRM-Service-Token'),
+    x_request_id: str | None = Header(default=None, alias='X-Request-ID'),
     service: AdminAuthService = Depends(get_admin_auth_service),
 ) -> StaffAccessTokenResponse:
     return service.issue_staff_access_token(
         payload.email,
         presented_service_token=x_crm_service_token,
+        source_ip=request.client.host if request.client else None,
+        request_id=(x_request_id or '')[:64] or None,
     )
 

@@ -18,12 +18,30 @@ from app.core.database.session import get_db_session
 from app.core.rate_limit.service import reset_rate_limit_state
 from app.core.security.passwords import hash_password
 from app.db.models import Base
+from app.db.models.admin_session import AdminSession
 from app.db.models.admin_user import AdminUser
 from app.main import app
 
 
 SERVICE_TOKEN = 'x' * 40
 PATH = '/api/v1/admin/auth/service/staff-access-token'
+
+
+class _FixedClientAddress:
+    """ASGI wrapper that sets the caller address, so the source-address rule can be exercised."""
+
+    def __init__(self, wrapped, address: tuple[str, int]) -> None:
+        self.wrapped = wrapped
+        self.address = address
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] == 'http':
+            scope = {**scope, 'client': self.address}
+        await self.wrapped(scope, receive, send)
+
+
+def _client_from(address: tuple[str, int]) -> TestClient:
+    return TestClient(_FixedClientAddress(app, address))
 
 
 class StaffAccessBridgeTests(unittest.TestCase):
@@ -42,7 +60,8 @@ class StaffAccessBridgeTests(unittest.TestCase):
                 session.close()
 
         app.dependency_overrides[get_db_session] = override_get_db_session
-        cls.client = TestClient(app)
+        cls.client = _client_from(('127.0.0.1', 50000))
+        cls.remote_client = _client_from(('203.0.113.9', 50000))
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -111,3 +130,37 @@ class StaffAccessBridgeTests(unittest.TestCase):
             session.get(AdminUser, 'staff-a').is_active = False
             session.commit()
         self.assertEqual(self._post('manager-a@example.com', SERVICE_TOKEN).status_code, 403)
+
+    def test_callers_outside_the_allowed_addresses_are_refused(self) -> None:
+        response = self.remote_client.post(
+            PATH,
+            json={'email': 'manager-a@example.com', 'requestId': 'req-2'},
+            headers={'X-CRM-Service-Token': SERVICE_TOKEN},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['error']['code'], 'bridge_source_forbidden')
+
+    def test_reissue_revokes_the_previous_token_and_keeps_one_live_bridge_session(self) -> None:
+        first = self._post('manager-a@example.com', SERVICE_TOKEN).json()['access_token']
+        second = self._post('manager-a@example.com', SERVICE_TOKEN).json()['access_token']
+        self.assertEqual(
+            self.client.get('/api/v1/admin/auth/current-user', headers={'Authorization': f'Bearer {first}'}).status_code,
+            401,
+            'the superseded bridge token must stop working',
+        )
+        self.assertEqual(
+            self.client.get('/api/v1/admin/auth/current-user', headers={'Authorization': f'Bearer {second}'}).status_code,
+            200,
+        )
+        with self.SessionLocal() as session:
+            live = session.query(AdminSession).filter(
+                AdminSession.admin_user_id == 'staff-a',
+                AdminSession.source == 'crm_bridge',
+                AdminSession.revoked_at.is_(None),
+            ).count()
+        self.assertEqual(live, 1)
+
+    def test_bridge_tokens_are_short_lived(self) -> None:
+        response = self._post('manager-a@example.com', SERVICE_TOKEN)
+        self.assertLessEqual(response.json()['expires_in_seconds'], 15 * 60)
+
