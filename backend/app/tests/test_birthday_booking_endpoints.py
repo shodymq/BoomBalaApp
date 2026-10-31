@@ -98,12 +98,14 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                         id='branch-booking', slug='branch-booking', name='Booking', city='Almaty',
                         address='Test', short_label='Booking', working_hours='10:00-22:00',
                         description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
+                        booking_buffer_minutes=30,
                         gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
                     ),
                     Branch(
                         id='branch-other', slug='branch-other', name='Other', city='Almaty',
                         address='Other', short_label='Other', working_hours='10:00-22:00',
                         description='Other', phone='+77070000001', whatsapp_phone='+77070000001',
+                        booking_buffer_minutes=30,
                         gallery_image_urls=[], facilities=[], display_order=2, is_active=True,
                     ),
                     AdminUser(
@@ -289,6 +291,36 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
+    def test_confirm_requires_a_configured_cleaning_buffer(self) -> None:
+        self._record_deposit()
+        with self.SessionLocal() as session:
+            session.get(Branch, 'branch-booking').booking_buffer_minutes = 0
+            session.commit()
+
+        response = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error']['code'], 'booking_buffer_required')
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
+    def test_confirm_stops_when_existing_reservations_do_not_include_the_buffer(self) -> None:
+        self._record_deposit()
+        with self.SessionLocal() as session:
+            session.add(BirthdaySlotReservation(
+                kind='booking', branch_id='branch-booking', booking_date=date(2099, 5, 15),
+                room_id='room-booking', starts_at=datetime(2099, 5, 15, 10),
+                ends_at=datetime(2099, 5, 15, 14), occupied_ends_at=datetime(2099, 5, 15, 14),
+                birthday_request_id='request-two', package_id='package-booking', price_kzt=180000,
+                price_source='manager_agreed',
+            ))
+            session.commit()
+
+        response = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error']['code'], 'booking_buffer_reconciliation_required')
 
     def test_confirm_rejects_non_manual_payment_provenance(self) -> None:
         with self.SessionLocal() as session:

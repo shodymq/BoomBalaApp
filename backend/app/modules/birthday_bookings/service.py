@@ -110,6 +110,7 @@ class BirthdayBookingService:
                     message='Birthday request was not found.',
                 )
             branch = self._lock_branch(self._resolve_branch(access, request.branch_id))
+            self._ensure_buffer_occupancy(branch)
             command, created = self._get_or_create_command(
                 operation='confirm',
                 idempotency_key=payload.idempotencyKey,
@@ -339,6 +340,7 @@ class BirthdayBookingService:
 
         with self.session.begin_nested():
             branch = self._lock_branch(self._resolve_branch(access, payload.branchId))
+            self._ensure_buffer_occupancy(branch)
             self._ensure_not_past(payload.bookingDate)
             command, created = self._get_or_create_command(
                 operation='block',
@@ -510,6 +512,7 @@ class BirthdayBookingService:
                     message='Birthday reservation was not found.',
                 )
             branch = self._lock_branch(self._resolve_branch(access, reservation.branch_id))
+            self._ensure_buffer_occupancy(branch)
             command, created = self._get_or_create_command(
                 operation='reschedule',
                 idempotency_key=payload.idempotencyKey,
@@ -1191,7 +1194,32 @@ class BirthdayBookingService:
 
     @staticmethod
     def _occupied_end(branch: Branch, ends_at: datetime) -> datetime:
-        return ends_at + timedelta(minutes=branch.booking_buffer_minutes or 0)
+        return ends_at + timedelta(minutes=branch.booking_buffer_minutes)
+
+    def _ensure_buffer_occupancy(self, branch: Branch) -> None:
+        buffer_minutes = branch.booking_buffer_minutes
+        if buffer_minutes <= 0:
+            raise DomainHTTPException(
+                code='booking_buffer_required',
+                message='A positive room-cleaning buffer must be configured before booking.',
+                status_code=409,
+            )
+
+        active_reservations = self.session.scalars(
+            select(BirthdaySlotReservation).where(
+                BirthdaySlotReservation.branch_id == branch.id,
+                BirthdaySlotReservation.booking_date >= business_today(),
+                BirthdaySlotReservation.released_at.is_(None),
+            )
+        ).all()
+        for reservation in active_reservations:
+            required_occupied_end = reservation.ends_at + timedelta(minutes=buffer_minutes)
+            if reservation.occupied_ends_at < required_occupied_end:
+                raise DomainHTTPException(
+                    code='booking_buffer_reconciliation_required',
+                    message='Existing reservations must be reconciled with the configured room-cleaning buffer.',
+                    status_code=409,
+                )
 
     def _ensure_room_free(
         self,

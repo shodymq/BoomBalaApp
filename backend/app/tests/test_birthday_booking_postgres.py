@@ -66,6 +66,7 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                     address='Test', short_label='PG', working_hours='10:00-22:00',
                     description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
                     gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
+                    booking_buffer_minutes=30,
                 )
             )
             session.commit()
