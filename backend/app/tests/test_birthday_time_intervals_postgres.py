@@ -15,6 +15,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.exceptions.http import DomainHTTPException
 from app.db.models.admin_user import AdminUser
 from app.db.models.birthday_booking_room import BirthdayBookingRoom
 from app.db.models.birthday_booking_slot import BirthdayBookingSlot
@@ -262,7 +263,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(first[1].startsAt, second[1].startsAt)
         self.assertEqual(len(self._reservations('iv-room-a')), 1)
 
-    def test_timeline_shows_intervals_and_hides_client_contacts_from_operators(self) -> None:
+    def test_timeline_is_denied_to_operators(self) -> None:
         self.assertEqual(self._confirm(0, start='14:00')[0], 'ok')
         operator = AdminLeadAccess(
             admin_user=AdminCurrentUserResponse(
@@ -272,15 +273,10 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             branch_id='iv-branch',
         )
         with self.SessionLocal() as session:
-            view = BirthdayBookingService(session).timeline(
-                branch_id='iv-branch', booking_date=BOOKING_DAY, access=operator,
-            )
-        booked = [item for item in view.reservations if item.roomId == 'iv-room-a']
-        self.assertEqual(len(booked), 1)
-        self.assertEqual(booked[0].startsAt.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
-        self.assertEqual(booked[0].endsAt - booked[0].startsAt, timedelta(hours=4))
-        self.assertIsNone(booked[0].customerPhone)
-        self.assertIsNone(booked[0].customerName)
+            with self.assertRaises(DomainHTTPException):
+                BirthdayBookingService(session).timeline(
+                    branch_id='iv-branch', booking_date=BOOKING_DAY, access=operator,
+                )
 
     def _manager(self, staff_id: str, email: str) -> AdminLeadAccess:
         return AdminLeadAccess(

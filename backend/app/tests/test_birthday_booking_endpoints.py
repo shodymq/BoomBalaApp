@@ -17,6 +17,9 @@ from app.db.models.birthday_booking_slot import BirthdayBookingSlot
 from app.db.models.birthday_package import BirthdayPackage
 from app.db.models.birthday_payment_fact import BirthdayPaymentFact
 from app.db.models.birthday_payment_audit import BirthdayPaymentAudit
+from app.db.models.birthday_refund_fact import BirthdayRefundFact
+from app.db.models.birthday_refund_audit import BirthdayRefundAudit
+from app.db.models.birthday_request_audit import BirthdayRequestAudit
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.birthday_slot_reservation import BirthdaySlotReservation
 from app.db.models.branch import Branch
@@ -73,6 +76,9 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
     def setUp(self) -> None:
         with self.SessionLocal() as session:
             for model in (
+                BirthdayRefundAudit,
+                BirthdayRefundFact,
+                BirthdayRequestAudit,
                 BirthdayBookingAudit,
                 BirthdayPaymentAudit,
                 BirthdayBookingCommand,
@@ -146,6 +152,110 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             )
             session.commit()
 
+    def _refund(self, amount=5000, key='refund-0001', **changes):
+        return self.client.post('/api/v1/admin/birthday-requests/request-one/manual-refunds', json={
+            'amountKzt': amount, 'method': 'cash', 'reason': '  Returned to parent  ',
+            'idempotencyKey': key, **changes,
+        })
+
+    def test_manual_refund_partial_full_retry_and_audit(self):
+        self._record_deposit()
+        first = self._refund()
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()['reason'], 'Returned to parent')
+        self.assertEqual(first.json()['recordedByAdminId'], 'admin-booking')
+        self.assertTrue(first.json()['refundedAt'].endswith('Z'))
+        self.assertEqual(self._refund().json(), first.json())
+        for changes in ({'amountKzt': 5001}, {'reason': 'Different reason'}, {'method': 'bank_transfer'},
+                        {'refundedAt': '2026-10-30T10:00:00Z'}):
+            self.assertEqual(self._refund(**changes).status_code, 409)
+        full = self._refund(15000, 'refund-full-0001', refundedAt='2026-10-30T15:00:00+05:00')
+        self.assertEqual(full.status_code, 200, full.text)
+        self.assertEqual(full.json()['refundedAt'], '2026-10-30T10:00:00Z')
+        self.assertEqual(self._refund(15000, 'refund-full-0001', refundedAt='2026-10-30T10:00:00Z').json(), full.json())
+        self.assertEqual(self._refund(1, 'refund-over-0001').status_code, 409)
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday')
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertEqual(detail.json()['manualPaymentFactAmountKzt'], 20000)
+        self.assertEqual(detail.json()['manualRefundFactAmountKzt'], 20000)
+        self.assertEqual(detail.json()['netManualPaymentAmountKzt'], 0)
+        self.assertEqual(len(detail.json()['manualRefundFacts']), 2)
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayRefundFact)), 2)
+            audits = list(session.scalars(select(BirthdayRefundAudit)))
+            self.assertEqual(len(audits), 2)
+            self.assertEqual(audits[0].admin_user_id, 'admin-booking')
+            self.assertIsNotNone(audits[0].created_at)
+            self.assertEqual(audits[0].after_json['reason'], 'Returned to parent')
+            self.assertEqual(session.get(BirthdayRequest, 'request-one').status, 'new')
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+
+    def test_manual_refund_rejects_over_refund_and_legacy_paid_amount(self):
+        with self.SessionLocal() as session:
+            session.get(BirthdayRequest, 'request-one').paid_amount_tenge = 500000
+            session.add(BirthdayPaymentFact(
+                birthday_request_id='request-one', amount_kzt=500000, method='cash',
+                received_at=datetime(2026, 10, 30), recorded_by_admin_id='admin-booking',
+                source='provider_online', idempotency_key='non-manual-refund-proof', request_hash='a' * 64,
+            ))
+            session.commit()
+        self.assertEqual(self._refund().status_code, 409)
+        self._record_deposit(amount=10000)
+        self.assertEqual(self._refund(10001).status_code, 409)
+        self.assertEqual(self._refund(6000).status_code, 200)
+        self.assertEqual(self._refund(4001, 'refund-over-0002').status_code, 409)
+        self.assertEqual(self._refund(4000, 'refund-exact-0002').status_code, 200)
+
+    def test_manual_refund_validates_reason_method_amount_and_actor(self):
+        self._record_deposit()
+        for changes in ({'reason': ''}, {'reason': '   '}, {'reason': 'a' * 301},
+                        {'method': 'online'}, {'amountKzt': 0}, {'amountKzt': -1},
+                        {'recordedByAdminId': 'forged'}, {'actor': 'forged'}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self._refund(**changes).status_code, 422)
+        self.assertEqual(self._refund(reason=' ' + 'a' * 300 + ' ').status_code, 200)
+
+    def test_manual_refund_denies_wrong_branch_and_role(self):
+        self._record_deposit()
+        original = type(self).access
+        try:
+            type(self).access = AdminLeadAccess(admin_user=original.admin_user.model_copy(update={'role': 'operator'}), branch_id='branch-booking')
+            self.assertEqual(self._refund().status_code, 403)
+            type(self).access = AdminLeadAccess(admin_user=original.admin_user.model_copy(update={'role': 'cashier'}), branch_id=None)
+            self.assertEqual(self._refund().status_code, 403)
+        finally:
+            type(self).access = original
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayRefundFact)), 0)
+
+    def test_manual_refund_net_confirmation_and_timeline_no_release(self):
+        self._record_deposit()
+        self.assertEqual(self._refund(10001).status_code, 200)
+        confirm = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
+        self.assertEqual(confirm.status_code, 409, confirm.text)
+        self._record_deposit(key='payment-additional-0001', amount=1)
+        confirm = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
+        self.assertEqual(confirm.status_code, 200, confirm.text)
+        self.assertEqual(self._refund(10000, 'refund-remaining-0001').status_code, 200)
+        timeline = self.client.get('/api/v1/admin/birthday-bookings/timeline', params={'branchId': 'branch-booking', 'date': '2099-05-15'})
+        self.assertEqual(timeline.status_code, 200, timeline.text)
+        item = timeline.json()['reservations'][0]
+        self.assertEqual(item['paidKzt'], 0)
+        self.assertEqual(item['paymentStatus'], 'unpaid')
+        self.assertEqual(item['status'], 'confirmed')
+        with self.SessionLocal() as session:
+            self.assertIsNone(session.get(BirthdaySlotReservation, item['id']).released_at)
+            self.assertEqual(session.get(BirthdayRequest, 'request-one').status, 'booked')
+
+    def test_manual_refund_can_record_after_lead_lost(self):
+        self._record_deposit()
+        with self.SessionLocal() as session:
+            session.get(BirthdayRequest, 'request-one').status = 'lost'
+            session.commit()
+        self.assertEqual(self._refund(20000).status_code, 200)
+        with self.SessionLocal() as session:
+            self.assertEqual(session.get(BirthdayRequest, 'request-one').status, 'lost')
+
     def _confirm_payload(self, *, request_id='request-one', key='confirm-0001', slot_id='slot-booking'):
         return {
             'requestId': request_id,
@@ -157,11 +267,11 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             'idempotencyKey': key,
         }
 
-    def _record_deposit(self, *, request_id='request-one', key='payment-for-request-one') -> None:
+    def _record_deposit(self, *, request_id='request-one', key='payment-for-request-one', amount=20000) -> None:
         response = self.client.post(
             f'/api/v1/admin/birthday-requests/{request_id}/manual-payments',
             json={
-                'amountKzt': 20000,
+                'amountKzt': amount,
                 'method': 'cash',
                 'receivedAt': '2099-01-01T10:00:00Z',
                 'idempotencyKey': key,
@@ -204,6 +314,51 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
+
+    def test_confirm_rejects_manual_payment_total_below_10000(self) -> None:
+        self._record_deposit(amount=4000)
+        self._record_deposit(amount=5999, key='payment-second')
+        self._record_deposit(request_id='request-two', key='payment-other-request')
+        with self.SessionLocal() as session:
+            request = session.get(BirthdayRequest, 'request-one')
+            request.paid_amount_tenge = 100000
+            request.admin_note = 'Prepayment 100,000 KZT received'
+            session.commit()
+
+        response = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload(),
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error']['code'], 'birthday_prepayment_required')
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayBookingCommand)), 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 0)
+            self.assertEqual(session.get(BirthdayRequest, 'request-one').status, 'new')
+
+    def test_confirm_accepts_manual_payment_total_exactly_10000_idempotently(self) -> None:
+        self._record_deposit(amount=4000)
+        self._record_deposit(amount=6000, key='payment-second')
+        with self.SessionLocal() as session:
+            request = session.get(BirthdayRequest, 'request-one')
+            request.paid_amount_tenge = 0
+            session.commit()
+
+        payload = self._confirm_payload()
+        first = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=payload)
+        retry = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=payload)
+
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(first.json()['status'], 'confirmed')
+        self.assertEqual(retry.json(), first.json())
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 1)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayBookingCommand)), 1)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 1)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 2)
+            self.assertEqual(session.get(BirthdayRequest, 'request-one').status, 'booked')
 
     def test_booking_past_date_uses_almaty_business_day(self) -> None:
         self._record_deposit()
@@ -271,14 +426,22 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                 branch_id='branch-booking',
             )
             operator_response = self.client.get('/api/v1/admin/birthday-bookings/catalog')
-            self.assertEqual(operator_response.status_code, 200, operator_response.text)
-            self.assertEqual([branch['id'] for branch in operator_response.json()['branches']], ['branch-booking'])
-            self.assertEqual(
-                self.client.get(
-                    '/api/v1/admin/birthday-bookings/catalog', params={'branchId': 'branch-other'}
-                ).json()['error']['code'],
-                'branch_access_denied',
+            self.assertEqual(operator_response.status_code, 403, operator_response.text)
+            blocked = self.client.post('/api/v1/admin/birthday-slots/block', json={
+                'branchId': 'branch-booking', 'bookingDate': '2099-05-16',
+                'roomId': 'room-booking', 'slotId': 'slot-block', 'reason': 'maintenance',
+                'idempotencyKey': 'operator-block-0001',
+            })
+            self.assertEqual(blocked.status_code, 403, blocked.text)
+            payment = self.client.post(
+                '/api/v1/admin/birthday-requests/request-one/manual-payments',
+                json={'amountKzt': 10000, 'method': 'cash', 'idempotencyKey': 'operator-pay-0001'},
             )
+            self.assertEqual(payment.status_code, 403, payment.text)
+            confirmation = self.client.post(
+                '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
+            )
+            self.assertEqual(confirmation.status_code, 403, confirmation.text)
         finally:
             type(self).access = original_access
 
@@ -352,6 +515,9 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             reservation = session.get(BirthdaySlotReservation, confirmed.json()['id'])
             self.assertIsNotNone(reservation)
             self.assertIsNotNone(reservation.released_at)
+            request = session.get(BirthdayRequest, 'request-one')
+            self.assertEqual(request.status, 'cancelled')
+            self.assertIsNotNone(request.closed_at)
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdayBookingAudit)), 3
             )
@@ -405,6 +571,45 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(blocked.json()['kind'], 'block')
         self.assertEqual(duplicate.status_code, 409)
         self.assertEqual(duplicate.json()['error']['code'], 'time_conflict')
+
+    def test_sales_manager_can_block_but_content_manager_cannot(self) -> None:
+        original_access = type(self).access
+        try:
+            type(self).access = AdminLeadAccess(
+                admin_user=original_access.admin_user.model_copy(update={'role': 'sales_manager'}),
+                branch_id='branch-booking',
+            )
+            allowed = self.client.post(
+                '/api/v1/admin/birthday-slots/block',
+                json={
+                    'branchId': 'branch-booking',
+                    'bookingDate': '2099-05-16',
+                    'roomId': 'room-booking',
+                    'slotId': 'slot-block',
+                    'reason': 'maintenance',
+                    'idempotencyKey': 'manager-block-0001',
+                },
+            )
+            self.assertEqual(allowed.status_code, 200, allowed.text)
+
+            type(self).access = AdminLeadAccess(
+                admin_user=original_access.admin_user.model_copy(update={'role': 'content_manager'}),
+                branch_id='branch-booking',
+            )
+            denied = self.client.post(
+                '/api/v1/admin/birthday-slots/block',
+                json={
+                    'branchId': 'branch-booking',
+                    'bookingDate': '2099-05-17',
+                    'roomId': 'room-booking',
+                    'slotId': 'slot-block',
+                    'reason': 'maintenance',
+                    'idempotencyKey': 'content-block-0001',
+                },
+            )
+            self.assertEqual(denied.status_code, 403, denied.text)
+        finally:
+            type(self).access = original_access
 
     def test_catalog_from_price_is_not_used_as_final_price(self) -> None:
         self._record_deposit()
@@ -463,6 +668,79 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             request = session.get(BirthdayRequest, 'request-one')
             self.assertEqual(request.status, 'new')
             self.assertIsNone(request.deposit_amount_tenge)
+
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday')
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertEqual(len(detail.json()['manualPaymentFacts']), 1)
+        payment = detail.json()['manualPaymentFacts'][0]
+        self.assertEqual(payment['amountKzt'], 20000)
+        self.assertEqual(payment['recordedByAdminName'], 'Booking Admin')
+        self.assertEqual(payment['note'], 'receipt 123')
+        self.assertNotIn('idempotencyKey', payment)
+
+    def test_crm_audit_lists_booking_payment_refund_events_without_keys(self) -> None:
+        status_update = self.client.patch(
+            '/api/v1/admin/leads/request-one/status',
+            json={'status': 'contacted', 'adminNote': 'Parent called back.'},
+        )
+        self.assertEqual(status_update.status_code, 200, status_update.text)
+        note_update = self.client.patch(
+            '/api/v1/admin/leads/request-one/status',
+            json={'status': 'contacted', 'adminNote': 'Parent will call tomorrow.'},
+        )
+        self.assertEqual(note_update.status_code, 200, note_update.text)
+        self._record_deposit()
+        confirmed = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        released = self.client.post(
+            f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
+            json={'idempotencyKey': 'release-audit-0001'},
+        )
+        self.assertEqual(released.status_code, 200, released.text)
+        blocked = self.client.post(
+            '/api/v1/admin/birthday-slots/block',
+            json={
+                'branchId': 'branch-booking', 'bookingDate': '2099-05-15',
+                'roomId': 'room-booking', 'slotId': 'slot-block',
+                'reason': 'maintenance', 'idempotencyKey': 'block-audit-0001',
+            },
+        )
+        self.assertEqual(blocked.status_code, 200, blocked.text)
+        self.assertEqual(self._refund(5000, 'refund-audit-0001').status_code, 200)
+
+        response = self.client.get('/api/v1/admin/birthday-bookings/audit')
+        self.assertEqual(response.status_code, 200, response.text)
+        events = response.json()
+        actions = {event['action'] for event in events}
+        self.assertTrue({
+            'booking.confirmed', 'booking.released', 'booking.blocked',
+            'payment.recorded', 'refund.recorded', 'lead.status_changed', 'lead.note_changed',
+        }.issubset(actions))
+        self.assertTrue(all(event['actorName'] == 'Booking Admin' for event in events))
+        self.assertTrue(all(event['branchId'] == 'branch-booking' for event in events))
+        self.assertNotIn('idempotencyKey', str(events))
+        self.assertTrue(any(event['requestId'] == 'request-one' for event in events))
+        request_event = next(event for event in events if event['action'] == 'lead.status_changed')
+        self.assertEqual(request_event['entityType'], 'lead')
+        self.assertEqual(request_event['before'], {'status': 'new'})
+        self.assertEqual(request_event['after'], {'status': 'contacted', 'adminNoteChanged': True})
+        self.assertNotIn('Parent One', str(request_event))
+        self.assertNotIn('+77070000001', str(request_event))
+        self.assertNotIn('Parent called back.', str(request_event))
+        self.assertNotIn('Parent will call tomorrow.', str(events))
+
+        original_access = type(self).access
+        try:
+            type(self).access = AdminLeadAccess(
+                admin_user=original_access.admin_user.model_copy(update={'role': 'sales_manager'}),
+                branch_id=None,
+            )
+            denied = self.client.get('/api/v1/admin/birthday-bookings/audit')
+            self.assertEqual(denied.status_code, 403)
+        finally:
+            type(self).access = original_access
 
     def test_manual_payment_reuses_key_only_for_same_fact(self) -> None:
         payload = {

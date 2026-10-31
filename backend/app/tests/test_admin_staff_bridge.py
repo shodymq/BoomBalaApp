@@ -144,6 +144,21 @@ class StaffAccessBridgeTests(unittest.TestCase):
         self.assertEqual(self._post('manager-a@example.com', 'y' * 40).status_code, 401)
         self.assertEqual(self._post('manager-a@example.com', None).status_code, 401)
 
+    def test_separate_assertion_secret_is_required(self) -> None:
+        with mock.patch.dict(os.environ, {'CRM_STAFF_ASSERTION_SECRET': ''}):
+            get_settings.cache_clear()
+            self.assertEqual(self._post('manager-a@example.com', SERVICE_TOKEN).status_code, 503)
+
+    def test_tampered_and_expired_assertions_are_refused(self) -> None:
+        assertion = self._assertion('platform-id', 'manager-a@example.com', 'req-1')
+        headers = {'X-CRM-Service-Token': SERVICE_TOKEN, 'X-CRM-Staff-Assertion': assertion + '0'}
+        body = {'email': 'manager-a@example.com', 'requestId': 'req-1'}
+        self.assertEqual(self.client.post(PATH, json=body, headers=headers).status_code, 401)
+        headers['X-CRM-Staff-Assertion'] = assertion
+        with mock.patch('app.modules.admin_auth.service.datetime') as clock:
+            clock.now.return_value = datetime.now(UTC) + timedelta(minutes=2)
+            self.assertEqual(self.client.post(PATH, json=body, headers=headers).status_code, 401)
+
     def test_missing_or_mismatched_staff_assertion_is_refused(self) -> None:
         response = self.client.post(
             PATH,

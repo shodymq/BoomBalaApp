@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from ..admin_dashboard.schemas import OwnerDashboardPeriod
+from ..birthday_bookings.payment_schemas import BirthdayManualPaymentFactResponse, BirthdayManualRefundResponse
 from ..leads.constants import LeadStatus, LeadType
 
 LeadInboxStatus = LeadStatus
@@ -22,6 +23,7 @@ class AdminLeadPackageSummary(BaseModel):
 
 
 class AdminLeadListQuery(BaseModel):
+    q: str | None = Field(default=None, max_length=200)
     branchId: str | None = Field(default=None, min_length=1, max_length=32)
     status: LeadInboxStatus | None = None
     createdFrom: date | None = None
@@ -87,6 +89,10 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     expectedAmountTenge: int | None = None
     depositAmountTenge: int | None = None
     paidAmountTenge: int | None = None
+    manualPaymentFacts: list[BirthdayManualPaymentFactResponse] = Field(default_factory=list)
+    manualRefundFacts: list[BirthdayManualRefundResponse] = Field(default_factory=list)
+    manualRefundFactAmountKzt: int = 0
+    netManualPaymentAmountKzt: int = 0
     manualPaymentFactAmountKzt: int = 0
     manualPaymentFactStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
     lostReason: str | None = None
@@ -109,12 +115,10 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
 
 
 class AdminLeadStatusUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     status: LeadInboxStatus
     adminNote: str | None = Field(default=None, max_length=2000)
-    agreedAmountTenge: int | None = Field(default=None, ge=0)
-    expectedAmountTenge: int | None = Field(default=None, ge=0)
-    depositAmountTenge: int | None = Field(default=None, ge=0)
-    paidAmountTenge: int | None = Field(default=None, ge=0)
     lostReason: str | None = Field(default=None, min_length=1, max_length=32)
 
 

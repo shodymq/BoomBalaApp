@@ -12,6 +12,13 @@ import unittest
 
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.exc import DBAPIError
+from threading import Barrier
+
+from app.core.exceptions.http import DomainHTTPException
+from app.db.models.birthday_refund_fact import BirthdayRefundFact
+from app.db.models.birthday_refund_audit import BirthdayRefundAudit
+from app.modules.birthday_bookings.payment_schemas import BirthdayManualRefundRequest
 
 from app.db.models.admin_user import AdminUser
 from app.db.models.birthday_booking_audit import BirthdayBookingAudit
@@ -132,6 +139,55 @@ class BirthdayBookingPostgresRaceTests(unittest.TestCase):
                 'birthday_packages, admin_users, branches CASCADE'
             ))
             session.commit()
+
+    def test_concurrent_refunds_cannot_exceed_paid_and_are_immutable(self) -> None:
+        access = AdminLeadAccess(admin_user=AdminCurrentUserResponse(
+            id='pg-admin', email='pg-booking@example.com', full_name='PG Admin', role='super_admin',
+        ), branch_id=None)
+        with self.SessionLocal() as session:
+            session.add(BirthdayRequest(
+                id='pg-refund-request', branch_id='pg-branch', birthday_package_id='pg-package',
+                customer_name='Refund Parent', phone='+77070000999', status='lost', source='test',
+            ))
+            session.flush()
+            session.add(BirthdayPaymentFact(
+                birthday_request_id='pg-refund-request', amount_kzt=10000, method='cash',
+                received_at=datetime.now(UTC), recorded_by_admin_id='pg-admin',
+                source='manager_manual', idempotency_key='pg-refund-payment', request_hash='a' * 64,
+            ))
+            session.commit()
+        barrier = Barrier(2)
+
+        def attempt(index):
+            with self.SessionLocal() as session:
+                barrier.wait(timeout=10)
+                try:
+                    return BirthdayBookingService(session).record_manual_refund(
+                        'pg-refund-request', BirthdayManualRefundRequest(
+                            amountKzt=6000, method='cash', reason='Already refunded',
+                            idempotencyKey=f'pg-refund-race-{index}',
+                        ), access=access,
+                    ).id
+                except DomainHTTPException as exc:
+                    session.rollback()
+                    return exc.code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, range(2)))
+        self.assertEqual(results.count('birthday_refund_exceeds_paid'), 1)
+        with self.SessionLocal() as session:
+            total = session.scalar(select(func.sum(BirthdayRefundFact.amount_kzt)).where(
+                BirthdayRefundFact.birthday_request_id == 'pg-refund-request'))
+            self.assertEqual(total, 6000)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayRefundAudit).where(
+                BirthdayRefundAudit.birthday_request_id == 'pg-refund-request')), 1)
+        for table in ('birthday_refund_facts', 'birthday_refund_audit'):
+            for statement in (f"UPDATE {table} SET id = id", f"DELETE FROM {table}"):
+                with self.SessionLocal() as session:
+                    with self.assertRaises(DBAPIError) as failure:
+                        session.execute(text(statement))
+                    self.assertIn('append-only', str(failure.exception))
+                    session.rollback()
 
     def test_ten_concurrent_confirmations_leave_one_occupant(self) -> None:
         access = AdminLeadAccess(

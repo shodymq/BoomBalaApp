@@ -5,11 +5,19 @@ from math import ceil
 from statistics import median
 from typing import Callable
 
+from sqlalchemy import select
+
+from ...db.models.admin_user import AdminUser
+from ...db.models.birthday_payment_fact import BirthdayPaymentFact
+from ...db.models.birthday_refund_fact import BirthdayRefundFact
+from ...db.models.birthday_request_audit import BirthdayRequestAudit
+from ..birthday_bookings.payment_schemas import BirthdayManualPaymentFactResponse
+from ..birthday_bookings.service import BirthdayBookingService
 from ...core.time.business_time import BUSINESS_TIMEZONE
 from ...core.exceptions.http import DomainHTTPException, NotFoundException
 from ...db.repositories.lead_inbox_repository import LeadInboxRecord, LeadInboxRepository
 from ..leads.constants import LEAD_TYPE_BIRTHDAY_REQUEST, LEAD_TYPE_CONTACT, LOST_REASONS
-from .branch_scope import AdminLeadAccess, LEAD_INBOX_ALLOWED_ROLES
+from .branch_scope import AdminLeadAccess
 from .schemas import (
     AdminLeadBaseResponse,
     AdminLeadBranchSummary,
@@ -31,19 +39,20 @@ LEAD_STATUS_TRANSITIONS: dict[LeadInboxStatus, set[LeadInboxStatus]] = {
 }
 
 BIRTHDAY_STATUS_TRANSITIONS: dict[LeadInboxStatus, set[LeadInboxStatus]] = {
-    'new': {'new', 'contacted', 'confirmed', 'cancelled', 'in_progress', 'closed', 'lost'},
-    'contacted': {'contacted', 'qualified', 'confirmed', 'cancelled', 'lost'},
-    'qualified': {'qualified', 'booked', 'lost'},
-    'booked': {'booked', 'paid', 'completed', 'lost'},
-    'paid': {'paid', 'completed', 'lost'},
+    'new': {'new', 'contacted', 'lost'},
+    'contacted': {'contacted', 'qualified', 'lost'},
+    'qualified': {'qualified', 'lost'},
+    'booked': {'booked', 'completed'},
+    # Historical values remain readable, but cannot create booking/payment facts.
+    'paid': {'paid', 'completed'},
     'completed': {'completed'},
-    'confirmed': {'confirmed', 'paid', 'completed', 'lost'},
+    'confirmed': {'confirmed', 'completed'},
     'cancelled': {'cancelled'},
     # A lost lead can be reopened when the parent comes back. Historical
     # lost_at remains an audit timestamp; current lost_reason is cleared.
     'lost': {'lost', 'contacted', 'qualified'},
     # Legacy values remain readable and safely terminal/forward-compatible.
-    'in_progress': {'in_progress', 'contacted', 'qualified', 'booked', 'confirmed', 'cancelled', 'lost', 'closed'},
+    'in_progress': {'in_progress', 'contacted', 'qualified', 'lost'},
     'closed': {'closed'},
 }
 
@@ -67,6 +76,7 @@ class AdminLeadInboxService:
         self._validate_filters(filters)
         branch_id = access.resolve_requested_branch(filters.branchId)
         records = self.repository.list_records(
+            q=filters.q,
             branch_id=branch_id,
             status=filters.status,
             created_from=filters.createdFrom,
@@ -111,7 +121,20 @@ class AdminLeadInboxService:
         )
         if record is None or record.type != LEAD_TYPE_BIRTHDAY_REQUEST:
             raise NotFoundException(code='birthday_lead_not_found', message='Birthday request was not found.')
-        manual_payment_amount, manual_payment_status = self.repository.get_manager_manual_payment_summary(record.id)
+        manual_payment_amount, _ = self.repository.get_manager_manual_payment_summary(record.id)
+        payments = list(self.repository.db.execute(
+            select(BirthdayPaymentFact, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayPaymentFact.recorded_by_admin_id)
+            .where(
+                BirthdayPaymentFact.birthday_request_id == record.id,
+                BirthdayPaymentFact.source == 'manager_manual',
+            )
+            .order_by(BirthdayPaymentFact.created_at, BirthdayPaymentFact.id)
+        ))
+        refunds = list(self.repository.db.scalars(select(BirthdayRefundFact).where(
+            BirthdayRefundFact.birthday_request_id == record.id,
+        ).order_by(BirthdayRefundFact.created_at, BirthdayRefundFact.id)))
+        refund_total = sum(fact.amount_kzt for fact in refunds)
         return AdminBirthdayLeadDetailResponse(
             id=record.id,
             status=record.status,
@@ -142,8 +165,25 @@ class AdminLeadInboxService:
             expectedAmountTenge=record.expected_amount_tenge,
             depositAmountTenge=record.deposit_amount_tenge,
             paidAmountTenge=record.paid_amount_tenge,
+            manualPaymentFacts=[
+                BirthdayManualPaymentFactResponse(
+                    id=fact.id,
+                    amountKzt=fact.amount_kzt,
+                    method=fact.method,
+                    receivedAt=fact.received_at,
+                    recordedByAdminId=fact.recorded_by_admin_id,
+                    recordedByAdminName=actor_name,
+                    note=fact.note,
+                    source='manager_manual',
+                    createdAt=fact.created_at,
+                )
+                for fact, actor_name in payments
+            ],
+            manualRefundFacts=[BirthdayBookingService._manual_refund_response(fact) for fact in refunds],
+            manualRefundFactAmountKzt=refund_total,
+            netManualPaymentAmountKzt=manual_payment_amount - refund_total,
             manualPaymentFactAmountKzt=manual_payment_amount,
-            manualPaymentFactStatus=manual_payment_status,
+            manualPaymentFactStatus='prepaid' if manual_payment_amount > refund_total else 'unpaid',
             lostReason=record.lost_reason,
             comment=record.notes,
             adminNote=record.admin_note,
@@ -255,6 +295,9 @@ class AdminLeadInboxService:
             )
 
         if birthday_request is not None:
+            previous_status = birthday_request.status
+            previous_lost_reason = birthday_request.lost_reason
+            previous_admin_note = birthday_request.admin_note
             if payload.status == 'lost':
                 reason = payload.lostReason or birthday_request.lost_reason
                 if reason not in LOST_REASONS:
@@ -276,52 +319,12 @@ class AdminLeadInboxService:
                     status_code=422,
                     details=[{'field': 'lostReason', 'message': 'Use lost status first.'}],
                 )
-            if payload.expectedAmountTenge is not None and payload.agreedAmountTenge is not None:
-                if payload.expectedAmountTenge != payload.agreedAmountTenge:
-                    raise DomainHTTPException(
-                        code='conflicting_expected_amount',
-                        message='Use one expected amount value.',
-                        status_code=422,
-                        details=[{'field': 'expectedAmountTenge', 'message': 'Values must match.'}],
-                    )
-            expected_amount = (
-                payload.expectedAmountTenge
-                if payload.expectedAmountTenge is not None
-                else payload.agreedAmountTenge
-            )
-            current_paid = birthday_request.paid_amount_tenge
-            next_paid = payload.paidAmountTenge if payload.paidAmountTenge is not None else current_paid
-            next_deposit = (
-                payload.depositAmountTenge
-                if payload.depositAmountTenge is not None
-                else birthday_request.deposit_amount_tenge
-            )
-            if next_deposit is not None and next_paid is not None and next_deposit > next_paid:
-                raise DomainHTTPException(
-                    code='deposit_exceeds_paid_amount',
-                    message='Deposit cannot exceed total received amount.',
-                    status_code=422,
-                    details=[{'field': 'depositAmountTenge', 'message': 'Must be less than or equal to paid amount.'}],
-                )
-            if payload.status == 'paid' and next_paid is None:
-                raise DomainHTTPException(
-                    code='paid_amount_required',
-                    message='Paid amount is required before marking a lead as paid.',
-                    status_code=422,
-                    details=[{'field': 'paidAmountTenge', 'message': 'Enter the amount received.'}],
-                )
-        else:
-            expected_amount = None
 
         if payload.status != current_status:
             if birthday_request is not None:
                 self.repository.update_birthday_request_status(
                     birthday_request,
                     status=payload.status,
-                    agreed_amount_tenge=payload.agreedAmountTenge,
-                    expected_amount_tenge=expected_amount,
-                    deposit_amount_tenge=payload.depositAmountTenge,
-                    paid_amount_tenge=payload.paidAmountTenge,
                     lost_reason=payload.lostReason,
                 )
             else:
@@ -329,28 +332,52 @@ class AdminLeadInboxService:
                     contact_lead,
                     status=payload.status,
                 )
-        elif birthday_request is not None and (
-            payload.agreedAmountTenge is not None
-            or payload.expectedAmountTenge is not None
-            or payload.depositAmountTenge is not None
-            or payload.paidAmountTenge is not None
-            or payload.lostReason is not None
+        elif (
+            birthday_request is not None
+            and payload.lostReason is not None
+            and payload.lostReason != birthday_request.lost_reason
         ):
             self.repository.update_birthday_request_status(
                 birthday_request,
                 status=current_status,
-                agreed_amount_tenge=payload.agreedAmountTenge,
-                expected_amount_tenge=expected_amount,
-                deposit_amount_tenge=payload.depositAmountTenge,
-                paid_amount_tenge=payload.paidAmountTenge,
-                lost_reason=payload.lostReason or birthday_request.lost_reason,
+                lost_reason=payload.lostReason,
             )
 
         if birthday_request is not None and payload.adminNote is not None:
-            self.repository.update_birthday_request_note(
-                birthday_request,
-                admin_note=payload.adminNote,
-            )
+            admin_note = payload.adminNote.strip() or None
+            if admin_note != previous_admin_note:
+                self.repository.update_birthday_request_note(birthday_request, admin_note=admin_note)
+        if birthday_request is not None:
+            status_changed = birthday_request.status != previous_status
+            reason_changed = birthday_request.lost_reason != previous_lost_reason
+            note_changed = birthday_request.admin_note != previous_admin_note
+            if status_changed or reason_changed or note_changed:
+                before: dict[str, object] = {}
+                after: dict[str, object] = {}
+                if status_changed:
+                    before['status'] = previous_status
+                    after['status'] = birthday_request.status
+                if reason_changed:
+                    before['reason'] = previous_lost_reason
+                    after['reason'] = birthday_request.lost_reason
+                if note_changed:
+                    after['adminNoteChanged'] = True
+                audit = BirthdayRequestAudit(
+                    birthday_request_id=birthday_request.id,
+                    branch_id=birthday_request.branch_id,
+                    admin_user_id=access.admin_user.id,
+                    action=(
+                        'lead.status_changed' if status_changed
+                        else 'lead.loss_reason_changed' if reason_changed
+                        else 'lead.note_changed'
+                    ),
+                    before_json=before or None,
+                    after_json=after,
+                )
+                self.repository.commit_birthday_request_update(
+                    birthday_request,
+                    audit=audit,
+                )
 
         return self.get_lead(lead_id, access=access)
 

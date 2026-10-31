@@ -48,8 +48,8 @@ The balance is `max(agreedPriceKzt - sum(manual payment facts), 0)`.
 
 `POST /api/v1/admin/birthday-requests/{request_id}/manual-payments`
 
-This endpoint uses the existing admin session and branch scope. It is available
-only to `super_admin`, `operator`, and `sales_manager`, and is subject to
+This endpoint uses the existing admin session. It is available only to
+`super_admin` (owner) and `sales_manager` (banquet manager), and is subject to
 `BIRTHDAY_BOOKING_ENABLED`. It accepts only manual evidence:
 
 ```json

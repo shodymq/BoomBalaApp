@@ -281,17 +281,17 @@ class AdminAuthService:
                 status_code=401,
             )
         assertion = self._verify_staff_assertion(staff_assertion, request_id=request_id)
-        user = self.user_repository.get_by_id(assertion['staff_id'])
-        if user is None or not user.is_active:
+        if assertion['email'] != email.lower().strip():
+            raise DomainHTTPException(
+                code='crm_staff_identity_mismatch',
+                message='The CRM staff assertion does not match the requested staff account.',
+                status_code=403,
+            )
+        user = self.user_repository.find_by_email(assertion['email'])
+        if user is None or not user.is_active or user.role not in ADMIN_ROLES:
             raise DomainHTTPException(
                 code='staff_not_linked',
                 message='This staff account is not linked to an active FastAPI admin.',
-                status_code=403,
-            )
-        if user.email != assertion['email'] or user.email != email.lower().strip():
-            raise DomainHTTPException(
-                code='crm_staff_identity_mismatch',
-                message='The CRM staff assertion does not match the linked FastAPI staff account.',
                 status_code=403,
             )
         ttl_minutes = min(self.settings.crm_bridge_access_ttl_minutes, self.settings.jwt_access_token_ttl_minutes)
@@ -483,7 +483,7 @@ class AdminAuthService:
                 message='The CRM staff assertion is expired or outside its request window.',
                 status_code=401,
             )
-        return {'staff_id': staff_id, 'email': claimed_email}
+        return {'email': claimed_email}
 
     def _generate_token_pair(
         self,

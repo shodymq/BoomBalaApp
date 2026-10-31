@@ -14,6 +14,7 @@ from app.db.models.admin_user import AdminUser
 from app.db.models.birthday_package import BirthdayPackage
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.branch import Branch
+from app.db.models.contact_lead import ContactLead
 from app.main import app
 
 
@@ -54,6 +55,7 @@ class AdminLeadInboxEndpointTests(unittest.TestCase):
             session.query(AdminSession).delete()
             session.query(AdminUser).delete()
             session.query(BirthdayRequest).delete()
+            session.query(ContactLead).delete()
             session.query(BirthdayPackage).delete()
             session.query(Branch).delete()
 
@@ -235,6 +237,88 @@ class AdminLeadInboxEndpointTests(unittest.TestCase):
         self.assertGreater(item['waitingForContactMinutes'], 0)
         self.assertIsNone(item['firstContactMinutes'])
 
+    def test_search_matches_trimmed_case_insensitive_customer_name(self) -> None:
+        headers = self._auth_headers()
+        with self.SessionLocal() as session:
+            session.get(BirthdayRequest, 'lead-new').customer_name = 'Амина'
+            session.commit()
+
+        for query, expected in [('  аМИН  ', ['lead-new']), ('dAN', ['lead-in-progress']),
+                                ('missing', []), ('%', []), ('_', [])]:
+            with self.subTest(q=query):
+                response = self.client.get(
+                    '/api/v1/admin/leads', headers=headers, params={'q': query},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual([item['id'] for item in response.json()['items']], expected)
+                self.assertEqual(response.json()['total'], len(expected))
+
+    def test_search_matches_phone_digits_for_both_lead_types(self) -> None:
+        with self.SessionLocal() as session:
+            session.get(BirthdayRequest, 'lead-new').phone = '+7 (707) 123-45-67'
+            session.add(ContactLead(
+                id='contact-search', customer_name='Contact Customer',
+                phone='+7 (707) 123-99-00', status='new', source='mobile_app',
+                created_at=datetime(2026, 4, 4, 10, 0, tzinfo=UTC),
+            ))
+            session.commit()
+        headers = self._auth_headers()
+        for query in ['707 123', '  +7 (707) 123  ', '123-']:
+            with self.subTest(q=query):
+                response = self.client.get(
+                    '/api/v1/admin/leads', headers=headers, params={'q': query},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(
+                    [item['id'] for item in response.json()['items']],
+                    ['contact-search', 'lead-new'],
+                )
+        response = self.client.get(
+            '/api/v1/admin/leads', headers=headers, params={'q': 'cONTACT cUST'},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([item['id'] for item in response.json()['items']], ['contact-search'])
+
+    def test_search_preserves_branch_status_and_inclusive_created_dates(self) -> None:
+        headers = self._auth_headers()
+        filters = {
+            'q': '707', 'branchId': 'branch-main', 'status': 'new',
+            'createdFrom': '2026-04-01', 'createdTo': '2026-04-01',
+        }
+        response = self.client.get('/api/v1/admin/leads', headers=headers, params=filters)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([item['id'] for item in response.json()['items']], ['lead-new'])
+        for override in [
+            {'branchId': 'branch-other'}, {'status': 'closed'},
+            {'createdFrom': '2026-03-31', 'createdTo': '2026-03-31'},
+            {'createdFrom': '2026-04-02', 'createdTo': '2026-04-02'},
+        ]:
+            with self.subTest(override=override):
+                response = self.client.get(
+                    '/api/v1/admin/leads', headers=headers, params={**filters, **override},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()['total'], 0)
+
+    def test_blank_search_behaves_as_no_filter_and_length_is_bounded(self) -> None:
+        headers = self._auth_headers()
+        baseline = self.client.get('/api/v1/admin/leads', headers=headers)
+        self.assertEqual(baseline.status_code, 200, baseline.text)
+        expected = [item['id'] for item in baseline.json()['items']]
+        for query in ['', '   ', '\t  ']:
+            with self.subTest(q=query):
+                response = self.client.get(
+                    '/api/v1/admin/leads', headers=headers, params={'q': query},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual([item['id'] for item in response.json()['items']], expected)
+        for length, status in [(200, 200), (201, 422)]:
+            with self.subTest(length=length):
+                response = self.client.get(
+                    '/api/v1/admin/leads', headers=headers, params={'q': 'x' * length},
+                )
+                self.assertEqual(response.status_code, status, response.text)
+
     def test_get_admin_lead_returns_detail_card(self) -> None:
         response = self.client.get(
             '/api/v1/admin/leads/lead-in-progress',
@@ -324,18 +408,18 @@ class AdminLeadInboxEndpointTests(unittest.TestCase):
         response = self.client.patch(
             '/api/v1/admin/leads/lead-new/status',
             headers=self._auth_headers(),
-            json={'status': 'in_progress'},
+            json={'status': 'contacted'},
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['status'], 'in_progress')
+        self.assertEqual(response.json()['status'], 'contacted')
 
         detail_response = self.client.get(
             '/api/v1/admin/leads/lead-new',
             headers=self._auth_headers(),
         )
         self.assertEqual(detail_response.status_code, 200)
-        self.assertEqual(detail_response.json()['status'], 'in_progress')
+        self.assertEqual(detail_response.json()['status'], 'contacted')
 
     def test_patch_admin_lead_status_rejects_invalid_transition(self) -> None:
         response = self.client.patch(

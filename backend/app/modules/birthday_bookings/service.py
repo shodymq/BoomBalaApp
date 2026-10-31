@@ -16,6 +16,9 @@ from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
 from ...db.models.admin_user import AdminUser
 from ...db.models.birthday_payment_fact import BirthdayPaymentFact
+from ...db.models.birthday_refund_fact import BirthdayRefundFact
+from ...db.models.birthday_refund_audit import BirthdayRefundAudit
+from ...db.models.birthday_request_audit import BirthdayRequestAudit
 from ...db.models.birthday_payment_audit import BirthdayPaymentAudit
 from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_request import BirthdayRequest
@@ -33,6 +36,7 @@ from .intervals import (
     window_from_start,
 )
 from .schemas import (
+    BirthdayAuditEvent,
     BirthdayStaffRequestCreate,
     BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
@@ -48,10 +52,15 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
-from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
+from .payment_schemas import (
+    BirthdayManualPaymentRequest,
+    BirthdayManualPaymentResponse,
+    BirthdayManualRefundRequest,
+    BirthdayManualRefundResponse,
+)
 
-BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
-BLOCK_ROLES = {'super_admin', 'operator'}
+BOOKING_ROLES = {'super_admin', 'sales_manager'}
+BLOCK_ROLES = {'super_admin', 'sales_manager'}
 CLIENT_DATA_ROLES = {'super_admin', 'sales_manager'}
 
 
@@ -116,19 +125,18 @@ class BirthdayBookingService:
                         message='This birthday request cannot be confirmed.',
                         status_code=409,
                     )
-                prepayment_fact_id = self.session.scalar(
-                    select(BirthdayPaymentFact.id)
+                prepayment_total_kzt = self.session.scalar(
+                    select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0))
                     .where(
                         BirthdayPaymentFact.birthday_request_id == request.id,
                         BirthdayPaymentFact.amount_kzt > 0,
                         BirthdayPaymentFact.source == 'manager_manual',
                     )
-                    .limit(1)
                 )
-                if prepayment_fact_id is None:
+                if prepayment_total_kzt - self._refund_total(request.id) < 10000:
                     raise DomainHTTPException(
                         code='birthday_prepayment_required',
-                        message='A confirmed positive prepayment is required before booking.',
+                        message='At least 10,000 KZT in net recorded manual payments is required before booking.',
                         status_code=409,
                     )
                 room = self.session.scalar(
@@ -458,8 +466,9 @@ class BirthdayBookingService:
                 reservation.release_reason = payload.reason.strip() if payload.reason else None
                 if reservation.birthday_request_id:
                     request = self.session.get(BirthdayRequest, reservation.birthday_request_id)
-                    if request is not None and request.status == 'booked':
+                    if request is not None and request.status in {'booked', 'confirmed'}:
                         request.status = 'cancelled'
+                        request.closed_at = request.closed_at or datetime.now(UTC)
                 response = self._reservation_response(reservation, status='released')
                 self._complete_command(command, reservation, response)
                 self._add_audit(
@@ -616,7 +625,7 @@ class BirthdayBookingService:
                 status = 'confirmed'
             else:
                 status = 'blocked'
-            paid_kzt = int(paid or 0)
+            paid_kzt = int(paid or 0) - (self._refund_total(reservation.birthday_request_id) if reservation.birthday_request_id else 0)
             reservations.append(
                 BirthdayTimelineReservation(
                     id=reservation.id,
@@ -730,6 +739,118 @@ class BirthdayBookingService:
             ],
         )
 
+    def list_audit_events(
+        self,
+        *,
+        access: AdminLeadAccess,
+        branch_id: str | None = None,
+        limit: int = 100,
+    ) -> list[BirthdayAuditEvent]:
+        self._require_role(access, {'super_admin'})
+        resolved_branch_id = access.resolve_requested_branch(branch_id)
+        events: list[BirthdayAuditEvent] = []
+
+        booking_query = (
+            select(BirthdayBookingAudit, BirthdaySlotReservation.birthday_request_id, AdminUser.full_name)
+            .join(BirthdaySlotReservation, BirthdaySlotReservation.id == BirthdayBookingAudit.reservation_id)
+            .join(AdminUser, AdminUser.id == BirthdayBookingAudit.admin_user_id)
+            .order_by(BirthdayBookingAudit.created_at.desc(), BirthdayBookingAudit.id.desc())
+            .limit(limit)
+        )
+        payment_query = (
+            select(BirthdayPaymentAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayPaymentAudit.admin_user_id)
+            .order_by(BirthdayPaymentAudit.created_at.desc(), BirthdayPaymentAudit.id.desc())
+            .limit(limit)
+        )
+        refund_query = (
+            select(BirthdayRefundAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayRefundAudit.admin_user_id)
+            .order_by(BirthdayRefundAudit.created_at.desc(), BirthdayRefundAudit.id.desc())
+            .limit(limit)
+        )
+        request_query = (
+            select(BirthdayRequestAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayRequestAudit.admin_user_id)
+            .order_by(BirthdayRequestAudit.created_at.desc(), BirthdayRequestAudit.id.desc())
+            .limit(limit)
+        )
+        if resolved_branch_id is not None:
+            booking_query = booking_query.where(BirthdayBookingAudit.branch_id == resolved_branch_id)
+            payment_query = payment_query.where(BirthdayPaymentAudit.branch_id == resolved_branch_id)
+            refund_query = refund_query.where(BirthdayRefundAudit.branch_id == resolved_branch_id)
+            request_query = request_query.where(BirthdayRequestAudit.branch_id == resolved_branch_id)
+
+        for audit, request_id, actor_name in self.session.execute(booking_query):
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='booking',
+                entityId=audit.reservation_id,
+                requestId=request_id,
+                reservationId=audit.reservation_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                before=audit.before_json,
+                after=audit.after_json,
+            ))
+
+        for audit, actor_name in self.session.execute(payment_query):
+            after = {
+                key: value for key, value in (audit.after_json or {}).items()
+                if key in {'paymentFactId', 'requestId', 'branchId', 'amountKzt', 'method', 'receivedAt', 'source'}
+            }
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='payment',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                after=after,
+            ))
+
+        for audit, actor_name in self.session.execute(refund_query):
+            after = {
+                key: value for key, value in (audit.after_json or {}).items()
+                if key in {'id', 'requestId', 'amountKzt', 'method', 'refundedAt', 'reason', 'source', 'createdAt'}
+            }
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='refund',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                after=after,
+            ))
+
+        for audit, actor_name in self.session.execute(request_query):
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='lead',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                before=audit.before_json,
+                after=audit.after_json,
+            ))
+
+        events.sort(key=lambda event: (event.createdAt, event.id), reverse=True)
+        return events[:limit]
+
     def record_manual_payment(
         self,
         request_id: str,
@@ -839,6 +960,128 @@ class BirthdayBookingService:
             )
             response = self._manual_payment_response(fact)
 
+        self.session.commit()
+        return response
+
+    def _refund_total(self, request_id: str) -> int:
+        amount = self.session.scalar(
+            select(func.coalesce(func.sum(BirthdayRefundFact.amount_kzt), 0)).where(
+                BirthdayRefundFact.birthday_request_id == request_id,
+            )
+        )
+        return int(amount or 0)
+
+    @staticmethod
+    def _manual_refund_response(fact: BirthdayRefundFact) -> BirthdayManualRefundResponse:
+        return BirthdayManualRefundResponse(
+            id=fact.id,
+            requestId=fact.birthday_request_id,
+            amountKzt=fact.amount_kzt,
+            method=fact.method,
+            refundedAt=fact.refunded_at,
+            recordedByAdminId=fact.recorded_by_admin_id,
+            reason=fact.reason,
+            source='manager_manual',
+            idempotencyKey=fact.idempotency_key,
+            createdAt=fact.created_at,
+        )
+
+    def record_manual_refund(
+        self,
+        request_id: str,
+        payload: BirthdayManualRefundRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayManualRefundResponse:
+        """Record an already completed refund; never move money or change a booking."""
+        self._ensure_enabled()
+        self._require_role(access, BOOKING_ROLES)
+        refunded_at = payload.refundedAt
+        if refunded_at is not None:
+            if refunded_at.tzinfo is None:
+                refunded_at = refunded_at.replace(tzinfo=UTC)
+            refunded_at = refunded_at.astimezone(UTC)
+        # Hash the submitted timestamp, not the generated default: omitted timestamps
+        # must remain retryable while the first fact retains its actual server time.
+        request_hash = self._hash_payload({
+            **payload.model_dump(mode='json', exclude={'idempotencyKey', 'refundedAt'}),
+            'requestId': request_id,
+            'refundedAt': refunded_at.isoformat() if refunded_at else None,
+        })
+        with self.session.begin_nested():
+            # Payments and confirmation take this same lock. Keep the total checks
+            # after acquiring it so concurrent refunds observe committed predecessors.
+            request = self.session.scalar(
+                select(BirthdayRequest)
+                .where(BirthdayRequest.id == request_id)
+                .with_for_update()
+            )
+            if request is None:
+                raise NotFoundException(
+                    code='birthday_request_not_found',
+                    message='Birthday request was not found.',
+                )
+            self._lock_branch(self._resolve_branch(access, request.branch_id))
+            existing = self.session.scalar(
+                select(BirthdayRefundFact).where(
+                    BirthdayRefundFact.recorded_by_admin_id == access.admin_user.id,
+                    BirthdayRefundFact.idempotency_key == payload.idempotencyKey,
+                )
+            )
+            if existing is not None:
+                if existing.request_hash != request_hash:
+                    raise DomainHTTPException(
+                        code='idempotency_conflict',
+                        message='The key is bound to a different refund fact.',
+                        status_code=409,
+                    )
+                return self._manual_refund_response(existing)
+            paid = self.session.scalar(
+                select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0)).where(
+                    BirthdayPaymentFact.birthday_request_id == request_id,
+                    BirthdayPaymentFact.source == 'manager_manual',
+                )
+            )
+            if self._refund_total(request_id) + payload.amountKzt > int(paid or 0):
+                raise DomainHTTPException(
+                    code='birthday_refund_exceeds_paid',
+                    message='Recorded refunds cannot exceed recorded manual payments.',
+                    status_code=409,
+                )
+            fact = BirthdayRefundFact(
+                birthday_request_id=request_id,
+                amount_kzt=payload.amountKzt,
+                method=payload.method,
+                refunded_at=refunded_at or datetime.now(UTC),
+                recorded_by_admin_id=access.admin_user.id,
+                source='manager_manual',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                reason=payload.reason,
+            )
+            try:
+                with self.session.begin_nested():
+                    self.session.add(fact)
+                    self.session.flush()
+            except IntegrityError as exc:
+                # A key used concurrently on another request is still actor scoped.
+                raise DomainHTTPException(
+                    code='idempotency_conflict',
+                    message='The key is bound to another refund fact.',
+                    status_code=409,
+                ) from exc
+            response = self._manual_refund_response(fact)
+            self.session.add(
+                BirthdayRefundAudit(
+                    birthday_refund_fact_id=fact.id,
+                    birthday_request_id=request_id,
+                    branch_id=request.branch_id,
+                    admin_user_id=access.admin_user.id,
+                    action='refund.recorded',
+                    idempotency_key=payload.idempotencyKey,
+                    after_json=response.model_dump(mode='json'),
+                )
+            )
         self.session.commit()
         return response
 

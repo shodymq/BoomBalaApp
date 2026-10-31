@@ -165,3 +165,18 @@ class BirthdayBookingCatalogResponse(BaseModel):
     rooms: list[BirthdayBookingCatalogRoom]
     packages: list[BirthdayBookingCatalogPackage]
 
+
+class BirthdayAuditEvent(BaseModel):
+    id: str
+    action: str
+    entityType: Literal['booking', 'payment', 'refund', 'lead']
+    entityId: str
+    requestId: str | None = None
+    reservationId: str | None = None
+    branchId: str
+    actorId: str
+    actorName: str
+    createdAt: datetime
+    before: dict[str, object] | None = None
+    after: dict[str, object] | None = None
+

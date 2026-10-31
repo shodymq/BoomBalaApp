@@ -7,10 +7,13 @@ The bridge has two independent protections:
 2. `X-CRM-Staff-Assertion` binds the request to the staff actor authenticated
    by the CRM. It is signed with the separate `CRM_STAFF_ASSERTION_SECRET`.
 
-FastAPI never trusts a role, branch, or email supplied by the CRM. It verifies
-the assertion, loads `AdminUser` by the signed `staffId`, checks that the
-signed email equals the database email, and puts the database role and branch
-scope into the short-lived FastAPI token.
+FastAPI verifies both credentials, normalizes the signed email with
+`lower().strip()`, checks it against the normalized body email, and finds an
+active `AdminUser` by that email. Platform and FastAPI IDs may differ. The
+signed `staffId` identifies the Platform actor; it is required but is not a
+FastAPI lookup key. Only the FastAPI database role and branch are used for
+the token/user projection and subsequent authorization. Role/branch claims
+from CRM are ignored; an unknown, inactive, or invalid-role admin is refused.
 
 ## Assertion format
 
@@ -22,7 +25,7 @@ Payload:
 
 ```json
 {
-  "staffId": "<FastAPI AdminUser.id>",
+  "staffId": "<Platform staff id>",
   "email": "staff@example.com",
   "requestId": "<same body requestId>",
   "issuedAt": 1793188800,
@@ -33,7 +36,8 @@ Payload:
 The payload is signed over the exact base64url segment. `expiresAt` is at most
 60 seconds after `issuedAt` by default, with a five-second clock-skew allowance
 for a future `issuedAt`. The assertion is request-bound; changing the email,
-staff ID, or request ID invalidates the operation. The service token and
+staff ID, or request ID without re-signing invalidates the signature. The
+body email and request ID must match the signed claims. The service token and
 assertion are never logged or returned.
 
 ## Token endpoint
@@ -62,3 +66,42 @@ Required errors are `401` for missing/invalid service or assertion credentials,
 `403` for source IP or staff identity mismatch, and `503` when required bridge
 secrets are not configured. CRM must fail closed and must not fall back to a
 legacy booking writer after a FastAPI mutation error.
+
+## Recording completed manual birthday refunds
+
+`POST /api/v1/admin/birthday-requests/{id}/manual-refunds` uses the authenticated
+FastAPI `AdminLeadAccess` actor. CRM access is limited to `super_admin` (owner)
+and `sales_manager` (banquet manager); other FastAPI roles are denied.
+The body accepts `amountKzt` (positive integer, at most 10,000,000), `method`
+(`cash`, `card_terminal`, `bank_transfer`, `other_manual`), optional `refundedAt`,
+required `reason` (trimmed, 1–300 characters), and `idempotencyKey` (8–128 characters).
+Actor fields in the body are rejected. Omitted `refundedAt` uses server UTC;
+retries must preserve the submitted payload, including omission of that field.
+
+The endpoint records money already returned manually. It does not initiate a
+transfer, release/cancel a reservation, or change lead status, and can record
+refunds for closed/lost leads. A successful response (200) contains the immutable
+fact's `id`, `requestId`, `amountKzt`, `method`, `refundedAt`, `recordedByAdminId`,
+`reason`, `source`, `idempotencyKey`, and `createdAt`. Same actor/key/payload retries
+return that fact. Changed payloads return 409 `idempotency_conflict`.
+Cumulative refunds above persisted `manager_manual` payment facts return 409
+`birthday_refund_exceeds_paid`; legacy mutable paid/deposit fields are not evidence.
+
+`GET /api/v1/admin/leads/{id}/birthday` adds `manualRefundFacts` (the actual facts),
+`manualRefundFactAmountKzt` (gross refunds), and `netManualPaymentAmountKzt`.
+Existing `manualPaymentFactAmountKzt` and `manualPaymentFactStatus` still describe
+gross payment facts. Confirmation requires at least 10,000 KZT net manual payments;
+booking timeline `paidKzt` and `paymentStatus` use that same net amount.
+
+Migration `20261031_0063`, after `20261031_0062`, creates refund fact/audit tables
+with restrictive foreign keys and PostgreSQL UPDATE/DELETE rejection triggers.
+It copies explicit SELECT/INSERT grants from the payment fact/audit tables to
+both new tables to preserve deployment-specific application roles; table owners and default
+privileges retain PostgreSQL's normal behavior. Refund writes lock the
+`birthday_requests` row before checking totals, serializing against other refunds,
+manual payments, and confirmation. Migration deployment remains a separate step.
+
+Migration `20261031_0064` adds immutable request audit events. The owner-only
+`GET /api/v1/admin/birthday-bookings/audit` now includes request status,
+structured loss-reason, and internal-note-change events with actor and branch.
+Audit payloads exclude customer data and note text.

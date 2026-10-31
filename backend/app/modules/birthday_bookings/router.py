@@ -7,6 +7,7 @@ from ...core.database.session import get_db_session
 from ...core.exceptions.schemas import ErrorResponse
 from ..admin_leads.branch_scope import AdminLeadAccess, get_admin_lead_access
 from .schemas import (
+    BirthdayAuditEvent,
     BirthdayStaffRequestCreate,
     BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
@@ -17,7 +18,12 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
-from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
+from .payment_schemas import (
+    BirthdayManualPaymentRequest,
+    BirthdayManualPaymentResponse,
+    BirthdayManualRefundRequest,
+    BirthdayManualRefundResponse,
+)
 from .service import BirthdayBookingService
 
 router = APIRouter()
@@ -27,6 +33,16 @@ def get_birthday_booking_service(
     session: Session = Depends(get_db_session),
 ) -> BirthdayBookingService:
     return BirthdayBookingService(session)
+
+
+@router.get('/birthday-bookings/audit', response_model=list[BirthdayAuditEvent])
+def get_birthday_booking_audit(
+    branchId: str | None = Query(default=None, min_length=1, max_length=32),
+    limit: int = Query(default=100, ge=1, le=200),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> list[BirthdayAuditEvent]:
+    return service.list_audit_events(access=access, branch_id=branchId, limit=limit)
 
 
 @router.get(
@@ -178,3 +194,13 @@ def create_staff_birthday_request(
 ) -> BirthdayStaffRequestResponse:
     return service.create_staff_request(payload, access=access)
 
+
+
+@router.post('/birthday-requests/{request_id}/manual-refunds', response_model=BirthdayManualRefundResponse)
+def record_manual_birthday_refund(
+    payload: BirthdayManualRefundRequest,
+    request_id: str = Path(min_length=1, max_length=32),
+    access: AdminLeadAccess = Depends(get_admin_lead_access),
+    service: BirthdayBookingService = Depends(get_birthday_booking_service),
+) -> BirthdayManualRefundResponse:
+    return service.record_manual_refund(request_id, payload, access=access)
