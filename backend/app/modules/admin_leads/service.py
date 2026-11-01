@@ -10,7 +10,10 @@ from sqlalchemy import select
 from ...db.models.admin_user import AdminUser
 from ...db.models.birthday_payment_fact import BirthdayPaymentFact
 from ...db.models.birthday_refund_fact import BirthdayRefundFact
+from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
+from ...db.models.birthday_request import BirthdayRequest
 from ...db.models.birthday_request_audit import BirthdayRequestAudit
+from ...db.models.branch import Branch
 from ..birthday_bookings.payment_schemas import BirthdayManualPaymentFactResponse
 from ..birthday_bookings.service import BirthdayBookingService
 from ...core.time.business_time import BUSINESS_TIMEZONE
@@ -42,11 +45,11 @@ BIRTHDAY_STATUS_TRANSITIONS: dict[LeadInboxStatus, set[LeadInboxStatus]] = {
     'new': {'new', 'contacted', 'lost'},
     'contacted': {'contacted', 'qualified', 'lost'},
     'qualified': {'qualified', 'lost'},
-    'booked': {'booked', 'completed'},
-    # Historical values remain readable, but cannot create booking/payment facts.
-    'paid': {'paid', 'completed'},
+    'booked': {'booked', 'completed', 'cancelled'},
+    # Legacy paid requests can be cancelled after manual review.
+    'paid': {'paid', 'completed', 'cancelled'},
     'completed': {'completed'},
-    'confirmed': {'confirmed', 'completed'},
+    'confirmed': {'confirmed', 'completed', 'cancelled'},
     'cancelled': {'cancelled'},
     # A lost lead can be reopened when the parent comes back. Historical
     # lost_at remains an audit timestamp; current lost_reason is cleared.
@@ -135,6 +138,28 @@ class AdminLeadInboxService:
             BirthdayRefundFact.birthday_request_id == record.id,
         ).order_by(BirthdayRefundFact.created_at, BirthdayRefundFact.id)))
         refund_total = sum(fact.amount_kzt for fact in refunds)
+        initial_deposit_ids = {
+            fact.id for fact, _ in payments if fact.payment_kind == 'initial_deposit'
+        }
+        initial_deposit_amount = sum(
+            fact.amount_kzt for fact, _ in payments if fact.id in initial_deposit_ids
+        )
+        initial_deposit_refunds = sum(
+            fact.amount_kzt for fact in refunds if fact.payment_fact_id in initial_deposit_ids
+        )
+        net_initial_deposit = max(0, initial_deposit_amount - initial_deposit_refunds)
+        has_unreconciled_payment = self.repository.db.scalar(
+            select(BirthdayPaymentFact.id).where(
+                BirthdayPaymentFact.birthday_request_id == record.id,
+                BirthdayPaymentFact.payment_kind.is_(None),
+            ).limit(1)
+        ) is not None
+        has_unallocated_refund = any(fact.payment_fact_id is None for fact in refunds)
+        payment_status = (
+            'unreconciled'
+            if has_unreconciled_payment or has_unallocated_refund
+            else 'prepaid' if net_initial_deposit >= 10000 else 'unpaid'
+        )
         return AdminBirthdayLeadDetailResponse(
             id=record.id,
             status=record.status,
@@ -169,6 +194,7 @@ class AdminLeadInboxService:
                 BirthdayManualPaymentFactResponse(
                     id=fact.id,
                     amountKzt=fact.amount_kzt,
+                    paymentKind=fact.payment_kind,
                     method=fact.method,
                     receivedAt=fact.received_at,
                     recordedByAdminId=fact.recorded_by_admin_id,
@@ -182,8 +208,9 @@ class AdminLeadInboxService:
             manualRefundFacts=[BirthdayBookingService._manual_refund_response(fact) for fact in refunds],
             manualRefundFactAmountKzt=refund_total,
             netManualPaymentAmountKzt=manual_payment_amount - refund_total,
+            netInitialDepositKzt=net_initial_deposit,
             manualPaymentFactAmountKzt=manual_payment_amount,
-            manualPaymentFactStatus='prepaid' if manual_payment_amount > refund_total else 'unpaid',
+            manualPaymentFactStatus=payment_status,
             lostReason=record.lost_reason,
             comment=record.notes,
             adminNote=record.admin_note,
@@ -250,10 +277,7 @@ class AdminLeadInboxService:
         *,
         access: AdminLeadAccess,
     ) -> AdminLeadDetailResponse:
-        birthday_request = self.repository.get_birthday_request_entity(
-            lead_id,
-            branch_id=access.branch_id,
-        )
+        birthday_request = self._birthday_request_for_update(lead_id, access.branch_id)
         contact_lead = None
         if birthday_request is None and access.is_global:
             contact_lead = self.repository.get_contact_lead_entity(lead_id)
@@ -293,6 +317,21 @@ class AdminLeadInboxService:
                     }
                 ],
             )
+
+        if birthday_request is not None and payload.status == 'cancelled':
+            active_booking_id = self.repository.db.scalar(
+                select(BirthdaySlotReservation.id).where(
+                    BirthdaySlotReservation.birthday_request_id == birthday_request.id,
+                    BirthdaySlotReservation.kind == 'booking',
+                    BirthdaySlotReservation.released_at.is_(None),
+                ).limit(1)
+            )
+            if active_booking_id is not None:
+                raise DomainHTTPException(
+                    code='booking_release_required',
+                    message='Release the active booking before cancelling the request.',
+                    status_code=409,
+                )
 
         if birthday_request is not None:
             previous_status = birthday_request.status
@@ -380,6 +419,46 @@ class AdminLeadInboxService:
                 )
 
         return self.get_lead(lead_id, access=access)
+
+    def _birthday_request_for_update(
+        self, lead_id: str, branch_id: str | None,
+    ) -> BirthdayRequest | None:
+        session = self.repository.db
+        branch_query = select(BirthdayRequest.branch_id).where(BirthdayRequest.id == lead_id)
+        if branch_id is not None:
+            branch_query = branch_query.where(BirthdayRequest.branch_id == branch_id)
+        request_branch_id = session.scalar(branch_query)
+        if request_branch_id is None:
+            return None
+
+        locked_branch_id = session.scalar(
+            select(Branch.id)
+            .where(Branch.id == request_branch_id)
+            .with_for_update()
+        )
+        if locked_branch_id is None:
+            raise NotFoundException(
+                code='lead_not_found',
+                message='Lead was not found.',
+            )
+
+        request = session.scalar(
+            select(BirthdayRequest)
+            .where(BirthdayRequest.id == lead_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if request is None:
+            return None
+        if request.branch_id != locked_branch_id:
+            raise DomainHTTPException(
+                code='birthday_request_branch_changed',
+                message='The birthday request branch changed during the operation.',
+                status_code=409,
+            )
+        if branch_id is not None and request.branch_id != branch_id:
+            return None
+        return request
 
     def _validate_filters(self, filters: AdminLeadListQuery) -> None:
         if (

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
@@ -27,13 +27,21 @@ class BirthdayRefundFact(Base):
             "method IN ('cash', 'card_terminal', 'bank_transfer', 'other_manual')",
             name='ck_birthday_refund_facts_method',
         ),
+        ForeignKeyConstraint(
+            ['payment_fact_id', 'birthday_request_id'],
+            ['birthday_payment_facts.id', 'birthday_payment_facts.birthday_request_id'],
+            name='fk_birthday_refund_facts_payment_request',
+            ondelete='RESTRICT',
+        ),
         Index('ix_birthday_refund_facts_request_id', 'birthday_request_id'),
+        Index('ix_birthday_refund_facts_payment_fact_id', 'payment_fact_id'),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     birthday_request_id: Mapped[str] = mapped_column(
         String(32), ForeignKey('birthday_requests.id', ondelete='RESTRICT'), nullable=False
     )
+    payment_fact_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     amount_kzt: Mapped[int] = mapped_column(Integer, nullable=False)
     method: Mapped[str] = mapped_column(String(32), nullable=False)
     refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

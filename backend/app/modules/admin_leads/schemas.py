@@ -93,8 +93,9 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     manualRefundFacts: list[BirthdayManualRefundResponse] = Field(default_factory=list)
     manualRefundFactAmountKzt: int = 0
     netManualPaymentAmountKzt: int = 0
+    netInitialDepositKzt: int = 0
     manualPaymentFactAmountKzt: int = 0
-    manualPaymentFactStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
+    manualPaymentFactStatus: Literal['unpaid', 'prepaid', 'unreconciled'] = 'unpaid'
     lostReason: str | None = None
     comment: str | None = None
     adminNote: str | None = None

@@ -3,7 +3,7 @@
 A free-time booking lasts exactly BOOKING_DURATION and starts on a
 START_STEP_MINUTES grid. Working hours come from the branch's text field
 ("10:00-22:00"). When they cannot be parsed the window is refused: nothing is
-guessed. No preparation buffer is applied here; it is not configured yet.
+guessed. The preparation buffer is added to occupancy by the booking service.
 """
 
 from __future__ import annotations
@@ -49,7 +49,14 @@ def window_from_start(booking_date: date, start: time) -> tuple[datetime, dateti
 def window_from_slot(booking_date: date, slot_start: time, slot_end: time) -> tuple[datetime, datetime]:
     starts_at = datetime.combine(booking_date, slot_start, tzinfo=BUSINESS_TZ)
     end_date = booking_date if slot_end > slot_start else booking_date + timedelta(days=1)
-    return starts_at, datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)
+    ends_at = datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)
+    if ends_at - starts_at != BOOKING_DURATION:
+        raise DomainHTTPException(
+            code='invalid_slot_duration',
+            message='A birthday booking slot must last exactly four hours.',
+            status_code=409,
+        )
+    return starts_at, ends_at
 
 
 def parse_working_hours(text: str) -> tuple[int, int] | None:

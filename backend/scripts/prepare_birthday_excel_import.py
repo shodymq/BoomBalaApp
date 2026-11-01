@@ -30,6 +30,7 @@ REQUIRED_COLUMNS = {
 PAYMENT_METHODS = {'cash', 'card_terminal', 'bank_transfer', 'other_manual'}
 HEADER_ALIASES = {
     'id': 'row_id',
+    'import_row_id': 'row_id',
     'source_row_id': 'row_id',
     'branch_name': 'branch',
     'branch': 'branch',
@@ -53,7 +54,7 @@ HEADER_ALIASES = {
 @dataclass(frozen=True)
 class ImportRow:
     row_number: int
-    row_id: str
+    row_id: str | None
     branch_name: str
     room_name: str
     booking_date: date | None
@@ -130,7 +131,7 @@ def parse_amount(value: Any) -> float | None:
 
 def fingerprint(row: ImportRow) -> str:
     parts = [
-        normalize_name(row.row_id), normalize_name(row.branch_name),
+        normalize_name(row.row_id or ''), normalize_name(row.branch_name),
         normalize_name(row.room_name), row.booking_date.isoformat() if row.booking_date else '',
         row.starts_at.isoformat() if row.starts_at else '', row.ends_at.isoformat() if row.ends_at else '',
     ]
@@ -164,7 +165,7 @@ def load_rows(path: Path) -> list[ImportRow]:
                 ends_at += timedelta(days=1)
             row = ImportRow(
                 row_number=row_number,
-                row_id=str(get('row_id') or row_number),
+                row_id=str(get('row_id') or '').strip() or None,
                 branch_name=str(get('branch') or '').strip(),
                 room_name=str(get('room') or '').strip(),
                 booking_date=booking_date,
@@ -184,8 +185,15 @@ def reconcile(rows: list[ImportRow], *, branch_map: dict[str, str], room_map: di
     findings: list[RowFinding] = []
     by_room: defaultdict[str, list[tuple[ImportRow, RowFinding]]] = defaultdict(list)
     seen_fingerprints: dict[str, int] = {}
+    seen_import_row_ids: set[str] = set()
     for row in rows:
         reasons: list[str] = []
+        if not row.row_id:
+            reasons.append('import_row_id_missing')
+        elif row.row_id in seen_import_row_ids:
+            reasons.append('duplicate_import_row_id')
+        else:
+            seen_import_row_ids.add(row.row_id)
         branch_id = branch_map.get(normalize_name(row.branch_name))
         room_key = f'{normalize_name(row.branch_name)}|{normalize_name(row.room_name)}'
         room_id = room_map.get(room_key)

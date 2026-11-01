@@ -67,14 +67,35 @@ Required errors are `401` for missing/invalid service or assertion credentials,
 secrets are not configured. CRM must fail closed and must not fall back to a
 legacy booking writer after a FastAPI mutation error.
 
+## Recording birthday payments
+
+`POST /api/v1/admin/birthday-requests/{id}/manual-payments` records only money
+already received by a manager. The request requires `paymentKind` (`initial_deposit`
+or `additional`); an initial deposit is exactly 10,000 KZT and only one can be
+recorded per request. Additional payments remain separate facts and never satisfy
+the initial-deposit requirement. Legacy payment facts keep a null kind and are not
+reclassified from amounts or notes.
+
+Future `receivedAt` values are rejected. If an existing manual payment has no
+classified kind or a refund has no payment link, detail reports
+`manualPaymentFactStatus: "unreconciled"`; confirmation and a new initial deposit
+remain blocked until manual review. Existing facts stay unknown.
+
+Confirmation requires the full 10,000 KZT initial-deposit fact to remain after
+refunds. Any refund against it blocks confirmation even when other payments leave
+the request with at least 10,000 KZT net. The lead detail returns
+`netInitialDepositKzt` separately from the total net manual payment amount.
+
 ## Recording completed manual birthday refunds
 
 `POST /api/v1/admin/birthday-requests/{id}/manual-refunds` uses the authenticated
 FastAPI `AdminLeadAccess` actor. CRM access is limited to `super_admin` (owner)
 and `sales_manager` (banquet manager); other FastAPI roles are denied.
-The body accepts `amountKzt` (positive integer, at most 10,000,000), `method`
+The body requires `paymentFactId`, selecting the one manual receipt being refunded,
+and accepts `amountKzt` (positive integer, at most 10,000,000), `method`
 (`cash`, `card_terminal`, `bank_transfer`, `other_manual`), optional `refundedAt`,
 required `reason` (trimmed, 1–300 characters), and `idempotencyKey` (8–128 characters).
+Future `refundedAt` values are rejected.
 Actor fields in the body are rejected. Omitted `refundedAt` uses server UTC;
 retries must preserve the submitted payload, including omission of that field.
 
@@ -84,14 +105,34 @@ refunds for closed/lost leads. A successful response (200) contains the immutabl
 fact's `id`, `requestId`, `amountKzt`, `method`, `refundedAt`, `recordedByAdminId`,
 `reason`, `source`, `idempotencyKey`, and `createdAt`. Same actor/key/payload retries
 return that fact. Changed payloads return 409 `idempotency_conflict`.
-Cumulative refunds above persisted `manager_manual` payment facts return 409
+Cumulative refunds above the selected receipt return 409
 `birthday_refund_exceeds_paid`; legacy mutable paid/deposit fields are not evidence.
+Existing refunds without a receipt link remain unknown and block new refunds until
+they are manually reconciled; confirmation is blocked for the same request while
+such a refund remains unallocated.
+
+A refund against an unclassified payment is rejected with 409
+`birthday_payment_reconciliation_required` until a banquet manager classifies it.
+A refund against an `initial_deposit` is rejected with 409
+`birthday_booking_cancellation_required` if the request has any linked booking
+reservation or a booking status (`booked`, `confirmed`, or legacy `paid`) and is
+not cancelled, or if that reservation still occupies the room. Legacy `paid`
+requests can be cancelled after manual review. Releasing their booking also
+marks the request cancelled. The manager must cancel/release the booking first,
+verify the room is free, then record the already completed refund.
+Refunds against additional receipts remain separate and do not change the
+booking lifecycle. The database also enforces that each allocated refund refers
+to a payment for the same birthday request.
 
 `GET /api/v1/admin/leads/{id}/birthday` adds `manualRefundFacts` (the actual facts),
 `manualRefundFactAmountKzt` (gross refunds), and `netManualPaymentAmountKzt`.
-Existing `manualPaymentFactAmountKzt` and `manualPaymentFactStatus` still describe
-gross payment facts. Confirmation requires at least 10,000 KZT net manual payments;
-booking timeline `paidKzt` and `paymentStatus` use that same net amount.
+`manualPaymentFacts` include `paymentKind`, nullable for old unclassified facts;
+refund facts include nullable `paymentFactId` for old unallocated refunds.
+`manualPaymentFactAmountKzt` and `netManualPaymentAmountKzt` describe all manual
+receipts. Confirmation uses `netInitialDepositKzt`. Booking timeline `paidKzt`
+and `paymentStatus` describe only the remaining `initial_deposit`: additional
+receipts do not count toward it. An unclassified payment or unallocated refund
+sets `paymentStatus` to `unreconciled` and `paidKzt` to zero until manual review.
 
 Migration `20261031_0063`, after `20261031_0062`, creates refund fact/audit tables
 with restrictive foreign keys and PostgreSQL UPDATE/DELETE rejection triggers.
@@ -101,7 +142,9 @@ privileges retain PostgreSQL's normal behavior. Refund writes lock the
 `birthday_requests` row before checking totals, serializing against other refunds,
 manual payments, and confirmation. Migration deployment remains a separate step.
 
-Migration `20261031_0064` adds immutable request audit events. The owner-only
+Migration `20261102_0065` adds nullable payment classification and refund-allocation
+fields without backfilling historical records, plus a one-initial-deposit-per-request
+index and a composite same-request refund foreign key. Migration `20261031_0064` adds immutable request audit events. The owner-only
 `GET /api/v1/admin/birthday-bookings/audit` now includes request status,
 structured loss-reason, and internal-note-change events with actor and branch.
 Audit payloads exclude customer data and note text.

@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.engine import make_url
 
 from app.core.exceptions.http import DomainHTTPException
 from app.db.models.admin_user import AdminUser
@@ -51,6 +52,11 @@ REQUEST_COUNT = 40
 class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        target = make_url(POSTGRES_URL)
+        if target.database != 'birthday_interval_lockproof' or target.host not in {'localhost', '127.0.0.1', '::1'}:
+            raise RuntimeError(
+                'PostgreSQL interval tests only run against the local birthday_interval_lockproof database'
+            )
         cls.engine = create_engine(POSTGRES_URL, pool_size=24, max_overflow=8, pool_pre_ping=True)
         cls.SessionLocal = sessionmaker(
             bind=cls.engine, autoflush=False, autocommit=False, expire_on_commit=False, class_=Session,
@@ -97,7 +103,8 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 session.flush()
                 session.add_all([
                     BirthdayPaymentFact(
-                        birthday_request_id=f'iv-request-{index}', amount_kzt=20000, method='cash',
+                        birthday_request_id=f'iv-request-{index}', amount_kzt=10000,
+                        payment_kind='initial_deposit', method='cash',
                         received_at=datetime(2099, 1, 1, 10, tzinfo=UTC), recorded_by_admin_id='iv-admin',
                         source='manager_manual', idempotency_key=f'iv-payment-{index:03d}',
                         request_hash='b' * 64,
@@ -302,7 +309,9 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         with self.SessionLocal() as session:
             BirthdayBookingService(session).record_manual_payment(
                 request_id,
-                BirthdayManualPaymentRequest(amountKzt=20000, method='cash', idempotencyKey=key),
+                BirthdayManualPaymentRequest(
+                    amountKzt=10000, paymentKind='initial_deposit', method='cash', idempotencyKey=key,
+                ),
                 access=staff,
             )
 

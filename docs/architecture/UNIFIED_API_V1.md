@@ -573,6 +573,12 @@ audit record, validation, idempotency, and CRM detail fields are documented in
 [CRM_FASTAPI_BRIDGE_V1.md](CRM_FASTAPI_BRIDGE_V1.md#recording-completed-manual-birthday-refunds).
 This command does not move money or change lead/reservation status. Cumulative
 refunds cannot exceed persisted `manager_manual` payment facts. Confirmation's
-10,000 KZT minimum and booking timeline `paidKzt` use payments minus recorded
-refunds. Migration `20261031_0063` follows `20261031_0062`; this documents local
+10,000 KZT requirement is a single, non-refunded initial-deposit fact; additional
+receipts cannot replace it. Booking timeline `paidKzt` is the remaining amount of
+that initial deposit after refunds allocated to it. Migration `20261102_0065`
+preserves historical payment kinds and refund allocations as unknown. An
+unclassified manual payment or unallocated refund marks payment status
+`unreconciled` and reports `paidKzt` as zero pending manual review.
+Future payment receipt and refund timestamps are rejected.
+This documents local
 implementation, not a production deployment or CRM frontend rollout.

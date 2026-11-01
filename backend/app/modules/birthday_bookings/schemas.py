@@ -117,7 +117,7 @@ class BirthdayTimelineReservation(BaseModel):
     priceKzt: int | None = None
     priceSource: str | None = None
     paidKzt: int = 0
-    paymentStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
+    paymentStatus: Literal['unpaid', 'prepaid', 'unreconciled'] = 'unpaid'
     note: str | None = None
     requestId: str | None = None
     # Personal data: only for roles that work with clients (super_admin, sales_manager).
@@ -132,6 +132,7 @@ class BirthdayTimelineResponse(BaseModel):
     date: date
     timezone: Literal['Asia/Almaty'] = 'Asia/Almaty'
     bufferMinutes: int
+    bufferStatus: Literal['test_only', 'approval_required', 'production_approved']
     rooms: list[BirthdayTimelineRoom]
     reservations: list[BirthdayTimelineReservation]
 
@@ -143,6 +144,7 @@ class BirthdayBookingCatalogBranch(BaseModel):
     city: str
     workingHours: str
     bufferMinutes: int
+    bufferStatus: Literal['test_only', 'approval_required', 'production_approved']
 
 
 class BirthdayBookingCatalogRoom(BaseModel):

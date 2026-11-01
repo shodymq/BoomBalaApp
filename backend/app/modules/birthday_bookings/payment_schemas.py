@@ -1,24 +1,43 @@
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_serializer, field_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
 
 ManualPaymentMethod = Literal['cash', 'card_terminal', 'bank_transfer', 'other_manual']
+BirthdayPaymentKind = Literal['initial_deposit', 'additional']
 
 
 class BirthdayManualPaymentRequest(BaseModel):
     amountKzt: int = Field(gt=0, le=10_000_000)
+    paymentKind: BirthdayPaymentKind
     method: ManualPaymentMethod
     receivedAt: datetime | None = None
     idempotencyKey: str = Field(min_length=8, max_length=128)
     note: str | None = Field(default=None, max_length=300)
+
+    @field_validator('receivedAt')
+    @classmethod
+    def received_at_is_not_in_the_future(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        normalized = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        if normalized.astimezone(timezone.utc) > datetime.now(timezone.utc):
+            raise ValueError('A payment receipt time cannot be in the future.')
+        return value
+
+    @model_validator(mode='after')
+    def initial_deposit_is_fixed(self) -> 'BirthdayManualPaymentRequest':
+        if self.paymentKind == 'initial_deposit' and self.amountKzt != 10000:
+            raise ValueError('An initial deposit must be exactly 10,000 KZT.')
+        return self
 
 
 class BirthdayManualPaymentResponse(BaseModel):
     id: str
     requestId: str
     amountKzt: int
+    paymentKind: BirthdayPaymentKind | None = None
     method: ManualPaymentMethod
     receivedAt: datetime
     recordedByAdminId: str
@@ -35,6 +54,7 @@ class BirthdayManualPaymentResponse(BaseModel):
 class BirthdayManualPaymentFactResponse(BaseModel):
     id: str
     amountKzt: int
+    paymentKind: BirthdayPaymentKind | None = None
     method: ManualPaymentMethod
     receivedAt: datetime
     recordedByAdminId: str
@@ -53,10 +73,21 @@ class BirthdayManualRefundRequest(BaseModel):
     model_config = {'extra': 'forbid'}
 
     amountKzt: int = Field(gt=0, le=10_000_000)
+    paymentFactId: str = Field(min_length=1, max_length=32)
     method: ManualPaymentMethod
     refundedAt: datetime | None = None
     idempotencyKey: str = Field(min_length=8, max_length=128)
     reason: str = Field(min_length=1, max_length=300)
+
+    @field_validator('refundedAt')
+    @classmethod
+    def refunded_at_is_not_in_the_future(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        normalized = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        if normalized.astimezone(timezone.utc) > datetime.now(timezone.utc):
+            raise ValueError('A refund time cannot be in the future.')
+        return value
 
     @field_validator('reason', mode='before')
     @classmethod
@@ -67,6 +98,7 @@ class BirthdayManualRefundRequest(BaseModel):
 class BirthdayManualRefundResponse(BaseModel):
     id: str
     requestId: str
+    paymentFactId: str | None = None
     amountKzt: int
     method: ManualPaymentMethod
     refundedAt: datetime
