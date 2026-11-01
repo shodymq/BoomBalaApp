@@ -93,6 +93,7 @@ class Settings(BaseSettings):
     birthday_reminder_1_title: str = 'Завтра особенный день 🎉'
     birthday_reminder_1_body: str = 'Посмотрите, как можно отметить его в Boom Bala'
     birthday_booking_enabled: bool = False
+    birthday_prepayment_minimum_kzt: int = Field(default=10_000, ge=0, le=10_000_000)
 
     clerk_secret_key: str | None = None
     clerk_issuer: str | None = None

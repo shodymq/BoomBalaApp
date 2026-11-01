@@ -457,6 +457,25 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdayPaymentAudit)), 1
             )
+
+    def test_manual_payment_requires_configured_minimum(self) -> None:
+        response = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments',
+            json={
+                'amountKzt': 9999,
+                'method': 'cash',
+                'idempotencyKey': 'payment-below-minimum',
+            },
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json()['error']['code'], 'birthday_prepayment_below_minimum'
+        )
+        with self.SessionLocal() as session:
+            self.assertEqual(
+                session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 0
+            )
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0
             )
