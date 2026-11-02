@@ -2,6 +2,12 @@
 
 This runbook describes the first staging deployment on one ordinary Ubuntu VPS:
 
+It is a bootstrap for a staging-only host. On an existing VPS, first inventory
+the current services, paths, PostgreSQL clusters, ports, and reverse proxy. Do
+not install its generic systemd units or replace `/etc/caddy/Caddyfile` on a
+host that already serves production; use the CRM release runbook to isolate
+staging services and integrate routes into the existing proxy.
+
 ```text
 Internet -> Caddy HTTPS -> FastAPI (127.0.0.1:8000) -> PostgreSQL (local)
                      \-> admin_panel/dist (static SPA)
@@ -22,8 +28,8 @@ Before touching the VPS, obtain:
 - inbound TCP 80/443 (Caddy uses these for ACME and HTTPS), with PostgreSQL
   bound to loopback only;
 - a reviewed FreedomPay sandbox merchant/secret and a public result URL;
-- a persistent disk or volume for `/var/lib/boom-bala/media` and
-  `/var/backups/boom-bala/postgres`.
+- a persistent disk or volume for `/var/lib/boom-bala-staging/media` and
+  `/var/backups/boom-bala-staging/postgres`.
 
 Do not put any of these credentials in the repository. The staging release
 defaults in the checked-in environment template keep online payments and the
@@ -47,10 +53,10 @@ caddy version
 
 ```bash
 sudo useradd --system --home /opt/boom-bala --shell /usr/sbin/nologin boom-bala
-sudo mkdir -p /opt/boom-bala /etc/boom-bala /var/lib/boom-bala/media \
-  /var/backups/boom-bala/postgres
-sudo chown -R boom-bala:boom-bala /opt/boom-bala /var/lib/boom-bala \
-  /var/backups/boom-bala
+sudo mkdir -p /opt/boom-bala /etc/boom-bala /var/lib/boom-bala-staging/media \
+  /var/backups/boom-bala-staging/postgres
+sudo chown -R boom-bala:boom-bala /opt/boom-bala /var/lib/boom-bala-staging \
+  /var/backups/boom-bala-staging
 sudo -u boom-bala git clone <PRIVATE_REPOSITORY_URL> /opt/boom-bala
 cd /opt/boom-bala
 sudo -u boom-bala git checkout <KNOWN_GOOD_COMMIT>
@@ -201,7 +207,7 @@ Restore a selected archive into a new database name. Never restore over
 `boom_bala_staging` or any production database during a drill:
 
 ```bash
-BACKUP_FILE=/var/backups/boom-bala/postgres/boom-bala-<timestamp>.sql.gz
+BACKUP_FILE=/var/backups/boom-bala-staging/postgres/boom-bala-<timestamp>.sql.gz
 RESTORE_DB=boom_bala_staging_restore_<timestamp>
 
 sudo -u postgres createdb --owner=boom_bala "${RESTORE_DB}"

@@ -23,7 +23,7 @@ run_backup() {
 	local libpq_database_url
 	libpq_database_url="$(database_url_to_libpq "${DATABASE_URL}")"
 
-	local backup_dir="${BACKUP_DIR:-/var/backups/boom-bala/postgres}"
+	local backup_dir="${BACKUP_DIR:-/var/backups/boom-bala-staging/postgres}"
 	local retention_days="${BACKUP_RETENTION_DAYS:-14}"
 	local timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 	local backup_file="${backup_dir}/boom-bala-${timestamp}.sql.gz"
