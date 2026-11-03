@@ -1137,29 +1137,35 @@ class BirthdayBookingService:
                     message='Reconcile this payment before recording a refund.',
                     status_code=409,
                 )
-            if payment.payment_kind == 'initial_deposit':
-                booking_reservation = self.session.scalar(
-                    select(BirthdaySlotReservation.id).where(
-                        BirthdaySlotReservation.birthday_request_id == request_id,
-                        BirthdaySlotReservation.kind == 'booking',
-                    ).limit(1)
+            active_booking = self.session.scalar(
+                select(BirthdaySlotReservation.id).where(
+                    BirthdaySlotReservation.birthday_request_id == request_id,
+                    BirthdaySlotReservation.kind == 'booking',
+                    BirthdaySlotReservation.released_at.is_(None),
+                ).limit(1).with_for_update()
+            )
+            if active_booking is not None:
+                raise DomainHTTPException(
+                    code='birthday_booking_cancellation_required',
+                    message='Cancel the booking and release its room before recording a refund.',
+                    status_code=409,
                 )
-                active_booking = self.session.scalar(
-                    select(BirthdaySlotReservation.id).where(
-                        BirthdaySlotReservation.birthday_request_id == request_id,
-                        BirthdaySlotReservation.kind == 'booking',
-                        BirthdaySlotReservation.released_at.is_(None),
-                    ).limit(1)
+            booking_reservation = self.session.scalar(
+                select(BirthdaySlotReservation.id).where(
+                    BirthdaySlotReservation.birthday_request_id == request_id,
+                    BirthdaySlotReservation.kind == 'booking',
+                ).limit(1)
+            )
+            booking_status_needs_cancellation = request.status in {'booked', 'confirmed', 'paid'}
+            if (
+                (booking_reservation is not None or booking_status_needs_cancellation)
+                and request.status != 'cancelled'
+            ):
+                raise DomainHTTPException(
+                    code='birthday_booking_cancellation_required',
+                    message='Cancel the booking before recording a refund.',
+                    status_code=409,
                 )
-                booking_status_needs_cancellation = request.status in {'booked', 'confirmed', 'paid'}
-                if (booking_reservation is not None or booking_status_needs_cancellation) and (
-                    request.status != 'cancelled' or active_booking is not None
-                ):
-                    raise DomainHTTPException(
-                        code='birthday_booking_cancellation_required',
-                        message='Cancel the booking and release its room before refunding the initial deposit.',
-                        status_code=409,
-                    )
             if self._refund_total_for_payment(payment.id) + payload.amountKzt > payment.amount_kzt:
                 raise DomainHTTPException(
                     code='birthday_refund_exceeds_paid',
