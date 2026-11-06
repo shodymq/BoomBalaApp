@@ -79,6 +79,7 @@ class AdminBirthdayLeadDetailResponse(BaseModel):
     childBirthDate: date | None = None
     roomId: str | None = None
     slotId: str | None = None
+    bookingReservationState: Literal['none', 'active', 'released'] = 'none'
     requestedDate: date | None = None
     guestCount: int | None = None
     branch: AdminLeadBranchSummary | None = None

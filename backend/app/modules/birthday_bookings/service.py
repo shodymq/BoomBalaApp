@@ -1142,7 +1142,9 @@ class BirthdayBookingService:
                     BirthdaySlotReservation.birthday_request_id == request_id,
                     BirthdaySlotReservation.kind == 'booking',
                     BirthdaySlotReservation.released_at.is_(None),
-                ).limit(1).with_for_update()
+                )
+                .limit(1)
+                .with_for_update()
             )
             if active_booking is not None:
                 raise DomainHTTPException(
@@ -1157,10 +1159,11 @@ class BirthdayBookingService:
                 ).limit(1)
             )
             booking_status_needs_cancellation = request.status in {'booked', 'confirmed', 'paid'}
-            if (
-                (booking_reservation is not None or booking_status_needs_cancellation)
-                and request.status != 'cancelled'
-            ):
+            unreleased_booking_status = (
+                booking_reservation is not None
+                and request.status not in {'cancelled', 'completed'}
+            )
+            if booking_status_needs_cancellation or unreleased_booking_status:
                 raise DomainHTTPException(
                     code='birthday_booking_cancellation_required',
                     message='Cancel the booking before recording a refund.',

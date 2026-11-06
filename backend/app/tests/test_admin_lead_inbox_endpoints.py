@@ -385,6 +385,7 @@ class AdminLeadInboxEndpointTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['contactMethod'], 'phone')
+        self.assertEqual(response.json()['bookingReservationState'], 'none')
         self.assertEqual(response.json()['packageNameSnapshot'], 'Spark Party')
         self.assertEqual(response.json()['comment'], 'Позвонить после 15:00')
 

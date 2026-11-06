@@ -256,9 +256,11 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayRefundFact)), 0)
 
-    def test_refunding_initial_deposit_blocks_confirmation_even_with_additional_payments(self):
+    def test_unbooked_initial_deposit_refund_blocks_confirmation_even_with_additional_payments(self):
         self._record_deposit()
-        self.assertEqual(self._refund(5000).status_code, 200)
+        refund = self._refund(5000)
+        self.assertEqual(refund.status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/admin/leads/request-one/birthday').json()['status'], 'new')
         self._record_additional(amount=10000, key='payment-additional-0001')
         confirm = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
         self.assertEqual(confirm.status_code, 409, confirm.text)
@@ -277,10 +279,13 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
 
     def test_initial_deposit_refund_requires_booking_to_be_released(self):
         deposit_id = self._record_deposit()
+        additional_id = self._record_additional(amount=5000)
         confirmed = self.client.post(
             '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload(),
         )
         self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday')
+        self.assertEqual(detail.json()['bookingReservationState'], 'active')
 
         premature_refund = self._refund(
             10000, 'refund-before-cancel', paymentFactId=deposit_id,
@@ -288,6 +293,14 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(premature_refund.status_code, 409)
         self.assertEqual(
             premature_refund.json()['error']['code'],
+            'birthday_booking_cancellation_required',
+        )
+        premature_additional_refund = self._refund(
+            1000, 'additional-refund-before-cancel', paymentFactId=additional_id,
+        )
+        self.assertEqual(premature_additional_refund.status_code, 409)
+        self.assertEqual(
+            premature_additional_refund.json()['error']['code'],
             'birthday_booking_cancellation_required',
         )
         with self.SessionLocal() as session:
@@ -300,8 +313,46 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             json={'idempotencyKey': 'release-before-refund-0001', 'reason': 'Customer cancellation'},
         )
         self.assertEqual(released.status_code, 200, released.text)
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday')
+        self.assertEqual(detail.json()['bookingReservationState'], 'released')
         refund = self._refund(10000, 'refund-after-cancel', paymentFactId=deposit_id)
         self.assertEqual(refund.status_code, 200, refund.text)
+        additional_refund = self._refund(
+            1000, 'additional-refund-after-cancel', paymentFactId=additional_id,
+        )
+        self.assertEqual(additional_refund.status_code, 200, additional_refund.text)
+
+    def test_completed_booking_can_record_refunds_after_room_is_released(self):
+        deposit_id = self._record_deposit()
+        additional_id = self._record_additional(amount=5000)
+        confirmed = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload(),
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        completed = self.client.patch(
+            '/api/v1/admin/leads/request-one/status', json={'status': 'completed'},
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+
+        released = self.client.post(
+            f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
+            json={'idempotencyKey': 'release-completed-booking-0001', 'reason': 'Event completed'},
+        )
+        self.assertEqual(released.status_code, 200, released.text)
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday')
+        self.assertEqual(detail.json()['status'], 'completed')
+        self.assertEqual(detail.json()['bookingReservationState'], 'released')
+
+        refund = self._refund(5000, 'refund-completed-booking-0001', paymentFactId=deposit_id)
+        self.assertEqual(refund.status_code, 200, refund.text)
+        additional_refund = self._refund(
+            1000, 'additional-refund-completed-booking-0001', paymentFactId=additional_id,
+        )
+        self.assertEqual(additional_refund.status_code, 200, additional_refund.text)
+        self.assertEqual(
+            self.client.get('/api/v1/admin/leads/request-one/birthday').json()['status'],
+            'completed',
+        )
 
     def test_additional_refund_requires_release_and_keeps_idempotent_replay(self):
         self._record_deposit()
@@ -322,18 +373,26 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(replay.status_code, 200, replay.text)
         self.assertEqual(replay.json(), earlier_refund.json())
 
-        blocked = self._refund(
+        refund_during_booking = self._refund(
             1000, 'refund-additional-during-booking', paymentFactId=additional_id,
         )
-        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(refund_during_booking.status_code, 409)
         self.assertEqual(
-            blocked.json()['error']['code'],
+            refund_during_booking.json()['error']['code'],
             'birthday_booking_cancellation_required',
         )
+        detail = self.client.get('/api/v1/admin/leads/request-one/birthday').json()
+        self.assertEqual(detail['status'], 'booked')
+        self.assertEqual(detail['netInitialDepositKzt'], 10000)
         with self.SessionLocal() as session:
-            self.assertEqual(
-                session.scalar(select(func.count()).select_from(BirthdayRefundFact)), 1,
+            active_reservation_count = session.scalar(
+                select(func.count()).select_from(BirthdaySlotReservation).where(
+                    BirthdaySlotReservation.birthday_request_id == 'request-one',
+                    BirthdaySlotReservation.kind == 'booking',
+                    BirthdaySlotReservation.released_at.is_(None),
+                )
             )
+        self.assertEqual(active_reservation_count, 1)
 
         released = self.client.post(
             f"/api/v1/admin/birthday-reservations/{confirmed.json()['id']}/release",
@@ -341,11 +400,16 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         )
         self.assertEqual(released.status_code, 200, released.text)
         refund_after_release = self._refund(
-            6000, 'refund-additional-after-release', paymentFactId=additional_id,
+            5000, 'refund-additional-after-release', paymentFactId=additional_id,
         )
         self.assertEqual(refund_after_release.status_code, 200, refund_after_release.text)
+        over_refund = self._refund(
+            2000, 'refund-additional-over-balance', paymentFactId=additional_id,
+        )
+        self.assertEqual(over_refund.status_code, 409)
+        self.assertEqual(over_refund.json()['error']['code'], 'birthday_refund_exceeds_paid')
 
-    def test_legacy_paid_request_without_reservation_must_be_cancelled_before_deposit_refund(self):
+    def test_legacy_paid_request_without_reservation_must_be_cancelled_before_refund(self):
         deposit_id = self._record_deposit()
         additional_id = self._record_additional(amount=1000)
         with self.SessionLocal() as session:
@@ -358,14 +422,11 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             blocked.json()['error']['code'],
             'birthday_booking_cancellation_required',
         )
-        blocked_additional = self._refund(
+        additional_refund = self._refund(
             1000, 'refund-additional-paid-before-cancel', paymentFactId=additional_id,
         )
-        self.assertEqual(blocked_additional.status_code, 409)
-        self.assertEqual(
-            blocked_additional.json()['error']['code'],
-            'birthday_booking_cancellation_required',
-        )
+        self.assertEqual(additional_refund.status_code, 409)
+        self.assertEqual(additional_refund.json()['error']['code'], 'birthday_booking_cancellation_required')
 
         cancelled = self.client.patch(
             '/api/v1/admin/leads/request-one/status', json={'status': 'cancelled'},
@@ -374,7 +435,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         refunded = self._refund(10000, 'refund-paid-after-cancel', paymentFactId=deposit_id)
         self.assertEqual(refunded.status_code, 200, refunded.text)
         additional_refunded = self._refund(
-            1000, 'refund-additional-paid-after-cancel', paymentFactId=additional_id,
+            1000, 'refund-additional-paid-before-cancel', paymentFactId=additional_id,
         )
         self.assertEqual(additional_refunded.status_code, 200, additional_refunded.text)
 

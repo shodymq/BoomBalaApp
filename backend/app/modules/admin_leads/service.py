@@ -124,6 +124,17 @@ class AdminLeadInboxService:
         )
         if record is None or record.type != LEAD_TYPE_BIRTHDAY_REQUEST:
             raise NotFoundException(code='birthday_lead_not_found', message='Birthday request was not found.')
+        reservation_states = self.repository.db.scalars(
+            select(BirthdaySlotReservation.released_at).where(
+                BirthdaySlotReservation.birthday_request_id == record.id,
+                BirthdaySlotReservation.kind == 'booking',
+            )
+        ).all()
+        booking_reservation_state = 'none'
+        if reservation_states:
+            booking_reservation_state = 'released'
+            if any(released_at is None for released_at in reservation_states):
+                booking_reservation_state = 'active'
         manual_payment_amount, _ = self.repository.get_manager_manual_payment_summary(record.id)
         payments = list(self.repository.db.execute(
             select(BirthdayPaymentFact, AdminUser.full_name)
@@ -172,6 +183,7 @@ class AdminLeadInboxService:
             childBirthDate=record.child_birth_date,
             roomId=record.preferred_room_id,
             slotId=record.preferred_slot_id,
+            bookingReservationState=booking_reservation_state,
             requestedDate=record.requested_date,
             guestCount=record.guest_count,
             branch=self._serialize_branch(record),

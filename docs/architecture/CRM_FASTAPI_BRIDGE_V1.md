@@ -118,13 +118,19 @@ A refund against an `initial_deposit` is rejected with 409
 reservation or a booking status (`booked`, `confirmed`, or legacy `paid`) and is
 not cancelled, or if that reservation still occupies the room. Legacy `paid`
 requests can be cancelled after manual review. Releasing their booking also
-marks the request cancelled. The manager must cancel/release the booking first,
-verify the room is free, then record the already completed refund.
-Refunds against additional receipts remain separate and do not change the
-booking lifecycle. The database also enforces that each allocated refund refers
-to a payment for the same birthday request.
+marks the request cancelled. While a booking is active, the manager must
+cancel/release it before recording an already completed refund. A completed
+booking can record an actually completed refund after its room is released.
+Requests without a live reservation and without a `booked`, `confirmed`, or
+legacy `paid` status can record an actually completed refund without
+cancellation; this does not change request status. Refunds against additional
+receipts follow the same cancellation gate and never change the booking
+lifecycle. The database also enforces that each allocated refund refers to a
+payment for the same birthday request.
 
-`GET /api/v1/admin/leads/{id}/birthday` adds `manualRefundFacts` (the actual facts),
+`GET /api/v1/admin/leads/{id}/birthday` adds `bookingReservationState` (`none`,
+`active`, or `released`) so CRM can apply the same deposit-refund gate as the API.
+It also returns `manualRefundFacts` (the actual facts),
 `manualRefundFactAmountKzt` (gross refunds), and `netManualPaymentAmountKzt`.
 `manualPaymentFacts` include `paymentKind`, nullable for old unclassified facts;
 refund facts include nullable `paymentFactId` for old unallocated refunds.
