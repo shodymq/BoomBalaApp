@@ -114,18 +114,14 @@ such a refund remains unallocated.
 A refund against an unclassified payment is rejected with 409
 `birthday_payment_reconciliation_required` until a banquet manager classifies it.
 A refund against an `initial_deposit` is rejected with 409
-`birthday_booking_cancellation_required` if the request has any linked booking
-reservation or a booking status (`booked`, `confirmed`, or legacy `paid`) and is
-not cancelled, or if that reservation still occupies the room. Legacy `paid`
-requests can be cancelled after manual review. Releasing their booking also
-marks the request cancelled. While a booking is active, the manager must
-cancel/release it before recording an already completed refund. A completed
-booking can record an actually completed refund after its room is released.
-Requests without a live reservation and without a `booked`, `confirmed`, or
-legacy `paid` status can record an actually completed refund without
-cancellation; this does not change request status. Refunds against additional
-receipts follow the same cancellation gate and never change the booking
-lifecycle. The database also enforces that each allocated refund refers to a
+`birthday_booking_cancellation_required` while its booking reservation is active
+or the request status is `booked`, `confirmed`, or legacy `paid`. Managers must
+cancel and release its room before recording a completed refund of the required
+deposit. Releasing a legacy `paid` booking also marks its request cancelled.
+Refunds against additional receipts do not require cancellation because they do
+not alter the separate initial-deposit fact or booking lifecycle. All refunds
+remain separate, completed manual financial events; they never move money through
+the CRM. The database also enforces that each allocated refund refers to a
 payment for the same birthday request.
 
 `GET /api/v1/admin/leads/{id}/birthday` adds `bookingReservationState` (`none`,
