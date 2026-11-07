@@ -75,13 +75,16 @@ sudo -u boom-bala /opt/boom-bala/backend/.venv/bin/pip install \
   -r /opt/boom-bala/backend/requirements.txt
 ```
 
-Create a separate database role and database. Keep PostgreSQL local; do not
-open port 5432 to the Internet.
+On a staging-only host, create a separate PostgreSQL cluster on loopback port
+55434 before creating the role and database. Do not run these bootstrap
+commands on a shared production VPS; use its CRM release runbook instead.
 
 ```bash
-sudo -u postgres createuser --pwprompt boom_bala
-sudo -u postgres createdb --owner=boom_bala boom_bala_staging
-sudo -u postgres psql -c "ALTER ROLE boom_bala SET statement_timeout = '30s';"
+POSTGRES_VERSION="$(pg_lsclusters --no-header | awk '$2 == "main" {print $1; exit}')"
+sudo pg_createcluster --start "${POSTGRES_VERSION}" bb-staging --port=55434
+sudo -u postgres createuser --pwprompt --port=55434 boom_bala
+sudo -u postgres createdb --port=55434 --owner=boom_bala boom_bala_staging
+sudo -u postgres psql --port=55434 -c "ALTER ROLE boom_bala SET statement_timeout = '30s';"
 ```
 
 Copy the template and fill it on the VPS, never in git:
@@ -210,10 +213,10 @@ Restore a selected archive into a new database name. Never restore over
 BACKUP_FILE=/var/backups/boom-bala-staging/postgres/boom-bala-<timestamp>.sql.gz
 RESTORE_DB=boom_bala_staging_restore_<timestamp>
 
-sudo -u postgres createdb --owner=boom_bala "${RESTORE_DB}"
+sudo -u postgres createdb --port=55434 --owner=boom_bala "${RESTORE_DB}"
 gunzip -c "${BACKUP_FILE}" \
-  | sudo -u postgres psql --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
-sudo -u postgres psql --dbname="${RESTORE_DB}" -c \
+  | sudo -u postgres psql --port=55434 --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
+sudo -u postgres psql --port=55434 --dbname="${RESTORE_DB}" -c \
   "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 
