@@ -42,35 +42,43 @@ reservations; manual blocks and pending leads are excluded.
 
 The price is the immutable `manager_agreed` reservation snapshot. A released
 reservation remains in history with `status: "cancelled"`; it is not deleted.
-The balance is `max(agreedPriceKzt - sum(manual payment facts), 0)`.
+The outstanding balance is `max(agreedPriceKzt - net manual receipts, 0)`.
 
 ## Manager-recorded prepayment fact
 
 `POST /api/v1/admin/birthday-requests/{request_id}/manual-payments`
 
-This endpoint uses the existing admin session and branch scope. It is available
-only to `super_admin`, `operator`, and `sales_manager`, and is subject to
+This endpoint uses the existing admin session. It is available only to
+`super_admin` (owner) and `sales_manager` (banquet manager), and is subject to
 `BIRTHDAY_BOOKING_ENABLED`. It accepts only manual evidence:
 
 ```json
 {
-  "amountKzt": 20000,
+  "amountKzt": 10000,
+  "paymentKind": "initial_deposit",
   "method": "cash",
-  "receivedAt": "2099-01-01T10:00:00Z",
+  "receivedAt": "2026-10-30T10:00:00Z",
   "idempotencyKey": "<unique-retry-key>",
   "note": "cash receipt 123"
 }
 ```
 
-The response includes the fact ID, request ID, amount, method, received time,
-recording admin ID, `source: "manager_manual"`, idempotency key and creation
-time. Facts are append-only in PostgreSQL. Repeating the same key and payload
-returns the same fact; reusing it with another payload returns `409`
-`idempotency_conflict`.
+The response includes the fact ID, request ID, amount, payment kind, method,
+received time, recording admin ID, `source: "manager_manual"`, idempotency key
+and creation time. An `initial_deposit` must be exactly 10,000 KZT and can be
+recorded once per request. `additional` records separate money received and does
+not qualify a booking. Facts are append-only in PostgreSQL. Repeating the same
+key and payload returns the same fact; reusing it with another payload returns
+`409 idempotency_conflict`.
 
 Recording a fact does not confirm a booking, occupy a slot, change lead status,
 or prove an online provider payment. Reversals require a future compensating
-fact; direct update/delete is rejected by the database trigger.
+fact; direct update/delete is rejected by the database trigger. Refunds must name
+one payment fact. A refund against the initial deposit blocks confirmation even
+if other receipts remain. Old payment kinds and refund links stay unknown.
+Future payment receipt and refund timestamps are rejected. Unclassified payment
+facts and refunds without a payment link leave the request unreconciled and block
+confirmation and another initial deposit until manager review.
 
 ## Cutover boundary
 

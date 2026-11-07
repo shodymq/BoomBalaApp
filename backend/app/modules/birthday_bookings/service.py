@@ -16,6 +16,9 @@ from ...db.models.birthday_booking_room import BirthdayBookingRoom
 from ...db.models.birthday_booking_slot import BirthdayBookingSlot
 from ...db.models.admin_user import AdminUser
 from ...db.models.birthday_payment_fact import BirthdayPaymentFact
+from ...db.models.birthday_refund_fact import BirthdayRefundFact
+from ...db.models.birthday_refund_audit import BirthdayRefundAudit
+from ...db.models.birthday_request_audit import BirthdayRequestAudit
 from ...db.models.birthday_payment_audit import BirthdayPaymentAudit
 from ...db.models.birthday_package import BirthdayPackage
 from ...db.models.birthday_request import BirthdayRequest
@@ -33,6 +36,7 @@ from .intervals import (
     window_from_start,
 )
 from .schemas import (
+    BirthdayAuditEvent,
     BirthdayStaffRequestCreate,
     BirthdayStaffRequestResponse,
     BirthdayReservationRescheduleRequest,
@@ -48,10 +52,15 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
-from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
+from .payment_schemas import (
+    BirthdayManualPaymentRequest,
+    BirthdayManualPaymentResponse,
+    BirthdayManualRefundRequest,
+    BirthdayManualRefundResponse,
+)
 
-BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
-BLOCK_ROLES = {'super_admin', 'operator'}
+BOOKING_ROLES = {'super_admin', 'sales_manager'}
+BLOCK_ROLES = {'super_admin', 'sales_manager'}
 CLIENT_DATA_ROLES = {'super_admin', 'sales_manager'}
 
 
@@ -90,17 +99,8 @@ class BirthdayBookingService:
         conflict: DomainHTTPException | None = None
 
         with self.session.begin_nested():
-            request = self.session.scalar(
-                select(BirthdayRequest)
-                .where(BirthdayRequest.id == payload.requestId)
-                .with_for_update()
-            )
-            if request is None:
-                raise NotFoundException(
-                    code='birthday_request_not_found',
-                    message='Birthday request was not found.',
-                )
-            branch = self._lock_branch(self._resolve_branch(access, request.branch_id))
+            branch, request = self._request_for_update(payload.requestId, access)
+            self._ensure_buffer_occupancy(branch)
             command, created = self._get_or_create_command(
                 operation='confirm',
                 idempotency_key=payload.idempotencyKey,
@@ -116,19 +116,47 @@ class BirthdayBookingService:
                         message='This birthday request cannot be confirmed.',
                         status_code=409,
                     )
-                prepayment_fact_id = self.session.scalar(
-                    select(BirthdayPaymentFact.id)
+                unallocated_refund = self.session.scalar(
+                    select(func.count()).select_from(BirthdayRefundFact).where(
+                        BirthdayRefundFact.birthday_request_id == request.id,
+                        BirthdayRefundFact.payment_fact_id.is_(None),
+                    )
+                )
+                if unallocated_refund:
+                    raise DomainHTTPException(
+                        code='birthday_refund_allocation_required',
+                        message='Existing refunds must be reconciled before confirming this booking.',
+                        status_code=409,
+                    )
+                unclassified_payment = self.session.scalar(
+                    select(func.count()).select_from(BirthdayPaymentFact).where(
+                        BirthdayPaymentFact.birthday_request_id == request.id,
+                        BirthdayPaymentFact.payment_kind.is_(None),
+                    )
+                )
+                if unclassified_payment:
+                    raise DomainHTTPException(
+                        code='birthday_payment_reconciliation_required',
+                        message='Existing payments must be reconciled before confirming this booking.',
+                        status_code=409,
+                    )
+                initial_deposit = self.session.scalar(
+                    select(BirthdayPaymentFact)
                     .where(
                         BirthdayPaymentFact.birthday_request_id == request.id,
-                        BirthdayPaymentFact.amount_kzt > 0,
+                        BirthdayPaymentFact.payment_kind == 'initial_deposit',
                         BirthdayPaymentFact.source == 'manager_manual',
                     )
-                    .limit(1)
+                    .with_for_update()
                 )
-                if prepayment_fact_id is None:
+                deposit_refunds = (
+                    self._refund_total_for_payment(initial_deposit.id)
+                    if initial_deposit is not None else 0
+                )
+                if initial_deposit is None or initial_deposit.amount_kzt - deposit_refunds < 10000:
                     raise DomainHTTPException(
                         code='birthday_prepayment_required',
-                        message='A confirmed positive prepayment is required before booking.',
+                        message='A non-refunded 10,000 KZT initial deposit is required before booking.',
                         status_code=409,
                     )
                 room = self.session.scalar(
@@ -163,8 +191,6 @@ class BirthdayBookingService:
                     starts_at, ends_at = window_from_start(
                         payload.bookingDate, parse_start_time(payload.startTime)
                     )
-                    ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
-                    ensure_not_in_past(starts_at)
                 else:
                     if slot is None:
                         raise DomainHTTPException(
@@ -175,6 +201,8 @@ class BirthdayBookingService:
                     starts_at, ends_at = window_from_slot(
                         payload.bookingDate, slot.starts_at, slot.ends_at
                     )
+                ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
+                ensure_not_in_past(starts_at)
                 existing_request_booking = self.session.scalar(
                     select(BirthdaySlotReservation).where(
                         BirthdaySlotReservation.birthday_request_id == request.id,
@@ -331,6 +359,7 @@ class BirthdayBookingService:
 
         with self.session.begin_nested():
             branch = self._lock_branch(self._resolve_branch(access, payload.branchId))
+            self._ensure_buffer_occupancy(branch)
             self._ensure_not_past(payload.bookingDate)
             command, created = self._get_or_create_command(
                 operation='block',
@@ -359,8 +388,6 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at = window_from_start(
                         payload.bookingDate, parse_start_time(payload.startTime)
                     )
-                    ensure_within_working_hours(block_starts_at, block_ends_at, branch.working_hours)
-                    ensure_not_in_past(block_starts_at)
                 else:
                     if slot is None:
                         raise DomainHTTPException(
@@ -371,6 +398,10 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at = window_from_slot(
                         payload.bookingDate, slot.starts_at, slot.ends_at
                     )
+                ensure_within_working_hours(
+                    block_starts_at, block_ends_at, branch.working_hours
+                )
+                ensure_not_in_past(block_starts_at)
                 block_occupied_ends_at = self._occupied_end(branch, block_ends_at)
                 self._ensure_room_free(room.id, block_starts_at, block_occupied_ends_at)
                 reservation = BirthdaySlotReservation(
@@ -426,17 +457,9 @@ class BirthdayBookingService:
             {'reservationId': reservation_id, **payload.model_dump(mode='json')}
         )
         with self.session.begin_nested():
-            reservation = self.session.scalar(
-                select(BirthdaySlotReservation)
-                .where(BirthdaySlotReservation.id == reservation_id)
-                .with_for_update()
+            _, reservation = self._reservation_for_update(
+                reservation_id, access, validate_operating_model=False, require_active=False,
             )
-            if reservation is None:
-                raise NotFoundException(
-                    code='reservation_not_found',
-                    message='Birthday reservation was not found.',
-                )
-            self._lock_branch(self._resolve_branch(access, reservation.branch_id))
             command, created = self._get_or_create_command(
                 operation='release',
                 idempotency_key=payload.idempotencyKey,
@@ -458,8 +481,9 @@ class BirthdayBookingService:
                 reservation.release_reason = payload.reason.strip() if payload.reason else None
                 if reservation.birthday_request_id:
                     request = self.session.get(BirthdayRequest, reservation.birthday_request_id)
-                    if request is not None and request.status == 'booked':
+                    if request is not None and request.status in {'booked', 'confirmed', 'paid'}:
                         request.status = 'cancelled'
+                        request.closed_at = request.closed_at or datetime.now(UTC)
                 response = self._reservation_response(reservation, status='released')
                 self._complete_command(command, reservation, response)
                 self._add_audit(
@@ -490,17 +514,8 @@ class BirthdayBookingService:
         )
         response: BirthdayReservationResponse | None = None
         with self.session.begin_nested():
-            reservation = self.session.scalar(
-                select(BirthdaySlotReservation)
-                .where(BirthdaySlotReservation.id == reservation_id)
-                .with_for_update()
-            )
-            if reservation is None:
-                raise NotFoundException(
-                    code='reservation_not_found',
-                    message='Birthday reservation was not found.',
-                )
-            branch = self._lock_branch(self._resolve_branch(access, reservation.branch_id))
+            branch, reservation = self._reservation_for_update(reservation_id, access)
+            self._ensure_buffer_occupancy(branch)
             command, created = self._get_or_create_command(
                 operation='reschedule',
                 idempotency_key=payload.idempotencyKey,
@@ -575,6 +590,7 @@ class BirthdayBookingService:
         rows so the history is visible. Released rows do not occupy time."""
         self._require_role(access, BOOKING_ROLES)
         resolved_branch = self._resolve_branch(access, branch_id)
+        self._ensure_crm_operating_model(resolved_branch)
         can_see_clients = access.admin_user.role in CLIENT_DATA_ROLES
         day_start = datetime.combine(booking_date, time(0), tzinfo=BUSINESS_TZ)
         day_end = day_start + timedelta(days=1)
@@ -604,19 +620,45 @@ class BirthdayBookingService:
         ).all()
         reservations: list[BirthdayTimelineReservation] = []
         for reservation, request, package, created_by in rows:
-            paid = self.session.scalar(
-                select(func.coalesce(func.sum(BirthdayPaymentFact.amount_kzt), 0)).where(
-                    BirthdayPaymentFact.birthday_request_id == reservation.birthday_request_id,
-                    BirthdayPaymentFact.source == 'manager_manual',
-                )
-            ) if reservation.birthday_request_id else 0
+            paid_kzt = 0
+            payment_status = 'unpaid'
+            if reservation.birthday_request_id:
+                has_unclassified_payment = self.session.scalar(
+                    select(BirthdayPaymentFact.id).where(
+                        BirthdayPaymentFact.birthday_request_id == reservation.birthday_request_id,
+                        BirthdayPaymentFact.payment_kind.is_(None),
+                    ).limit(1)
+                ) is not None
+                has_unallocated_refund = self.session.scalar(
+                    select(BirthdayRefundFact.id).where(
+                        BirthdayRefundFact.birthday_request_id == reservation.birthday_request_id,
+                        BirthdayRefundFact.payment_fact_id.is_(None),
+                    ).limit(1)
+                ) is not None
+                if has_unclassified_payment or has_unallocated_refund:
+                    payment_status = 'unreconciled'
+                else:
+                    initial_deposit = self.session.scalar(
+                        select(BirthdayPaymentFact).where(
+                            BirthdayPaymentFact.birthday_request_id == reservation.birthday_request_id,
+                            BirthdayPaymentFact.source == 'manager_manual',
+                            BirthdayPaymentFact.payment_kind == 'initial_deposit',
+                        )
+                    )
+                    if initial_deposit is not None:
+                        paid_kzt = max(
+                            0,
+                            initial_deposit.amount_kzt
+                            - self._refund_total_for_payment(initial_deposit.id),
+                        )
+                        if paid_kzt >= 10000:
+                            payment_status = 'prepaid'
             if reservation.released_at is not None:
                 status = 'released'
             elif reservation.kind == 'booking':
                 status = 'confirmed'
             else:
                 status = 'blocked'
-            paid_kzt = int(paid or 0)
             reservations.append(
                 BirthdayTimelineReservation(
                     id=reservation.id,
@@ -631,7 +673,7 @@ class BirthdayBookingService:
                     priceKzt=reservation.price_kzt,
                     priceSource=reservation.price_source,
                     paidKzt=paid_kzt,
-                    paymentStatus='prepaid' if paid_kzt > 0 else 'unpaid',
+                    paymentStatus=payment_status,
                     note=reservation.note,
                     requestId=reservation.birthday_request_id,
                     customerName=request.customer_name if (request is not None and can_see_clients) else None,
@@ -644,6 +686,7 @@ class BirthdayBookingService:
             branchId=resolved_branch,
             date=booking_date,
             bufferMinutes=branch.booking_buffer_minutes or 0,
+            bufferStatus=self._buffer_status(branch),
             rooms=[BirthdayTimelineRoom(id=room.id, name=room.name) for room in rooms],
             reservations=reservations,
         )
@@ -657,6 +700,7 @@ class BirthdayBookingService:
         """Read-only booking catalog scoped by the authenticated staff actor."""
         self._require_role(access, BOOKING_ROLES)
         resolved_branch = access.resolve_requested_branch(branch_id)
+        self._ensure_crm_operating_model(resolved_branch)
         branches_statement = select(Branch).where(Branch.is_active.is_(True))
         if resolved_branch is not None:
             branches_statement = branches_statement.where(Branch.id == resolved_branch)
@@ -710,6 +754,7 @@ class BirthdayBookingService:
                     city=branch.city,
                     workingHours=branch.working_hours,
                     bufferMinutes=branch.booking_buffer_minutes or 0,
+                    bufferStatus=self._buffer_status(branch),
                 )
                 for branch in branches
             ],
@@ -730,6 +775,118 @@ class BirthdayBookingService:
             ],
         )
 
+    def list_audit_events(
+        self,
+        *,
+        access: AdminLeadAccess,
+        branch_id: str | None = None,
+        limit: int = 100,
+    ) -> list[BirthdayAuditEvent]:
+        self._require_role(access, {'super_admin'})
+        resolved_branch_id = access.resolve_requested_branch(branch_id)
+        events: list[BirthdayAuditEvent] = []
+
+        booking_query = (
+            select(BirthdayBookingAudit, BirthdaySlotReservation.birthday_request_id, AdminUser.full_name)
+            .join(BirthdaySlotReservation, BirthdaySlotReservation.id == BirthdayBookingAudit.reservation_id)
+            .join(AdminUser, AdminUser.id == BirthdayBookingAudit.admin_user_id)
+            .order_by(BirthdayBookingAudit.created_at.desc(), BirthdayBookingAudit.id.desc())
+            .limit(limit)
+        )
+        payment_query = (
+            select(BirthdayPaymentAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayPaymentAudit.admin_user_id)
+            .order_by(BirthdayPaymentAudit.created_at.desc(), BirthdayPaymentAudit.id.desc())
+            .limit(limit)
+        )
+        refund_query = (
+            select(BirthdayRefundAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayRefundAudit.admin_user_id)
+            .order_by(BirthdayRefundAudit.created_at.desc(), BirthdayRefundAudit.id.desc())
+            .limit(limit)
+        )
+        request_query = (
+            select(BirthdayRequestAudit, AdminUser.full_name)
+            .join(AdminUser, AdminUser.id == BirthdayRequestAudit.admin_user_id)
+            .order_by(BirthdayRequestAudit.created_at.desc(), BirthdayRequestAudit.id.desc())
+            .limit(limit)
+        )
+        if resolved_branch_id is not None:
+            booking_query = booking_query.where(BirthdayBookingAudit.branch_id == resolved_branch_id)
+            payment_query = payment_query.where(BirthdayPaymentAudit.branch_id == resolved_branch_id)
+            refund_query = refund_query.where(BirthdayRefundAudit.branch_id == resolved_branch_id)
+            request_query = request_query.where(BirthdayRequestAudit.branch_id == resolved_branch_id)
+
+        for audit, request_id, actor_name in self.session.execute(booking_query):
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='booking',
+                entityId=audit.reservation_id,
+                requestId=request_id,
+                reservationId=audit.reservation_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                before=audit.before_json,
+                after=audit.after_json,
+            ))
+
+        for audit, actor_name in self.session.execute(payment_query):
+            after = {
+                key: value for key, value in (audit.after_json or {}).items()
+                if key in {'paymentFactId', 'requestId', 'branchId', 'amountKzt', 'paymentKind', 'method', 'receivedAt', 'source'}
+            }
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='payment',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                after=after,
+            ))
+
+        for audit, actor_name in self.session.execute(refund_query):
+            after = {
+                key: value for key, value in (audit.after_json or {}).items()
+                if key in {'id', 'requestId', 'paymentFactId', 'amountKzt', 'method', 'refundedAt', 'reason', 'source', 'createdAt'}
+            }
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='refund',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                after=after,
+            ))
+
+        for audit, actor_name in self.session.execute(request_query):
+            events.append(BirthdayAuditEvent(
+                id=audit.id,
+                action=audit.action,
+                entityType='lead',
+                entityId=audit.birthday_request_id,
+                requestId=audit.birthday_request_id,
+                branchId=audit.branch_id,
+                actorId=audit.admin_user_id,
+                actorName=actor_name,
+                createdAt=audit.created_at,
+                before=audit.before_json,
+                after=audit.after_json,
+            ))
+
+        events.sort(key=lambda event: (event.createdAt, event.id), reverse=True)
+        return events[:limit]
+
     def record_manual_payment(
         self,
         request_id: str,
@@ -747,23 +904,18 @@ class BirthdayBookingService:
             {
                 'requestId': request_id,
                 'amountKzt': payload.amountKzt,
+                'paymentKind': payload.paymentKind,
                 'method': payload.method,
-                'receivedAt': received_at.astimezone(UTC).isoformat(),
+                'receivedAt': (
+                    received_at.astimezone(UTC).isoformat()
+                    if payload.receivedAt is not None
+                    else None
+                ),
                 'note': payload.note.strip() if payload.note else None,
             }
         )
         with self.session.begin_nested():
-            request = self.session.scalar(
-                select(BirthdayRequest)
-                .where(BirthdayRequest.id == request_id)
-                .with_for_update()
-            )
-            if request is None:
-                raise NotFoundException(
-                    code='birthday_request_not_found',
-                    message='Birthday request was not found.',
-                )
-            self._lock_branch(self._resolve_branch(access, request.branch_id))
+            _, request = self._request_for_update(request_id, access)
             if request.status not in ACTIVE_BIRTHDAY_LEAD_STATUSES:
                 raise DomainHTTPException(
                     code='birthday_request_not_payable',
@@ -787,9 +939,48 @@ class BirthdayBookingService:
                     )
                 return self._manual_payment_response(existing)
 
+            if payload.paymentKind == 'initial_deposit':
+                unclassified_payment = self.session.scalar(
+                    select(func.count()).select_from(BirthdayPaymentFact).where(
+                        BirthdayPaymentFact.birthday_request_id == request.id,
+                        BirthdayPaymentFact.payment_kind.is_(None),
+                    )
+                )
+                if unclassified_payment:
+                    raise DomainHTTPException(
+                        code='birthday_payment_reconciliation_required',
+                        message='Existing payments must be reconciled before recording an initial deposit.',
+                        status_code=409,
+                    )
+                unallocated_refund = self.session.scalar(
+                    select(func.count()).select_from(BirthdayRefundFact).where(
+                        BirthdayRefundFact.birthday_request_id == request.id,
+                        BirthdayRefundFact.payment_fact_id.is_(None),
+                    )
+                )
+                if unallocated_refund:
+                    raise DomainHTTPException(
+                        code='birthday_refund_allocation_required',
+                        message='Existing refunds must be reconciled before recording an initial deposit.',
+                        status_code=409,
+                    )
+                existing_deposit = self.session.scalar(
+                    select(BirthdayPaymentFact.id).where(
+                        BirthdayPaymentFact.birthday_request_id == request.id,
+                        BirthdayPaymentFact.payment_kind == 'initial_deposit',
+                    )
+                )
+                if existing_deposit is not None:
+                    raise DomainHTTPException(
+                        code='birthday_initial_deposit_already_recorded',
+                        message='An initial deposit has already been recorded for this request.',
+                        status_code=409,
+                    )
+
             fact = BirthdayPaymentFact(
                 birthday_request_id=request.id,
                 amount_kzt=payload.amountKzt,
+                payment_kind=payload.paymentKind,
                 method=payload.method,
                 received_at=received_at.astimezone(UTC),
                 recorded_by_admin_id=access.admin_user.id,
@@ -830,6 +1021,7 @@ class BirthdayBookingService:
                         'requestId': request.id,
                         'branchId': request.branch_id,
                         'amountKzt': fact.amount_kzt,
+                        'paymentKind': fact.payment_kind,
                         'method': fact.method,
                         'receivedAt': fact.received_at.isoformat(),
                         'source': fact.source,
@@ -839,6 +1031,186 @@ class BirthdayBookingService:
             )
             response = self._manual_payment_response(fact)
 
+        self.session.commit()
+        return response
+
+    def _refund_total(self, request_id: str) -> int:
+        amount = self.session.scalar(
+            select(func.coalesce(func.sum(BirthdayRefundFact.amount_kzt), 0)).where(
+                BirthdayRefundFact.birthday_request_id == request_id,
+            )
+        )
+        return int(amount or 0)
+
+    def _refund_total_for_payment(self, payment_fact_id: str) -> int:
+        amount = self.session.scalar(
+            select(func.coalesce(func.sum(BirthdayRefundFact.amount_kzt), 0)).where(
+                BirthdayRefundFact.payment_fact_id == payment_fact_id,
+            )
+        )
+        return int(amount or 0)
+
+    @staticmethod
+    def _manual_refund_response(fact: BirthdayRefundFact) -> BirthdayManualRefundResponse:
+        return BirthdayManualRefundResponse(
+            id=fact.id,
+            requestId=fact.birthday_request_id,
+            paymentFactId=fact.payment_fact_id,
+            amountKzt=fact.amount_kzt,
+            method=fact.method,
+            refundedAt=fact.refunded_at,
+            recordedByAdminId=fact.recorded_by_admin_id,
+            reason=fact.reason,
+            source='manager_manual',
+            idempotencyKey=fact.idempotency_key,
+            createdAt=fact.created_at,
+        )
+
+    def record_manual_refund(
+        self,
+        request_id: str,
+        payload: BirthdayManualRefundRequest,
+        *,
+        access: AdminLeadAccess,
+    ) -> BirthdayManualRefundResponse:
+        """Record an already completed refund; never move money or change a booking."""
+        self._ensure_enabled()
+        self._require_role(access, BOOKING_ROLES)
+        refunded_at = payload.refundedAt
+        if refunded_at is not None:
+            if refunded_at.tzinfo is None:
+                refunded_at = refunded_at.replace(tzinfo=UTC)
+            refunded_at = refunded_at.astimezone(UTC)
+        # Hash the submitted timestamp, not the generated default: omitted timestamps
+        # must remain retryable while the first fact retains its actual server time.
+        request_hash = self._hash_payload({
+            **payload.model_dump(mode='json', exclude={'idempotencyKey', 'refundedAt'}),
+            'requestId': request_id,
+            'refundedAt': refunded_at.isoformat() if refunded_at else None,
+        })
+        with self.session.begin_nested():
+            # Payments and confirmation take this same lock. Keep the total checks
+            # after acquiring it so concurrent refunds observe committed predecessors.
+            _, request = self._request_for_update(request_id, access)
+            existing = self.session.scalar(
+                select(BirthdayRefundFact).where(
+                    BirthdayRefundFact.recorded_by_admin_id == access.admin_user.id,
+                    BirthdayRefundFact.idempotency_key == payload.idempotencyKey,
+                )
+            )
+            if existing is not None:
+                if existing.request_hash != request_hash:
+                    raise DomainHTTPException(
+                        code='idempotency_conflict',
+                        message='The key is bound to a different refund fact.',
+                        status_code=409,
+                    )
+                return self._manual_refund_response(existing)
+            unallocated_refund = self.session.scalar(
+                select(func.count()).select_from(BirthdayRefundFact).where(
+                    BirthdayRefundFact.birthday_request_id == request_id,
+                    BirthdayRefundFact.payment_fact_id.is_(None),
+                )
+            )
+            if unallocated_refund:
+                raise DomainHTTPException(
+                    code='birthday_refund_allocation_required',
+                    message='Existing refunds must be reconciled before recording another refund.',
+                    status_code=409,
+                )
+            payment = self.session.scalar(
+                select(BirthdayPaymentFact).where(
+                    BirthdayPaymentFact.id == payload.paymentFactId,
+                    BirthdayPaymentFact.birthday_request_id == request_id,
+                    BirthdayPaymentFact.source == 'manager_manual',
+                ).with_for_update()
+            )
+            if payment is None:
+                raise DomainHTTPException(
+                    code='birthday_refund_payment_not_found',
+                    message='The payment fact was not found for this request.',
+                    status_code=409,
+                )
+            if payment.payment_kind is None:
+                raise DomainHTTPException(
+                    code='birthday_payment_reconciliation_required',
+                    message='Reconcile this payment before recording a refund.',
+                    status_code=409,
+                )
+            if payment.payment_kind == 'initial_deposit':
+                active_booking = self.session.scalar(
+                    select(BirthdaySlotReservation.id).where(
+                        BirthdaySlotReservation.birthday_request_id == request_id,
+                        BirthdaySlotReservation.kind == 'booking',
+                        BirthdaySlotReservation.released_at.is_(None),
+                    )
+                    .limit(1)
+                    .with_for_update()
+                )
+                if active_booking is not None:
+                    raise DomainHTTPException(
+                        code='birthday_booking_cancellation_required',
+                        message='Cancel the booking and release its room before refunding the initial deposit.',
+                        status_code=409,
+                    )
+                booking_reservation = self.session.scalar(
+                    select(BirthdaySlotReservation.id).where(
+                        BirthdaySlotReservation.birthday_request_id == request_id,
+                        BirthdaySlotReservation.kind == 'booking',
+                    ).limit(1)
+                )
+                booking_status_needs_cancellation = request.status in {'booked', 'confirmed', 'paid'}
+                unreleased_booking_status = (
+                    booking_reservation is not None
+                    and request.status not in {'cancelled', 'completed'}
+                )
+                if booking_status_needs_cancellation or unreleased_booking_status:
+                    raise DomainHTTPException(
+                        code='birthday_booking_cancellation_required',
+                        message='Cancel the booking before refunding the initial deposit.',
+                        status_code=409,
+                    )
+            if self._refund_total_for_payment(payment.id) + payload.amountKzt > payment.amount_kzt:
+                raise DomainHTTPException(
+                    code='birthday_refund_exceeds_paid',
+                    message='Recorded refunds cannot exceed the selected payment fact.',
+                    status_code=409,
+                )
+            fact = BirthdayRefundFact(
+                birthday_request_id=request_id,
+                payment_fact_id=payment.id,
+                amount_kzt=payload.amountKzt,
+                method=payload.method,
+                refunded_at=refunded_at or datetime.now(UTC),
+                recorded_by_admin_id=access.admin_user.id,
+                source='manager_manual',
+                idempotency_key=payload.idempotencyKey,
+                request_hash=request_hash,
+                reason=payload.reason,
+            )
+            try:
+                with self.session.begin_nested():
+                    self.session.add(fact)
+                    self.session.flush()
+            except IntegrityError as exc:
+                # A key used concurrently on another request is still actor scoped.
+                raise DomainHTTPException(
+                    code='idempotency_conflict',
+                    message='The key is bound to another refund fact.',
+                    status_code=409,
+                ) from exc
+            response = self._manual_refund_response(fact)
+            self.session.add(
+                BirthdayRefundAudit(
+                    birthday_refund_fact_id=fact.id,
+                    birthday_request_id=request_id,
+                    branch_id=request.branch_id,
+                    admin_user_id=access.admin_user.id,
+                    action='refund.recorded',
+                    idempotency_key=payload.idempotencyKey,
+                    after_json=response.model_dump(mode='json'),
+                )
+            )
         self.session.commit()
         return response
 
@@ -948,7 +1320,45 @@ class BirthdayBookingService:
 
     @staticmethod
     def _occupied_end(branch: Branch, ends_at: datetime) -> datetime:
-        return ends_at + timedelta(minutes=branch.booking_buffer_minutes or 0)
+        return ends_at + timedelta(minutes=branch.booking_buffer_minutes)
+
+    def _ensure_buffer_occupancy(self, branch: Branch) -> None:
+        buffer_minutes = branch.booking_buffer_minutes
+        settings = get_settings()
+        if settings.is_staging and buffer_minutes != 30:
+            raise DomainHTTPException(
+                code='booking_test_buffer_misconfigured',
+                message='Staging bookings require the 30-minute test buffer.',
+                status_code=503,
+            )
+        if settings.is_production and self._buffer_status(branch) != 'production_approved':
+            raise DomainHTTPException(
+                code='booking_buffer_approval_required',
+                message='The production room-cleaning buffer must be approved before bookings are enabled.',
+                status_code=503,
+            )
+        if buffer_minutes <= 0:
+            raise DomainHTTPException(
+                code='booking_buffer_required',
+                message='A positive room-cleaning buffer must be configured before booking.',
+                status_code=409,
+            )
+
+        active_reservations = self.session.scalars(
+            select(BirthdaySlotReservation).where(
+                BirthdaySlotReservation.branch_id == branch.id,
+                BirthdaySlotReservation.booking_date >= business_today(),
+                BirthdaySlotReservation.released_at.is_(None),
+            )
+        ).all()
+        for reservation in active_reservations:
+            required_occupied_end = reservation.ends_at + timedelta(minutes=buffer_minutes)
+            if reservation.occupied_ends_at < required_occupied_end:
+                raise DomainHTTPException(
+                    code='booking_buffer_reconciliation_required',
+                    message='Existing reservations must be reconciled with the configured room-cleaning buffer.',
+                    status_code=409,
+                )
 
     def _ensure_room_free(
         self,
@@ -983,15 +1393,129 @@ class BirthdayBookingService:
                 status_code=409,
             )
 
-    def _lock_branch(self, branch_id: str) -> Branch:
-        branch = self.session.scalar(
-            select(Branch)
-            .where(Branch.id == branch_id, Branch.is_active.is_(True))
-            .with_for_update()
-        )
+    def _lock_branch(
+        self, branch_id: str, *, validate_operating_model: bool = True,
+        require_active: bool = True,
+    ) -> Branch:
+        statement = select(Branch).where(Branch.id == branch_id)
+        if require_active:
+            statement = statement.where(Branch.is_active.is_(True))
+        branch = self.session.scalar(statement.with_for_update())
         if branch is None:
             raise NotFoundException(code='branch_not_found', message='Branch was not found.')
+        if validate_operating_model:
+            self._ensure_crm_operating_model(branch.id)
         return branch
+
+    def _request_for_update(
+        self, request_id: str, access: AdminLeadAccess,
+    ) -> tuple[Branch, BirthdayRequest]:
+        branch_id = self.session.scalar(
+            select(BirthdayRequest.branch_id).where(BirthdayRequest.id == request_id)
+        )
+        if branch_id is None:
+            raise NotFoundException(
+                code='birthday_request_not_found',
+                message='Birthday request was not found.',
+            )
+        branch = self._lock_branch(self._resolve_branch(access, branch_id))
+        request = self.session.scalar(
+            select(BirthdayRequest).where(BirthdayRequest.id == request_id).with_for_update()
+        )
+        if request is None:
+            raise NotFoundException(
+                code='birthday_request_not_found',
+                message='Birthday request was not found.',
+            )
+        if request.branch_id != branch.id:
+            raise DomainHTTPException(
+                code='birthday_request_branch_changed',
+                message='The birthday request branch changed during the operation.',
+                status_code=409,
+            )
+        return branch, request
+
+    def _reservation_for_update(
+        self, reservation_id: str, access: AdminLeadAccess, *,
+        validate_operating_model: bool = True,
+        require_active: bool = True,
+    ) -> tuple[Branch, BirthdaySlotReservation]:
+        location = self.session.execute(
+            select(
+                BirthdaySlotReservation.branch_id,
+                BirthdaySlotReservation.birthday_request_id,
+            ).where(BirthdaySlotReservation.id == reservation_id)
+        ).first()
+        if location is None:
+            raise NotFoundException(
+                code='reservation_not_found',
+                message='Birthday reservation was not found.',
+            )
+        branch_id, request_id = location
+        branch = self._lock_branch(
+            self._resolve_branch(access, branch_id),
+            validate_operating_model=validate_operating_model,
+            require_active=require_active,
+        )
+        if request_id is not None:
+            self.session.scalar(
+                select(BirthdayRequest.id)
+                .where(BirthdayRequest.id == request_id)
+                .with_for_update()
+            )
+        reservation = self.session.scalar(
+            select(BirthdaySlotReservation)
+            .where(BirthdaySlotReservation.id == reservation_id)
+            .with_for_update()
+        )
+        if reservation is None:
+            raise NotFoundException(
+                code='reservation_not_found',
+                message='Birthday reservation was not found.',
+            )
+        if reservation.branch_id != branch.id or reservation.birthday_request_id != request_id:
+            raise DomainHTTPException(
+                code='reservation_scope_changed',
+                message='The birthday reservation changed during the operation.',
+                status_code=409,
+            )
+        return branch, reservation
+
+    def _ensure_crm_operating_model(self, requested_branch_id: str | None) -> None:
+        settings = get_settings()
+        if not (settings.is_staging or settings.is_production):
+            return
+        branches = list(
+            self.session.scalars(select(Branch).where(Branch.is_active.is_(True))).all()
+        )
+        valid = len(branches) == 1
+        if valid:
+            branch = branches[0]
+            room_count = self.session.scalar(
+                select(func.count()).select_from(BirthdayBookingRoom).where(
+                    BirthdayBookingRoom.branch_id == branch.id,
+                    BirthdayBookingRoom.is_active.is_(True),
+                )
+            )
+            valid = room_count == 4 and (
+                requested_branch_id is None or requested_branch_id == branch.id
+            )
+        if not valid:
+            raise DomainHTTPException(
+                code='crm_branch_room_configuration_invalid',
+                message='CRM requires one active branch with exactly four active rooms.',
+                status_code=503,
+            )
+
+    @staticmethod
+    def _buffer_status(branch: Branch) -> str:
+        settings = get_settings()
+        if not settings.is_production:
+            return 'test_only'
+        approved_minutes = settings.birthday_booking_production_buffer_minutes
+        if approved_minutes is None or approved_minutes != branch.booking_buffer_minutes:
+            return 'approval_required'
+        return 'production_approved'
 
     def _active_slot(self, slot_id: str) -> BirthdayBookingSlot | None:
         return self.session.scalar(
@@ -1099,6 +1623,7 @@ class BirthdayBookingService:
             id=fact.id,
             requestId=fact.birthday_request_id,
             amountKzt=fact.amount_kzt,
+            paymentKind=fact.payment_kind,
             method=fact.method,
             receivedAt=fact.received_at,
             recordedByAdminId=fact.recorded_by_admin_id,

@@ -28,5 +28,5 @@ class Branch(Base):
     facilities: Mapped[list[str]] = mapped_column(JSON, default=list)
     display_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Minutes a room stays occupied after a booking ends (cleanup/preparation). Staging uses 0; production is agreed separately.
+    # Minutes a room stays occupied after an event for cleaning and preparation. Must be set before bookings are allowed.
     booking_buffer_minutes: Mapped[int] = mapped_column(Integer, default=0, server_default='0')

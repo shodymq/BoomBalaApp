@@ -112,7 +112,7 @@ credentials и тестовый номер — BLOCKER N08.
 
 Сайт отправляет запросы только из Next.js server runtime. Browser не видит service secret.
 
-До реализации и ротации credentials предлагается следующий обязательный механизм:
+Для website lead реализован следующий обязательный механизм:
 
 ```text
 X-Service-Id: <non-secret service id>
@@ -127,8 +127,26 @@ FastAPI проверяет allowlist service id, timestamp window, nonce replay,
 Секрет хранится только в server env, ротируется с overlap и не попадает в client bundle.
 Простого заголовка, который можно воспроизвести из браузера, недостаточно.
 
-Пока этот dependency не реализован и не проверен на staging, `/public/leads/birthday` остаётся
-выключенным. Публичный availability допускает unauthenticated read-only вызов только с
+`POST /public/leads/birthday` реализован, но по умолчанию fail-closed: нужны
+`WEBSITE_LEAD_SERVICE_SECRETS` (JSON object: service id → массив текущего и предыдущего
+server-only HMAC secrets, каждый минимум 32 символа) и `REDIS_URL`. Пустая allowlist,
+некорректные ключи выбранного сервиса или недоступный Redis дают `503 not_configured`.
+Секреты сайта независимы от CRM credentials. Rotation: временно настроить оба ключа,
+переключить BFF, затем удалить старый после окончания окна и in-flight запросов.
+
+`WEBSITE_LEAD_TIMESTAMP_WINDOW_SECONDS` по умолчанию 300 (1–900): принимается timestamp
+в пределах ±window секунд серверного времени. Nonce — 8–128 ASCII символов `[A-Za-z0-9_-]`,
+signature — 64 lowercase hex символа. Подписываются uppercase method, полный URL path
+(`/api/v1/public/leads/birthday`, без query), точная строка timestamp/nonce и lowercase
+hex SHA256 **исходных байтов body**, без JSON reserialization. Все configured keys
+проверяются через constant-time comparison. После успешной подписи Redis атомарно
+выполняет `SET NX EX` для hash(service id + nonce), TTL = `2 * window + 1` секунд;
+nonce общий для всех workers, повтор даёт `401 authentication_required`, как и остальные
+ошибки credentials. При validation error nonce тоже использован: retry требует нового
+nonce, timestamp и подписи. In-memory fallback отсутствует. Redis должен сохранять
+nonce на весь TTL без eviction; потеря/очистка Redis-state требует выдержать полное
+окно до возобновления traffic. Проверка staging и включение сайта остаются отдельными
+условиями cutover. Публичный availability допускает unauthenticated read-only вызов только с
 rate-limit, cache/no-store policy и fail-closed обработкой БД; сайт всё равно вызывает его
 через BFF, чтобы не раскрывать topology.
 
@@ -168,7 +186,7 @@ timeout, запрет PII в логах. Это дополняет, а не за
   "requestedDate": "YYYY-MM-DD",
   "children": 2,
   "name": "Parent name",
-  "phone": "+77001234567",
+  "phone": "+10000000000",
   "consent": [{"documentId":"<uuid>","version":3,"event":"given"}],
   "page": "/birthday",
   "referrer": "https://example.invalid/",
@@ -189,6 +207,72 @@ FastAPI сохраняет эти предпочтения в `birthday_requests
 Текущая форма `src/app/api/lead/route.ts` отправляет `date`, `package`, `room`, `slot`,
 `children`, `consent`, page/referrer/UTM и idempotency. Адаптер обязан сохранить provenance и
 не помещать эти поля в свободный `comment`.
+
+### Реализованный минимальный website lead adapter
+
+Endpoint использует существующий `LeadService` и ту же `birthday_requests`/CRM inbox,
+возвращает `201 {requestId, submittedAt, nextStep}`; не создаёт бронь или family identity.
+Пока принимается **существующий backend формат**, а не будущая команда выше:
+
+```json
+{
+  "branchId": "<existing active branch id>",
+  "packageId": null,
+  "preferredDate": "2099-05-15",
+  "roomId": null,
+  "slotId": null,
+  "guestCount": null,
+  "name": "Parent name",
+  "phone": "+10000000000",
+  "consent": true,
+  "consentDocumentKind": "personal_data_consent",
+  "consentDocumentVersion": 3,
+  "consentMethod": "web_checkbox",
+  "sourcePage": "/birthday",
+  "sourceReferrer": null,
+  "utmSource": null,
+  "utmMedium": null,
+  "utmCampaign": null
+}
+```
+
+Это пример transport shape с placeholders, не production catalog или legal mapping.
+`consent` обязан быть JSON boolean `true`; kind, positive version и `web_checkbox`
+обязательны и сохраняются с серверным consent time. Endpoint сам устанавливает
+`source=website`, даже если body содержит другой допустимый legacy source. Неизвестные
+поля отклоняются; family/campaign/conversation IDs и body `idempotencyKey` допускают
+только null. `comment` остаётся необязательным сообщением, provenance хранится отдельно.
+`Idempotency-Key` header обязателен (8–128 ASCII символов `[A-Za-z0-9_-]`),
+сервер хеширует его со scope service id + operation/endpoint. Повтор с новым HMAC nonce
+и тем же валидированным body возвращает исходный `201` response. Порядок JSON ключей,
+отсутствующие optional поля против null и legacy `source` не меняют fingerprint.
+SHA256 fingerprint канонического input хранится атомарно с заявкой в
+`birthday_requests.website_input_fingerprint` (migration `20261031_0062`). Другой input
+с тем же scoped key даёт `409 idempotency_conflict`, включая unique-constraint race
+recovery; существующая запись без fingerprint также fail-closed даёт `409`.
+Ни ключи, ни body, ни credentials не логируются. Все fixtures синтетические.
+`guestCount` и consent version принимают только JSON integer (не bool/string/float),
+дата — строку `YYYY-MM-DD`, обязательные текстовые значения не могут быть blank,
+телефон должен содержать 10–15 цифр в дополнение к legacy phone pattern.
+
+`CONSENT-001` остаётся blocker: проверяется наличие consent metadata, но соответствие
+kind/version published legal document не доказано; `documentId`/append-only events
+будущей команды ещё не поддержаны этим adapter. `children` не подменяется `guestCount`:
+сейчас отклоняется, пока не согласовано отдельное поле хранения числа детей. BFF обязан
+явно адаптировать текущий формат и не отправлять будущую команду как уже реализованную.
+Никакие catalog mappings, legal versions или production credentials не создаются.
+
+Локальная проверка (SQLite in-memory, Redis mocked; без внешних данных):
+
+```sh
+APP_ENV=test DATABASE_URL=sqlite:// JWT_SECRET_KEY=local-test-key-local-test-key-local-test-key PYTHONPATH=backend python -m unittest backend/app/tests/test_public_birthday_lead.py backend/app/tests/test_birthday_lead_endpoint.py backend/app/tests/test_birthday_lead_v2.py
+```
+
+Ошибки используют `{error: {code, message, details}}`: `401 authentication_required`,
+`503 not_configured`, `422 validation_error`, `409 idempotency_conflict`.
+Проверки branch/package используют существующие ошибки LeadService. Response и logs
+не содержат body, phone/name или credentials; `X-Request-ID` возвращается middleware.
+
 
 ## 7. Availability и booking invariants
 
@@ -327,8 +411,8 @@ POST /api/v1/admin/birthday-reservations/{reservationId}/release
 ```
 
 Авторизация — существующая CRM admin session/Bearer, разрешённая через
-`get_admin_lead_access`; browser не вызывает эти routes напрямую. `super_admin` и
-`sales_manager` имеют глобальный scope, `operator` ограничен назначенным филиалом.
+`get_admin_lead_access`; browser не вызывает эти routes напрямую. В CRM допускаются
+только `super_admin` (owner) и `sales_manager` (banquet manager); `operator` запрещён.
 
 Подтверждение принимает заявку, выбранные catalog IDs и обязательный ключ повтора:
 
@@ -346,7 +430,7 @@ POST /api/v1/admin/birthday-reservations/{reservationId}/release
 ```
 
 `agreedPriceKzt` обязателен для confirmation и принимается только от роли, уже имеющей право
-подтверждения (`operator`, `sales_manager`, `super_admin`). Это согласованная итоговая сумма,
+подтверждения (`sales_manager`, `super_admin`). Это согласованная итоговая сумма,
 а не автоматически вычисленное значение из каталога. `BirthdayPackage.price_from` — только
 публичная цена «от» и никогда не подставляется в reservation как выручка.
 
@@ -463,7 +547,7 @@ OTP challenge для того же нормализованного телефо
 
 ## 11. Blockers перед включением сайта
 
-1. `SITE-AUTH-001`: реализовать и проверить service HMAC/nonce replay, rotation и server-only env.
+1. `SITE-AUTH-001`: HMAC/nonce replay реализованы; остаются staging verification, rotation и server-only env provisioning.
 2. `CATALOG-001`: утвердить реальные branch/package/room/slot IDs и branch-scoped catalog.
 3. `BOOKING-001`: принять migration из `bb.slot_reservations` в FastAPI schema; не мержить
    hardcoded `birthday-booking-v1` как параллельный writer.
@@ -471,6 +555,8 @@ OTP challenge для того же нормализованного телефо
 5. `CORR-001`: добавить FastAPI middleware для request ID и единый error envelope.
 6. `OTP-001`: реальный Kazakhstan SMS provider, credentials и E2E; до этого OTP production OFF.
 7. `SITE-CUTOVER-001`: shadow compare, outbox/retry и доказательство одной записи без dual writer.
+8. `SITE-IDEMPOTENCY-001`: fingerprint и `409` реализованы локально; migration и staging verification остаются условиями cutover.
+9. `SITE-CHILDREN-001`: отдельное согласованное поле children, без подмены guestCount.
 
 ## 12. Acceptance для Claude Code
 
@@ -478,3 +564,21 @@ Claude Code должен использовать этот файл как sourc
 ID mapping, mock OTP, default branch или fixture catalog, которых здесь нет. Для любой
 неизвестной записи остановиться на `not_configured`/`unavailable` и открыть blocker.
 
+
+## Implemented manual birthday refund facts
+
+FastAPI implements `POST /api/v1/admin/birthday-requests/{id}/manual-refunds` for
+an already-completed manual refund. The authenticated staff actor, immutable fact,
+audit record, validation, idempotency, and CRM detail fields are documented in
+[CRM_FASTAPI_BRIDGE_V1.md](CRM_FASTAPI_BRIDGE_V1.md#recording-completed-manual-birthday-refunds).
+This command does not move money or change lead/reservation status. Cumulative
+refunds cannot exceed persisted `manager_manual` payment facts. Confirmation's
+10,000 KZT requirement is a single, non-refunded initial-deposit fact; additional
+receipts cannot replace it. Booking timeline `paidKzt` is the remaining amount of
+that initial deposit after refunds allocated to it. Migration `20261102_0065`
+preserves historical payment kinds and refund allocations as unknown. An
+unclassified manual payment or unallocated refund marks payment status
+`unreconciled` and reports `paidKzt` as zero pending manual review.
+Future payment receipt and refund timestamps are rejected.
+This documents local
+implementation, not a production deployment or CRM frontend rollout.

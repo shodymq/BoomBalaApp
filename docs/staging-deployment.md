@@ -2,6 +2,12 @@
 
 This runbook describes the first staging deployment on one ordinary Ubuntu VPS:
 
+It is a bootstrap for a staging-only host. On an existing VPS, first inventory
+the current services, paths, PostgreSQL clusters, ports, and reverse proxy. Do
+not install its generic systemd units or replace `/etc/caddy/Caddyfile` on a
+host that already serves production; use the CRM release runbook to isolate
+staging services and integrate routes into the existing proxy.
+
 ```text
 Internet -> Caddy HTTPS -> FastAPI (127.0.0.1:8000) -> PostgreSQL (local)
                      \-> admin_panel/dist (static SPA)
@@ -22,8 +28,8 @@ Before touching the VPS, obtain:
 - inbound TCP 80/443 (Caddy uses these for ACME and HTTPS), with PostgreSQL
   bound to loopback only;
 - a reviewed FreedomPay sandbox merchant/secret and a public result URL;
-- a persistent disk or volume for `/var/lib/boom-bala/media` and
-  `/var/backups/boom-bala/postgres`.
+- a persistent disk or volume for `/var/lib/boom-bala-staging/media` and
+  `/var/backups/boom-bala-staging/postgres`.
 
 Do not put any of these credentials in the repository. The staging release
 defaults in the checked-in environment template keep online payments and the
@@ -47,10 +53,10 @@ caddy version
 
 ```bash
 sudo useradd --system --home /opt/boom-bala --shell /usr/sbin/nologin boom-bala
-sudo mkdir -p /opt/boom-bala /etc/boom-bala /var/lib/boom-bala/media \
-  /var/backups/boom-bala/postgres
-sudo chown -R boom-bala:boom-bala /opt/boom-bala /var/lib/boom-bala \
-  /var/backups/boom-bala
+sudo mkdir -p /opt/boom-bala /etc/boom-bala /var/lib/boom-bala-staging/media \
+  /var/backups/boom-bala-staging/postgres
+sudo chown -R boom-bala:boom-bala /opt/boom-bala /var/lib/boom-bala-staging \
+  /var/backups/boom-bala-staging
 sudo -u boom-bala git clone <PRIVATE_REPOSITORY_URL> /opt/boom-bala
 cd /opt/boom-bala
 sudo -u boom-bala git checkout <KNOWN_GOOD_COMMIT>
@@ -69,13 +75,16 @@ sudo -u boom-bala /opt/boom-bala/backend/.venv/bin/pip install \
   -r /opt/boom-bala/backend/requirements.txt
 ```
 
-Create a separate database role and database. Keep PostgreSQL local; do not
-open port 5432 to the Internet.
+On a staging-only host, create a separate PostgreSQL cluster on loopback port
+55434 before creating the role and database. Do not run these bootstrap
+commands on a shared production VPS; use its CRM release runbook instead.
 
 ```bash
-sudo -u postgres createuser --pwprompt boom_bala
-sudo -u postgres createdb --owner=boom_bala boom_bala_staging
-sudo -u postgres psql -c "ALTER ROLE boom_bala SET statement_timeout = '30s';"
+POSTGRES_VERSION="$(pg_lsclusters --no-header | awk '$2 == "main" {print $1; exit}')"
+sudo pg_createcluster --start "${POSTGRES_VERSION}" bb-staging --port=55434
+sudo -u postgres createuser --pwprompt --port=55434 boom_bala
+sudo -u postgres createdb --port=55434 --owner=boom_bala boom_bala_staging
+sudo -u postgres psql --port=55434 -c "ALTER ROLE boom_bala SET statement_timeout = '30s';"
 ```
 
 Copy the template and fill it on the VPS, never in git:
@@ -97,6 +106,20 @@ Set unique values for `JWT_SECRET_KEY` and `TICKET_QR_SECRET`. The QR secret
 must be random, at least the length enforced by the backend, kept outside git,
 and stable across restarts of this environment. Replacing it invalidates
 existing signed QR payloads.
+
+Before CRM staging UAT, keep exactly one active branch and exactly four active
+birthday rooms under it. Set that branch's `booking_buffer_minutes` to `30`;
+staging rejects booking, block, and reschedule writes when the value differs.
+The API checks the global branch count before filtering a branch-specific
+catalog request, so a second active branch cannot be hidden by the UI.
+
+The 30-minute value is explicitly test-only. Production booking, block, and
+reschedule writes remain disabled until the owner and banquet manager approve a
+buffer. After approval, set `BIRTHDAY_BOOKING_PRODUCTION_BUFFER_MINUTES` in the
+protected production environment to the same approved value stored on the
+branch. An unset or mismatched value keeps those writes closed and is reported
+as `approval_required` in the CRM. This value must not be copied from staging
+without approval.
 
 Run migrations as an explicit deploy step, not from every web process:
 
@@ -187,13 +210,13 @@ Restore a selected archive into a new database name. Never restore over
 `boom_bala_staging` or any production database during a drill:
 
 ```bash
-BACKUP_FILE=/var/backups/boom-bala/postgres/boom-bala-<timestamp>.sql.gz
+BACKUP_FILE=/var/backups/boom-bala-staging/postgres/boom-bala-<timestamp>.sql.gz
 RESTORE_DB=boom_bala_staging_restore_<timestamp>
 
-sudo -u postgres createdb --owner=boom_bala "${RESTORE_DB}"
+sudo -u postgres createdb --port=55434 --owner=boom_bala "${RESTORE_DB}"
 gunzip -c "${BACKUP_FILE}" \
-  | sudo -u postgres psql --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
-sudo -u postgres psql --dbname="${RESTORE_DB}" -c \
+  | sudo -u postgres psql --port=55434 --dbname="${RESTORE_DB}" -v ON_ERROR_STOP=1
+sudo -u postgres psql --port=55434 --dbname="${RESTORE_DB}" -c \
   "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 

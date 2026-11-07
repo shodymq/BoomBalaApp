@@ -14,7 +14,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.engine import make_url
 
+from app.core.exceptions.http import DomainHTTPException
 from app.db.models.admin_user import AdminUser
 from app.db.models.birthday_booking_room import BirthdayBookingRoom
 from app.db.models.birthday_booking_slot import BirthdayBookingSlot
@@ -50,6 +52,11 @@ REQUEST_COUNT = 40
 class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        target = make_url(POSTGRES_URL)
+        if target.database != 'birthday_interval_lockproof' or target.host not in {'localhost', '127.0.0.1', '::1'}:
+            raise RuntimeError(
+                'PostgreSQL interval tests only run against the local birthday_interval_lockproof database'
+            )
         cls.engine = create_engine(POSTGRES_URL, pool_size=24, max_overflow=8, pool_pre_ping=True)
         cls.SessionLocal = sessionmaker(
             bind=cls.engine, autoflush=False, autocommit=False, expire_on_commit=False, class_=Session,
@@ -64,7 +71,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                     id='iv-branch', slug='iv-branch', name='IV', city='Almaty', address='Test',
                     short_label='IV', working_hours='10:00-22:00', description='Test', phone='+77070000000',
                     whatsapp_phone='+77070000000', gallery_image_urls=[], facilities=[], display_order=1,
-                    is_active=True,
+                    is_active=True, booking_buffer_minutes=30,
                 ))
                 session.commit()
                 session.add_all([
@@ -96,7 +103,8 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 session.flush()
                 session.add_all([
                     BirthdayPaymentFact(
-                        birthday_request_id=f'iv-request-{index}', amount_kzt=20000, method='cash',
+                        birthday_request_id=f'iv-request-{index}', amount_kzt=10000,
+                        payment_kind='initial_deposit', method='cash',
                         received_at=datetime(2099, 1, 1, 10, tzinfo=UTC), recorded_by_admin_id='iv-admin',
                         source='manager_manual', idempotency_key=f'iv-payment-{index:03d}',
                         request_hash='b' * 64,
@@ -175,9 +183,10 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 outcome, status = self._confirm(index, start=start)
                 self.assertEqual((outcome, status), ('time_conflict', 409))
 
-    def test_adjacent_window_without_buffer_is_allowed(self) -> None:
-        self.assertEqual(self._confirm(0, start='13:30')[0], 'ok')  # 13:30-17:30
-        self.assertEqual(self._confirm(1, start='17:30')[0], 'ok')  # 17:30-21:30 touches, no overlap
+    def test_adjacent_window_must_wait_for_the_cleaning_buffer(self) -> None:
+        self.assertEqual(self._confirm(0, start='13:30')[0], 'ok')  # occupied until 18:00
+        self.assertEqual(self._confirm(1, start='17:30')[0], 'time_conflict')
+        self.assertEqual(self._confirm(2, start='18:00')[0], 'ok')
 
     def test_different_rooms_run_at_the_same_time(self) -> None:
         self.assertEqual(self._confirm(0, room='iv-room-a', start='13:00')[0], 'ok')
@@ -239,11 +248,11 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
     def test_reschedule_frees_the_old_window_and_may_overlap_itself(self) -> None:
         outcome, reservation = self._confirm(0, start='13:00')
         self.assertEqual(outcome, 'ok')
-        # Shift by one hour: overlaps its own old window, which must not count as a conflict.
-        self.assertEqual(self._reschedule(reservation.id, '14:00', 'iv-move-000001')[0], 'ok')
+        # Shift by 90 minutes: overlaps its own old window, which must not count as a conflict.
+        self.assertEqual(self._reschedule(reservation.id, '14:30', 'iv-move-000001')[0], 'ok')
         (row,) = self._reservations('iv-room-a')
-        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
-        # 10:00-14:00 only touches the moved 14:00-18:00 window, so it is allowed; a 13:00 start overlaps it.
+        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 9, 30, tzinfo=UTC))
+        # 10:00-14:00 plus its 30-minute buffer touches the moved window at 14:30.
         self.assertEqual(self._confirm(1, start='13:00')[0], 'time_conflict')
         self.assertEqual(self._confirm(2, start='10:00')[0], 'ok')
 
@@ -262,7 +271,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(first[1].startsAt, second[1].startsAt)
         self.assertEqual(len(self._reservations('iv-room-a')), 1)
 
-    def test_timeline_shows_intervals_and_hides_client_contacts_from_operators(self) -> None:
+    def test_timeline_is_denied_to_operators(self) -> None:
         self.assertEqual(self._confirm(0, start='14:00')[0], 'ok')
         operator = AdminLeadAccess(
             admin_user=AdminCurrentUserResponse(
@@ -272,15 +281,10 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             branch_id='iv-branch',
         )
         with self.SessionLocal() as session:
-            view = BirthdayBookingService(session).timeline(
-                branch_id='iv-branch', booking_date=BOOKING_DAY, access=operator,
-            )
-        booked = [item for item in view.reservations if item.roomId == 'iv-room-a']
-        self.assertEqual(len(booked), 1)
-        self.assertEqual(booked[0].startsAt.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
-        self.assertEqual(booked[0].endsAt - booked[0].startsAt, timedelta(hours=4))
-        self.assertIsNone(booked[0].customerPhone)
-        self.assertIsNone(booked[0].customerName)
+            with self.assertRaises(DomainHTTPException):
+                BirthdayBookingService(session).timeline(
+                    branch_id='iv-branch', booking_date=BOOKING_DAY, access=operator,
+                )
 
     def _manager(self, staff_id: str, email: str) -> AdminLeadAccess:
         return AdminLeadAccess(
@@ -305,7 +309,9 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         with self.SessionLocal() as session:
             BirthdayBookingService(session).record_manual_payment(
                 request_id,
-                BirthdayManualPaymentRequest(amountKzt=20000, method='cash', idempotencyKey=key),
+                BirthdayManualPaymentRequest(
+                    amountKzt=10000, paymentKind='initial_deposit', method='cash', idempotencyKey=key,
+                ),
                 access=staff,
             )
 
@@ -355,23 +361,21 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             branchId='iv-branch', bookingDate=BOOKING_DAY, roomId='iv-room-a',
             startTime='15:00', reason='maintenance', idempotencyKey='iv-block-000001',
         )
-        # Sales managers may not block rooms at all (BLOCK_ROLES); the refusal is the authorization error.
+        # Banquet managers may block rooms; the overlap is the reason this block is refused.
         with self.SessionLocal() as session:
             with self.assertRaises(Exception) as refused:
                 BirthdayBookingService(session).block(block, access=manager_a)
-            self.assertEqual(getattr(refused.exception, 'code', None), 'authorization_required')
+            self.assertEqual(getattr(refused.exception, 'code', None), 'time_conflict')
         with self.SessionLocal() as session:
             try:
-                BirthdayBookingService(session).block(block, access=ACCESS)
+                owner_block = block.model_copy(update={'idempotencyKey': 'iv-block-owner-000001'})
+                BirthdayBookingService(session).block(owner_block, access=ACCESS)
                 outcome = 'ok'
             except Exception as exc:
                 outcome = getattr(exc, 'code', 'unexpected')
         self.assertEqual(outcome, 'time_conflict')
 
     def test_buffer_keeps_the_room_occupied_after_the_end(self) -> None:
-        with self.SessionLocal() as session:
-            session.execute(text("UPDATE branches SET booking_buffer_minutes = 30 WHERE id = 'iv-branch'"))
-            session.commit()
         self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')   # 10:00-14:00, occupied until 14:30
         self.assertEqual(self._confirm(1, start='14:00')[0], 'time_conflict')
         self.assertEqual(self._confirm(2, start='14:15')[0], 'time_conflict')

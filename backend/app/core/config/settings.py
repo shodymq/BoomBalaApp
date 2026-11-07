@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Source addresses allowed to call the staff bridge. The CRM runs on the same host, so loopback only by default.
     crm_bridge_allowed_ips: str = '127.0.0.1,::1'
     crm_bridge_access_ttl_minutes: int = 15
+    # Service-id allowlist with current/previous HMAC keys for rotation overlap.
+    website_lead_service_secrets: dict[str, list[str]] = Field(default_factory=dict)
+    website_lead_timestamp_window_seconds: int = Field(default=300, gt=0, le=900)
     # Dedicated WhatsApp service credentials. Unset/short values fail closed.
     whatsapp_service_token: str | None = None
     whatsapp_allowed_ips: str = '127.0.0.1,::1'
@@ -93,6 +96,7 @@ class Settings(BaseSettings):
     birthday_reminder_1_title: str = 'Завтра особенный день 🎉'
     birthday_reminder_1_body: str = 'Посмотрите, как можно отметить его в Boom Bala'
     birthday_booking_enabled: bool = False
+    birthday_booking_production_buffer_minutes: int | None = Field(default=None, ge=1, le=240)
 
     clerk_secret_key: str | None = None
     clerk_issuer: str | None = None

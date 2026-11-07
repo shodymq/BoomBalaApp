@@ -102,13 +102,12 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
             )
             session.commit()
 
-    def test_target_status_flow_sets_first_touch_timestamps_and_agreed_amount(self) -> None:
+    def test_status_update_cannot_create_booking_or_change_payment(self) -> None:
         headers = self._auth_headers()
 
         for status, expected_field in (
             ('contacted', 'contacted_at'),
             ('qualified', 'qualified_at'),
-            ('booked', 'booked_at'),
         ):
             response = self.client.patch(
                 '/api/v1/admin/leads/lead-v3/status',
@@ -121,20 +120,34 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
                 self.assertEqual(lead.status, status)
                 self.assertIsNotNone(getattr(lead, expected_field))
 
-        response = self.client.patch(
+        booked = self.client.patch(
             '/api/v1/admin/leads/lead-v3/status',
             headers=headers,
-            json={'status': 'completed', 'agreedAmountTenge': 180000},
+            json={'status': 'booked'},
         )
-        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(booked.status_code, 422, booked.text)
+
+        paid = self.client.patch(
+            '/api/v1/admin/leads/lead-v3/status',
+            headers=headers,
+            json={'status': 'paid', 'paidAmountTenge': 180000},
+        )
+        self.assertEqual(paid.status_code, 422, paid.text)
+
+        cancelled = self.client.patch(
+            '/api/v1/admin/leads/lead-v3/status',
+            headers=headers,
+            json={'status': 'cancelled'},
+        )
+        self.assertEqual(cancelled.status_code, 422, cancelled.text)
+
         with self.SessionLocal() as session:
             lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
-            self.assertEqual(lead.status, 'completed')
-            self.assertEqual(lead.agreed_amount_tenge, 180000)
-            self.assertIsNotNone(lead.completed_at)
-            self.assertIsNotNone(lead.closed_at)
+            self.assertEqual(lead.status, 'qualified')
+            self.assertIsNone(lead.booked_at)
+            self.assertIsNone(lead.paid_amount_tenge)
 
-    def test_lost_requires_structured_reason_and_accepts_non_negative_amount(self) -> None:
+    def test_lost_requires_structured_reason(self) -> None:
         headers = self._auth_headers()
 
         missing_reason = self.client.patch(
@@ -158,7 +171,6 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
             json={
                 'status': 'lost',
                 'lostReason': 'too_expensive',
-                'agreedAmountTenge': 0,
             },
         )
         self.assertEqual(valid.status_code, 200, valid.text)
@@ -166,7 +178,7 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
             lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
             self.assertEqual(lead.status, 'lost')
             self.assertEqual(lead.lost_reason, 'too_expensive')
-            self.assertEqual(lead.agreed_amount_tenge, 0)
+            self.assertIsNone(lead.agreed_amount_tenge)
             self.assertIsNotNone(lead.lost_at)
             self.assertIsNotNone(lead.closed_at)
 
@@ -195,13 +207,18 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
                 first_contacted_at,
             )
 
-        for status in ('qualified', 'booked', 'completed'):
-            response = self.client.patch(
-                '/api/v1/admin/leads/lead-v3/status',
-                headers=headers,
-                json={'status': status},
-            )
-            self.assertEqual(response.status_code, 200, response.text)
+        with self.SessionLocal() as session:
+            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
+            lead.status = 'booked'
+            lead.booked_at = first_contacted_at
+            session.commit()
+
+        completed = self.client.patch(
+            '/api/v1/admin/leads/lead-v3/status',
+            headers=headers,
+            json={'status': 'completed'},
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
 
         regress = self.client.patch(
             '/api/v1/admin/leads/lead-v3/status',
@@ -210,137 +227,6 @@ class BirthdaySalesFunnelV3Tests(unittest.TestCase):
         )
         self.assertEqual(regress.status_code, 422)
         self.assertEqual(regress.json()['error']['code'], 'invalid_lead_status_transition')
-
-    def test_paid_stage_records_received_money_and_paid_timestamp(self) -> None:
-        headers = self._auth_headers()
-        for status, payload in (
-            ('contacted', {}),
-            ('qualified', {'expectedAmountTenge': 220000}),
-            ('booked', {'expectedAmountTenge': 220000}),
-            ('paid', {'expectedAmountTenge': 220000, 'depositAmountTenge': 50000, 'paidAmountTenge': 50000}),
-        ):
-            response = self.client.patch(
-                '/api/v1/admin/leads/lead-v3/status',
-                headers=headers,
-                json={'status': status, **payload},
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-
-        with self.SessionLocal() as session:
-            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
-            self.assertEqual(lead.status, 'paid')
-            self.assertEqual(lead.expected_amount_tenge, 220000)
-            self.assertEqual(lead.agreed_amount_tenge, 220000)
-            self.assertEqual(lead.deposit_amount_tenge, 50000)
-            self.assertEqual(lead.paid_amount_tenge, 50000)
-            self.assertIsNotNone(lead.paid_at)
-
-        detail = self.client.get(
-            '/api/v1/admin/leads/lead-v3/birthday',
-            headers=headers,
-        )
-        self.assertEqual(detail.status_code, 200, detail.text)
-        self.assertEqual(detail.json()['expectedAmountTenge'], 220000)
-        self.assertEqual(detail.json()['depositAmountTenge'], 50000)
-        self.assertEqual(detail.json()['paidAmountTenge'], 50000)
-
-        completed = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={'status': 'completed'},
-        )
-        self.assertEqual(completed.status_code, 200, completed.text)
-
-    def test_partial_payment_is_valid_before_and_at_manual_paid_stage(self) -> None:
-        headers = self._auth_headers()
-        for status in ('contacted', 'qualified'):
-            response = self.client.patch(
-                '/api/v1/admin/leads/lead-v3/status',
-                headers=headers,
-                json={'status': status},
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-
-        booked = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={
-                'status': 'booked',
-                'expectedAmountTenge': 200000,
-                'depositAmountTenge': 50000,
-                'paidAmountTenge': 50000,
-            },
-        )
-        self.assertEqual(booked.status_code, 200, booked.text)
-
-        partial_paid = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={
-                'status': 'paid',
-                'expectedAmountTenge': 200000,
-                'depositAmountTenge': 50000,
-                'paidAmountTenge': 50000,
-            },
-        )
-        self.assertEqual(partial_paid.status_code, 200, partial_paid.text)
-
-        full_paid = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={
-                'status': 'paid',
-                'expectedAmountTenge': 200000,
-                'depositAmountTenge': 50000,
-                'paidAmountTenge': 200000,
-            },
-        )
-        self.assertEqual(full_paid.status_code, 200, full_paid.text)
-
-        with self.SessionLocal() as session:
-            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
-            self.assertEqual(lead.status, 'paid')
-            self.assertEqual(lead.expected_amount_tenge, 200000)
-            self.assertEqual(lead.deposit_amount_tenge, 50000)
-            self.assertEqual(lead.paid_amount_tenge, 200000)
-            self.assertIsNotNone(lead.paid_at)
-
-        completed = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={'status': 'completed'},
-        )
-        self.assertEqual(completed.status_code, 200, completed.text)
-        with self.SessionLocal() as session:
-            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-v3'))
-            self.assertEqual(lead.status, 'completed')
-            self.assertEqual(lead.paid_amount_tenge, 200000)
-
-    def test_paid_requires_received_amount_and_deposit_cannot_exceed_paid(self) -> None:
-        headers = self._auth_headers()
-        for status in ('contacted', 'qualified', 'booked'):
-            response = self.client.patch(
-                '/api/v1/admin/leads/lead-v3/status',
-                headers=headers,
-                json={'status': status},
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-
-        missing_paid = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={'status': 'paid'},
-        )
-        self.assertEqual(missing_paid.status_code, 422)
-        self.assertEqual(missing_paid.json()['error']['code'], 'paid_amount_required')
-
-        invalid_ratio = self.client.patch(
-            '/api/v1/admin/leads/lead-v3/status',
-            headers=headers,
-            json={'status': 'paid', 'depositAmountTenge': 50000, 'paidAmountTenge': 10000},
-        )
-        self.assertEqual(invalid_ratio.status_code, 422)
-        self.assertEqual(invalid_ratio.json()['error']['code'], 'deposit_exceeds_paid_amount')
 
     def test_lost_lead_can_be_reopened_without_current_loss_reason(self) -> None:
         headers = self._auth_headers()

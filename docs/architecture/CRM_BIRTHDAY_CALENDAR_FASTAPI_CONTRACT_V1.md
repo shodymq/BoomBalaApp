@@ -13,13 +13,12 @@ ID is required; clients must never manufacture IDs.
 
 ## Roles and branch scope
 
-The read-only booking catalog, timeline, and booking mutations accept
-`super_admin`, `sales_manager`, and `operator`.
+The read-only booking catalog, timeline, lead inbox, and booking mutations
+accept only `super_admin` (owner) and `sales_manager` (banquet manager).
 
 - `super_admin` and `sales_manager` may read any active branch.
-- `operator` is restricted to the active branch stored on the FastAPI
-  `AdminUser`. A requested foreign `branchId` returns `403` with
-  `branch_access_denied`.
+- Other FastAPI roles receive `403` on CRM lead and booking routes. Assign the
+  linked staff account the matching FastAPI role before enabling CRM access.
 - Catalog writes remain on the existing catalog-admin routes and are not
   granted by this contract.
 - Customer name and phone in the timeline are returned only to roles allowed
@@ -32,9 +31,8 @@ GET /api/v1/admin/birthday-bookings/catalog?branchId=<branch-id>
 Authorization: Bearer <FastAPI staff access token>
 ```
 
-`branchId` is optional for global booking roles and should be supplied by the
-CRM after the manager chooses a branch. For an operator it is optional only
-when the server-side assigned branch is used.
+`branchId` is optional and should be supplied by the CRM after the manager
+chooses a branch.
 
 Response `200`:
 
@@ -108,7 +106,7 @@ Response `200`:
       "packageName": "<package-name>",
       "priceKzt": 180000,
       "priceSource": "manager_agreed",
-      "paidKzt": 20000,
+      "paidKzt": 10000,
       "paymentStatus": "prepaid",
       "note": null,
       "requestId": "<request-id>",
@@ -139,22 +137,32 @@ Idempotency-Key: <or body field as used by the current schema>
 Content-Type: application/json
 
 {
-  "amountKzt": 20000,
+  "amountKzt": 10000,
+  "paymentKind": "initial_deposit",
   "method": "cash",
-  "receivedAt": "2099-01-01T10:00:00Z",
+  "receivedAt": "2026-10-30T10:00:00Z",
   "idempotencyKey": "<unique-payment-key>"
 }
 ```
 
 The authenticated FastAPI `AdminUser` is the actor. The server records the
-actor, source `manager_manual`, method, received timestamp, request hash, and
-audit event. Text entered by a customer or a legacy amount field is not a
-payment fact. Replaying the same idempotency key returns the original fact;
-changing its payload returns `409 idempotency_conflict`.
+actor, source `manager_manual`, payment kind, method, received timestamp, request
+hash, and audit event. `initial_deposit` must be exactly 10,000 KZT and can be
+recorded once per request. `additional` records other amounts; it cannot satisfy
+or replace the initial deposit. Text entered by a customer, unclassified old
+facts, and legacy amount fields are not evidence of an initial deposit. Replaying
+the same idempotency key returns the original fact; changing its payload returns
+`409 idempotency_conflict`.
 
-`paymentStatus: "prepaid"` means a positive manager-recorded manual fact
-exists. It does not mean an online provider callback was received or that the
-booking is confirmed.
+Future `receivedAt` values are rejected. If a request has a prior manual payment
+with no classified kind, or a refund with no payment link, detail reports
+`manualPaymentFactStatus: "unreconciled"`. The API blocks confirmation and a new
+initial deposit until the existing facts are reviewed; old facts remain unknown.
+Future `refundedAt` values are rejected as well.
+
+`paymentStatus: "prepaid"` means a non-refunded 10,000 KZT initial-deposit fact
+exists. Any refund against that fact, even a partial refund, makes confirmation
+ineligible. Additional receipts do not restore eligibility.
 
 ## Confirmation and race behavior
 

@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install backend dependencies
-        run: python -m pip install -r backend/requirements.txt
+        run: python -m pip install -r backend/requirements-test.txt
       - name: Upgrade test database
         working-directory: backend
         env:
@@ -53,31 +53,31 @@ jobs:
         run: |
           python -m alembic downgrade 20261027_0052
           python -m alembic upgrade head
-      - name: Create isolated booking proof database
+      - name: Create isolated booking lockproof database
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_booking_proof"
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_booking_lockproof"
       - name: Create isolated payment and pass proof databases
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE kaspi_proof"
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE pass_proof"
-      - name: Create isolated free-time booking proof database
+      - name: Create isolated free-time booking lockproof database
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_interval_proof"
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE birthday_interval_lockproof"
       - name: Upgrade free-time booking proof database
         working-directory: backend
         env:
           APP_ENV: test
-          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_proof
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_lockproof
         run: python -m alembic upgrade head
       - name: Upgrade booking proof database
         working-directory: backend
         env:
           APP_ENV: test
-          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_lockproof
         run: python -m alembic upgrade head
       - name: Upgrade payment and pass proof databases
         working-directory: backend
@@ -102,10 +102,10 @@ jobs:
           OTP_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           FIRST_SECOND_VISIT_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
           REACTIVATION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/star_kids_test
-          BIRTHDAY_BOOKING_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_proof
+          BIRTHDAY_BOOKING_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_booking_lockproof
           KASPI_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/kaspi_proof
           PASS_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/pass_proof
-          BIRTHDAY_INTERVAL_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_proof
+          BIRTHDAY_INTERVAL_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_lockproof
           RATE_LIMIT_REDIS_TEST_URL: redis://localhost:6379/15
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 
