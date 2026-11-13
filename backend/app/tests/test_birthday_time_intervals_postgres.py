@@ -46,6 +46,7 @@ ACCESS = AdminLeadAccess(
 )
 BOOKING_DAY = date(2099, 5, 15)
 REQUEST_COUNT = 40
+WINDOW_CONSTRAINT = 'ck_birthday_active_booking_window'
 
 
 @unittest.skipUnless(POSTGRES_URL, 'BIRTHDAY_INTERVAL_POSTGRES_URL is not set')
@@ -163,6 +164,27 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             session.execute(text('DELETE FROM birthday_slot_reservations'))
             session.commit()
 
+    @staticmethod
+    def _booking_row(
+        reservation_id: str,
+        starts_at: datetime,
+        ends_at: datetime,
+        occupied_ends_at: datetime,
+    ) -> BirthdaySlotReservation:
+        return BirthdaySlotReservation(
+            id=reservation_id,
+            kind='booking',
+            branch_id='iv-branch',
+            booking_date=BOOKING_DAY,
+            room_id='iv-room-a',
+            starts_at=starts_at,
+            ends_at=ends_at,
+            occupied_ends_at=occupied_ends_at,
+            package_id='iv-package',
+            price_kzt=180000,
+            price_source='manager_agreed',
+        )
+
     def setUp(self) -> None:
         # Each test starts from a fresh seed: confirmed requests and their idempotent commands must not leak across tests.
         self._clear()
@@ -176,6 +198,99 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(row.ends_at - row.starts_at, timedelta(hours=4))
         self.assertEqual(row.occupied_ends_at, row.ends_at)
         self.assertIsNone(row.slot_id)
+
+    def test_database_rejects_invalid_active_booking_windows(self) -> None:
+        cases = (
+            (
+                'partial-hour start',
+                datetime(2099, 5, 15, 10, 30, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 14, 30, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 14, 30, tzinfo=ZoneInfo('Asia/Almaty')),
+            ),
+            (
+                'duration other than four hours',
+                datetime(2099, 5, 15, 10, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 13, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 13, tzinfo=ZoneInfo('Asia/Almaty')),
+            ),
+            (
+                'nonzero room buffer',
+                datetime(2099, 5, 15, 10, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 14, tzinfo=ZoneInfo('Asia/Almaty')),
+                datetime(2099, 5, 15, 14, 30, tzinfo=ZoneInfo('Asia/Almaty')),
+            ),
+        )
+        for index, (reason, starts_at, ends_at, occupied_ends_at) in enumerate(cases):
+            with self.subTest(reason=reason), self.SessionLocal() as session:
+                session.add(self._booking_row(
+                    f'iv-invalid-window-{index}', starts_at, ends_at, occupied_ends_at,
+                ))
+                with self.assertRaises(IntegrityError):
+                    session.commit()
+                session.rollback()
+
+    def test_not_valid_window_guard_preserves_and_releases_legacy_start(self) -> None:
+        legacy_id = 'iv-legacy-non-hour'
+        legacy_start = datetime(2099, 5, 15, 10, 30, tzinfo=ZoneInfo('Asia/Almaty'))
+        legacy_end = datetime(2099, 5, 15, 14, 30, tzinfo=ZoneInfo('Asia/Almaty'))
+        release_key = 'iv-release-legacy-non-hour'
+
+        with self.engine.begin() as connection:
+            check_definition = connection.scalar(text(
+                'SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = :name'
+            ), {'name': WINDOW_CONSTRAINT})
+            self.assertIsNotNone(check_definition)
+            connection.execute(text(
+                f'ALTER TABLE birthday_slot_reservations DROP CONSTRAINT {WINDOW_CONSTRAINT}'
+            ))
+            connection.execute(text(
+                """
+                INSERT INTO birthday_slot_reservations (
+                    id, kind, branch_id, booking_date, room_id, starts_at, ends_at,
+                    occupied_ends_at, package_id, price_kzt, price_source
+                ) VALUES (
+                    :id, 'booking', 'iv-branch', :booking_date, 'iv-room-a',
+                    :starts_at, :ends_at, :occupied_ends_at, 'iv-package',
+                    180000, 'manager_agreed'
+                )
+                """
+            ), {
+                'id': legacy_id,
+                'booking_date': BOOKING_DAY,
+                'starts_at': legacy_start,
+                'ends_at': legacy_end,
+                'occupied_ends_at': legacy_end,
+            })
+            connection.execute(text(
+                f"ALTER TABLE birthday_slot_reservations "
+                f"ADD CONSTRAINT {WINDOW_CONSTRAINT} {check_definition} NOT VALID"
+            ))
+            validated = connection.scalar(text(
+                'SELECT convalidated FROM pg_constraint WHERE conname = :name'
+            ), {'name': WINDOW_CONSTRAINT})
+            self.assertFalse(validated)
+            persisted_start = connection.scalar(text(
+                'SELECT starts_at FROM birthday_slot_reservations WHERE id = :id'
+            ), {'id': legacy_id})
+            persisted_end = connection.scalar(text(
+                'SELECT ends_at FROM birthday_slot_reservations WHERE id = :id'
+            ), {'id': legacy_id})
+            self.assertEqual(persisted_start, legacy_start)
+            self.assertEqual(persisted_end, legacy_end)
+
+        with self.SessionLocal() as session:
+            released = BirthdayBookingService(session).release(
+                legacy_id,
+                BirthdayReservationReleaseRequest(idempotencyKey=release_key),
+                access=ACCESS,
+            )
+            self.assertEqual(released.status, 'released')
+        with self.SessionLocal() as session:
+            row = session.get(BirthdaySlotReservation, legacy_id)
+            self.assertEqual(row.starts_at.astimezone(ZoneInfo('Asia/Almaty')), legacy_start)
+            self.assertEqual(row.ends_at.astimezone(ZoneInfo('Asia/Almaty')), legacy_end)
+            self.assertEqual(row.occupied_ends_at, row.ends_at)
+            self.assertIsNotNone(row.released_at)
 
     def test_identical_partial_and_containing_windows_are_refused(self) -> None:
         self.assertEqual(self._confirm(0, start='13:00')[0], 'ok')
