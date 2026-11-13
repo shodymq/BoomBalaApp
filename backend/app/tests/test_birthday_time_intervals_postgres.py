@@ -71,7 +71,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                     id='iv-branch', slug='iv-branch', name='IV', city='Almaty', address='Test',
                     short_label='IV', working_hours='10:00-22:00', description='Test', phone='+77070000000',
                     whatsapp_phone='+77070000000', gallery_image_urls=[], facilities=[], display_order=1,
-                    is_active=True, booking_buffer_minutes=30,
+                    is_active=True, booking_buffer_minutes=0,
                 ))
                 session.commit()
                 session.add_all([
@@ -129,7 +129,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             ))
             session.commit()
 
-    def _confirm(self, request_index: int, *, room: str = 'iv-room-a', start: str = '13:15',
+    def _confirm(self, request_index: int, *, room: str = 'iv-room-a', start: str = '13:00',
                  key: str | None = None):
         with self.SessionLocal() as session:
             try:
@@ -169,33 +169,36 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self._seed()
 
     def test_one_four_hour_window_is_stored_with_business_timezone(self) -> None:
-        outcome, _ = self._confirm(0, start='13:15')
+        outcome, _ = self._confirm(0, start='13:00')
         self.assertEqual(outcome, 'ok')
         (row,) = self._reservations('iv-room-a')
-        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 8, 15, tzinfo=UTC))
+        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 8, 0, tzinfo=UTC))
         self.assertEqual(row.ends_at - row.starts_at, timedelta(hours=4))
+        self.assertEqual(row.occupied_ends_at, row.ends_at)
         self.assertIsNone(row.slot_id)
 
     def test_identical_partial_and_containing_windows_are_refused(self) -> None:
-        self.assertEqual(self._confirm(0, start='13:30')[0], 'ok')  # occupies 13:30-17:30
-        for index, start in [(1, '13:30'), (2, '12:00'), (3, '15:00'), (4, '17:00')]:
+        self.assertEqual(self._confirm(0, start='13:00')[0], 'ok')
+        for index, start in [(1, '13:00'), (2, '12:00'), (3, '14:00'), (4, '16:00')]:
             with self.subTest(start=start):
                 outcome, status = self._confirm(index, start=start)
                 self.assertEqual((outcome, status), ('time_conflict', 409))
 
-    def test_adjacent_window_must_wait_for_the_cleaning_buffer(self) -> None:
-        self.assertEqual(self._confirm(0, start='13:30')[0], 'ok')  # occupied until 18:00
-        self.assertEqual(self._confirm(1, start='17:30')[0], 'time_conflict')
-        self.assertEqual(self._confirm(2, start='18:00')[0], 'ok')
+    def test_adjacent_window_may_start_when_the_previous_booking_ends(self) -> None:
+        self.assertEqual(self._confirm(0, start='13:00')[0], 'ok')
+        self.assertEqual(self._confirm(1, start='17:00')[0], 'ok')
+        self.assertEqual(self._confirm(2, start='16:00')[0], 'time_conflict')
+        self.assertEqual(self._confirm(3, start='21:00')[0], 'outside_working_hours')
 
     def test_different_rooms_run_at_the_same_time(self) -> None:
         self.assertEqual(self._confirm(0, room='iv-room-a', start='13:00')[0], 'ok')
         self.assertEqual(self._confirm(1, room='iv-room-b', start='13:00')[0], 'ok')
 
-    def test_outside_working_hours_and_bad_steps_are_refused(self) -> None:
-        self.assertEqual(self._confirm(0, start='21:30'), ('outside_working_hours', 409))
-        self.assertEqual(self._confirm(1, start='09:45'), ('outside_working_hours', 409))
-        self.assertEqual(self._confirm(2, start='10:07')[0], 'invalid_start_time')
+    def test_outside_working_hours_and_partial_hour_starts_are_refused(self) -> None:
+        self.assertEqual(self._confirm(0, start='18:00')[0], 'ok')
+        self.assertEqual(self._confirm(1, start='19:00'), ('outside_working_hours', 409))
+        self.assertEqual(self._confirm(2, start='09:00'), ('outside_working_hours', 409))
+        self.assertEqual(self._confirm(3, start='10:07')[0], 'invalid_start_time')
 
     def test_twenty_parallel_attempts_leave_one_occupant(self) -> None:
         with ThreadPoolExecutor(max_workers=20) as executor:
@@ -216,6 +219,22 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
             with self.assertRaises(IntegrityError):
                 session.commit()
             session.rollback()
+
+    def test_short_block_preserves_its_duration_and_allows_other_free_time(self) -> None:
+        with self.SessionLocal() as session:
+            session.add(BirthdaySlotReservation(
+                kind='block', branch_id='iv-branch', booking_date=BOOKING_DAY, room_id='iv-room-a',
+                starts_at=datetime(2099, 5, 15, 10, 0, tzinfo=ZoneInfo('Asia/Almaty')),
+                ends_at=datetime(2099, 5, 15, 12, 0, tzinfo=ZoneInfo('Asia/Almaty')),
+                occupied_ends_at=datetime(2099, 5, 15, 12, 0, tzinfo=ZoneInfo('Asia/Almaty')),
+                note='Synthetic short block',
+            ))
+            session.commit()
+
+        self.assertEqual(self._confirm(0, start='13:00')[0], 'ok')
+        (block,) = [reservation for reservation in self._reservations('iv-room-a') if reservation.kind == 'block']
+        self.assertEqual(block.ends_at - block.starts_at, timedelta(hours=2))
+        self.assertEqual(block.occupied_ends_at, block.ends_at)
 
     def test_cancel_frees_the_time_and_keeps_history(self) -> None:
         outcome, reservation = self._confirm(0, start='13:00')
@@ -248,11 +267,11 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
     def test_reschedule_frees_the_old_window_and_may_overlap_itself(self) -> None:
         outcome, reservation = self._confirm(0, start='13:00')
         self.assertEqual(outcome, 'ok')
-        # Shift by 90 minutes: overlaps its own old window, which must not count as a conflict.
-        self.assertEqual(self._reschedule(reservation.id, '14:30', 'iv-move-000001')[0], 'ok')
+        # Move by one hour into its own old window; its old interval must not count as a conflict.
+        self.assertEqual(self._reschedule(reservation.id, '14:00', 'iv-move-000001')[0], 'ok')
         (row,) = self._reservations('iv-room-a')
-        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 9, 30, tzinfo=UTC))
-        # 10:00-14:00 plus its 30-minute buffer touches the moved window at 14:30.
+        self.assertEqual(row.starts_at.astimezone(UTC), datetime(2099, 5, 15, 9, 0, tzinfo=UTC))
+        # The moved 14:00-18:00 window conflicts with the former 13:00-17:00 start.
         self.assertEqual(self._confirm(1, start='13:00')[0], 'time_conflict')
         self.assertEqual(self._confirm(2, start='10:00')[0], 'ok')
 
@@ -375,8 +394,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 outcome = getattr(exc, 'code', 'unexpected')
         self.assertEqual(outcome, 'time_conflict')
 
-    def test_buffer_keeps_the_room_occupied_after_the_end(self) -> None:
-        self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')   # 10:00-14:00, occupied until 14:30
-        self.assertEqual(self._confirm(1, start='14:00')[0], 'time_conflict')
-        self.assertEqual(self._confirm(2, start='14:15')[0], 'time_conflict')
-        self.assertEqual(self._confirm(3, start='14:30')[0], 'ok')   # exactly the buffer: allowed
+    def test_room_becomes_available_at_the_four_hour_end(self) -> None:
+        self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')
+        self.assertEqual(self._confirm(1, start='14:00')[0], 'ok')
+        self.assertEqual(self._confirm(2, start='13:00')[0], 'time_conflict')

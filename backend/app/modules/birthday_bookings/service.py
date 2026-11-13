@@ -29,6 +29,7 @@ from ..admin_leads.branch_scope import AdminLeadAccess
 from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
 from .intervals import (
     BUSINESS_TZ,
+    BOOKING_DURATION,
     ensure_not_in_past,
     ensure_within_working_hours,
     parse_start_time,
@@ -100,7 +101,7 @@ class BirthdayBookingService:
 
         with self.session.begin_nested():
             branch, request = self._request_for_update(payload.requestId, access)
-            self._ensure_buffer_occupancy(branch)
+            self._ensure_zero_buffer(branch)
             command, created = self._get_or_create_command(
                 operation='confirm',
                 idempotency_key=payload.idempotencyKey,
@@ -216,7 +217,7 @@ class BirthdayBookingService:
                         status_code=409,
                     )
 
-                occupied_ends_at = self._occupied_end(branch, ends_at)
+                occupied_ends_at = ends_at
                 self._ensure_room_free(room.id, starts_at, occupied_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='booking',
@@ -359,7 +360,7 @@ class BirthdayBookingService:
 
         with self.session.begin_nested():
             branch = self._lock_branch(self._resolve_branch(access, payload.branchId))
-            self._ensure_buffer_occupancy(branch)
+            self._ensure_zero_buffer(branch)
             self._ensure_not_past(payload.bookingDate)
             command, created = self._get_or_create_command(
                 operation='block',
@@ -402,7 +403,7 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at, branch.working_hours
                 )
                 ensure_not_in_past(block_starts_at)
-                block_occupied_ends_at = self._occupied_end(branch, block_ends_at)
+                block_occupied_ends_at = block_ends_at
                 self._ensure_room_free(room.id, block_starts_at, block_occupied_ends_at)
                 reservation = BirthdaySlotReservation(
                     kind='block',
@@ -515,7 +516,7 @@ class BirthdayBookingService:
         response: BirthdayReservationResponse | None = None
         with self.session.begin_nested():
             branch, reservation = self._reservation_for_update(reservation_id, access)
-            self._ensure_buffer_occupancy(branch)
+            self._ensure_zero_buffer(branch)
             command, created = self._get_or_create_command(
                 operation='reschedule',
                 idempotency_key=payload.idempotencyKey,
@@ -552,7 +553,7 @@ class BirthdayBookingService:
                 )
                 ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
                 ensure_not_in_past(starts_at)
-                occupied_ends_at = self._occupied_end(branch, ends_at)
+                occupied_ends_at = ends_at
                 self._ensure_room_free(
                     room.id, starts_at, occupied_ends_at, exclude_reservation_id=reservation.id
                 )
@@ -686,7 +687,6 @@ class BirthdayBookingService:
             branchId=resolved_branch,
             date=booking_date,
             bufferMinutes=branch.booking_buffer_minutes or 0,
-            bufferStatus=self._buffer_status(branch),
             rooms=[BirthdayTimelineRoom(id=room.id, name=room.name) for room in rooms],
             reservations=reservations,
         )
@@ -754,7 +754,6 @@ class BirthdayBookingService:
                     city=branch.city,
                     workingHours=branch.working_hours,
                     bufferMinutes=branch.booking_buffer_minutes or 0,
-                    bufferStatus=self._buffer_status(branch),
                 )
                 for branch in branches
             ],
@@ -1318,30 +1317,12 @@ class BirthdayBookingService:
             )
         return BirthdayReservationResponse.model_validate(command.response_json)
 
-    @staticmethod
-    def _occupied_end(branch: Branch, ends_at: datetime) -> datetime:
-        return ends_at + timedelta(minutes=branch.booking_buffer_minutes)
-
-    def _ensure_buffer_occupancy(self, branch: Branch) -> None:
-        buffer_minutes = branch.booking_buffer_minutes
-        settings = get_settings()
-        if settings.is_staging and buffer_minutes != 30:
+    def _ensure_zero_buffer(self, branch: Branch) -> None:
+        if branch.booking_buffer_minutes != 0:
             raise DomainHTTPException(
-                code='booking_test_buffer_misconfigured',
-                message='Staging bookings require the 30-minute test buffer.',
+                code='booking_buffer_misconfigured',
+                message='The branch must use the configured zero-minute booking buffer.',
                 status_code=503,
-            )
-        if settings.is_production and self._buffer_status(branch) != 'production_approved':
-            raise DomainHTTPException(
-                code='booking_buffer_approval_required',
-                message='The production room-cleaning buffer must be approved before bookings are enabled.',
-                status_code=503,
-            )
-        if buffer_minutes <= 0:
-            raise DomainHTTPException(
-                code='booking_buffer_required',
-                message='A positive room-cleaning buffer must be configured before booking.',
-                status_code=409,
             )
 
         active_reservations = self.session.scalars(
@@ -1352,11 +1333,16 @@ class BirthdayBookingService:
             )
         ).all()
         for reservation in active_reservations:
-            required_occupied_end = reservation.ends_at + timedelta(minutes=buffer_minutes)
-            if reservation.occupied_ends_at < required_occupied_end:
+            if (
+                (
+                    reservation.kind == 'booking'
+                    and reservation.ends_at - reservation.starts_at != BOOKING_DURATION
+                )
+                or reservation.occupied_ends_at != reservation.ends_at
+            ):
                 raise DomainHTTPException(
-                    code='booking_buffer_reconciliation_required',
-                    message='Existing reservations must be reconciled with the configured room-cleaning buffer.',
+                    code='booking_occupancy_reconciliation_required',
+                    message='Existing reservations must be reconciled with the four-hour, zero-buffer rule.',
                     status_code=409,
                 )
 
@@ -1506,16 +1492,6 @@ class BirthdayBookingService:
                 message='CRM requires one active branch with exactly four active rooms.',
                 status_code=503,
             )
-
-    @staticmethod
-    def _buffer_status(branch: Branch) -> str:
-        settings = get_settings()
-        if not settings.is_production:
-            return 'test_only'
-        approved_minutes = settings.birthday_booking_production_buffer_minutes
-        if approved_minutes is None or approved_minutes != branch.booking_buffer_minutes:
-            return 'approval_required'
-        return 'production_approved'
 
     def _active_slot(self, slot_id: str) -> BirthdayBookingSlot | None:
         return self.session.scalar(

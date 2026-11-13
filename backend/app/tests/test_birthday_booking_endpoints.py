@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 import unittest
 from unittest.mock import patch
 
@@ -99,14 +99,14 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                         id='branch-booking', slug='branch-booking', name='Booking', city='Almaty',
                         address='Test', short_label='Booking', working_hours='10:00-22:00',
                         description='Test', phone='+77070000000', whatsapp_phone='+77070000000',
-                        booking_buffer_minutes=30,
+                        booking_buffer_minutes=0,
                         gallery_image_urls=[], facilities=[], display_order=1, is_active=True,
                     ),
                     Branch(
                         id='branch-other', slug='branch-other', name='Other', city='Almaty',
                         address='Other', short_label='Other', working_hours='10:00-22:00',
                         description='Other', phone='+77070000001', whatsapp_phone='+77070000001',
-                        booking_buffer_minutes=30,
+                        booking_buffer_minutes=0,
                         gallery_image_urls=[], facilities=[], display_order=2, is_active=True,
                     ),
                     AdminUser(
@@ -648,51 +648,108 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         with self.SessionLocal() as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
 
-    def test_confirm_requires_a_configured_cleaning_buffer(self) -> None:
+    def test_zero_buffer_allows_exact_four_hour_booking(self) -> None:
         self._record_deposit()
-        with self.SessionLocal() as session:
-            session.get(Branch, 'branch-booking').booking_buffer_minutes = 0
-            session.commit()
 
         response = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
 
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()['error']['code'], 'booking_buffer_required')
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['endsAt'], '2099-05-15T14:00:00+05:00')
         with self.SessionLocal() as session:
-            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+            reservation = session.scalar(select(BirthdaySlotReservation))
+            self.assertEqual(reservation.occupied_ends_at, reservation.ends_at)
 
-    def test_staging_requires_the_30_minute_test_buffer(self) -> None:
-        self._record_deposit()
+    def test_free_time_booking_accepts_any_whole_hour_and_allows_exact_adjacency(self) -> None:
+        self._record_deposit(request_id='request-one', key='hourly-deposit-one')
+        first = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json={
+                'requestId': 'request-one', 'bookingDate': '2099-05-15', 'roomId': 'room-booking',
+                'startTime': '12:00', 'packageId': 'package-booking', 'agreedPriceKzt': 180000,
+                'idempotencyKey': 'hourly-confirm-one',
+            },
+        )
+        self.assertEqual(first.status_code, 200, first.text)
+        self._record_deposit(request_id='request-two', key='hourly-deposit-two')
+        second = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm',
+            json={
+                'requestId': 'request-two', 'bookingDate': '2099-05-15', 'roomId': 'room-booking',
+                'startTime': '16:00', 'packageId': 'package-booking', 'agreedPriceKzt': 180000,
+                'idempotencyKey': 'hourly-confirm-two',
+            },
+        )
+
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(first.json()['endsAt'], second.json()['startsAt'])
         with self.SessionLocal() as session:
-            session.get(Branch, 'branch-booking').booking_buffer_minutes = 45
-            session.get(Branch, 'branch-other').is_active = False
-            session.add_all([
-                BirthdayBookingRoom(
-                    id=f'room-booking-{index}', branch_id='branch-booking', name=f'Room {index}',
-                    display_order=index, is_active=True,
+            rows = session.scalars(
+                select(BirthdaySlotReservation).order_by(BirthdaySlotReservation.starts_at)
+            ).all()
+            self.assertEqual([row.ends_at - row.starts_at for row in rows], [timedelta(hours=4)] * 2)
+            self.assertEqual([row.occupied_ends_at for row in rows], [row.ends_at for row in rows])
+
+    def test_free_time_booking_rejects_partial_hour_starts(self) -> None:
+        self._record_deposit()
+        for index, start_time in enumerate(('15:20', '15:30', '15:45')):
+            with self.subTest(start_time=start_time):
+                response = self.client.post(
+                    '/api/v1/admin/birthday-bookings/confirm',
+                    json={
+                        'requestId': 'request-one', 'bookingDate': '2099-05-15', 'roomId': 'room-booking',
+                        'startTime': start_time, 'packageId': 'package-booking', 'agreedPriceKzt': 180000,
+                        'idempotencyKey': f'partial-hour-{index:02d}',
+                    },
                 )
-                for index in range(2, 5)
-            ])
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(response.json()['error']['code'], 'invalid_start_time')
+
+    def test_rooms_can_be_booked_independently_at_the_same_time(self) -> None:
+        self._record_deposit(request_id='request-one', key='independent-deposit-one')
+        self._record_deposit(request_id='request-two', key='independent-deposit-two')
+        with self.SessionLocal() as session:
+            session.add(BirthdayBookingRoom(
+                id='room-booking-two', branch_id='branch-booking', name='Room Two',
+                display_order=2, is_active=True,
+            ))
             session.commit()
 
-        with patch(
-            'app.modules.birthday_bookings.service.get_settings',
-            return_value=Settings(app_env='staging', birthday_booking_enabled=True),
-        ):
-            response = self.client.post(
-                '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
+        responses = [
+            self.client.post(
+                '/api/v1/admin/birthday-bookings/confirm',
+                json={
+                    'requestId': request_id, 'bookingDate': '2099-05-15', 'roomId': room_id,
+                    'startTime': '13:00', 'packageId': 'package-booking', 'agreedPriceKzt': 180000,
+                    'idempotencyKey': f'independent-confirm-{index}',
+                },
             )
+            for index, (request_id, room_id) in enumerate((
+                ('request-one', 'room-booking'), ('request-two', 'room-booking-two'),
+            ))
+        ]
+
+        self.assertEqual([response.status_code for response in responses], [200, 200])
+
+    def test_booking_requires_branch_buffer_to_be_migrated_to_zero(self) -> None:
+        self._record_deposit()
+        with self.SessionLocal() as session:
+            session.get(Branch, 'branch-booking').booking_buffer_minutes = 30
+            session.commit()
+
+        response = self.client.post(
+            '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
+        )
 
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()['error']['code'], 'booking_test_buffer_misconfigured')
+        self.assertEqual(response.json()['error']['code'], 'booking_buffer_misconfigured')
 
-    def test_confirm_stops_when_existing_reservations_do_not_include_the_buffer(self) -> None:
+    def test_confirm_stops_when_existing_reservations_need_zero_buffer_migration(self) -> None:
         self._record_deposit()
         with self.SessionLocal() as session:
             session.add(BirthdaySlotReservation(
                 kind='booking', branch_id='branch-booking', booking_date=date(2099, 5, 15),
                 room_id='room-booking', starts_at=datetime(2099, 5, 15, 10),
-                ends_at=datetime(2099, 5, 15, 14), occupied_ends_at=datetime(2099, 5, 15, 14),
+                ends_at=datetime(2099, 5, 15, 14), occupied_ends_at=datetime(2099, 5, 15, 14, 30),
                 birthday_request_id='request-two', package_id='package-booking', price_kzt=180000,
                 price_source='manager_agreed',
             ))
@@ -701,7 +758,25 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         response = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload())
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()['error']['code'], 'booking_buffer_reconciliation_required')
+        self.assertEqual(response.json()['error']['code'], 'booking_occupancy_reconciliation_required')
+
+    def test_short_room_block_does_not_require_four_hour_booking_duration(self) -> None:
+        self._record_deposit()
+        with self.SessionLocal() as session:
+            session.add(BirthdaySlotReservation(
+                kind='block', branch_id='branch-booking', booking_date=date(2099, 5, 15),
+                room_id='room-booking', starts_at=datetime(2099, 5, 15, 10),
+                ends_at=datetime(2099, 5, 15, 12), occupied_ends_at=datetime(2099, 5, 15, 12),
+                note='Synthetic short block',
+            ))
+            session.commit()
+
+        payload = self._confirm_payload()
+        payload.pop('slotId')
+        payload['startTime'] = '13:00'
+        response = self.client.post('/api/v1/admin/birthday-bookings/confirm', json=payload)
+
+        self.assertEqual(response.status_code, 200, response.text)
 
     def test_confirm_rejects_non_manual_payment_provenance(self) -> None:
         with self.SessionLocal() as session:
@@ -952,7 +1027,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()['error']['code'], 'crm_branch_room_configuration_invalid')
 
-    def test_staging_catalog_requires_one_branch_four_rooms_and_labels_test_buffer(self) -> None:
+    def test_staging_catalog_requires_one_branch_four_rooms_and_reports_zero_buffer(self) -> None:
         with self.SessionLocal() as session:
             session.get(Branch, 'branch-other').is_active = False
             session.add_all([
@@ -973,10 +1048,10 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(response.json()['branches']), 1)
         self.assertEqual(len(response.json()['rooms']), 4)
-        self.assertEqual(response.json()['branches'][0]['bufferMinutes'], 30)
-        self.assertEqual(response.json()['branches'][0]['bufferStatus'], 'test_only')
+        self.assertEqual(response.json()['branches'][0]['bufferMinutes'], 0)
+        self.assertNotIn('bufferStatus', response.json()['branches'][0])
 
-    def test_production_booking_stays_closed_until_buffer_is_approved(self) -> None:
+    def test_production_booking_is_not_gated_on_buffer_approval(self) -> None:
         with self.SessionLocal() as session:
             session.get(Branch, 'branch-other').is_active = False
             session.add_all([
@@ -998,17 +1073,13 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
             )
             catalog = self.client.get('/api/v1/admin/birthday-bookings/catalog')
 
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()['error']['code'], 'booking_buffer_approval_required')
+        self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(catalog.status_code, 200, catalog.text)
-        self.assertEqual(catalog.json()['branches'][0]['bufferStatus'], 'approval_required')
+        self.assertEqual(catalog.json()['branches'][0]['bufferMinutes'], 0)
         with self.SessionLocal() as session:
-            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdaySlotReservation)), 1)
 
     def test_timeline_exposes_buffer_actor_and_manual_payment_status(self) -> None:
-        with self.SessionLocal() as session:
-            session.get(Branch, 'branch-booking').booking_buffer_minutes = 30
-            session.commit()
         self._record_deposit()
         self._record_additional(amount=20000)
         confirmed = self.client.post(
@@ -1022,12 +1093,12 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         )
         self.assertEqual(timeline.status_code, 200, timeline.text)
         item = timeline.json()['reservations'][0]
-        self.assertEqual(timeline.json()['bufferMinutes'], 30)
-        self.assertEqual(timeline.json()['bufferStatus'], 'test_only')
+        self.assertEqual(timeline.json()['bufferMinutes'], 0)
+        self.assertNotIn('bufferStatus', timeline.json())
         self.assertEqual(item['paymentStatus'], 'prepaid')
         self.assertEqual(item['paidKzt'], 10000)
         self.assertEqual(item['createdByName'], 'Booking Admin')
-        self.assertTrue(item['occupiedEndsAt'].endswith('T14:30:00+05:00'))
+        self.assertTrue(item['occupiedEndsAt'].endswith('T14:00:00+05:00'))
 
     def test_timeline_marks_unclassified_payments_and_unallocated_refunds_unreconciled(self) -> None:
         payment_id = self._record_deposit()

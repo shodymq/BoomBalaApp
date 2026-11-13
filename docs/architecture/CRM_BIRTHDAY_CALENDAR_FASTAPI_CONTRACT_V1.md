@@ -45,7 +45,7 @@ Response `200`:
       "name": "<branch-name>",
       "city": "Almaty",
       "workingHours": "10:00-22:00",
-      "bufferMinutes": 30
+      "bufferMinutes": 0
     }
   ],
   "rooms": [
@@ -91,7 +91,7 @@ Response `200`:
   "branchId": "<real-branch-id>",
   "date": "2099-05-15",
   "timezone": "Asia/Almaty",
-  "bufferMinutes": 30,
+  "bufferMinutes": 0,
   "rooms": [{"id": "<real-room-id>", "name": "<room-name>"}],
   "reservations": [
     {
@@ -101,7 +101,7 @@ Response `200`:
       "roomId": "<real-room-id>",
       "startsAt": "2099-05-15T10:00:00+05:00",
       "endsAt": "2099-05-15T14:00:00+05:00",
-      "occupiedEndsAt": "2099-05-15T14:30:00+05:00",
+      "occupiedEndsAt": "2099-05-15T14:00:00+05:00",
       "slotId": "<real-slot-id>",
       "packageName": "<package-name>",
       "priceKzt": 180000,
@@ -119,10 +119,14 @@ Response `200`:
 }
 ```
 
-`occupiedEndsAt` includes the branch buffer and is the interval used by the
-PostgreSQL overlap constraint. A released reservation remains visible for
-history with `status: "released"` and no longer occupies time. A manual block
-uses `kind: "block"` and `status: "blocked"`.
+New starts must be on a whole hour, and each booking lasts exactly four hours
+within the branch's configured working hours. `bufferMinutes` is always `0`;
+`occupiedEndsAt` equals `endsAt` and the PostgreSQL exclusion constraint uses
+the half-open interval `[startsAt, endsAt)`. A booking may start exactly when
+the previous booking in the same room ends. Rooms are independent. A released
+reservation remains visible for history with `status: "released"` and no
+longer occupies time. A manual block uses `kind: "block"` and `status:
+"blocked"`.
 
 When no rows are present, `reservations` is an empty array. A database or
 catalog failure must return `503 availability_unavailable` from availability

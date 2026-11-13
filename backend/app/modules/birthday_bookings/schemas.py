@@ -8,7 +8,7 @@ class BirthdayBookingConfirmRequest(BaseModel):
     requestId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    # Free-time booking: a start "HH:MM" on a 15-minute step; the window is four hours.
+    # Free-time booking: a start "HH:MM" on a whole hour; the window is four hours.
     startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
     # Catalog slot: kept for existing callers. Exactly one of startTime or slotId is required.
     slotId: str | None = Field(default=None, min_length=1, max_length=32)
@@ -29,7 +29,7 @@ class BirthdaySlotBlockRequest(BaseModel):
     branchId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    # Free-time block (four hours from startTime) or a catalog slot. Exactly one of them.
+    # Free-time block (four hours from startTime) or a legacy catalog slot. Exactly one of them.
     startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
     slotId: str | None = Field(default=None, min_length=1, max_length=32)
     reason: str = Field(min_length=1, max_length=300)
@@ -132,7 +132,6 @@ class BirthdayTimelineResponse(BaseModel):
     date: date
     timezone: Literal['Asia/Almaty'] = 'Asia/Almaty'
     bufferMinutes: int
-    bufferStatus: Literal['test_only', 'approval_required', 'production_approved']
     rooms: list[BirthdayTimelineRoom]
     reservations: list[BirthdayTimelineReservation]
 
@@ -144,7 +143,6 @@ class BirthdayBookingCatalogBranch(BaseModel):
     city: str
     workingHours: str
     bufferMinutes: int
-    bufferStatus: Literal['test_only', 'approval_required', 'production_approved']
 
 
 class BirthdayBookingCatalogRoom(BaseModel):

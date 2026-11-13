@@ -1,9 +1,8 @@
 """Birthday windows in business time.
 
-A free-time booking lasts exactly BOOKING_DURATION and starts on a
-START_STEP_MINUTES grid. Working hours come from the branch's text field
-("10:00-22:00"). When they cannot be parsed the window is refused: nothing is
-guessed. The preparation buffer is added to occupancy by the booking service.
+A booking lasts exactly BOOKING_DURATION and starts on a whole hour. Working
+hours come from the branch's text field ("10:00-22:00"). When they cannot be
+parsed the window is refused: nothing is guessed.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ from ...core.exceptions.http import DomainHTTPException
 
 BUSINESS_TZ = ZoneInfo('Asia/Almaty')
 BOOKING_DURATION = timedelta(hours=4)
-START_STEP_MINUTES = 15
 _HOURS_PATTERN = re.compile(r'^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*$')
 _MINUTES_PER_DAY = 24 * 60
 
@@ -32,10 +30,10 @@ def parse_start_time(value: str) -> time:
             message='Start time must be HH:MM.',
             status_code=422,
         ) from None
-    if parsed.minute % START_STEP_MINUTES != 0:
+    if parsed.minute != 0:
         raise DomainHTTPException(
             code='invalid_start_time',
-            message='Start time must be on a 15-minute step.',
+            message='Start time must be on a whole hour.',
             status_code=422,
         )
     return parsed
@@ -47,6 +45,12 @@ def window_from_start(booking_date: date, start: time) -> tuple[datetime, dateti
 
 
 def window_from_slot(booking_date: date, slot_start: time, slot_end: time) -> tuple[datetime, datetime]:
+    if slot_start.minute != 0 or slot_start.second != 0 or slot_start.microsecond != 0:
+        raise DomainHTTPException(
+            code='invalid_start_time',
+            message='Start time must be on a whole hour.',
+            status_code=422,
+        )
     starts_at = datetime.combine(booking_date, slot_start, tzinfo=BUSINESS_TZ)
     end_date = booking_date if slot_end > slot_start else booking_date + timedelta(days=1)
     ends_at = datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)

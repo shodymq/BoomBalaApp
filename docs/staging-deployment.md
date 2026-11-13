@@ -108,18 +108,15 @@ and stable across restarts of this environment. Replacing it invalidates
 existing signed QR payloads.
 
 Before CRM staging UAT, keep exactly one active branch and exactly four active
-birthday rooms under it. Set that branch's `booking_buffer_minutes` to `30`;
-staging rejects booking, block, and reschedule writes when the value differs.
+birthday rooms under it. The branch's `booking_buffer_minutes` must be `0`.
+Bookings start on a whole hour, last exactly four hours, and stay within the
+branch's configured working hours. The room is free at the exact end time; no
+cleaning buffer is applied. Migration `20261113_0066` preserves existing start
+times and stops if the resulting four-hour intervals overlap in the same room.
+Do not run it against production without the separately approved cutover.
+
 The API checks the global branch count before filtering a branch-specific
 catalog request, so a second active branch cannot be hidden by the UI.
-
-The 30-minute value is explicitly test-only. Production booking, block, and
-reschedule writes remain disabled until the owner and banquet manager approve a
-buffer. After approval, set `BIRTHDAY_BOOKING_PRODUCTION_BUFFER_MINUTES` in the
-protected production environment to the same approved value stored on the
-branch. An unset or mismatched value keeps those writes closed and is reported
-as `approval_required` in the CRM. This value must not be copied from staging
-without approval.
 
 Run migrations as an explicit deploy step, not from every web process:
 
