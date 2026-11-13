@@ -294,6 +294,13 @@ class AdminAuthService:
                 message='This staff account is not linked to an active FastAPI admin.',
                 status_code=403,
             )
+        expected_api_role = {'owner': 'super_admin', 'manager': 'sales_manager'}.get(assertion['platform_role'])
+        if expected_api_role is None or user.role != expected_api_role:
+            raise DomainHTTPException(
+                code='crm_staff_role_mismatch',
+                message='The Platform and FastAPI staff roles do not match.',
+                status_code=403,
+            )
         ttl_minutes = min(self.settings.crm_bridge_access_ttl_minutes, self.settings.jwt_access_token_ttl_minutes)
         expires_at = datetime.now(UTC) + timedelta(minutes=ttl_minutes)
         existing = self.session_repository.get_active_bridge_session(user.id)
@@ -457,6 +464,7 @@ class AdminAuthService:
             claims = json.loads(base64.urlsafe_b64decode(padded.encode('ascii')))
             staff_id = claims['staffId']
             claimed_email = claims['email'].lower().strip()
+            platform_role = claims['platformRole']
             issued_at = int(claims['issuedAt'])
             expires_at = int(claims['expiresAt'])
             claimed_request_id = claims['requestId']
@@ -472,6 +480,8 @@ class AdminAuthService:
             or not staff_id
             or not isinstance(claimed_email, str)
             or not claimed_email
+            or not isinstance(platform_role, str)
+            or platform_role not in {'owner', 'manager', 'editor'}
             or not isinstance(claimed_request_id, str)
             or claimed_request_id != request_id
             or issued_at > now + 5
@@ -483,7 +493,7 @@ class AdminAuthService:
                 message='The CRM staff assertion is expired or outside its request window.',
                 status_code=401,
             )
-        return {'email': claimed_email}
+        return {'email': claimed_email, 'platform_role': platform_role}
 
     def _generate_token_pair(
         self,
