@@ -1,6 +1,95 @@
 import 'package:flutter/foundation.dart';
 
 abstract final class AppEnvironment {
+  static const devLoginEnabled = bool.fromEnvironment(
+    'MOBILE_DEV_LOGIN',
+    defaultValue: false,
+  );
+
+  /// Demo (fixture) data for the V1 screens. Only for development and tests, and only when asked for explicitly with
+  /// `--dart-define=MOBILE_DEMO_DATA=true`. A release build never uses it, whatever the flag says.
+  static const demoDataRequested = bool.fromEnvironment(
+    'MOBILE_DEMO_DATA',
+    defaultValue: false,
+  );
+
+  /// Compile-time decision. In a product (release) build this is the constant `false`, so the Dart compiler drops every
+  /// branch that depends on it, together with the demo fixtures it would have used. Do not turn it into a runtime getter:
+  /// that would keep the fixtures in the release binary.
+  static const bool demoDataCompiledIn = !bool.fromEnvironment('dart.vm.product') &&
+      demoDataRequested &&
+      (appEnv == 'development' || appEnv == 'test');
+
+  static bool get demoDataAllowed => demoDataCompiledIn;
+
+  /// Development and test builds only. In a product build this is the constant `false`: code that depends on it (for
+  /// example the seed branch used before the server answers) is removed by the compiler, not merely skipped.
+  /// The public availability calendar. Off until the FastAPI endpoint is deployed on the target environment.
+  static const calendarEnabled = bool.fromEnvironment(
+    'MOBILE_CALENDAR',
+    defaultValue: false,
+  );
+
+  /// The API root (`.../api/v1`), for public routes that are not under `/mobile`.
+  static String get apiRootBaseUrl {
+    final base = apiBaseUrl;
+    const suffix = '/mobile';
+    return base.endsWith(suffix)
+        ? base.substring(0, base.length - suffix.length)
+        : base;
+  }
+
+  static const bool developmentFixturesCompiledIn =
+      !bool.fromEnvironment('dart.vm.product') &&
+      (appEnv == 'development' || appEnv == 'test');
+
+  static bool shouldAllowDemoData({
+    required bool releaseMode,
+    required bool requested,
+    required String appEnv,
+  }) {
+    if (releaseMode || !requested) return false;
+    final env = appEnv.trim().toLowerCase();
+    return env == 'development' || env == 'test';
+  }
+
+  /// The full Boom Bala app is the product. The simplified V1 root is a development preview only, opened explicitly with
+  /// `MOBILE_V1_PREVIEW=true`. A release build never uses it, whatever the flag says.
+  static const v1PreviewRequested = bool.fromEnvironment(
+    'MOBILE_V1_PREVIEW',
+    defaultValue: false,
+  );
+
+  static bool get useV1Root => shouldUseV1Root(
+        releaseMode: kReleaseMode,
+        v1PreviewRequested: v1PreviewRequested,
+      );
+
+  static bool shouldUseV1Root({
+    required bool releaseMode,
+    required bool v1PreviewRequested,
+  }) {
+    return !releaseMode && v1PreviewRequested;
+  }
+
+  /// Online ticket and pass sales. OFF by default and fail-closed: the payment gate refuses every checkout while this is
+  /// false. A release build refuses to start with it on (see validateReleaseConfiguration).
+  static const onlinePaymentsEnabled = bool.fromEnvironment(
+    'MOBILE_ONLINE_PAYMENTS',
+    defaultValue: false,
+  );
+
+  static void validateOnlinePaymentsConfiguration({
+    required bool releaseMode,
+    required bool configuredOnlinePaymentsEnabled,
+  }) {
+    if (releaseMode && configuredOnlinePaymentsEnabled) {
+      throw StateError(
+        'MOBILE_ONLINE_PAYMENTS must not be enabled in a release build: online sales are not approved yet.',
+      );
+    }
+  }
+
   static const appEnv = String.fromEnvironment(
     'MOBILE_APP_ENV',
     defaultValue: 'development',
@@ -126,6 +215,14 @@ abstract final class AppEnvironment {
   );
 
   static void validateReleaseConfiguration() {
+    validateDevLoginConfiguration(
+      releaseMode: kReleaseMode,
+      configuredDevLoginEnabled: devLoginEnabled,
+    );
+    validateOnlinePaymentsConfiguration(
+      releaseMode: kReleaseMode,
+      configuredOnlinePaymentsEnabled: onlinePaymentsEnabled,
+    );
     // Accessing apiBaseUrl performs the existing production API validation.
     apiBaseUrl;
     validatePrivacyConfiguration(
@@ -145,6 +242,15 @@ abstract final class AppEnvironment {
           'Google sign-in client IDs are required in production.',
         );
       }
+    }
+  }
+
+  static void validateDevLoginConfiguration({
+    required bool releaseMode,
+    required bool configuredDevLoginEnabled,
+  }) {
+    if (releaseMode && configuredDevLoginEnabled) {
+      throw StateError('MOBILE_DEV_LOGIN must be disabled in release builds.');
     }
   }
 

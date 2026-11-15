@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/di/service_registry.dart';
+import '../../../auth/presentation/controllers/mobile_auth_controller.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
@@ -29,6 +30,7 @@ import '../../../children/presentation/controllers/children_controller.dart';
 import '../../../news/presentation/controllers/news_feed_controller.dart';
 import '../../../news/presentation/widgets/home_news_section.dart';
 import '../../../promotions/domain/promotion_offer.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 import '../../../tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
 import '../../../tickets/data/api_issued_ticket_repository.dart';
 import '../../../tickets/domain/issued_ticket.dart';
@@ -42,6 +44,7 @@ import '../../../loyalty/presentation/pages/loyalty_page.dart';
 import '../models/home_primary_state.dart';
 import '../models/home_visit_copy.dart';
 import '../widgets/home_birthday_lead_card.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -85,6 +88,7 @@ class _HomePageState extends State<HomePage> {
   CurrentVisit? _currentVisit;
   VisitHistory? _visitHistory;
   int _secondaryRefreshVersion = 0;
+  late MobileAuthStatus _lastAuthStatus;
 
   @override
   void initState() {
@@ -115,6 +119,19 @@ class _HomePageState extends State<HomePage> {
     unawaited(_requestHistoryController.load());
     unawaited(_loyaltyController.load());
     unawaited(_childrenController.load());
+    _lastAuthStatus = ServiceRegistry.mobileAuthController.status;
+    ServiceRegistry.mobileAuthController.addListener(_onAuthChanged);
+  }
+
+  /// The first loads can run before the stored session is readable. When the session arrives, load the family data again.
+  void _onAuthChanged() {
+    final status = ServiceRegistry.mobileAuthController.status;
+    final becameAuthenticated = status == MobileAuthStatus.authenticated &&
+        _lastAuthStatus != MobileAuthStatus.authenticated;
+    _lastAuthStatus = status;
+    if (becameAuthenticated && mounted) {
+      unawaited(_refreshHome());
+    }
   }
 
   Future<void> _loadIssuedTickets() async {
@@ -190,6 +207,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    ServiceRegistry.mobileAuthController.removeListener(_onAuthChanged);
     if (_ownsNewsController) {
       _newsController.dispose();
     }
@@ -215,7 +233,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final completed = await showTicketPurchaseFlowSheet(context);
       if (completed && mounted) {
-        await Navigator.of(context).pushReplacementNamed(AppRoutes.tickets);
+        openRootRoute(Navigator.of(context), AppRoutes.tickets);
       }
     } finally {
       _isOpeningDestination = false;
@@ -223,9 +241,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openRoot(String route) {
-    if (_isOpeningDestination) return;
-    _isOpeningDestination = true;
-    Navigator.of(context).pushReplacementNamed(route);
+    openRootRoute(Navigator.of(context), route);
   }
 
   Future<void> _openTicket(IssuedTicket ticket) async {
@@ -409,11 +425,11 @@ class _HomePageState extends State<HomePage> {
           label: 'Повторить',
           onPressed: _loadIssuedTickets,
         ),
-        secondaryAction: PrimaryButton(
+        secondaryAction: MobilePaymentGate.checkoutAvailable ? PrimaryButton(
           label: 'Купить билет',
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
-        ),
+        ) : null,
       );
     }
     if (upcoming.isEmpty) {
@@ -421,12 +437,14 @@ class _HomePageState extends State<HomePage> {
         key: const ValueKey('home-no-tickets'),
         icon: Icons.local_activity_outlined,
         title: 'Планируете посещение?',
-        description: 'Купите билет заранее — он появится здесь после оплаты.',
-        action: PrimaryButton(
+        description: MobilePaymentGate.checkoutAvailable
+            ? 'Купите билет заранее — он появится здесь после оплаты.'
+            : 'Билеты и абонементы оформляются в центре Boom Bala.',
+        action: MobilePaymentGate.checkoutAvailable ? PrimaryButton(
           label: 'Купить билет',
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
-        ),
+        ) : null,
       );
     }
     final ticket = upcoming.first;
@@ -449,6 +467,7 @@ class _HomePageState extends State<HomePage> {
           onAllTickets: () => _openRoot(AppRoutes.tickets),
         ),
         const SizedBox(height: SKSpacing.x3),
+        if (MobilePaymentGate.checkoutAvailable)
         SecondaryButton(
           label: 'Купить ещё билет',
           icon: Icons.add_rounded,
@@ -938,13 +957,16 @@ class _NewFamilyHero extends StatelessWidget {
                     ),
                     const SizedBox(height: SKSpacing.x2),
                     Text(
-                      'Выберите дату и оформите первый билет Boom Bala.',
+                      MobilePaymentGate.checkoutAvailable
+                          ? 'Выберите дату и оформите первый билет Boom Bala.'
+                          : 'Билеты и цены — в центре Boom Bala.',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             color: Colors.white.withValues(alpha: 0.86),
                           ),
                     ),
                   ],
                   const Spacer(),
+                  if (MobilePaymentGate.checkoutAvailable)
                   PrimaryButton(
                     label: 'Купить билет',
                     icon: Icons.arrow_forward_rounded,
@@ -1385,7 +1407,7 @@ class _AppDrawer extends StatelessWidget {
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
-            navigator.pushReplacementNamed(AppRoutes.profile);
+            openRootRoute(navigator, AppRoutes.profile);
           },
         ),
         GlassDrawerRow(

@@ -3,6 +3,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 
 void main() {
+  test('the full app is the default root; the V1 preview is development-only and explicit', () {
+    expect(AppEnvironment.devLoginEnabled, isFalse);
+    expect(AppEnvironment.v1PreviewRequested, isFalse);
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: false, v1PreviewRequested: false),
+      isFalse,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: false, v1PreviewRequested: true),
+      isTrue,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: true, v1PreviewRequested: true),
+      isFalse,
+    );
+    expect(
+      AppEnvironment.shouldUseV1Root(releaseMode: true, v1PreviewRequested: false),
+      isFalse,
+    );
+  });
+
+  test('online payments are off by default and a release build refuses to enable them', () {
+    expect(AppEnvironment.onlinePaymentsEnabled, isFalse);
+    expect(
+      () => AppEnvironment.validateOnlinePaymentsConfiguration(
+        releaseMode: true,
+        configuredOnlinePaymentsEnabled: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => AppEnvironment.validateOnlinePaymentsConfiguration(
+        releaseMode: true,
+        configuredOnlinePaymentsEnabled: false,
+      ),
+      returnsNormally,
+    );
+  });
+
+  test('release rejects a configured dev login flag', () {
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => AppEnvironment.validateDevLoginConfiguration(
+        releaseMode: true,
+        configuredDevLoginEnabled: false,
+      ),
+      returnsNormally,
+    );
+  });
+
   test('birthday requests use the live backend by default', () {
     expect(AppEnvironment.useMockBirthdayRequests, isFalse);
   });

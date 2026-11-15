@@ -225,7 +225,7 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
               _DetailRow(label: 'Стоимость', value: '${ticket.priceTenge} тг'),
               _DetailRow(
                 label: 'Статус',
-                value: ticket.isIssued ? 'Готов к посещению' : ticket.status,
+                value: ticket.isIssued ? 'Готов к посещению' : issuedTicketStatusLabel(ticket.status),
                 valueColor: colors.success,
               ),
             ],

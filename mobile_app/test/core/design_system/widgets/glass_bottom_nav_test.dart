@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/widgets/star_kids_root_navigation.dart';
 import 'package:star_kids_mobile/core/design_system/widgets/glass_bottom_nav.dart';
+import 'package:star_kids_mobile/core/payments/mobile_payment_gate.dart';
 
 import '../../../helpers/test_app_harness.dart';
 
 void main() {
+  setUp(() => MobilePaymentGate.overrideForTests = true);
+  tearDown(() => MobilePaymentGate.overrideForTests = null);
+
   testWidgets('navigation labels fit a narrow mobile viewport', (tester) async {
     tester.view.physicalSize = const Size(343, 631);
     tester.view.devicePixelRatio = 1;

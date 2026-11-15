@@ -1,4 +1,5 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/payments/mobile_payment_gate.dart';
 import '../../../core/utils/result.dart';
 import '../../auth/data/mobile_auth_authorization.dart';
 import '../../auth/data/mobile_auth_session_storage.dart';
@@ -93,6 +94,9 @@ class ApiPassRepository implements PassRepository {
     required String passPlanId,
     required String branchId,
   }) async {
+    if (!MobilePaymentGate.checkoutAvailable) {
+      return const Failure(MobilePaymentGate.disabledMessage);
+    }
     final session = await _sessionStorage.readSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
@@ -121,6 +125,9 @@ class ApiPassRepository implements PassRepository {
     required String branchId,
     required String idempotencyKey,
   }) async {
+    if (!MobilePaymentGate.checkoutAvailable) {
+      return const Failure(MobilePaymentGate.disabledMessage);
+    }
     final session = await _sessionStorage.readSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {

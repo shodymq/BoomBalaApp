@@ -1,7 +1,5 @@
-import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,10 +11,16 @@ import '../domain/mobile_auth_user.dart';
 ///
 /// The SharedPreferences blob is read only as a one-time migration source for
 /// users of the pre-OTP app. It is removed after the secure write succeeds.
+///
+/// Every keychain operation runs in order and is awaited to completion. A
+/// timed-out write used to keep running after the caller had moved on, so an
+/// older token pair could land after a newer one and the next launch refreshed
+/// with a spent refresh token, which logged the parent out.
 class MobileAuthSessionStorage {
   static const _legacySessionKey = 'mobile_auth_session';
   static const _secureSessionKey = 'mobile_auth_session_v2';
   String? _testFallbackValue;
+  Future<void> _secureQueue = Future<void>.value();
 
   MobileAuthSessionStorage({FlutterSecureStorage? secureStorage})
       : _secureStorage = secureStorage;
@@ -58,12 +62,8 @@ class MobileAuthSessionStorage {
       return;
     }
     try {
-      await _platformStorage
-          .delete(key: _secureSessionKey)
-          .timeout(_platformTimeout);
+      await _serialized(() => _platformStorage.delete(key: _secureSessionKey));
     } on MissingPluginException {
-      _testFallbackValue = null;
-    } on TimeoutException {
       _testFallbackValue = null;
     } on PlatformException catch (error) {
       if (error.code == 'MissingPluginException') {
@@ -77,20 +77,24 @@ class MobileAuthSessionStorage {
     await preferences.remove(_legacySessionKey);
   }
 
+  /// Runs keychain operations one after another, in the order they were requested.
+  Future<T> _serialized<T>(Future<T> Function() operation) {
+    final result = _secureQueue.then((_) => operation());
+    _secureQueue = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
   Future<bool> _writeSecure(String value) async {
     if (!_hasServicesBinding) {
       _testFallbackValue = value;
       return true;
     }
     try {
-      await _platformStorage
-          .write(key: _secureSessionKey, value: value)
-          .timeout(_platformTimeout);
+      await _serialized(
+        () => _platformStorage.write(key: _secureSessionKey, value: value),
+      );
       return true;
     } on MissingPluginException {
-      _testFallbackValue = value;
-      return false;
-    } on TimeoutException {
       _testFallbackValue = value;
       return false;
     } on PlatformException catch (error) {
@@ -106,12 +110,12 @@ class MobileAuthSessionStorage {
   Future<String?> _readSecure() async {
     if (!_hasServicesBinding) return _testFallbackValue;
     try {
+      // A read that never answers counts as "no stored session" and changes nothing. Writes and deletes are never
+      // abandoned, so a late write cannot overwrite a newer token pair.
       return await _platformStorage
           .read(key: _secureSessionKey)
-          .timeout(_platformTimeout);
+          .timeout(_readTimeout, onTimeout: () => _testFallbackValue);
     } on MissingPluginException {
-      return _testFallbackValue;
-    } on TimeoutException {
       return _testFallbackValue;
     } on PlatformException catch (error) {
       if (error.code == 'MissingPluginException') {
@@ -121,6 +125,8 @@ class MobileAuthSessionStorage {
     }
   }
 
+  Duration get _readTimeout => const Duration(seconds: 2);
+
   bool get _hasServicesBinding {
     try {
       ServicesBinding.instance;
@@ -129,10 +135,6 @@ class MobileAuthSessionStorage {
       return false;
     }
   }
-
-  Duration get _platformTimeout => kDebugMode
-      ? const Duration(milliseconds: 100)
-      : const Duration(seconds: 2);
 
   static Map<String, dynamic> _encodeSession(MobileAuthSession session) {
     return {

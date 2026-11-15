@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -10,6 +11,7 @@ import '../../data/apple_clerk_session_token_requester.dart';
 import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
+import 'dev_login_page.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -95,6 +97,21 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                           onPressed: loading ? null : _signInWithApple,
                           icon: const Icon(Icons.apple),
                           label: const Text('Войти с Apple'),
+                        ),
+                      ],
+                      // Development only: the local developer login (PR #23 contract). It needs a one-time credential
+                      // from the local CLI, never a phone number alone. Release builds never show it.
+                      if (AppEnvironment.devLoginEnabled && kDebugMode) ...[
+                        const SizedBox(height: SK.s3),
+                        TextButton(
+                          onPressed: loading
+                              ? null
+                              : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const DevLoginPage(),
+                                    ),
+                                  ),
+                          child: const Text('Локальный вход (dev)'),
                         ),
                       ],
                       if (_auth.errorMessage != null) ...[

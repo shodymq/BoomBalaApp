@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../features/notifications/domain/notification_destination.dart';
+import '../navigation/root_tabs.dart';
 
 class NotificationNavigationCoordinator {
   NotificationNavigationCoordinator._();
@@ -129,7 +130,8 @@ class NotificationNavigationCoordinator {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (navigator.mounted) {
-        navigator.pushNamed(
+        openRootRoute(
+          navigator,
           pending.destination.routeName,
           arguments: pending.destination.arguments,
         );

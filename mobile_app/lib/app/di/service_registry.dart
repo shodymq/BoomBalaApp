@@ -8,6 +8,7 @@ import '../../core/settings/app_settings_controller.dart';
 import '../../core/storage/local_storage.dart';
 import '../../features/auth/data/api_mobile_auth_repository.dart';
 import '../../features/auth/data/mobile_auth_session_storage.dart';
+import '../../features/auth/data/mobile_session_recovery.dart';
 import '../../features/auth/domain/mobile_auth_repository.dart';
 import '../../features/auth/presentation/controllers/mobile_auth_controller.dart';
 import '../../features/birthdays/data/api_birthday_package_repository.dart';
@@ -73,16 +74,29 @@ import '../config/app_environment.dart';
 typedef PaymentUrlLauncher = Future<bool> Function(String url);
 
 abstract final class ServiceRegistry {
-  static final apiClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
+  // The refresh call has no recovery hook of its own, so an expired refresh token cannot recurse.
+  static final _refreshClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
+  static final mobileAuthSessionStorage = MobileAuthSessionStorage();
+  static final mobileSessionRecovery = MobileSessionRecovery(
+    sessionStorage: mobileAuthSessionStorage,
+    refresh: (refreshToken) => _refreshClient.postJson(
+      '/auth/refresh',
+      body: {'refresh_token': refreshToken},
+    ),
+  );
+  static final apiClient = ApiClient(
+    baseUrl: AppEnvironment.apiBaseUrl,
+    onUnauthorized: mobileSessionRecovery.recover,
+  );
   static final localStorage = LocalStorage();
   static final appSettingsController = AppSettingsController(
     localStorage: localStorage,
   );
-  static final mobileAuthSessionStorage = MobileAuthSessionStorage();
   static final MobileAuthRepository mobileAuthRepository =
       ApiMobileAuthRepository(
         apiClient: apiClient,
         sessionStorage: mobileAuthSessionStorage,
+        recovery: mobileSessionRecovery,
       );
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,

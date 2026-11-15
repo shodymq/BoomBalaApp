@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -16,11 +17,13 @@ import '../../domain/pass.dart';
 import '../../domain/pass_repository.dart';
 import '../../../tickets/domain/ticket_purchase.dart';
 import '../../../tickets/presentation/controllers/payment_return_coordinator.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 Future<bool> showPassPurchaseFlowSheet(
   BuildContext context, {
   PassRepository? repository,
 }) async {
+  if (!MobilePaymentGate.checkoutAvailable) return false;
   final result = await showGlassBottomSheet<bool>(
     context: context,
     title: 'Купить абонемент',
@@ -514,7 +517,7 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
       return _NoChildren(
         onOpenProfile: () {
           Navigator.of(context).pop();
-          Navigator.of(context).pushNamed(AppRoutes.profile);
+          openRootRoute(Navigator.of(context), AppRoutes.profile);
         },
       );
     }

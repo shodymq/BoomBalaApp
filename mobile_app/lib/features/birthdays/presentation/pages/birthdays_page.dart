@@ -211,17 +211,17 @@ class BirthdaysPage extends StatelessWidget {
                               children: [
                                 _ComparisonRow(
                                   title: 'Нужен быстрый семейный праздник',
-                                  value: 'Выбирайте WOW PARTY',
+                                  value: 'Посмотрите пакеты ниже: есть семейный формат',
                                 ),
                                 SizedBox(height: SKSpacing.x3),
                                 _ComparisonRow(
                                   title: 'Нужен wow-эффект и шоу',
-                                  value: 'Лучше всего подойдет STAR PARTY',
+                                  value: 'Для шоу и wow-эффекта выберите пакет с программой',
                                 ),
                                 SizedBox(height: SKSpacing.x3),
                                 _ComparisonRow(
                                   title: 'Большая компания и семейный формат',
-                                  value: 'Берите MAGIC PARTY',
+                                  value: 'Для большой компании подойдет пакет на группу',
                                 ),
                               ],
                             ),

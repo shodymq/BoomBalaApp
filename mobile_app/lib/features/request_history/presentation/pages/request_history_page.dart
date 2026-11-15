@@ -12,6 +12,7 @@ import '../../../../core/design_system/widgets/star_kids_motion.dart';
 import '../../../requests/domain/request_type.dart';
 import '../../domain/request_history_item.dart';
 import '../controllers/request_history_controller.dart';
+import '../../../../app/navigation/root_tabs.dart';
 
 class RequestHistoryPage extends StatefulWidget {
   const RequestHistoryPage({super.key, this.controller, this.onOpenProfile});
@@ -63,9 +64,9 @@ class _RequestHistoryPageState extends State<RequestHistoryPage> {
       return;
     }
 
-    Navigator.of(
+    openRootRoute(Navigator.of(
       context,
-    ).pushNamedAndRemoveUntil(AppRoutes.profile, (route) => false);
+    ), AppRoutes.profile);
   }
 
   @override

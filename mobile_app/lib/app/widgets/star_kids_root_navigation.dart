@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/design_system/widgets/glass_bottom_nav.dart';
 import '../router/app_routes.dart';
 import 'star_kids_quick_actions_sheet.dart';
+import '../navigation/root_tabs.dart';
 
 /// Persistent navigation shared by the authenticated root destinations.
 class StarKidsRootNavigation extends StatefulWidget {
@@ -39,38 +40,26 @@ class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
     return GlassBottomNav(
       items: items,
       value: widget.current,
-      onChanged: _isNavigating ? (_) {} : (id) => unawaited(_open(context, id)),
+      onChanged: (id) => _open(context, id),
     );
   }
 
-  bool _isNavigating = false;
-
-  Future<void> _open(BuildContext context, String id) async {
-    if (id == widget.current || _isNavigating) return;
+  void _open(BuildContext context, String id) {
+    if (id == widget.current) return;
     if (id == 'actions') {
-      await showStarKidsQuickActionsSheet(context);
+      unawaited(showStarKidsQuickActionsSheet(context));
       return;
     }
-    setState(() => _isNavigating = true);
-    try {
-      if (id == 'tickets') {
-        await Navigator.of(
-          this.context,
-        ).pushReplacementNamed(AppRoutes.tickets);
-        return;
-      }
-
-      final route = switch (id) {
-        'home' => AppRoutes.home,
-        'birthdays' => AppRoutes.birthdays,
-        'profile' => AppRoutes.profile,
-        _ => null,
-      };
-      if (route != null && mounted) {
-        await Navigator.of(this.context).pushReplacementNamed(route);
-      }
-    } finally {
-      if (mounted) setState(() => _isNavigating = false);
+    final route = switch (id) {
+      'home' => AppRoutes.home,
+      'tickets' => AppRoutes.tickets,
+      'birthdays' => AppRoutes.birthdays,
+      'profile' => AppRoutes.profile,
+      _ => null,
+    };
+    if (route != null) {
+      // Switches the shell in place: no transition and no reload of the destination.
+      openRootRoute(Navigator.of(context), route);
     }
   }
 }

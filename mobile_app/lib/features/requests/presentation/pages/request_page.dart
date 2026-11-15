@@ -1,6 +1,7 @@
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../app/navigation/root_tabs.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
@@ -143,9 +144,9 @@ class _RequestPageState extends State<RequestPage> {
                         type: RequestType.birthdayRequest,
                         submission: birthdaySubmission!,
                         onBackHome: () =>
-                            Navigator.of(context).pushNamedAndRemoveUntil(
+                            openRootRoute(
+                          Navigator.of(context),
                           AppRoutes.home,
-                          (route) => false,
                         ),
                         onCreateAnother: () => _birthdayController.resetForm(
                           preserveSelectedPackage: package != null,
@@ -156,9 +157,9 @@ class _RequestPageState extends State<RequestPage> {
                         submission: contactSubmission!,
                         contextLabel: _contactContextLabel,
                         onBackHome: () =>
-                            Navigator.of(context).pushNamedAndRemoveUntil(
+                            openRootRoute(
+                          Navigator.of(context),
                           AppRoutes.home,
-                          (route) => false,
                         ),
                         onCreateAnother: _contactController.resetForm,
                       )

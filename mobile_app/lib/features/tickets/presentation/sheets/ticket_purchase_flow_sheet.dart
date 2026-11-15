@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../../core/payments/mobile_payment_gate.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
@@ -21,6 +22,7 @@ import '../../domain/ticket_purchase.dart';
 import '../controllers/payment_return_coordinator.dart';
 
 Future<bool> showTicketPurchaseFlowSheet(BuildContext context) async {
+  if (!MobilePaymentGate.checkoutAvailable) return false;
   final result = await showStarKidsModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,

@@ -4,117 +4,115 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+/// Returns the replacement `Authorization` header after an expired access token, or null when the session is gone.
+typedef AuthorizationRecovery = Future<String?> Function(String staleAuthorization);
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
     http.Client? httpClient,
+    this.onUnauthorized,
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
   final http.Client _httpClient;
 
+  /// Called once when a request carrying an `Authorization` header gets 401. A returned header repeats the request once;
+  /// null keeps the 401. Requests without a bearer token never trigger it.
+  final AuthorizationRecovery? onUnauthorized;
+
   Future<ApiClientResponse> getJson(
     String path, {
     Map<String, String>? headers,
-  }) async {
-    final response = await _httpClient
-        .get(
-          _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Accept': 'application/json',
-          }, headers),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return ApiClientResponse(
-      statusCode: response.statusCode,
-      data: _decodeBody(response.body),
-    );
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final response = await _httpClient
+          .get(
+            _buildUri(path),
+            headers: _mergeHeaders(const {
+              'Accept': 'application/json',
+            }, headers),
+          )
+          .timeout(const Duration(seconds: 10));
+      return _toResponse(response);
+    });
   }
 
   Future<ApiClientResponse> postJson(
     String path, {
     required Map<String, dynamic> body,
     Map<String, String>? headers,
-  }) async {
-    final response = await _httpClient
-        .post(
-          _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          }, headers),
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return ApiClientResponse(
-      statusCode: response.statusCode,
-      data: _decodeBody(response.body),
-    );
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final response = await _httpClient
+          .post(
+            _buildUri(path),
+            headers: _mergeHeaders(const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            }, headers),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+      return _toResponse(response);
+    });
   }
 
   Future<ApiClientResponse> putJson(
     String path, {
     required Map<String, dynamic> body,
     Map<String, String>? headers,
-  }) async {
-    final response = await _httpClient
-        .put(
-          _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          }, headers),
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return ApiClientResponse(
-      statusCode: response.statusCode,
-      data: _decodeBody(response.body),
-    );
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final response = await _httpClient
+          .put(
+            _buildUri(path),
+            headers: _mergeHeaders(const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            }, headers),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+      return _toResponse(response);
+    });
   }
 
   Future<ApiClientResponse> patchJson(
     String path, {
     required Map<String, dynamic> body,
     Map<String, String>? headers,
-  }) async {
-    final response = await _httpClient
-        .patch(
-          _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          }, headers),
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return ApiClientResponse(
-      statusCode: response.statusCode,
-      data: _decodeBody(response.body),
-    );
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final response = await _httpClient
+          .patch(
+            _buildUri(path),
+            headers: _mergeHeaders(const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            }, headers),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+      return _toResponse(response);
+    });
   }
 
   Future<ApiClientResponse> deleteJson(
     String path, {
     Map<String, String>? headers,
-  }) async {
-    final response = await _httpClient
-        .delete(
-          _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Accept': 'application/json',
-          }, headers),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return ApiClientResponse(
-      statusCode: response.statusCode,
-      data: _decodeBody(response.body),
-    );
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final response = await _httpClient
+          .delete(
+            _buildUri(path),
+            headers: _mergeHeaders(const {
+              'Accept': 'application/json',
+            }, headers),
+          )
+          .timeout(const Duration(seconds: 10));
+      return _toResponse(response);
+    });
   }
 
   Future<ApiClientResponse> postMultipart(
@@ -124,28 +122,55 @@ class ApiClient {
     required String filename,
     required String contentType,
     Map<String, String>? headers,
-  }) async {
-    final uri = _buildUri(path);
-    final request = http.MultipartRequest('POST', uri);
+  }) {
+    return _withAuthorizationRecovery(headers, (headers) async {
+      final uri = _buildUri(path);
+      final request = http.MultipartRequest('POST', uri);
 
-    if (headers != null) {
-      request.headers.addAll(headers);
+      if (headers != null) {
+        request.headers.addAll(headers);
+      }
+      request.headers['Accept'] = 'application/json';
+
+      final mediaType = MediaType.parse(contentType);
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: filename,
+          contentType: mediaType,
+        ),
+      );
+
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
+      return _toResponse(response);
+    });
+  }
+
+  /// Sends the request; on 401 with a bearer token, asks [onUnauthorized] for a fresh header and repeats the request
+  /// once. The second response is returned as is, so a failing refresh cannot loop.
+  Future<ApiClientResponse> _withAuthorizationRecovery(
+    Map<String, String>? headers,
+    Future<ApiClientResponse> Function(Map<String, String>? headers) send,
+  ) async {
+    final response = await send(headers);
+    final staleAuthorization = headers?['Authorization'];
+    final recover = onUnauthorized;
+    if (response.statusCode != 401 || staleAuthorization == null || recover == null) {
+      return response;
     }
-    request.headers['Accept'] = 'application/json';
 
-    final mediaType = MediaType.parse(contentType);
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        fieldName,
-        bytes,
-        filename: filename,
-        contentType: mediaType,
-      ),
-    );
+    final freshAuthorization = await recover(staleAuthorization);
+    if (freshAuthorization == null) return response;
 
-    final streamed = await request.send().timeout(const Duration(seconds: 30));
-    final response = await http.Response.fromStream(streamed);
+    return send({
+      ...?headers,
+      'Authorization': freshAuthorization,
+    });
+  }
 
+  ApiClientResponse _toResponse(http.Response response) {
     return ApiClientResponse(
       statusCode: response.statusCode,
       data: _decodeBody(response.body),

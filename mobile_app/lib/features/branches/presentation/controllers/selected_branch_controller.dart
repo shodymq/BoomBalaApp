@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/config/app_environment.dart';
 import '../../../../core/storage/local_storage.dart';
-import '../../data/branch_seed_data.dart';
 import '../../domain/branch_option.dart';
 import '../../domain/branch_repository.dart';
 
@@ -17,7 +15,9 @@ class SelectedBranchController extends ChangeNotifier {
   final BranchRepository _branchRepository;
 
   bool _hasStoredSelection = false;
-  BranchOption _selectedBranch = getBranchById(defaultBranchId);
+  // Starts empty in every build. A seed branch id here reached the server before load() finished and produced 404s for
+  // branches that do not exist there. Requests with an empty branch are skipped until the server answers.
+  BranchOption _selectedBranch = BranchOption.empty;
 
   String get selectedBranchId => _selectedBranch.id;
 
@@ -44,30 +44,34 @@ class SelectedBranchController extends ChangeNotifier {
         await _localStorage.savePreferredBranch(_selectedBranch.id);
       }
     } else {
-      final resolvedBranch = await _resolveBranch(
-        storedBranchId ?? defaultBranchId,
-      );
-      _selectedBranch = resolvedBranch;
-
-      if (storedBranchId != _selectedBranch.id) {
-        await _localStorage.savePreferredBranch(_selectedBranch.id);
+      // The list is unavailable. Keep the parent's stored choice if the server still knows it; never invent a branch.
+      if (storedBranchId != null) {
+        try {
+          _selectedBranch = await _resolveBranch(storedBranchId);
+        } catch (_) {
+          _selectedBranch = BranchOption.empty;
+        }
       }
     }
 
     notifyListeners();
   }
 
+  /// Keeps the current choice when the branch cannot be resolved: an unknown branch is never saved.
   Future<void> selectBranch(
     String branchId, {
     BranchOption? selectedBranch,
   }) async {
+    final branch = selectedBranch ?? await _tryResolveBranch(branchId);
+    if (branch == null) return;
     _hasStoredSelection = true;
-    _applySelectedBranch(selectedBranch ?? await _resolveBranch(branchId));
+    _applySelectedBranch(branch);
     await _localStorage.savePreferredBranch(_selectedBranch.id);
   }
 
   Future<void> refreshSelectedBranch() async {
-    final refreshedBranch = await _resolveBranch(_selectedBranch.id);
+    final refreshedBranch = await _tryResolveBranch(_selectedBranch.id);
+    if (refreshedBranch == null) return;
     _applySelectedBranch(refreshedBranch);
   }
 
@@ -79,18 +83,15 @@ class SelectedBranchController extends ChangeNotifier {
     _applySelectedBranch(branch);
   }
 
-  Future<BranchOption> _resolveBranch(String branchId) async {
+  Future<BranchOption> _resolveBranch(String branchId) {
+    return _branchRepository.getBranch(branchId);
+  }
+
+  Future<BranchOption?> _tryResolveBranch(String branchId) async {
     try {
-      return await _branchRepository.getBranch(branchId);
+      return await _resolveBranch(branchId);
     } catch (_) {
-      if (!AppEnvironment.allowsDevelopmentFixtures) {
-        throw StateError('Branch data is unavailable');
-      }
-      try {
-        return getBranchById(branchId);
-      } catch (_) {
-        return getBranchById(defaultBranchId);
-      }
+      return null;
     }
   }
 
