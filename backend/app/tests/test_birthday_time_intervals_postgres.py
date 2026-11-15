@@ -100,7 +100,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 session.flush()
                 session.add_all([
                     BirthdayPaymentFact(
-                        birthday_request_id=f'iv-request-{index}', amount_kzt=20000, method='cash',
+                        birthday_request_id=f'iv-request-{index}', amount_kzt=10000, method='cash',
                         received_at=datetime(2099, 1, 1, 10, tzinfo=UTC), recorded_by_admin_id='iv-admin',
                         source='manager_manual', idempotency_key=f'iv-payment-{index:03d}',
                         request_hash='b' * 64,
@@ -342,7 +342,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         with self.SessionLocal() as session:
             BirthdayBookingService(session).record_manual_payment(
                 request_id,
-                BirthdayManualPaymentRequest(amountKzt=20000, method='cash', idempotencyKey=key),
+                BirthdayManualPaymentRequest(amountKzt=10000, method='cash', idempotencyKey=key),
                 access=staff,
             )
 
