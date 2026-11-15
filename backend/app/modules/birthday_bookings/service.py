@@ -48,7 +48,11 @@ from .schemas import (
     BirthdayReservationResponse,
     BirthdaySlotBlockRequest,
 )
-from .payment_schemas import BirthdayManualPaymentRequest, BirthdayManualPaymentResponse
+from .payment_schemas import (
+    BIRTHDAY_PREPAYMENT_KZT,
+    BirthdayManualPaymentRequest,
+    BirthdayManualPaymentResponse,
+)
 
 BOOKING_ROLES = {'super_admin', 'operator', 'sales_manager'}
 BLOCK_ROLES = {'super_admin', 'operator'}
@@ -783,6 +787,13 @@ class BirthdayBookingService:
                         status_code=409,
                     )
                 return self._manual_payment_response(existing)
+
+            if payload.amountKzt != BIRTHDAY_PREPAYMENT_KZT:
+                raise DomainHTTPException(
+                    code='birthday_prepayment_amount_invalid',
+                    message='The birthday prepayment must be exactly 10,000 KZT.',
+                    status_code=422,
+                )
 
             fact = BirthdayPaymentFact(
                 birthday_request_id=request.id,
