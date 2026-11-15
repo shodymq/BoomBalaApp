@@ -1,9 +1,9 @@
-"""Birthday windows in business time.
+"""Birthday booking windows in business time.
 
-A free-time booking lasts exactly BOOKING_DURATION and starts on a
-START_STEP_MINUTES grid. Working hours come from the branch's text field
-("10:00-22:00"). When they cannot be parsed the window is refused: nothing is
-guessed. No preparation buffer is applied here; it is not configured yet.
+A birthday booking lasts exactly four hours and starts on a whole-hour grid.
+Working hours come from the branch's text field ("10:00-22:00"). When they
+cannot be parsed the window is refused: nothing is guessed. Preparation
+buffer is a separate occupancy concern and is not applied to this interval.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from ...core.exceptions.http import DomainHTTPException
 
 BUSINESS_TZ = ZoneInfo('Asia/Almaty')
 BOOKING_DURATION = timedelta(hours=4)
-START_STEP_MINUTES = 15
+START_STEP_MINUTES = 60
+RELEASE_BUFFER_MINUTES = 0
 _HOURS_PATTERN = re.compile(r'^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*$')
 _MINUTES_PER_DAY = 24 * 60
 
@@ -35,7 +36,7 @@ def parse_start_time(value: str) -> time:
     if parsed.minute % START_STEP_MINUTES != 0:
         raise DomainHTTPException(
             code='invalid_start_time',
-            message='Start time must be on a 15-minute step.',
+            message='Start time must be on a whole-hour step.',
             status_code=422,
         )
     return parsed
@@ -50,6 +51,47 @@ def window_from_slot(booking_date: date, slot_start: time, slot_end: time) -> tu
     starts_at = datetime.combine(booking_date, slot_start, tzinfo=BUSINESS_TZ)
     end_date = booking_date if slot_end > slot_start else booking_date + timedelta(days=1)
     return starts_at, datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)
+
+
+def validate_booking_window(
+    starts_at: datetime,
+    ends_at: datetime,
+    working_hours: str,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Apply every booking-window invariant at the shared service boundary.
+
+    Both free-time starts and legacy catalog slots must pass this validator.
+    Keeping the checks here prevents a slot-id path from silently accepting a
+    non-hour start, a non-four-hour slot, an out-of-hours interval, or a past
+    reservation.
+    """
+    local_start = starts_at.astimezone(BUSINESS_TZ)
+    if local_start.minute % START_STEP_MINUTES != 0:
+        raise DomainHTTPException(
+            code='invalid_start_time',
+            message='Start time must be on a whole-hour step.',
+            status_code=422,
+        )
+    if ends_at - starts_at != BOOKING_DURATION:
+        raise DomainHTTPException(
+            code='invalid_booking_duration',
+            message='Birthday bookings must last exactly four hours.',
+            status_code=422,
+        )
+    ensure_within_working_hours(starts_at, ends_at, working_hours)
+    ensure_not_in_past(starts_at, now=now)
+
+
+def ensure_release_buffer(buffer_minutes: int) -> None:
+    """Reject unapproved occupancy buffers for the current release contract."""
+    if buffer_minutes != RELEASE_BUFFER_MINUTES:
+        raise DomainHTTPException(
+            code='booking_buffer_not_supported',
+            message='The current booking release requires a zero-minute buffer.',
+            status_code=409,
+        )
 
 
 def parse_working_hours(text: str) -> tuple[int, int] | None:

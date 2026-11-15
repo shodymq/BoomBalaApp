@@ -8,7 +8,7 @@ class BirthdayBookingConfirmRequest(BaseModel):
     requestId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    # Free-time booking: a start "HH:MM" on a 15-minute step; the window is four hours.
+    # Free-time booking: a start "HH:00"; the window is exactly four hours.
     startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
     # Catalog slot: kept for existing callers. Exactly one of startTime or slotId is required.
     slotId: str | None = Field(default=None, min_length=1, max_length=32)
