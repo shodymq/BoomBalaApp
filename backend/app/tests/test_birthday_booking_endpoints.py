@@ -282,10 +282,7 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         finally:
             type(self).access = original_access
 
-    def test_timeline_exposes_buffer_actor_and_manual_payment_status(self) -> None:
-        with self.SessionLocal() as session:
-            session.get(Branch, 'branch-booking').booking_buffer_minutes = 30
-            session.commit()
+    def test_timeline_exposes_zero_buffer_actor_and_manual_payment_status(self) -> None:
         self._record_deposit()
         confirmed = self.client.post(
             '/api/v1/admin/birthday-bookings/confirm', json=self._confirm_payload()
@@ -298,11 +295,11 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
         )
         self.assertEqual(timeline.status_code, 200, timeline.text)
         item = timeline.json()['reservations'][0]
-        self.assertEqual(timeline.json()['bufferMinutes'], 30)
+        self.assertEqual(timeline.json()['bufferMinutes'], 0)
         self.assertEqual(item['paymentStatus'], 'prepaid')
         self.assertEqual(item['paidKzt'], 20000)
         self.assertEqual(item['createdByName'], 'Booking Admin')
-        self.assertTrue(item['occupiedEndsAt'].endswith('T14:30:00+05:00'))
+        self.assertTrue(item['occupiedEndsAt'].endswith('T14:00:00+05:00'))
 
     def test_conflicting_writer_gets_slot_taken_and_release_keeps_history(self) -> None:
         self._record_deposit()

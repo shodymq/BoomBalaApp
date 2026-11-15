@@ -26,9 +26,9 @@ from ..admin_leads.branch_scope import AdminLeadAccess
 from ..leads.constants import ACTIVE_BIRTHDAY_LEAD_STATUSES
 from .intervals import (
     BUSINESS_TZ,
-    ensure_not_in_past,
-    ensure_within_working_hours,
+    ensure_release_buffer,
     parse_start_time,
+    validate_booking_window,
     window_from_slot,
     window_from_start,
 )
@@ -163,8 +163,6 @@ class BirthdayBookingService:
                     starts_at, ends_at = window_from_start(
                         payload.bookingDate, parse_start_time(payload.startTime)
                     )
-                    ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
-                    ensure_not_in_past(starts_at)
                 else:
                     if slot is None:
                         raise DomainHTTPException(
@@ -175,6 +173,7 @@ class BirthdayBookingService:
                     starts_at, ends_at = window_from_slot(
                         payload.bookingDate, slot.starts_at, slot.ends_at
                     )
+                self._validate_booking_window(branch, starts_at, ends_at)
                 existing_request_booking = self.session.scalar(
                     select(BirthdaySlotReservation).where(
                         BirthdaySlotReservation.birthday_request_id == request.id,
@@ -359,8 +358,6 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at = window_from_start(
                         payload.bookingDate, parse_start_time(payload.startTime)
                     )
-                    ensure_within_working_hours(block_starts_at, block_ends_at, branch.working_hours)
-                    ensure_not_in_past(block_starts_at)
                 else:
                     if slot is None:
                         raise DomainHTTPException(
@@ -371,6 +368,7 @@ class BirthdayBookingService:
                     block_starts_at, block_ends_at = window_from_slot(
                         payload.bookingDate, slot.starts_at, slot.ends_at
                     )
+                self._validate_booking_window(branch, block_starts_at, block_ends_at)
                 block_occupied_ends_at = self._occupied_end(branch, block_ends_at)
                 self._ensure_room_free(room.id, block_starts_at, block_occupied_ends_at)
                 reservation = BirthdaySlotReservation(
@@ -535,8 +533,7 @@ class BirthdayBookingService:
                 starts_at, ends_at = window_from_start(
                     booking_date, parse_start_time(payload.startTime)
                 )
-                ensure_within_working_hours(starts_at, ends_at, branch.working_hours)
-                ensure_not_in_past(starts_at)
+                self._validate_booking_window(branch, starts_at, ends_at)
                 occupied_ends_at = self._occupied_end(branch, ends_at)
                 self._ensure_room_free(
                     room.id, starts_at, occupied_ends_at, exclude_reservation_id=reservation.id
@@ -950,6 +947,24 @@ class BirthdayBookingService:
     def _occupied_end(branch: Branch, ends_at: datetime) -> datetime:
         return ends_at + timedelta(minutes=branch.booking_buffer_minutes or 0)
 
+    @staticmethod
+    def _validate_booking_window(
+        branch: Branch,
+        starts_at: datetime,
+        ends_at: datetime,
+    ) -> None:
+        ensure_release_buffer(branch.booking_buffer_minutes or 0)
+        validate_booking_window(starts_at, ends_at, branch.working_hours)
+
+    @staticmethod
+    def _ensure_not_past(value: date) -> None:
+        if value < business_today():
+            raise DomainHTTPException(
+                code='booking_date_in_past',
+                message='A past date cannot be booked.',
+                status_code=422,
+            )
+
     def _ensure_room_free(
         self,
         room_id: str,
@@ -1019,15 +1034,6 @@ class BirthdayBookingService:
                 code='authorization_required',
                 message='Administrator authorization is required.',
                 status_code=403,
-            )
-
-    @staticmethod
-    def _ensure_not_past(value: date) -> None:
-        if value < business_today():
-            raise DomainHTTPException(
-                code='booking_date_in_past',
-                message='A past date cannot be booked.',
-                status_code=422,
             )
 
     @staticmethod
