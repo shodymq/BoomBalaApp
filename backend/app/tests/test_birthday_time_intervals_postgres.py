@@ -82,7 +82,7 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                                         display_order=1, is_active=True),
                     BirthdayBookingRoom(id='iv-room-b', branch_id='iv-branch', name='Room B',
                                         display_order=2, is_active=True),
-                    # Catalog slots must satisfy the same four-hour, whole-hour invariant as free-time starts.
+                    # Catalog slots must satisfy the same four-hour invariant as free-time starts.
                     BirthdayBookingSlot(id='iv-slot', code='iv-slot', starts_at=time(10), ends_at=time(14),
                                         is_active=True),
                     BirthdayBookingSlot(id='iv-slot-quarter', code='iv-slot-quarter', starts_at=time(14, 15), ends_at=time(18, 15),
@@ -206,24 +206,24 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(self._confirm(0, room='iv-room-a', start='13:00')[0], 'ok')
         self.assertEqual(self._confirm(1, room='iv-room-b', start='13:00')[0], 'ok')
 
-    def test_outside_working_hours_and_bad_steps_are_refused(self) -> None:
+    def test_outside_working_hours_is_refused_but_any_minute_is_preserved(self) -> None:
         self.assertEqual(self._confirm(0, start='21:00'), ('outside_working_hours', 409))
         self.assertEqual(self._confirm(1, start='09:00'), ('outside_working_hours', 409))
-        self.assertEqual(self._confirm(2, start='10:07')[0], 'invalid_start_time')
-        self.assertEqual(self._confirm(3, start='14:15')[0], 'invalid_start_time')
-        self.assertEqual(self._confirm(4, start='14:30')[0], 'invalid_start_time')
+        self.assertEqual(self._confirm(2, start='10:07')[0], 'ok')
+        self.assertEqual(self._confirm(3, start='14:15', room='iv-room-b')[0], 'ok')
+        self.assertEqual(self._confirm(4, start='16:40', room='iv-room-b')[0], 'time_conflict')
 
-    def test_slot_id_cannot_bypass_whole_hour_or_duration_validation(self) -> None:
-        self.assertEqual(self._confirm_slot(0, 'iv-slot-quarter')[0], 'invalid_start_time')
+    def test_slot_id_cannot_bypass_duration_validation(self) -> None:
+        self.assertEqual(self._confirm_slot(0, 'iv-slot-quarter')[0], 'ok')
         self.assertEqual(self._confirm_slot(1, 'iv-slot-long')[0], 'invalid_booking_duration')
         block = BirthdaySlotBlockRequest(
             branchId='iv-branch', bookingDate=BOOKING_DAY, roomId='iv-room-a',
-            slotId='iv-slot-quarter', reason='invalid slot proof', idempotencyKey='iv-block-quarter',
+            slotId='iv-slot-long', reason='invalid slot proof', idempotencyKey='iv-block-long',
         )
         with self.SessionLocal() as session:
             with self.assertRaises(Exception) as refused:
                 BirthdayBookingService(session).block(block, access=ACCESS)
-        self.assertEqual(getattr(refused.exception, 'code', None), 'invalid_start_time')
+        self.assertEqual(getattr(refused.exception, 'code', None), 'invalid_booking_duration')
 
     def test_twenty_parallel_attempts_leave_one_occupant(self) -> None:
         with ThreadPoolExecutor(max_workers=20) as executor:

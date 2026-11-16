@@ -1,6 +1,7 @@
 """Birthday booking windows in business time.
 
-A birthday booking lasts exactly four hours and starts on a whole-hour grid.
+A birthday booking lasts exactly four hours and may start at any valid HH:MM
+minute. The API deliberately does not round a requested start time.
 Working hours come from the branch's text field ("10:00-22:00"). When they
 cannot be parsed the window is refused: nothing is guessed. Preparation
 buffer is a separate occupancy concern and is not applied to this interval.
@@ -17,7 +18,10 @@ from ...core.exceptions.http import DomainHTTPException
 
 BUSINESS_TZ = ZoneInfo('Asia/Almaty')
 BOOKING_DURATION = timedelta(hours=4)
-START_STEP_MINUTES = 60
+# Kept as a named contract constant for callers that build availability grids.
+# A value of one means every minute is a valid step; validation still happens
+# through ``datetime.time`` and the branch-hours/four-hour checks below.
+START_STEP_MINUTES = 1
 RELEASE_BUFFER_MINUTES = 0
 _HOURS_PATTERN = re.compile(r'^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*$')
 _MINUTES_PER_DAY = 24 * 60
@@ -33,12 +37,6 @@ def parse_start_time(value: str) -> time:
             message='Start time must be HH:MM.',
             status_code=422,
         ) from None
-    if parsed.minute % START_STEP_MINUTES != 0:
-        raise DomainHTTPException(
-            code='invalid_start_time',
-            message='Start time must be on a whole-hour step.',
-            status_code=422,
-        )
     return parsed
 
 
@@ -68,12 +66,6 @@ def validate_booking_window(
     reservation.
     """
     local_start = starts_at.astimezone(BUSINESS_TZ)
-    if local_start.minute % START_STEP_MINUTES != 0:
-        raise DomainHTTPException(
-            code='invalid_start_time',
-            message='Start time must be on a whole-hour step.',
-            status_code=422,
-        )
     if ends_at - starts_at != BOOKING_DURATION:
         raise DomainHTTPException(
             code='invalid_booking_duration',
