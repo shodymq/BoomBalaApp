@@ -8,74 +8,104 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // ── Typography ──────────────────────────────────────────────────────────────
+//
+// Brand pairing from boombala.kz: Nunito (display, nav, buttons, prices)
+// + Onest (body). Both ship Cyrillic. Resolved through google_fonts, as the
+// app already did; bundling the font files is a tracked follow-up.
 
 abstract final class SKTypography {
-  static const display = 'Bricolage Grotesque';
-  static const body = 'Plus Jakarta Sans';
-  // Reuse bundled GeistMono for technical/meta details — no network needed.
+  static const display = 'Nunito';
+  static const body = 'Onest';
   static const mono = 'GeistMono';
 }
 
 /// Text style helpers — getters so Google Fonts can resolve lazily.
 /// Colors are NOT baked in; always call [copyWith(color: c.textPrimary)].
 abstract final class SKTextStyles {
-  // Display — Bricolage Grotesque
-  static TextStyle get d1 => GoogleFonts.bricolageGrotesque(
+  // Display — Nunito 900 (site H1/H2), tight tracking
+  static TextStyle get d1 => GoogleFonts.nunito(
         fontSize: 40,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w900,
         letterSpacing: -1.0,
-        height: 1.05,
+        height: 1.04,
       );
-  static TextStyle get d2 => GoogleFonts.bricolageGrotesque(
+  static TextStyle get d2 => GoogleFonts.nunito(
         fontSize: 32,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.6,
-        height: 1.08,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.8,
+        height: 1.06,
       );
-  static TextStyle get d3 => GoogleFonts.bricolageGrotesque(
+  static TextStyle get d3 => GoogleFonts.nunito(
         fontSize: 26,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.4,
-        height: 1.10,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.5,
+        height: 1.1,
       );
-  static TextStyle get h1 => GoogleFonts.bricolageGrotesque(
+  static TextStyle get h1 => GoogleFonts.nunito(
         fontSize: 22,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w900,
         letterSpacing: -0.3,
-        height: 1.18,
+        height: 1.15,
+      );
+  static TextStyle get h2 => GoogleFonts.nunito(
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+        height: 1.2,
+      );
+  static TextStyle get h3 => GoogleFonts.nunito(
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        height: 1.25,
       );
 
-  // Body — Plus Jakarta Sans
-  static TextStyle get h2 => GoogleFonts.plusJakartaSans(
-        fontSize: 19,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
-      );
-  static TextStyle get h3 => GoogleFonts.plusJakartaSans(
+  /// Buttons, nav labels, badges, prices: Nunito 800.
+  static TextStyle get button => GoogleFonts.nunito(
         fontSize: 17,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
       );
-  static TextStyle get bodyL => GoogleFonts.plusJakartaSans(
+  static TextStyle get nav => GoogleFonts.nunito(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
+      );
+  /// Uppercase eyebrow, tracking .14em like the site hero label.
+  static TextStyle get eyebrow => GoogleFonts.nunito(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.8,
+        height: 1.25,
+      );
+  static TextStyle get price => GoogleFonts.nunito(
+        fontSize: 28,
+        fontWeight: FontWeight.w900,
+        height: 1.05,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  // Body — Onest
+  static TextStyle get bodyL => GoogleFonts.onest(
         fontSize: 16,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: 1.5,
       );
-  static TextStyle get body => GoogleFonts.plusJakartaSans(
+  static TextStyle get body => GoogleFonts.onest(
         fontSize: 15,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: 1.5,
       );
-  static TextStyle get small => GoogleFonts.plusJakartaSans(
+  static TextStyle get small => GoogleFonts.onest(
         fontSize: 13,
         fontWeight: FontWeight.w400,
+        height: 1.4,
       );
-  static TextStyle get micro => GoogleFonts.plusJakartaSans(
-        fontSize: 11.5,
+  static TextStyle get micro => GoogleFonts.onest(
+        fontSize: 12,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.6,
+        letterSpacing: 0.4,
       );
 
-  // Mono — bundled GeistMono (no network download)
   static const mono = TextStyle(
     fontFamily: 'GeistMono',
     fontSize: 12,
@@ -105,31 +135,46 @@ abstract final class SKSpacing {
 
 abstract final class SKRadius {
   static const xs = 6.0;
-  static const sm = 10.0;
-  static const md = 14.0;
-  static const lg = 16.0; // cards
-  static const xl = 20.0; // hero, sheets
+  static const sm = 12.0;
+  static const md = 16.0;
+  static const lg = 24.0; // cards (site rounded-3xl)
+  static const xl = 32.0; // hero cards, sheets (site rounded-[2rem])
   static const pill = 9999.0;
 }
 
 // ── Shadows / elevation ─────────────────────────────────────────────────────
 
 abstract final class SKShadows {
+  /// Site `--shadow-soft`: 0 10px 30px -16px rgb(41 13 92 / .18).
+  static const soft = [
+    BoxShadow(
+      color: Color(0x2E290D5C),
+      blurRadius: 30,
+      spreadRadius: -16,
+      offset: Offset(0, 10),
+    ),
+  ];
   static const sm = [
-    BoxShadow(color: Color(0x0A211E19), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x14290D5C), blurRadius: 2, offset: Offset(0, 1)),
   ];
-  static const md = [
-    BoxShadow(color: Color(0x10211E19), blurRadius: 18, offset: Offset(0, 6)),
-  ];
+  static const md = soft;
   static const lg = [
-    BoxShadow(color: Color(0x17211E19), blurRadius: 40, offset: Offset(0, 18)),
+    BoxShadow(
+      color: Color(0x33290D5C),
+      blurRadius: 40,
+      spreadRadius: -12,
+      offset: Offset(0, 18),
+    ),
   ];
-  static const pill = [
-    BoxShadow(color: Color(0x1A211E19), blurRadius: 22, offset: Offset(0, 6)),
+  static const pill = soft;
+  /// Hard bottom edges used by the site's pill buttons (press collapses them).
+  static const ctaYellowEdge = [
+    BoxShadow(color: Color(0xFFB98600), offset: Offset(0, 4)),
   ];
-  static const ctaBlue = [
-    BoxShadow(color: Color(0x33FF5F61), blurRadius: 16, offset: Offset(0, 6)),
+  static const ctaVioletEdge = [
+    BoxShadow(color: Color(0xFF290D5C), offset: Offset(0, 4)),
   ];
+  static const ctaBlue = ctaVioletEdge;
 }
 
 // ── Blur (direct sigma values, capped at 14 for Android performance) ────────

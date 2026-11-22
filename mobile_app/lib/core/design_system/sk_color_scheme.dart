@@ -1,47 +1,45 @@
 // lib/core/design_system/sk_color_scheme.dart
 //
-// Liquid Glass color tokens for Star Kids.
-// Raw palette + resolved light/dark scheme used by all new glass widgets.
-// Existing StarKidsColors / SK tokens remain unchanged.
+// Boom Bala colour tokens. Source of truth: boombala.kz globals.css @theme
+// (PR #68 head 5d85e36). Violet brand scale + sun yellow accent + lava orange.
 
 import 'package:flutter/material.dart';
 
-/// Raw color palette — single source of truth.
+/// Raw palette, mirrors the website `@theme` block one to one.
 abstract final class SKColors {
-  // ── Cream (warm base) ──────────────────────────────────────────────────
-  static const cream50 = Color(0xFFFDFBF7);
-  static const cream100 = Color(0xFFFAF7F2); // app background light
-  static const cream200 = Color(0xFFF2EDE4);
-  static const cream300 = Color(0xFFE8E1D4);
-  static const cream400 = Color(0xFFD4CBB9);
+  // Paper / ink
+  static const paper = Color(0xFFFBF9FF);
+  static const ink = Color(0xFF1D1236);
+  static const muted = Color(0xFF5C5075);
+  static const line = Color(0xFFE7DFF7);
 
-  // ── Graphite (text + dark surfaces) ───────────────────────────────────
-  static const graphite50 = Color(0xFFF4F2EE);
-  static const graphite100 = Color(0xFFE2DED7);
-  static const graphite400 = Color(0xFF6B655C);
-  static const graphite600 = Color(0xFF3A352E);
-  static const graphite800 = Color(0xFF211E19); // text primary light
-  static const graphite900 = Color(0xFF14110D); // app background dark
+  // Grape (brand violet)
+  static const grape50 = Color(0xFFF5F0FF);
+  static const grape100 = Color(0xFFECE3FF);
+  static const grape200 = Color(0xFFD8C7FF);
+  static const grape500 = Color(0xFF7A3FE0);
+  static const grape600 = Color(0xFF6428C9);
+  static const grape700 = Color(0xFF4D1BA3);
+  static const grape800 = Color(0xFF3B1485);
+  static const grape900 = Color(0xFF290D5C);
 
-  // ── Coral (warm brand accent) ──────────────────────────────────────────
-  static const coral100 = Color(0xFFFFE7E5);
-  static const coral300 = Color(0xFFFFB3AE);
-  static const coral500 = Color(0xFFFF5F61); // primary brand / CTA
-  static const coral600 = Color(0xFFE45154);
-  static const coral700 = Color(0xFFC84846);
+  // Sun (accent / CTA)
+  static const sun100 = Color(0xFFFFF3C2);
+  static const sun300 = Color(0xFFFFD84A);
+  static const sun400 = Color(0xFFFFC60A);
+  static const sun500 = Color(0xFFF2B200);
+  /// Hard bottom edge of the yellow button on the site (`#b98600`).
+  static const sunEdge = Color(0xFFB98600);
 
-  // ── CTA Blue — ALL primary actions must use this ───────────────────────
-  static const blue100 = Color(0xFFDBE8FF);
-  static const blue500 = Color(0xFF2563EB); // PRIMARY CTA
-  static const blue600 = Color(0xFF1D55D6);
-  static const blue700 = Color(0xFF1B49B5); // pressed
+  // Lava (discount badge only)
+  static const lava500 = Color(0xFFFF7A1A);
 
-  // ── Semantic ───────────────────────────────────────────────────────────
-  static const mint500 = Color(0xFF0EA572); // success
+  // Semantic
+  static const mint500 = Color(0xFF0EA572);
   static const mint100 = Color(0xFFD7F0E5);
-  static const amber500 = Color(0xFFF59E0B); // warning
+  static const amber500 = Color(0xFFF59E0B);
   static const amber100 = Color(0xFFFFEFCB);
-  static const danger500 = Color(0xFFDC2626); // destructive
+  static const danger500 = Color(0xFFDC2626);
   static const danger100 = Color(0xFFFFE1DC);
 }
 
@@ -65,6 +63,18 @@ class SKColorScheme {
   final Color ctaPressed;
   final Color ctaSoft;
 
+  /// Yellow accent: header CTA, highlights, underline strokes.
+  final Color sun;
+  final Color sunSoft;
+  final Color onSun;
+  final Color sunEdge;
+
+  /// Violet slab used behind the mascot / dark cards.
+  final Color slab;
+  final Color slabDeep;
+  final Color onSlab;
+  final Color onSlabMuted;
+
   final Color success;
   final Color successSoft;
   final Color warning;
@@ -75,7 +85,8 @@ class SKColorScheme {
   final Color divider;
   final Color hairline;
 
-  // Glass tints applied behind BackdropFilter.
+  // Legacy glass tints. The site has no glass, so these resolve to near-solid
+  // paper/white and stay only for widgets that still reference them.
   final Color glassTint;
   final Color glassTint2;
   final Color glassBorder;
@@ -95,6 +106,14 @@ class SKColorScheme {
     required this.cta,
     required this.ctaPressed,
     required this.ctaSoft,
+    required this.sun,
+    required this.sunSoft,
+    required this.onSun,
+    required this.sunEdge,
+    required this.slab,
+    required this.slabDeep,
+    required this.onSlab,
+    required this.onSlabMuted,
     required this.success,
     required this.successSoft,
     required this.warning,
@@ -110,58 +129,75 @@ class SKColorScheme {
   });
 
   factory SKColorScheme.light() => const SKColorScheme._(
-        bg: SKColors.cream100,
+        bg: SKColors.paper,
         elevated: Colors.white,
         raised: Colors.white,
-        inverse: SKColors.graphite900,
-        textPrimary: SKColors.graphite800,
-        textSecondary: Color(0x9E211E19), // 62%
-        textTertiary: Color(0x66211E19), // 40%
-        textDisabled: Color(0x47211E19), // 28%
-        accent: SKColors.coral500,
-        accentSoft: SKColors.coral100,
-        cta: SKColors.coral500,
-        ctaPressed: SKColors.coral700,
-        ctaSoft: SKColors.coral100,
+        inverse: SKColors.grape900,
+        textPrimary: SKColors.ink,
+        textSecondary: SKColors.muted,
+        textTertiary: Color(0x991D1236), // ink 60%
+        textDisabled: Color(0x591D1236), // ink 35%
+        accent: SKColors.grape700,
+        accentSoft: SKColors.grape100,
+        cta: SKColors.grape700,
+        ctaPressed: SKColors.grape800,
+        ctaSoft: SKColors.grape100,
+        sun: SKColors.sun400,
+        sunSoft: SKColors.sun100,
+        onSun: SKColors.grape900,
+        sunEdge: SKColors.sunEdge,
+        slab: SKColors.grape700,
+        slabDeep: SKColors.grape800,
+        onSlab: Colors.white,
+        onSlabMuted: SKColors.grape200,
         success: SKColors.mint500,
         successSoft: SKColors.mint100,
         warning: SKColors.amber500,
         warningSoft: SKColors.amber100,
         danger: SKColors.danger500,
         dangerSoft: SKColors.danger100,
-        divider: Color(0x0F211E19), // 6%
-        hairline: Color(0x14211E19), // 8%
-        glassTint: Color(0x52FFFCF7), // ~32% warm white — lets blur show
-        glassTint2: Color(0x38FFF5EB), // ~22%
-        glassBorder: Color(0x33FFFFFF), // 20% white pearl edge
-        glassShine: Color(0xA8FFFFFF), // 66% top highlight
+        divider: SKColors.line,
+        hairline: SKColors.line,
+        glassTint: Color(0xF5FBF9FF),
+        glassTint2: Color(0xEBFFFFFF),
+        glassBorder: SKColors.line,
+        glassShine: Color(0x00FFFFFF),
       );
 
+  /// Dark variant is derived from grape-900 (the site ships light only).
   factory SKColorScheme.dark() => const SKColorScheme._(
-        bg: SKColors.graphite900,
-        elevated: Color(0xFF1B1813),
-        raised: Color(0xFF23201A),
-        inverse: Color(0xFFF5F1EA),
-        textPrimary: Color(0xFFF5F1EA),
-        textSecondary: Color(0xADF5F1EA), // 68%
-        textTertiary: Color(0x73F5F1EA), // 45%
-        textDisabled: Color(0x47F5F1EA),
-        accent: Color(0xFFFF7A78), // lifted coral on dark
-        accentSoft: Color(0x2EFF6B6B),
-        cta: Color(0xFFFF7678),
-        ctaPressed: SKColors.coral700,
-        ctaSoft: Color(0x2EFF5F61),
+        bg: Color(0xFF160A33),
+        elevated: Color(0xFF211045),
+        raised: Color(0xFF2B1859),
+        inverse: SKColors.paper,
+        textPrimary: Color(0xFFF5F0FF),
+        textSecondary: Color(0xFFC9BCE8),
+        textTertiary: Color(0xFF9A8BC0),
+        textDisabled: Color(0x66F5F0FF),
+        accent: SKColors.grape200,
+        accentSoft: Color(0x337A3FE0),
+        cta: SKColors.grape500,
+        ctaPressed: SKColors.grape600,
+        ctaSoft: Color(0x337A3FE0),
+        sun: SKColors.sun400,
+        sunSoft: Color(0x33FFC60A),
+        onSun: SKColors.grape900,
+        sunEdge: SKColors.sunEdge,
+        slab: SKColors.grape700,
+        slabDeep: SKColors.grape800,
+        onSlab: Colors.white,
+        onSlabMuted: SKColors.grape200,
         success: SKColors.mint500,
         successSoft: Color(0x2E0EA572),
         warning: SKColors.amber500,
         warningSoft: Color(0x2EF59E0B),
         danger: Color(0xFFEF4444),
         dangerSoft: Color(0x2EDC2626),
-        divider: Color(0x12FFFFFF),
-        hairline: Color(0x1AFFFFFF),
-        glassTint: Color(0x5C28241E), // ~36% dark brown — lets blur show
-        glassTint2: Color(0x4A3C362E), // ~29%
-        glassBorder: Color(0x3DFFFFFF), // 24% white
-        glassShine: Color(0x2DFFFFFF), // 18%
+        divider: Color(0x1FD8C7FF),
+        hairline: Color(0x29D8C7FF),
+        glassTint: Color(0xF5211045),
+        glassTint2: Color(0xEB2B1859),
+        glassBorder: Color(0x29D8C7FF),
+        glassShine: Color(0x00FFFFFF),
       );
 }

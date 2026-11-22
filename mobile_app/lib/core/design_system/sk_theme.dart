@@ -11,7 +11,6 @@
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'sk_color_scheme.dart';
 import 'sk_design_tokens.dart';
@@ -51,9 +50,10 @@ class SKTheme extends InheritedWidget {
 
     // Plus Jakarta Sans as the base text theme; Bricolage Grotesque overrides
     // the display/headline slots below.
-    final base = GoogleFonts.plusJakartaSansTextTheme(
-      dark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
-    );
+    // Only weights bundled under google_fonts/ are requested (no network).
+    final base = (dark ? ThemeData.dark() : ThemeData.light())
+        .textTheme
+        .apply(fontFamily: SKTextStyles.body.fontFamily);
 
     final tt = base.copyWith(
       displayLarge: SKTextStyles.d1.copyWith(color: c.textPrimary),
@@ -65,10 +65,7 @@ class SKTheme extends InheritedWidget {
       bodyLarge: SKTextStyles.bodyL.copyWith(color: c.textPrimary),
       bodyMedium: SKTextStyles.body.copyWith(color: c.textPrimary),
       bodySmall: SKTextStyles.small.copyWith(color: c.textSecondary),
-      labelLarge: SKTextStyles.body.copyWith(
-        fontWeight: FontWeight.w600,
-        color: c.textPrimary,
-      ),
+      labelLarge: SKTextStyles.button.copyWith(color: c.textPrimary),
       labelMedium: SKTextStyles.small.copyWith(
         fontWeight: FontWeight.w600,
         color: c.textSecondary,
@@ -86,7 +83,7 @@ class SKTheme extends InheritedWidget {
         primary: c.cta,
         onPrimary: Colors.white,
         secondary: c.accent,
-        onSecondary: Colors.white,
+        onSecondary: dark ? SKColors.grape900 : Colors.white,
         error: c.danger,
         onError: Colors.white,
         surface: c.elevated,

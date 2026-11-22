@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,6 +41,10 @@ void main() {
       _ticket('2', 'BB-0002', 'Детский билет', DateTime(2026, 9, 2)),
       _ticket('3', 'BB-0003', 'Взрослый билет', DateTime(2026, 9, 5)),
     ];
+    // Ticket stubs are taller than the old cards; keep all three in the viewport.
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       buildTestApp(
         child: TicketsPage(
