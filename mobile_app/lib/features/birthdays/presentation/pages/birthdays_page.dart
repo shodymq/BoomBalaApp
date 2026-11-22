@@ -36,7 +36,6 @@ class BirthdaysPage extends StatelessWidget {
       builder: (context, _) {
         final branch = ServiceRegistry.selectedBranchController.selectedBranch;
         return Scaffold(
-          extendBody: true,
           appBar: GlassAppBar(
             leading: const SizedBox(width: 44),
             title: Center(
@@ -54,198 +53,197 @@ class BirthdaysPage extends StatelessWidget {
           ),
           bottomNavigationBar:
               const StarKidsRootNavigation(current: 'birthdays'),
-          body: Stack(
+          // The CTA is docked in the layout (not floated over the list), so
+          // the last card, price and text can always scroll fully into view.
+          body: Column(
             children: [
-              StableFutureBuilder<_BirthdaysScreenData>(
-                cacheKey: branch.id,
-                futureFactory: () => _loadScreenData(branch.id),
-                builder: (context, snapshot) {
-                  final data = snapshot.data;
-                  final resolvedBranch = data?.branch ?? branch;
-                  final packages = data?.packages ?? const <BirthdayPackage>[];
+              Expanded(
+                child: StableFutureBuilder<_BirthdaysScreenData>(
+                  cacheKey: branch.id,
+                  futureFactory: () => _loadScreenData(branch.id),
+                  builder: (context, snapshot) {
+                    final data = snapshot.data;
+                    final resolvedBranch = data?.branch ?? branch;
+                    final packages =
+                        data?.packages ?? const <BirthdayPackage>[];
 
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      packages.isEmpty) {
-                    return const StarKidsContentSwitcher(
-                      child: Center(
-                        key: ValueKey('birthdays-loading'),
-                        child: CircularProgressIndicator(),
-                      ),
-                    );
-                  }
-
-                  if (snapshot.hasError && packages.isEmpty) {
-                    return const StarKidsContentSwitcher(
-                      child: _BirthdaysStateView(
-                        key: ValueKey('birthdays-error'),
-                        title: 'Пакеты пока недоступны',
-                        description:
-                            'Не удалось загрузить live-данные по пакетам праздника. Попробуйте открыть экран позже.',
-                      ),
-                    );
-                  }
-
-                  if (packages.isEmpty) {
-                    return const StarKidsContentSwitcher(
-                      child: _BirthdaysStateView(
-                        key: ValueKey('birthdays-empty'),
-                        title: 'Пакеты скоро появятся',
-                        description:
-                            'Для выбранного филиала пока нет опубликованных пакетов. Можно оставить общую заявку, и менеджер подберет формат вручную.',
-                      ),
-                    );
-                  }
-
-                  return StarKidsContentSwitcher(
-                    child: ListView(
-                      key: ValueKey('birthdays-loaded-${resolvedBranch.id}'),
-                      padding: EdgeInsets.fromLTRB(
-                        SKSpacing.x5,
-                        SKSpacing.x4,
-                        SKSpacing.x5,
-                        MediaQuery.viewPaddingOf(context).bottom + 88,
-                      ),
-                      children: [
-                        _BirthdayHero(chip: resolvedBranch.shortLabel),
-                        const SizedBox(height: SKSpacing.x6),
-                        const SizedBox(height: SKSpacing.x6),
-                        StarKidsSectionHeader(
-                          title: AppL10n.of(context).t('Пакеты', 'Пакеттер'),
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        packages.isEmpty) {
+                      return const StarKidsContentSwitcher(
+                        child: Center(
+                          key: ValueKey('birthdays-loading'),
+                          child: CircularProgressIndicator(),
                         ),
-                        const SizedBox(height: SKSpacing.x3),
-                        SizedBox(
-                          // Grows with the user's text size so cards never clip.
-                          height: 440 +
-                              (MediaQuery.textScalerOf(context).scale(1) - 1)
-                                      .clamp(0.0, 1.0) *
-                                  300,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: packages.length,
-                            separatorBuilder: (_, __) => const SizedBox(
-                              width: SKSpacing.x3,
+                      );
+                    }
+
+                    if (snapshot.hasError && packages.isEmpty) {
+                      return const StarKidsContentSwitcher(
+                        child: _BirthdaysStateView(
+                          key: ValueKey('birthdays-error'),
+                          title: 'Пакеты пока недоступны',
+                          description:
+                              'Не удалось загрузить live-данные по пакетам праздника. Попробуйте открыть экран позже.',
+                        ),
+                      );
+                    }
+
+                    if (packages.isEmpty) {
+                      return const StarKidsContentSwitcher(
+                        child: _BirthdaysStateView(
+                          key: ValueKey('birthdays-empty'),
+                          title: 'Пакеты скоро появятся',
+                          description:
+                              'Для выбранного филиала пока нет опубликованных пакетов. Можно оставить общую заявку, и менеджер подберет формат вручную.',
+                        ),
+                      );
+                    }
+
+                    return StarKidsContentSwitcher(
+                      child: ListView(
+                        key: ValueKey('birthdays-loaded-${resolvedBranch.id}'),
+                        padding: const EdgeInsets.fromLTRB(
+                          SKSpacing.x5,
+                          SKSpacing.x4,
+                          SKSpacing.x5,
+                          SKSpacing.x5,
+                        ),
+                        children: [
+                          _BirthdayHero(chip: resolvedBranch.shortLabel),
+                          const SizedBox(height: SKSpacing.x6),
+                          const SizedBox(height: SKSpacing.x6),
+                          StarKidsSectionHeader(
+                            title: AppL10n.of(context).t('Пакеты', 'Пакеттер'),
+                          ),
+                          const SizedBox(height: SKSpacing.x3),
+                          SizedBox(
+                            // Grows with the user's text size so cards never clip.
+                            height: 440 +
+                                (MediaQuery.textScalerOf(context).scale(1) - 1)
+                                        .clamp(0.0, 1.0) *
+                                    300,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: packages.length,
+                              separatorBuilder: (_, __) => const SizedBox(
+                                width: SKSpacing.x3,
+                              ),
+                              itemBuilder: (context, index) {
+                                final package = packages[index];
+                                return SizedBox(
+                                  width: 280,
+                                  child: StarKidsBirthdayPackageCard(
+                                    revealDelay: starKidsStaggerDelay(index),
+                                    title: package.name,
+                                    priceLabel: package.priceLabel,
+                                    guestLabel: package.guestLabel,
+                                    description: package.description,
+                                    highlights: package.highlights,
+                                    imagePath: package.imagePath,
+                                    isFeatured: package.isFeatured,
+                                    compact: true,
+                                    onActionTap: () =>
+                                        Navigator.of(context).pushNamed(
+                                      AppRoutes.requests,
+                                      arguments: RequestPageArgs(
+                                        initialType:
+                                            RequestType.birthdayRequest,
+                                        initialPackageId: package.id,
+                                        initialPackage: package,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                            itemBuilder: (context, index) {
-                              final package = packages[index];
-                              return SizedBox(
-                                width: 280,
-                                child: StarKidsBirthdayPackageCard(
-                                  revealDelay: starKidsStaggerDelay(index),
-                                  title: package.name,
-                                  priceLabel: package.priceLabel,
-                                  guestLabel: package.guestLabel,
-                                  description: package.description,
-                                  highlights: package.highlights,
-                                  imagePath: package.imagePath,
-                                  isFeatured: package.isFeatured,
-                                  compact: true,
-                                  onActionTap: () =>
-                                      Navigator.of(context).pushNamed(
-                                    AppRoutes.requests,
-                                    arguments: RequestPageArgs(
-                                      initialType: RequestType.birthdayRequest,
-                                      initialPackageId: package.id,
-                                      initialPackage: package,
+                          ),
+                          const SizedBox(height: SKSpacing.x6),
+                          StarKidsSectionHeader(
+                            title: AppL10n.of(context).t(
+                                'Как это работает', 'Бұл қалай жұмыс істейді'),
+                          ),
+                          const SizedBox(height: SKSpacing.x4),
+                          Column(
+                            children: [
+                              _IncludedRow(
+                                icon: Icons.looks_one_rounded,
+                                title: AppL10n.of(context)
+                                    .t('Выберите пакет', 'Пакетті таңдаңыз'),
+                                subtitle: AppL10n.of(context).t(
+                                    'Состав и условия указаны в карточке',
+                                    'Құрамы мен шарттары картада көрсетілген'),
+                              ),
+                              _IncludedRow(
+                                icon: Icons.looks_two_rounded,
+                                title: AppL10n.of(context)
+                                    .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
+                                subtitle: AppL10n.of(context).t(
+                                    'Дата и желаемое время, без оплаты',
+                                    'Күні мен қалаған уақыты, төлемсіз'),
+                              ),
+                              _IncludedRow(
+                                icon: Icons.looks_3_rounded,
+                                title: AppL10n.of(context).t(
+                                    'Менеджер свяжется',
+                                    'Менеджер хабарласады'),
+                                subtitle: AppL10n.of(context).t(
+                                    'Подтвердит наличие даты и условия. Заявка не является бронью',
+                                    'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: SKSpacing.x5),
+                          if (data?.contentBlocks.isNotEmpty == true) ...[
+                            const StarKidsSectionHeader(
+                              title: 'Полезно знать',
+                            ),
+                            const SizedBox(height: SKSpacing.x3),
+                            ...data!.contentBlocks.asMap().entries.map(
+                                  (entry) => Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: SKSpacing.x3,
+                                    ),
+                                    child: StarKidsContentBlockCard(
+                                      revealDelay:
+                                          starKidsStaggerDelay(entry.key),
+                                      title: entry.value.title,
+                                      body: entry.value.body,
+                                      label: entry.value.ctaLabel,
                                     ),
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: SKSpacing.x6),
-                        StarKidsSectionHeader(
-                          title: AppL10n.of(context)
-                              .t('Как это работает', 'Бұл қалай жұмыс істейді'),
-                        ),
-                        const SizedBox(height: SKSpacing.x4),
-                        Column(
-                          children: [
-                            _IncludedRow(
-                              icon: Icons.looks_one_rounded,
-                              title: AppL10n.of(context)
-                                  .t('Выберите пакет', 'Пакетті таңдаңыз'),
-                              subtitle: AppL10n.of(context).t(
-                                  'Состав и условия указаны в карточке',
-                                  'Құрамы мен шарттары картада көрсетілген'),
-                            ),
-                            _IncludedRow(
-                              icon: Icons.looks_two_rounded,
-                              title: AppL10n.of(context)
-                                  .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
-                              subtitle: AppL10n.of(context).t(
-                                  'Дата и желаемое время, без оплаты',
-                                  'Күні мен қалаған уақыты, төлемсіз'),
-                            ),
-                            _IncludedRow(
-                              icon: Icons.looks_3_rounded,
-                              title: AppL10n.of(context).t(
-                                  'Менеджер свяжется', 'Менеджер хабарласады'),
-                              subtitle: AppL10n.of(context).t(
-                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
-                                  'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес'),
-                            ),
                           ],
-                        ),
-                        const SizedBox(height: SKSpacing.x5),
-                        if (data?.contentBlocks.isNotEmpty == true) ...[
-                          const StarKidsSectionHeader(
-                            title: 'Полезно знать',
-                          ),
-                          const SizedBox(height: SKSpacing.x3),
-                          ...data!.contentBlocks.asMap().entries.map(
-                                (entry) => Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: SKSpacing.x3,
-                                  ),
-                                  child: StarKidsContentBlockCard(
-                                    revealDelay:
-                                        starKidsStaggerDelay(entry.key),
-                                    title: entry.value.title,
-                                    body: entry.value.body,
-                                    label: entry.value.ctaLabel,
-                                  ),
-                                ),
-                              ),
                         ],
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    );
+                  },
+                ),
               ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        SKTheme.of(context).colors.bg.withValues(alpha: 0),
-                        SKTheme.of(context).colors.bg,
-                      ],
-                      stops: const [0, 0.35],
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: SKTheme.of(context).colors.bg,
+                  border: Border(
+                    top: BorderSide(
+                      color: SKTheme.of(context).colors.hairline,
+                      width: 0.5,
                     ),
                   ),
-                  child: SafeArea(
-                    top: false,
-                    child: GlassFloatingButton(
-                      label: AppL10n.of(context)
-                          .t('Оставить заявку', 'Өтінім қалдыру'),
-                      icon: Icons.arrow_forward_rounded,
-                      margin: const EdgeInsets.fromLTRB(
-                        SKSpacing.gutter,
-                        SKSpacing.x6,
-                        SKSpacing.gutter,
-                        SKSpacing.x3,
-                      ),
-                      onPressed: () => Navigator.of(context).pushNamed(
-                        AppRoutes.requests,
-                        arguments: const RequestPageArgs(
-                          initialType: RequestType.birthdayRequest,
-                        ),
-                      ),
+                ),
+                child: GlassFloatingButton(
+                  label: AppL10n.of(context)
+                      .t('Оставить заявку', 'Өтінім қалдыру'),
+                  icon: Icons.arrow_forward_rounded,
+                  margin: const EdgeInsets.fromLTRB(
+                    SKSpacing.gutter,
+                    SKSpacing.x3,
+                    SKSpacing.gutter,
+                    SKSpacing.x3,
+                  ),
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.requests,
+                    arguments: const RequestPageArgs(
+                      initialType: RequestType.birthdayRequest,
                     ),
                   ),
                 ),
