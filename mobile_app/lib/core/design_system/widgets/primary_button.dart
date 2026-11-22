@@ -75,6 +75,9 @@ class _BBPillButtonState extends State<BBPillButton> {
       border = null;
     }
 
+    // Fixed-height pill: label follows system text size up to 1.3x.
+    final mq = MediaQuery.of(context);
+    final labelScaler = mq.textScaler.clamp(maxScaleFactor: 1.3);
     final radius = BorderRadius.circular(SKRadius.pill);
     final press = _down && !disabled ? 3.0 : 0.0;
 
@@ -99,6 +102,7 @@ class _BBPillButtonState extends State<BBPillButton> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
+              textScaler: labelScaler,
               style: SKTextStyles.button.copyWith(color: fg, fontSize: fs),
             ),
           ),

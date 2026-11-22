@@ -190,8 +190,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Widget _welcomeBody(BuildContext context, bool isSubmitting) {
     final c = SKTheme.of(context).colors;
-    final slabHeight =
-        (MediaQuery.sizeOf(context).height * 0.5).clamp(340.0, 480.0);
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+    final slabHeight = (MediaQuery.sizeOf(context).height * 0.5 / textScale)
+        .clamp(200.0, 480.0);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Column(
@@ -238,7 +239,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppL10n.of(context).t('Добро пожаловать\nв Boom Bala', 'Boom Bala-ға\nқош келдіңіз'),
+                              AppL10n.of(context).t(
+                                  'Добро пожаловать\nв Boom Bala',
+                                  'Boom Bala-ға\nқош келдіңіз'),
                               style: SKTextStyles.d2.copyWith(
                                 color: SKColors.grape800,
                               ),
@@ -247,7 +250,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             Text(
                               AppL10n.of(context).t(
                                 'Настроим профиль семьи — это поможет быстрее оформлять посещения '
-                                'и праздники.',
+                                    'и праздники.',
                                 'Отбасы профилін баптайық: бұл келулер мен мерекелерді жылдам рәсімдеуге көмектеседі.',
                               ),
                               style: SKTextStyles.bodyL.copyWith(

@@ -65,8 +65,12 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
       builder: (context, _) {
         final colors = SKTheme.of(context).colors;
         final loading = _auth.isBusy;
+        // The hero gives way to content as the user's text size grows.
+        final textScale =
+            MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
         final slabHeight =
-            (MediaQuery.sizeOf(context).height * 0.46).clamp(340.0, 460.0);
+            (MediaQuery.sizeOf(context).height * 0.46 / textScale)
+                .clamp(200.0, 460.0);
         return AnnotatedRegion<SystemUiOverlayStyle>(
           // Light status-bar content over the violet slab.
           value: SystemUiOverlayStyle.light,
@@ -118,18 +122,32 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  AppL10n.of(context).t('Место, где\nначинается', 'Мұнда\nбасталады'),
-                                  style: SKTextStyles.d2.copyWith(
-                                    color: SKColors.grape800,
+                                MediaQuery(
+                                  data: MediaQuery.of(context).copyWith(
+                                    textScaler: MediaQuery.textScalerOf(context)
+                                        .clamp(maxScaleFactor: 1.25),
                                   ),
-                                ),
-                                BBUnderline(
-                                  child: Text(
-                                    'BOOM.',
-                                    style: SKTextStyles.d2.copyWith(
-                                      color: SKColors.grape600,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        AppL10n.of(context).t(
+                                            'Место, где\nначинается',
+                                            'Мұнда\nбасталады'),
+                                        style: SKTextStyles.d2.copyWith(
+                                          color: SKColors.grape800,
+                                        ),
+                                      ),
+                                      BBUnderline(
+                                        child: Text(
+                                          'BOOM.',
+                                          style: SKTextStyles.d2.copyWith(
+                                            color: SKColors.grape600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: SK.s4),
@@ -154,8 +172,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     TargetPlatform.iOS) ...[
                                   const SizedBox(height: SK.s3),
                                   BBPillButton(
-                                    label: AppL10n.of(context).t(
-                                        'Войти с Apple', 'Apple-мен кіру'),
+                                    label: AppL10n.of(context)
+                                        .t('Войти с Apple', 'Apple-мен кіру'),
                                     icon: Icons.apple,
                                     variant: BBButtonVariant.outline,
                                     onPressed:
