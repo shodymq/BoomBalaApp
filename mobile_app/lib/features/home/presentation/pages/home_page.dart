@@ -1618,7 +1618,7 @@ class _TrustStat extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontFamily: 'Fraunces',
+              fontFamily: SKTypography.display,
               fontSize: 24,
               fontWeight: FontWeight.w400,
               letterSpacing: -0.48,

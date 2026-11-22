@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 
 import '../foundations/sk_tokens.dart';
 import 'star_kids_media_image.dart';
@@ -85,7 +86,7 @@ class SkHero extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontFamily: 'Geist',
+                              fontFamily: SKTypography.body,
                               color: Colors.white,
                               fontSize: compact ? 11 : 12,
                               fontWeight: FontWeight.w600,
@@ -104,7 +105,7 @@ class SkHero extends StatelessWidget {
                         Text(
                           meta!,
                           style: TextStyle(
-                            fontFamily: 'Geist',
+                            fontFamily: SKTypography.body,
                             color: const Color(0xD9FFFFFF),
                             fontSize: compact ? 12 : 13,
                             height: 1.35,
@@ -145,7 +146,7 @@ class _HeroTitle extends StatelessWidget {
       return Text(
         title,
         style: TextStyle(
-          fontFamily: 'Fraunces',
+          fontFamily: SKTypography.display,
           color: Colors.white,
           fontSize: compact ? 28 : 34,
           height: 1.02,
@@ -168,7 +169,7 @@ class _HeroTitle extends StatelessWidget {
         ],
       ),
       style: TextStyle(
-        fontFamily: 'Fraunces',
+        fontFamily: SKTypography.display,
         color: Colors.white,
         fontSize: compact ? 28 : 34,
         height: 1.02,

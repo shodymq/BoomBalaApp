@@ -14,9 +14,12 @@ import 'package:google_fonts/google_fonts.dart';
 // app already did; bundling the font files is a tracked follow-up.
 
 abstract final class SKTypography {
-  static const display = 'Nunito';
-  static const body = 'Onest';
-  static const mono = 'GeistMono';
+  /// Registered google_fonts family names (e.g. `Nunito_900`), usable in raw
+  /// `TextStyle(fontFamily: ...)`. Bundled Geist/Fraunces have no Cyrillic.
+  static String get display =>
+      GoogleFonts.nunito(fontWeight: FontWeight.w900).fontFamily!;
+  static String get body => GoogleFonts.onest().fontFamily!;
+  static String get mono => body;
 }
 
 /// Text style helpers — getters so Google Fonts can resolve lazily.
@@ -106,12 +109,12 @@ abstract final class SKTextStyles {
         letterSpacing: 0.4,
       );
 
-  static const mono = TextStyle(
-    fontFamily: 'GeistMono',
-    fontSize: 12,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.5,
-  );
+  static TextStyle get mono => GoogleFonts.onest(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.5,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 }
 
 // ── Spacing (4-pt scale) ────────────────────────────────────────────────────

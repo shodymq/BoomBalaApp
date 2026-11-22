@@ -2218,7 +2218,7 @@ class _AvatarFallback extends StatelessWidget {
       child: Center(
         child: Text(
           initials,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: SKTypography.display,
             fontSize: 32,
             color: Colors.white,

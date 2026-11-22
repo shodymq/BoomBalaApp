@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 
 import '../foundations/sk_tokens.dart';
 
@@ -69,7 +70,7 @@ class SkFormRow extends StatelessWidget {
           child: Text(
             label.toUpperCase(),
             style: TextStyle(
-              fontFamily: 'GeistMono',
+              fontFamily: SKTypography.mono,
               fontSize: 11,
               height: 1.2,
               letterSpacing: 1.32,

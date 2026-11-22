@@ -515,10 +515,10 @@ class _BirthdayRequestFormView extends StatelessWidget {
             SKSpacing.x12,
           ),
           children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: SKSpacing.x5),
+            Padding(
+              padding: const EdgeInsets.only(bottom: SKSpacing.x5),
               child: Text.rich(
-                TextSpan(
+                const TextSpan(
                   children: [
                     TextSpan(text: 'Соберём праздник\nза '),
                     TextSpan(
@@ -528,7 +528,7 @@ class _BirthdayRequestFormView extends StatelessWidget {
                   ],
                 ),
                 style: TextStyle(
-                  fontFamily: 'Fraunces',
+                  fontFamily: SKTypography.display,
                   fontSize: 34,
                   height: 1.05,
                   letterSpacing: -0.85,
@@ -709,8 +709,8 @@ class _ContactRequestFormView extends StatelessWidget {
             SKSpacing.x12,
           ),
           children: [
-            const Text.rich(
-              TextSpan(
+            Text.rich(
+              const TextSpan(
                 children: [
                   TextSpan(text: 'Короткий запрос\n'),
                   TextSpan(
@@ -720,7 +720,7 @@ class _ContactRequestFormView extends StatelessWidget {
                 ],
               ),
               style: TextStyle(
-                fontFamily: 'Fraunces',
+                fontFamily: SKTypography.display,
                 fontSize: 34,
                 height: 1.05,
                 letterSpacing: -0.85,
@@ -728,10 +728,10 @@ class _ContactRequestFormView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: SKSpacing.x2),
-            const Text(
+            Text(
               'Опишите вопрос — перезвоним и поможем без лишних уточнений.',
               style: TextStyle(
-                fontFamily: 'Geist',
+                fontFamily: SKTypography.body,
                 fontSize: 15,
                 height: 1.45,
                 color: SK.ink3,

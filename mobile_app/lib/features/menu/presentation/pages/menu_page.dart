@@ -119,16 +119,16 @@ class _MenuPageState extends State<MenuPage> {
                                 Text(
                                   '${data.branch.shortLabel} · 11:00 — 23:00'
                                       .toUpperCase(),
-                                  style: const TextStyle(
-                                    fontFamily: 'GeistMono',
+                                  style: TextStyle(
+                                    fontFamily: SKTypography.mono,
                                     fontSize: 11,
                                     letterSpacing: 1.32,
                                     color: SK.ink3,
                                   ),
                                 ),
                                 const SizedBox(height: SK.s3),
-                                const Text.rich(
-                                  TextSpan(
+                                Text.rich(
+                                  const TextSpan(
                                     children: [
                                       TextSpan(text: 'Перекус '),
                                       TextSpan(
@@ -140,7 +140,7 @@ class _MenuPageState extends State<MenuPage> {
                                     ],
                                   ),
                                   style: TextStyle(
-                                    fontFamily: 'Fraunces',
+                                    fontFamily: SKTypography.display,
                                     fontSize: 34,
                                     height: 1.05,
                                     letterSpacing: -0.85,
@@ -282,7 +282,7 @@ class _MenuChipHeader extends SliverPersistentHeaderDelegate {
                   child: Text(
                     categories[index].title,
                     style: TextStyle(
-                      fontFamily: 'Geist',
+                      fontFamily: SKTypography.body,
                       color: selected
                           ? (isDark ? SK.darkBg : SK.bg)
                           : (isDark ? SK.darkInk : SK.ink),
@@ -328,8 +328,8 @@ class _MenuCategorySection extends StatelessWidget {
               children: [
                 TextSpan(
                   text: category.title,
-                  style: const TextStyle(
-                    fontFamily: 'Fraunces',
+                  style: TextStyle(
+                    fontFamily: SKTypography.display,
                     fontSize: 22,
                     height: 1.1,
                     letterSpacing: -0.44,
@@ -338,8 +338,8 @@ class _MenuCategorySection extends StatelessWidget {
                 ),
                 TextSpan(
                   text: ' · ${category.items.length}',
-                  style: const TextStyle(
-                    fontFamily: 'Geist',
+                  style: TextStyle(
+                    fontFamily: SKTypography.body,
                     fontSize: 13,
                     color: SK.ink3,
                   ),
@@ -414,7 +414,7 @@ class _MenuItemCard extends StatelessWidget {
                           TextSpan(
                             text: _formatPriceNumber(item.priceTenge),
                             style: TextStyle(
-                              fontFamily: 'Fraunces',
+                              fontFamily: SKTypography.display,
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
                               letterSpacing: -0.32,
@@ -424,7 +424,7 @@ class _MenuItemCard extends StatelessWidget {
                           TextSpan(
                             text: ' ₸',
                             style: TextStyle(
-                              fontFamily: 'Geist',
+                              fontFamily: SKTypography.body,
                               fontSize: 12,
                               color: c.textSecondary,
                             ),

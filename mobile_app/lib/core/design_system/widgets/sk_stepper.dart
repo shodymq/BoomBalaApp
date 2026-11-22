@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 import 'package:flutter/services.dart';
 
 import '../foundations/sk_tokens.dart';
@@ -58,7 +59,7 @@ class SkStepper extends StatelessWidget {
                   : ValueKey('ticket-count-$keyPrefix'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Geist',
+                fontFamily: SKTypography.body,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: ink,

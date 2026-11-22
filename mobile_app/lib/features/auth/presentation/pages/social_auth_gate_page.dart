@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../app/config/app_environment.dart';
@@ -63,107 +64,114 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
       builder: (context, _) {
         final colors = SKTheme.of(context).colors;
         final loading = _auth.isBusy;
-        return Scaffold(
-          backgroundColor: colors.bg,
-          body: Column(
-            children: [
-              // Violet stage with the mascot, same composition as the site hero.
-              const Stack(
-                children: [
-                  BBHeroSlab(height: 360),
-                  SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(SK.s5, SK.s3, SK.s5, 0),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.all(Radius.circular(18)),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+        final slabHeight =
+            (MediaQuery.sizeOf(context).height * 0.46).clamp(340.0, 460.0);
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          // Light status-bar content over the violet slab.
+          value: SystemUiOverlayStyle.light,
+          child: Scaffold(
+            backgroundColor: colors.bg,
+            body: Column(
+              children: [
+                // Violet stage with the mascot, same composition as the site hero.
+                Stack(
+                  children: [
+                    BBHeroSlab(height: slabHeight),
+                    const SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(SK.s5, SK.s3, SK.s5, 0),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.all(Radius.circular(18)),
                           ),
-                          child: BBLogo(height: 32),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: BBLogo(height: 32),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(SK.s5, SK.s5, SK.s5, SK.s5),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: SafeArea(
-                      top: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Место, где\nначинается',
-                            style: SKTextStyles.d2.copyWith(
-                              color: SKColors.grape800,
-                            ),
-                          ),
-                          BBUnderline(
-                            child: Text(
-                              'BOOM.',
+                  ],
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding:
+                        const EdgeInsets.fromLTRB(SK.s5, SK.s5, SK.s5, SK.s5),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: SafeArea(
+                        top: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Место, где\nначинается',
                               style: SKTextStyles.d2.copyWith(
-                                color: SKColors.grape600,
+                                color: SKColors.grape800,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: SK.s4),
-                          Text(
-                            'Войдите, чтобы открыть семейный аккаунт и билеты.',
-                            style: SKTextStyles.bodyL.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: SK.s6),
-                          PrimaryButton(
-                            label: 'Продолжить с Google',
-                            onPressed: loading ? null : _signInWithGoogle,
-                            icon: Icons.account_circle_outlined,
-                          ),
-                          if (Theme.of(context).platform ==
-                              TargetPlatform.iOS) ...[
-                            const SizedBox(height: SK.s3),
-                            BBPillButton(
-                              label: 'Войти с Apple',
-                              icon: Icons.apple,
-                              variant: BBButtonVariant.outline,
-                              onPressed: loading ? null : _signInWithApple,
-                            ),
-                          ],
-                          if (_auth.errorMessage != null) ...[
-                            const SizedBox(height: SK.s4),
-                            Text(
-                              _auth.errorMessage!,
-                              style: SKTextStyles.body.copyWith(
-                                color: colors.danger,
+                            BBUnderline(
+                              child: Text(
+                                'BOOM.',
+                                style: SKTextStyles.d2.copyWith(
+                                  color: SKColors.grape600,
+                                ),
                               ),
                             ),
-                          ],
-                          if (!AppEnvironment.hasClerkPublishableKey) ...[
                             const SizedBox(height: SK.s4),
                             Text(
-                              'Социальный вход пока не настроен для этого окружения.',
-                              style: SKTextStyles.small.copyWith(
+                              'Войдите, чтобы открыть семейный аккаунт и билеты.',
+                              style: SKTextStyles.bodyL.copyWith(
                                 color: colors.textSecondary,
                               ),
                             ),
+                            const SizedBox(height: SK.s6),
+                            PrimaryButton(
+                              label: 'Продолжить с Google',
+                              onPressed: loading ? null : _signInWithGoogle,
+                              icon: Icons.account_circle_outlined,
+                            ),
+                            if (Theme.of(context).platform ==
+                                TargetPlatform.iOS) ...[
+                              const SizedBox(height: SK.s3),
+                              BBPillButton(
+                                label: 'Войти с Apple',
+                                icon: Icons.apple,
+                                variant: BBButtonVariant.outline,
+                                onPressed: loading ? null : _signInWithApple,
+                              ),
+                            ],
+                            if (_auth.errorMessage != null) ...[
+                              const SizedBox(height: SK.s4),
+                              Text(
+                                _auth.errorMessage!,
+                                style: SKTextStyles.body.copyWith(
+                                  color: colors.danger,
+                                ),
+                              ),
+                            ],
+                            if (!AppEnvironment.hasClerkPublishableKey) ...[
+                              const SizedBox(height: SK.s4),
+                              Text(
+                                'Социальный вход пока не настроен для этого окружения.',
+                                style: SKTextStyles.small.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

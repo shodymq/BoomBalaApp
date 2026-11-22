@@ -278,9 +278,8 @@ class _EmailAuthGatePageState extends State<EmailAuthGatePage>
                                                 ?.difference(DateTime.now())
                                                 .inSeconds ??
                                             0;
-                                        final cooldown = remaining > 0
-                                            ? remaining
-                                            : 0;
+                                        final cooldown =
+                                            remaining > 0 ? remaining : 0;
                                         return TextButton(
                                           onPressed: isLoading ||
                                                   isVerifying ||

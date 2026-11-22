@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 
 import '../foundations/sk_tokens.dart';
 
@@ -113,7 +114,7 @@ class _SkButtonState extends State<SkButton> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: fg,
-                        fontFamily: 'Geist',
+                        fontFamily: SKTypography.body,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         height: 1.25,
