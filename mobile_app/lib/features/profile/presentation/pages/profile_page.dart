@@ -1295,8 +1295,8 @@ class _ChildAvatarBadge extends StatelessWidget {
             ? '👧'
             : '👦';
     final ringColors = gender == ChildGender.female
-        ? const [Color(0xFFF7D8F0), Color(0xFFE9DFFF)]
-        : const [Color(0xFFDDF3FF), Color(0xFFE9E2FF)];
+        ? const [Color(0xFFD8C7FF), Color(0xFFECE3FF)]
+        : const [Color(0xFFD8C7FF), Color(0xFFF5F0FF)];
 
     return Container(
       width: size,
@@ -1768,8 +1768,8 @@ class _ChildFormAvatar extends StatelessWidget {
             ? '👦'
             : '🧸';
     final colors = gender == ChildGender.female
-        ? const [Color(0xFFF7DFF5), Color(0xFFE8E1FF)]
-        : const [Color(0xFFDDF3FF), Color(0xFFE9E2FF)];
+        ? const [Color(0xFFD8C7FF), Color(0xFFECE3FF)]
+        : const [Color(0xFFD8C7FF), Color(0xFFF5F0FF)];
 
     return Container(
       width: 64,
@@ -2211,7 +2211,7 @@ class _AvatarFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFB59E), Color(0xFFFF7676)],
+          colors: [Color(0xFF7A3FE0), Color(0xFF4D1BA3)],
         ),
         shape: BoxShape.circle,
       ),

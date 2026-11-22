@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 import 'primary_button.dart';
@@ -46,13 +47,16 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
 
     return StarKidsReveal(
       delay: revealDelay,
-      child: Card(
+      child: Container(
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
+        decoration: BoxDecoration(
+          color: c.elevated,
           borderRadius: BorderRadius.circular(SKRadius.xl),
-          side: BorderSide(
+          border: Border.all(
             color: isFeatured ? c.cta : c.hairline,
+            width: isFeatured ? 2 : 1,
           ),
+          boxShadow: SKShadows.soft,
         ),
         child: InkWell(
           onTap: onTap,
@@ -81,13 +85,14 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                           vertical: SKSpacing.x2,
                         ),
                         decoration: BoxDecoration(
-                          color: c.accentSoft,
+                          color: c.sun,
                           borderRadius: BorderRadius.circular(SKRadius.pill),
                         ),
                         child: Text(
                           'Хит продаж',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: c.cta,
+                          style: SKTextStyles.nav.copyWith(
+                            color: c.onSun,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -99,7 +104,9 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                             title,
                             maxLines: compact ? 1 : null,
                             overflow: compact ? TextOverflow.ellipsis : null,
-                            style: textTheme.titleLarge,
+                            style: SKTextStyles.h1.copyWith(
+                              color: SKColors.grape800,
+                            ),
                           ),
                         ),
                         const SizedBox(width: SKSpacing.x3),
@@ -110,7 +117,7 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                             vertical: SKSpacing.x2,
                           ),
                           decoration: BoxDecoration(
-                            color: c.accentSoft,
+                            color: c.sunSoft,
                             borderRadius: BorderRadius.circular(SKRadius.pill),
                           ),
                           child: FittedBox(
@@ -119,8 +126,9 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                             child: Text(
                               priceLabel,
                               maxLines: 1,
-                              style: textTheme.labelMedium?.copyWith(
-                                color: c.textPrimary,
+                              style: SKTextStyles.button.copyWith(
+                                fontSize: 15,
+                                color: SKColors.grape800,
                               ),
                             ),
                           ),
@@ -151,8 +159,8 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
+                                  Icons.check_rounded,
+                                  size: 18,
                                   color: c.cta,
                                 ),
                               ),

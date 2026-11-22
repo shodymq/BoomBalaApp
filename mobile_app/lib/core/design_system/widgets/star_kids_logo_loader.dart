@@ -47,7 +47,7 @@ class StarKidsLogoLoader extends StatelessWidget {
                   color: c.elevated,
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x14000000),
+                      color: Color(0x2E290D5C),
                       blurRadius: 18,
                       offset: Offset(0, 10),
                     ),

@@ -19,7 +19,7 @@ Future<T?> showGlassBottomSheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x6B14110D),
+    barrierColor: const Color(0xB8290D5C),
     useSafeArea: false,
     builder: (ctx) {
       return DraggableScrollableSheet(

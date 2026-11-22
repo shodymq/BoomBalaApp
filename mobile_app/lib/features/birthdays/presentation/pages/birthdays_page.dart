@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
 import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
 import '../../../../core/design_system/widgets/glass_card.dart';
 import '../../../../core/design_system/widgets/glass_floating_button.dart';
-import '../../../../core/design_system/widgets/sk_hero.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/widgets/star_kids_birthday_package_card.dart';
 import '../../../../core/design_system/widgets/star_kids_content_block_card.dart';
 import '../../../../core/design_system/widgets/star_kids_motion.dart';
@@ -19,9 +20,13 @@ import '../../../content/domain/public_content_block.dart';
 import '../../../requests/domain/request_type.dart';
 import '../../../requests/presentation/models/request_page_args.dart';
 import '../../domain/birthday_package.dart';
+import '../../domain/birthday_package_repository.dart';
 
 class BirthdaysPage extends StatelessWidget {
-  const BirthdaysPage({super.key});
+  const BirthdaysPage({super.key, this.packageRepository});
+
+  /// Injectable for tests and screenshots; defaults to the live repository.
+  final BirthdayPackageRepository? packageRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +38,11 @@ class BirthdaysPage extends StatelessWidget {
           extendBody: true,
           appBar: GlassAppBar(
             leading: const SizedBox(width: 44),
-            title: Text(
-              'Дни рождения',
-              style: Theme.of(context).textTheme.titleLarge,
+            title: Center(
+              child: Text(
+                'Дни рождения',
+                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+              ),
             ),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,
@@ -98,15 +105,7 @@ class BirthdaysPage extends StatelessWidget {
                         MediaQuery.viewPaddingOf(context).bottom + 88,
                       ),
                       children: [
-                        SkHero(
-                          imageUrl: 'assets/images/birthday_hero.jpg',
-                          aspectRatio: 5 / 4,
-                          chip: resolvedBranch.shortLabel,
-                          title: 'Праздник, который дети запомнят.',
-                          italicText: 'запомнят',
-                          meta:
-                              'Игровая зона, аниматор, кафе и торт в одном сценарии.',
-                        ),
+                        _BirthdayHero(chip: resolvedBranch.shortLabel),
                         const SizedBox(height: SKSpacing.x6),
                         const StarKidsSectionHeader(
                           title: 'Что входит',
@@ -142,7 +141,11 @@ class BirthdaysPage extends StatelessWidget {
                         ),
                         const SizedBox(height: SKSpacing.x3),
                         SizedBox(
-                          height: 356,
+                          // Grows with the user's text size so cards never clip.
+                          height: 392 +
+                              (MediaQuery.textScalerOf(context).scale(1) - 1)
+                                      .clamp(0.0, 1.0) *
+                                  300,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             physics: const BouncingScrollPhysics(),
@@ -234,21 +237,34 @@ class BirthdaysPage extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: GlassFloatingButton(
-                    label: 'Оставить заявку',
-                    icon: Icons.arrow_forward_rounded,
-                    margin: const EdgeInsets.fromLTRB(
-                      SKSpacing.gutter,
-                      0,
-                      SKSpacing.gutter,
-                      SKSpacing.x3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        SKTheme.of(context).colors.bg.withValues(alpha: 0),
+                        SKTheme.of(context).colors.bg,
+                      ],
+                      stops: const [0, 0.35],
                     ),
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.requests,
-                      arguments: const RequestPageArgs(
-                        initialType: RequestType.birthdayRequest,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: GlassFloatingButton(
+                      label: 'Оставить заявку',
+                      icon: Icons.arrow_forward_rounded,
+                      margin: const EdgeInsets.fromLTRB(
+                        SKSpacing.gutter,
+                        SKSpacing.x6,
+                        SKSpacing.gutter,
+                        SKSpacing.x3,
+                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        AppRoutes.requests,
+                        arguments: const RequestPageArgs(
+                          initialType: RequestType.birthdayRequest,
+                        ),
                       ),
                     ),
                   ),
@@ -266,9 +282,10 @@ class BirthdaysPage extends StatelessWidget {
         ServiceRegistry.branchRepository.getBranch(branchId).catchError(
               (_) => ServiceRegistry.selectedBranchController.selectedBranch,
             );
-    final packagesFuture = ServiceRegistry.birthdayPackageRepository
-        .listPackages(branchId: branchId)
-        .catchError((_) => const <BirthdayPackage>[]);
+    final packagesFuture =
+        (packageRepository ?? ServiceRegistry.birthdayPackageRepository)
+            .listPackages(branchId: branchId)
+            .catchError((_) => const <BirthdayPackage>[]);
     final contentBlocksFuture = ServiceRegistry.publicContentRepository
         .listContentBlocks(surface: 'birthdays')
         .catchError((_) => const <PublicContentBlock>[]);
@@ -307,13 +324,13 @@ class _IncludedRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: c.elevated,
-              borderRadius: BorderRadius.circular(SKRadius.lg),
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(SKRadius.md),
             ),
-            child: Icon(icon, size: 20, color: c.textPrimary),
+            child: Icon(icon, size: 22, color: c.accent),
           ),
           const SizedBox(width: SKSpacing.x3),
           Expanded(
@@ -322,10 +339,7 @@ class _IncludedRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: SKTextStyles.bodyL.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: c.textPrimary,
-                  ),
+                  style: SKTextStyles.h3.copyWith(color: SKColors.grape800),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -366,9 +380,21 @@ class _BirthdaysStateView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                const Center(
+                  child: BBMascot(pose: BBMascotPose.wow, height: 140),
+                ),
+                const SizedBox(height: SKSpacing.x4),
+                Text(
+                  title,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                ),
                 const SizedBox(height: SKSpacing.x2),
-                Text(description, style: Theme.of(context).textTheme.bodyLarge),
+                Text(
+                  description,
+                  style: SKTextStyles.bodyL.copyWith(
+                    color: SKTheme.of(context).colors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -386,14 +412,17 @@ class _ComparisonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final c = SKTheme.of(context).colors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: textTheme.labelMedium),
+        Text(title, style: SKTextStyles.small.copyWith(color: c.textSecondary)),
         const SizedBox(height: SKSpacing.x1),
-        Text(value, style: textTheme.bodyLarge),
+        Text(
+          value,
+          style: SKTextStyles.h3.copyWith(color: SKColors.grape800),
+        ),
       ],
     );
   }
@@ -409,4 +438,103 @@ class _BirthdaysScreenData {
   final BranchOption branch;
   final List<BirthdayPackage> packages;
   final List<PublicContentBlock> contentBlocks;
+}
+
+/// Violet hero with the mascot (mobile version of the site hero slab).
+class _BirthdayHero extends StatelessWidget {
+  const _BirthdayHero({required this.chip});
+
+  final String chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SKRadius.xl),
+      child: ColoredBox(
+        color: c.slab,
+        child: Stack(
+          children: [
+            Positioned(
+              left: -4,
+              top: -8,
+              child: ExcludeSemantics(
+                child: Transform.rotate(
+                  angle: -0.105,
+                  child: Text(
+                    'BOOM',
+                    style: SKTextStyles.d1.copyWith(
+                      fontSize: 132,
+                      height: 1,
+                      letterSpacing: -4,
+                      color: c.slabDeep,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(
+              right: -14,
+              bottom: -4,
+              child: BBMascot(pose: BBMascotPose.present, height: 250),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(SKSpacing.x5),
+              child: LayoutBuilder(
+                builder: (context, box) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: 250,
+                    maxWidth: box.maxWidth * 0.68,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (chip.trim().isNotEmpty) ...[
+                        Text(
+                          chip,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SKTextStyles.eyebrow.copyWith(
+                            fontSize: 12,
+                            color: c.sun,
+                          ),
+                        ),
+                        const SizedBox(height: SKSpacing.x2),
+                      ],
+                      Text.rich(
+                        TextSpan(
+                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                          children: [
+                            const TextSpan(text: 'Праздник, который дети '),
+                            TextSpan(
+                              text: 'запомнят',
+                              style: TextStyle(
+                                color: c.sun,
+                                decoration: TextDecoration.underline,
+                                decorationColor: c.sun,
+                                decorationThickness: 3,
+                              ),
+                            ),
+                            const TextSpan(text: '.'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: SKSpacing.x3),
+                      Text(
+                        'Игровая зона, аниматор, кафе и торт в одном сценарии.',
+                        style: SKTextStyles.body.copyWith(
+                          color: c.onSlabMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

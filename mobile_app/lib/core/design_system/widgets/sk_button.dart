@@ -48,7 +48,7 @@ class _SkButtonState extends State<SkButton> {
               ? null
               : const [
                   BoxShadow(
-                    color: Color(0x47FF5A5F),
+                    color: Color(0x474D1BA3),
                     blurRadius: 24,
                     offset: Offset(0, 8),
                   ),

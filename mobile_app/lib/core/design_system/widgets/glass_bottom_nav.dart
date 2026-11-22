@@ -33,32 +33,37 @@ class GlassBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final mq = MediaQuery.of(context);
+    final bottomInset = mq.padding.bottom;
 
     // Site header language: solid paper surface with a hairline `line` edge.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.hairline)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottomInset),
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: items
-                .map(
-                  (it) => Expanded(
-                    child: it.prominent
-                        ? _QrBtn(item: it, onTap: () => onChanged(it.id))
-                        : _NavBtn(
-                            item: it,
-                            active: it.id == value,
-                            onTap: () => onChanged(it.id),
-                          ),
-                  ),
-                )
-                .toList(),
+    // Bars keep a fixed height, so labels follow system text size only up to 1.15x.
+    return MediaQuery(
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.bg,
+          border: Border(top: BorderSide(color: c.hairline)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottomInset),
+          child: SizedBox(
+            height: 64,
+            child: Row(
+              children: items
+                  .map(
+                    (it) => Expanded(
+                      child: it.prominent
+                          ? _QrBtn(item: it, onTap: () => onChanged(it.id))
+                          : _NavBtn(
+                              item: it,
+                              active: it.id == value,
+                              onTap: () => onChanged(it.id),
+                            ),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
         ),
       ),
@@ -103,15 +108,17 @@ class _NavBtn extends StatelessWidget {
               child: Icon(item.icon, size: 24, color: color),
             ),
             const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: SKTextStyles.nav.copyWith(
-                color: color,
-                fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                fontSize: 11.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                item.label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: SKTextStyles.nav.copyWith(
+                  color: color,
+                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                  fontSize: 11.5,
+                ),
               ),
             ),
             // Site "active page" mark: short yellow underline.
