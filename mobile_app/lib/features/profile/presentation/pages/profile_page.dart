@@ -406,7 +406,7 @@ class _ProfilePageState extends State<ProfilePage> {
               label: l.email,
               value: _controller.profile?.email?.trim().isNotEmpty == true
                   ? _controller.profile!.email!
-                  : 'Не указана',
+                  : AppL10n.of(context).t('Не указан', 'Көрсетілмеген'),
             ),
           ] else ...[
             StarKidsInputField(

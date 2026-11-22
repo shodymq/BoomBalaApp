@@ -79,7 +79,7 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
       ),
     );
     if (!response.isSuccess || response.jsonBody == null) {
-      throw IssuedTicketApiException(_errorMessage(response));
+      throw IssuedTicketApiException(_errorMessage(response, qr: true));
     }
     final payload = response.jsonBody!['qrPayload'];
     if (payload is! String || payload.isEmpty) {
@@ -104,11 +104,18 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
     }
   }
 
-  String _errorMessage(ApiClientResponse response) {
+  String _errorMessage(ApiClientResponse response, {bool qr = false}) {
     if (response.statusCode == 401) {
       return 'Сессия истекла. Войдите в аккаунт еще раз.';
     }
     if (response.statusCode == 404) {
+      // The ticket exists but its QR cannot be shown (not issued / not
+      // configured): do not tell the parent the ticket is missing.
+      final error = response.jsonBody?['error'];
+      final code = error is Map ? error['code'] : null;
+      if (qr && code == 'ticket_qr_unavailable') {
+        return 'QR-код для этого билета пока недоступен.';
+      }
       return 'Билет не найден.';
     }
     return 'Не удалось загрузить билеты. Попробуйте еще раз.';

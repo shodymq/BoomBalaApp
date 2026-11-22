@@ -96,22 +96,19 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Text(
+                      title,
+                      maxLines: compact ? 2 : null,
+                      overflow: compact ? TextOverflow.ellipsis : null,
+                      style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                    ),
+                    const SizedBox(height: SKSpacing.x2),
+                    Wrap(
+                      spacing: SKSpacing.x2,
+                      runSpacing: SKSpacing.x2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: compact ? 1 : null,
-                            overflow: compact ? TextOverflow.ellipsis : null,
-                            style: SKTextStyles.h1.copyWith(
-                              color: SKColors.grape800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: SKSpacing.x3),
                         Container(
-                          constraints: const BoxConstraints(maxWidth: 120),
                           padding: const EdgeInsets.symmetric(
                             horizontal: SKSpacing.x3,
                             vertical: SKSpacing.x2,
@@ -120,16 +117,12 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                             color: c.sunSoft,
                             borderRadius: BorderRadius.circular(SKRadius.pill),
                           ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              priceLabel,
-                              maxLines: 1,
-                              style: SKTextStyles.button.copyWith(
-                                fontSize: 15,
-                                color: SKColors.grape800,
-                              ),
+                          child: Text(
+                            priceLabel,
+                            maxLines: 1,
+                            style: SKTextStyles.button.copyWith(
+                              fontSize: 15,
+                              color: SKColors.grape800,
                             ),
                           ),
                         ),

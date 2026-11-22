@@ -43,3 +43,33 @@ CLERK_AUTHORIZED_PARTIES=your-mobile-client-azp
 3. home
 4. branch details
 5. birthdays request flow
+
+## Local dev login (debug builds only)
+
+For visual QA of signed-in screens without Clerk or SMS. It reuses the existing
+backend `POST /api/v1/mobile/auth/dev-login` (see
+`docs/architecture/DEV_LOGIN_LOCAL_V1.md`) and the normal `MobileSession`
+(refresh, logout and restore are unchanged).
+
+Client conditions, all required: debug build, `--dart-define=MOBILE_DEV_LOGIN_ENABLED=true`,
+`MOBILE_APP_ENV=development`, and an `http` loopback `MOBILE_API_BASE_URL`
+(`localhost`, `127.0.0.1`, `10.0.2.2`). See `AppEnvironment.isDevLoginAvailable`.
+Release builds contain none of this code. The server has its own guard
+(`APP_ENV`, `DEV_LOGIN_ENABLED`, allowed CIDR) and rejects staging/production.
+
+```bash
+# 1. isolated local backend + synthetic data (never a shared or production DB)
+cd backend && python scripts/seed_local_qa_data.py
+APP_ENV=development DEV_LOGIN_ENABLED=true python scripts/issue_dev_login.py --phone +77000000001
+# 2. app
+flutter run --dart-define=MOBILE_DEV_LOGIN_ENABLED=true \
+  --dart-define=MOBILE_API_BASE_URL=http://127.0.0.1:8100/api/v1/mobile
+```
+
+On the auth screen tap "Dev-вход (локально)", enter the phone and paste the
+`verification_id=` / `credential=` lines. The credential is single-use and
+expires after the configured TTL; nothing is stored.
+
+Debug-only note: `MobileAuthSessionStorage` uses a 100 ms Keychain read timeout in
+debug builds (2 s otherwise), so on a cold start the first Home requests can show
+"sign in" error states until you tap Retry. Release builds are not affected.

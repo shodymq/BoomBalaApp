@@ -86,6 +86,7 @@ abstract final class ServiceRegistry {
       );
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,
+    devLoginAllowed: () => AppEnvironment.isDevLoginAvailable,
   );
   static final BranchRepository branchRepository = ApiBranchRepository(
     apiClient: apiClient,

@@ -74,8 +74,10 @@ class PromotionsPage extends StatelessWidget {
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-error'),
                         title: AppL10n.of(context).t('Акции пока недоступны', 'Акциялар әзірге қолжетімсіз'),
-                        description:
-                            'Не удалось загрузить коммерческие предложения. Попробуйте открыть экран позже.',
+                        description: AppL10n.of(context).t(
+                          'Не удалось загрузить предложения. Попробуйте открыть экран позже.',
+                          'Ұсыныстар жүктелмеді. Экранды кейінірек ашып көріңіз.',
+                        ),
                         actionLabel: AppL10n.of(context).t('Выбрать другой филиал', 'Басқа филиалды таңдау'),
                         onActionTap: () => Navigator.of(
                           context,
@@ -96,8 +98,10 @@ class PromotionsPage extends StatelessWidget {
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-empty'),
                         title: AppL10n.of(context).t('Скоро появятся новые предложения', 'Жаңа ұсыныстар жақын арада пайда болады'),
-                        description:
-                            'Экран уже готов для коммерческого контента, но по текущему филиалу пока нет активных офферов.',
+                        description: AppL10n.of(context).t(
+                          'Для выбранного филиала сейчас нет активных предложений.',
+                          'Таңдалған филиал үшін қазір белсенді ұсыныстар жоқ.',
+                        ),
                         actionLabel: AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
                         onActionTap: () => Navigator.of(
                           context,
@@ -119,7 +123,10 @@ class PromotionsPage extends StatelessWidget {
                         _PromotionsHero(branch: data.branch),
                         const SizedBox(height: SKSpacing.x6),
                         StarKidsSectionHeader(
-                          title: 'Предложения для ${data.branch.shortLabel}',
+                          title: AppL10n.of(context).t(
+                            'Предложения для ${data.branch.shortLabel}',
+                            '${data.branch.shortLabel} үшін ұсыныстар',
+                          ),
                           description:
                               AppL10n.of(context).t('Действующие предложения выбранного филиала.', 'Таңдалған филиалдың қолданыстағы ұсыныстары.'),
                         ),

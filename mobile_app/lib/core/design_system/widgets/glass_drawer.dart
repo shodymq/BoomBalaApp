@@ -1,8 +1,8 @@
 // GlassDrawer — 84%-width side drawer for secondary navigation.
 // Heavy blur + high opacity so content behind stays partially visible.
 
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
@@ -21,24 +21,13 @@ class GlassDrawer extends StatelessWidget {
           topRight: Radius.circular(SKRadius.xl),
           bottomRight: Radius.circular(SKRadius.xl),
         ),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: SKBlur.heavy, sigmaY: SKBlur.heavy),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  c.bg.withValues(alpha: 0.80),
-                  c.bg.withValues(alpha: 0.76),
-                ],
-              ),
-              border: Border(
-                right: BorderSide(color: c.glassBorder, width: 1.0),
-              ),
-            ),
-            child: SafeArea(child: child),
+        // Solid paper surface like the site; no blur.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.bg,
+            border: Border(right: BorderSide(color: c.hairline)),
           ),
+          child: SafeArea(child: child),
         ),
       ),
     );
@@ -82,19 +71,18 @@ class GlassDrawerRow extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: c.bg,
+                      color: c.accentSoft,
                       borderRadius: BorderRadius.circular(SKRadius.md),
                     ),
-                    child: Icon(icon, size: 17, color: c.textPrimary),
+                    child: Icon(icon, size: 19, color: c.accent),
                   ),
                   const SizedBox(width: SKSpacing.x3),
                   Expanded(
                     child: Text(
                       label,
-                      style: SKTextStyles.body.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: c.textPrimary,
+                      style: SKTextStyles.h3.copyWith(
+                        fontSize: 16,
+                        color: SKColors.grape800,
                       ),
                     ),
                   ),

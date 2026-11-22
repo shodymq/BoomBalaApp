@@ -61,26 +61,78 @@ Galleries (`screens/`): `gallery_01_brand_match.png`, `gallery_02_screens_ru.png
 - Pricing V4.2 (PR #68) names the packages HAPPY / STAR / BOOM BALA PARTY with backend-owned prices. The app does not
   hard-code them; it will show them when the backend serves the new catalog.
 
+## Signed-in QA on the iPhone simulator
+
+Debug build against an isolated local backend (own Postgres cluster on port 54390, synthetic parent, two children, two
+tickets, published promotions, one package). Nothing production, no real data, no payments. Gallery:
+`screens/gallery_05_device_signed_in.png`.
+
+Flows exercised on the device: dev-login sign-in, Home, Tickets list, ticket detail with a real signed QR, Birthdays,
+Promotions, Profile, language switch RU to KK and back to a live KK UI, drawer, onboarding (3 steps, real submit),
+logout, session restore after reinstall.
+
+Defects found on the device and fixed in this PR:
+
+| Defect | Fix |
+|---|---|
+| QR 404 (`ticket_qr_unavailable`) showed "Билет не найден" although the ticket exists | specific message for that code |
+| Package title truncated by the price pill; packages hidden under the floating CTA | title wraps, price below, packages moved above "how it works" |
+| Drawer was a blurred glass panel with mixed RU/KK labels | solid brand drawer, logo header, all labels in both languages |
+| Settings: black dividers and a near-black switch | hairline dividers, branded switch and checkbox (theme) |
+| Ticket detail card off-brand | violet header like the list stubs |
+| Status-bar clock white on light onboarding pages | global theme-based status-bar style, violet pages override |
+| "через 1 дней", "Email: Не указана", developer-style empty text on Promotions | plural helper, wording fixed |
+| Stale branch seed could show Shymkent, "3000 кв.м", a phone number before the API answers | see below |
+
+Branch seed: `SelectedBranchController` started from `branch_seed_data.dart` in every build. It now starts from a neutral
+placeholder (`BranchOptionPlaceholder.unresolved`, no address, hours, phone, area or facilities) unless the build allows
+development fixtures. Real branch facts come only from the API. The unused `_TrustBlock` ("3 000 м²", "12+ лет",
+"в Шымкенте") was deleted. Seed repositories are not wired into production DI (checked).
+
+## Dev login (debug only)
+
+See `mobile_app/README.md`. Gate: debug build + `MOBILE_DEV_LOGIN_ENABLED` + `MOBILE_APP_ENV=development` + http loopback API host;
+the backend adds `APP_ENV`, `DEV_LOGIN_ENABLED` and an allowed CIDR. One-time credential, hash-only, single attempt, TTL
+5 min (max 15), same `MobileSession`, refresh and logout. No SMS bypass, no stored phone or password.
+
+| Check | Evidence |
+|---|---|
+| Success | `POST /auth/dev-login` 200 on the device and with curl; Home shows the synthetic family |
+| Replay | second use of the same credential returns `401 dev_login_invalid` |
+| Expired / wrong phone / unknown | backend `app.tests.test_dev_login` (4 tests, passing): expired, wrong phone and unknown credential all fail; no user is created |
+| Production / staging refusal | `validate_runtime_configuration` with `APP_ENV=production` or `staging` and `DEV_LOGIN_ENABLED=true` raises "allowed only in development and test" |
+| Client refusal | `AppEnvironment.evaluateDevLoginAvailability` unit tests: release, no flag, production/staging env, https or non-loopback host all return false |
+| Release builds | Android release `libapp.so` (3 ABIs) contains no `dev-login`, `Dev-вход`, `issue_dev_login` or `loginWithDevCredential` strings; positive controls (`clerk/exchange`, `auth/logout`, Cyrillic "Продолжить с Google") are present |
+| Session restore | reinstall, cold launch lands on Home; `/auth/current-user` and `/me` return 200 |
+| Logout | `POST /auth/logout` 204, session revoked in the database, app returns to the auth screen |
+
+Why the auth screen has no phone login: commit `e0a1e47` ("enable production Clerk social sign-in") made Clerk Google/Apple the only
+production identity bootstrap. `backend/README.md` states email/password and local OTP are development/test compatibility paths rejected in deployed
+environments, and `PHONE_OTP_PROVIDER_V1.md` says production phone OTP stays disabled until an SMS provider is contracted. The OTP UI
+(`email_auth_gate_page.dart`) exists but is not referenced from `lib`. It is intentional, not an omission. Nothing was changed there.
+
+Known debug-only artifact: `MobileAuthSessionStorage` uses a 100 ms Keychain read timeout in debug builds (2 s otherwise), so after a cold start the
+first Home requests can show "sign in" error states until Retry. Not touched.
+
 ## Verification
 
 | Check | Result |
 |---|---|
 | `flutter analyze lib test` | clean |
-| `flutter test` | 277 passed (original suite + screenshot and layout sweep tests) |
+| `flutter test` | 287 passed |
 | Layout sweep | 13 screens x RU/KK x 100%/130% text: no overflow |
-| iOS Simulator (iPhone 17 Pro Max, iOS 26.5, debug) | launch, splash, auth gate at normal and extra-large text |
-| iOS release build (`--release --no-codesign`) | built (earlier iteration) |
-| Android debug APK | built. It was broken on main (`launch_background.xml` used an invalid colour drawable); fixed here |
-| Android release APK | built, signed with a throwaway local key only to prove the release compile (the project refuses release builds without real signing config) |
+| iOS Simulator (iPhone 17 Pro Max, iOS 26.5, debug) | signed-in walk-through above, plus auth at normal and extra-large text |
+| iOS release build (`--release --no-codesign`) | built (earlier iteration, before the dev-login commit) |
+| Android debug and release APK | built (release signed with a throwaway local key only to prove the compile) |
 | Android emulator / visual check | NOT DONE (no emulator) |
-| Signed-in screens on a device | NOT DONE (needs a real Google/Apple sign-in). Rendered with widget tests and fakes |
+| Real Google/Apple sign-in | NOT DONE (needs real accounts) |
+| Kazakh wording | NOT REVIEWED by a native speaker, see `L10N_REVIEW.md` |
 
 Screenshot tests (`test/screenshots/`) render in the test harness with the bundled fonts; they are not device captures.
 
 ## Known issues and follow-ups
 
-- Default branch seed (`branch_seed_data.dart`, Shymkent, "3000 кв.м", "Безлимитный парк") is stale versus the site (Almaty) and can show
-  before the API answers. Seed repositories are not wired into production DI. Needs a product decision.
+- Kazakh coverage is partial: `L10N_REVIEW.md` lists the 123 new KK pairs, the 69 pre-existing ones and the untranslated Russian literals (about 580).
 - Home has no "open now" pill like the site: no opening-hours data source in the app.
 - A black frame appeared once on the first launch after install (Clerk SDK startup). Not reproduced afterwards.
 - Dark theme is derived, not a site design.

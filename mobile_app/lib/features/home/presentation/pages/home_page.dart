@@ -553,12 +553,15 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Бонусы',
+                          AppL10n.of(context).t('Бонусы', 'Бонустар'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: SKSpacing.x1),
                         Text(
-                          '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
+                          AppL10n.of(context).t(
+                            '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
+                            '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді',
+                          ),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -748,11 +751,12 @@ class _BirthdaySalesCard extends StatelessWidget {
     final c = SKTheme.of(context).colors;
     final child = birthday?.child;
     final days = birthday?.nextBirthday.difference(homeDateOnly(now)).inDays;
+    final l = AppL10n.of(context);
     final when = days == null
         ? null
         : days == 0
-            ? 'сегодня'
-            : 'через $days дней';
+            ? l.t('сегодня', 'бүгін')
+            : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
     // Site "perks" panel: sun-100 surface, grape text, rounded-[2rem].
     return Container(
       padding: const EdgeInsets.all(SKSpacing.x5),
@@ -780,7 +784,10 @@ class _BirthdaySalesCard extends StatelessWidget {
                   child == null
                       ? AppL10n.of(context).t('День рождения в Boom Bala',
                           'Boom Bala-дағы туған күн')
-                      : '${child.name} скоро ${birthday!.birthdayAge} лет',
+                      : l.t(
+                          '${child.name} скоро ${birthday!.birthdayAge} ${_ruYears(birthday!.birthdayAge)}',
+                          '${child.name} жақында ${birthday!.birthdayAge} жасқа толады',
+                        ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
@@ -794,7 +801,10 @@ class _BirthdaySalesCard extends StatelessWidget {
                 ? AppL10n.of(context).t(
                     'Посмотрите программы и оставьте заявку менеджеру.',
                     'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.')
-                : 'День рождения $when. Подберите праздник в Boom Bala.',
+                : l.t(
+                    'День рождения $when. Подберите праздник в Boom Bala.',
+                    'Туған күні $when. Boom Bala-дан мереке таңдаңыз.',
+                  ),
             style: SKTextStyles.bodyL.copyWith(color: SKColors.grape900),
           ),
           const SizedBox(height: SKSpacing.x4),
@@ -935,7 +945,7 @@ class _CheckedInHero extends StatelessWidget {
     final time = DateFormat('HH:mm').format(visit.startedAt.toLocal());
     return _BrandHeroCard(
       pose: BBMascotPose.thumbs,
-      eyebrow: _visitStatusLabel(visit.status),
+      eyebrow: _visitStatusLabel(context, visit.status),
       title: AppL10n.of(context)
           .t('Вы сейчас в Boom Bala', 'Сіз қазір Boom Bala-дасыз'),
       lines: ['$time · ${visit.branchName}'],
@@ -1403,23 +1413,20 @@ class _AppDrawer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
             SKSpacing.x6,
             SKSpacing.x6,
             SKSpacing.x6,
             SKSpacing.x4,
           ),
-          child: Text(
-            'Boom Bala',
-            style: SKTextStyles.h1.copyWith(color: c.textPrimary),
-          ),
+          child: BBLogo(height: 40),
         ),
         Divider(color: c.hairline, height: 1, thickness: 0.5),
         const SizedBox(height: SKSpacing.x2),
         GlassDrawerRow(
           icon: Icons.person_outline_rounded,
-          label: 'Профиль',
+          label: AppL10n.of(context).t('Профиль', 'Профиль'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1428,7 +1435,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.storefront_outlined,
-          label: 'О филиале',
+          label: AppL10n.of(context).t('О филиале', 'Филиал туралы'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1437,7 +1444,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.history_rounded,
-          label: 'История заявок',
+          label: AppL10n.of(context).t('История заявок', 'Өтінімдер тарихы'),
           onTap: () {
             Navigator.pop(context);
             Navigator.of(context).pushNamed(AppRoutes.myRequests);
@@ -1445,7 +1452,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.local_offer_outlined,
-          label: 'Акции',
+          label: AppL10n.of(context).t('Акции', 'Акциялар'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1462,7 +1469,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.notifications_none_rounded,
-          label: 'Уведомления',
+          label: AppL10n.of(context).t('Уведомления', 'Хабарландырулар'),
           onTap: () {
             Navigator.pop(context);
             Navigator.of(context).pushNamed(AppRoutes.notifications);
@@ -1550,114 +1557,6 @@ class _QuickActionTile extends StatelessWidget {
   }
 }
 
-class _TrustBlock extends StatelessWidget {
-  const _TrustBlock({required this.branch});
-
-  final BranchOption branch;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline, width: 0.5),
-        boxShadow: SKShadows.sm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Семейный центр для детского досуга, дней рождений и незабываемых праздников в Шымкенте.',
-            style: textTheme.bodyLarge,
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          Wrap(
-            spacing: SKSpacing.x2,
-            runSpacing: SKSpacing.x2,
-            children: branch.facilities
-                .take(4)
-                .map(
-                  (facility) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SKSpacing.x3,
-                      vertical: SKSpacing.x1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(SKRadius.pill),
-                      border: Border.all(color: c.hairline, width: 0.5),
-                    ),
-                    child: Text(facility, style: textTheme.labelMedium),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          const Row(
-            children: [
-              Expanded(
-                child: _TrustStat(title: '3 000', subtitle: 'м² пространства'),
-              ),
-              SizedBox(width: SKSpacing.x2),
-              Expanded(
-                child: _TrustStat(title: '12+', subtitle: 'лет работы'),
-              ),
-              SizedBox(width: SKSpacing.x2),
-              Expanded(
-                child: _TrustStat(title: '4.9', subtitle: 'рейтинг'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TrustStat extends StatelessWidget {
-  const _TrustStat({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x3),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.lg),
-        border: Border.all(color: c.hairline, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: SKTypography.display,
-              fontSize: 24,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.48,
-              color: c.textPrimary,
-            ),
-          ),
-          const SizedBox(height: SKSpacing.x1),
-          Text(subtitle, style: textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-}
-
 class _HomeContentData {
   const _HomeContentData({required this.branch, required this.promotions});
 
@@ -1675,10 +1574,25 @@ String _formatBonusBalance(int value) {
   return buffer.toString();
 }
 
-String _visitStatusLabel(String status) {
+String _visitStatusLabel(BuildContext context, String status) {
+  final l = AppL10n.of(context);
   return switch (status) {
-    'active' => 'Визит активен',
-    'completed' => 'Визит завершён',
+    'active' => l.t('Визит активен', 'Келу белсенді'),
+    'completed' => l.t('Визит завершён', 'Келу аяқталды'),
     _ => status,
   };
+}
+
+String _ruDays(int n) {
+  final m10 = n % 10, m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'день';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
+  return 'дней';
+}
+
+String _ruYears(int n) {
+  final m10 = n % 10, m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'год';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'года';
+  return 'лет';
 }

@@ -82,7 +82,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
     if (_step == 1) {
       if (_parentNameController.text.trim().isEmpty) {
-        setState(() => _error = 'Введите ваше имя.');
+        setState(() => _error =
+            AppL10n.of(context).t('Введите ваше имя.', 'Атыңызды енгізіңіз.'));
         return;
       }
       setState(() => _step = 2);
@@ -131,7 +132,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _submit() async {
     if (!_consentAccepted) {
-      setState(() => _error = 'Подтвердите согласие, чтобы продолжить.');
+      setState(() => _error = AppL10n.of(context).t(
+          'Подтвердите согласие, чтобы продолжить.',
+          'Жалғастыру үшін келісімді растаңыз.'));
       return;
     }
 
@@ -373,7 +376,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _parent(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 1 из 3',
+      eyebrow: AppL10n.of(context).t('Шаг 1 из 3', '1-қадам / 3'),
       title: AppL10n.of(context).t('Как вас зовут?', 'Сізді қалай атайды?'),
       child: TextField(
         controller: _parentNameController,
@@ -381,7 +384,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         maxLength: 50,
-        decoration: const InputDecoration(labelText: 'Имя'),
+        decoration: InputDecoration(
+          labelText: AppL10n.of(context).t('Имя', 'Аты'),
+        ),
       ),
     );
   }
@@ -389,21 +394,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _family(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 2 из 3',
+      eyebrow: AppL10n.of(context).t('Шаг 2 из 3', '2-қадам / 3'),
       title: AppL10n.of(context)
           .t('Расскажите о семье', 'Отбасыңыз туралы айтыңыз'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Даты рождения помогают не пропускать важные события, а данные '
-            'ребёнка упрощают заявку на праздник.',
+            AppL10n.of(context).t(
+              'Даты рождения помогают не пропускать важные события, а данные '
+                  'ребёнка упрощают заявку на праздник.',
+              'Туған күндер маңызды оқиғаларды жіберіп алмауға, ал бала деректері мереке өтінімін жеңілдетуге көмектеседі.',
+            ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: SKSpacing.x5),
           if (_children.isEmpty)
             Text(
-              'Детей пока можно не добавлять — это можно сделать позже в профиле.',
+              AppL10n.of(context).t(
+                'Детей пока можно не добавлять — это можно сделать позже в профиле.',
+                'Балаларды әзірге қоспауға болады — мұны кейін профильде жасауға болады.',
+              ),
               style: Theme.of(context).textTheme.bodyMedium,
             )
           else
@@ -411,15 +422,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
               _childCard(context, _children[index], index),
               const SizedBox(height: SKSpacing.x3),
             ],
-          OutlinedButton.icon(
+          BBPillButton(
             onPressed: _addChild,
-            icon: const Icon(Icons.add),
-            label: Text(
-              _children.isEmpty
-                  ? AppL10n.of(context).t('Добавить ребёнка', 'Бала қосу')
-                  : AppL10n.of(context)
-                      .t('Добавить ещё ребёнка', 'Тағы бала қосу'),
-            ),
+            icon: Icons.add_rounded,
+            variant: BBButtonVariant.outline,
+            size: SKButtonSize.md,
+            label: _children.isEmpty
+                ? AppL10n.of(context).t('Добавить ребёнка', 'Бала қосу')
+                : AppL10n.of(context)
+                    .t('Добавить ещё ребёнка', 'Тағы бала қосу'),
           ),
           if (_children.isEmpty)
             Align(
@@ -488,14 +499,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _consent(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 3 из 3',
+      eyebrow: AppL10n.of(context).t('Шаг 3 из 3', '3-қадам / 3'),
       title: AppL10n.of(context).t('Почти готово', 'Дерлік дайын'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Подтвердите согласие на обработку данных профиля семьи, чтобы '
-            'завершить настройку.',
+            AppL10n.of(context).t(
+              'Подтвердите согласие на обработку данных профиля семьи, чтобы '
+                  'завершить настройку.',
+              'Баптауды аяқтау үшін отбасы профилінің деректерін өңдеуге келісіміңізді растаңыз.',
+            ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: SKSpacing.x4),
@@ -503,7 +517,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
             value: _consentAccepted,
             onChanged: (value) =>
                 setState(() => _consentAccepted = value ?? false),
-            title: const Text('Я согласен(а) на обработку персональных данных'),
+            title: Text(
+              AppL10n.of(context).t(
+                'Я согласен(а) на обработку персональных данных',
+                'Жеке деректерімді өңдеуге келісемін',
+              ),
+            ),
             subtitle: _privacyPolicySubtitle(),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,

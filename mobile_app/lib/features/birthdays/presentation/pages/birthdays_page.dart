@@ -108,38 +108,6 @@ class BirthdaysPage extends StatelessWidget {
                       children: [
                         _BirthdayHero(chip: resolvedBranch.shortLabel),
                         const SizedBox(height: SKSpacing.x6),
-                        StarKidsSectionHeader(
-                          title: AppL10n.of(context)
-                              .t('Как это работает', 'Бұл қалай жұмыс істейді'),
-                        ),
-                        const SizedBox(height: SKSpacing.x4),
-                        Column(
-                          children: [
-                            _IncludedRow(
-                              icon: Icons.looks_one_rounded,
-                              title: AppL10n.of(context)
-                                  .t('Выберите пакет', 'Пакетті таңдаңыз'),
-                              subtitle: AppL10n.of(context).t(
-                                  'Состав и условия указаны в карточке',
-                                  'Құрамы мен шарттары картада көрсетілген'),
-                            ),
-                            _IncludedRow(
-                              icon: Icons.looks_two_rounded,
-                              title: AppL10n.of(context)
-                                  .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
-                              subtitle: AppL10n.of(context).t(
-                                  'Дата и желаемое время, без оплаты',
-                                  'Күні мен қалаған уақыты, төлемсіз'),
-                            ),
-                            _IncludedRow(
-                              icon: Icons.looks_3_rounded,
-                              title: AppL10n.of(context).t(
-                                  'Менеджер свяжется', 'Менеджер хабарласады'),
-                              subtitle:
-                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
-                            ),
-                          ],
-                        ),
                         const SizedBox(height: SKSpacing.x6),
                         StarKidsSectionHeader(
                           title: AppL10n.of(context).t('Пакеты', 'Пакеттер'),
@@ -147,7 +115,7 @@ class BirthdaysPage extends StatelessWidget {
                         const SizedBox(height: SKSpacing.x3),
                         SizedBox(
                           // Grows with the user's text size so cards never clip.
-                          height: 392 +
+                          height: 440 +
                               (MediaQuery.textScalerOf(context).scale(1) - 1)
                                       .clamp(0.0, 1.0) *
                                   300,
@@ -185,6 +153,40 @@ class BirthdaysPage extends StatelessWidget {
                               );
                             },
                           ),
+                        ),
+                        const SizedBox(height: SKSpacing.x6),
+                        StarKidsSectionHeader(
+                          title: AppL10n.of(context)
+                              .t('Как это работает', 'Бұл қалай жұмыс істейді'),
+                        ),
+                        const SizedBox(height: SKSpacing.x4),
+                        Column(
+                          children: [
+                            _IncludedRow(
+                              icon: Icons.looks_one_rounded,
+                              title: AppL10n.of(context)
+                                  .t('Выберите пакет', 'Пакетті таңдаңыз'),
+                              subtitle: AppL10n.of(context).t(
+                                  'Состав и условия указаны в карточке',
+                                  'Құрамы мен шарттары картада көрсетілген'),
+                            ),
+                            _IncludedRow(
+                              icon: Icons.looks_two_rounded,
+                              title: AppL10n.of(context)
+                                  .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
+                              subtitle: AppL10n.of(context).t(
+                                  'Дата и желаемое время, без оплаты',
+                                  'Күні мен қалаған уақыты, төлемсіз'),
+                            ),
+                            _IncludedRow(
+                              icon: Icons.looks_3_rounded,
+                              title: AppL10n.of(context).t(
+                                  'Менеджер свяжется', 'Менеджер хабарласады'),
+                              subtitle: AppL10n.of(context).t(
+                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
+                                  'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: SKSpacing.x5),
                         if (data?.contentBlocks.isNotEmpty == true) ...[
@@ -458,8 +460,8 @@ class _BirthdayHero extends StatelessWidget {
                       ],
                       Text.rich(
                         TextSpan(
-                          style: SKTextStyles.d3.copyWith(
-                              color: c.onSlab, fontSize: 24),
+                          style: SKTextStyles.d3
+                              .copyWith(color: c.onSlab, fontSize: 24),
                           children: [
                             TextSpan(
                                 text: AppL10n.of(context).t(

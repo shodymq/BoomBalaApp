@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import '../../data/apple_clerk_session_token_requester.dart';
 import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
+import '../widgets/dev_login_sheet.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -178,6 +180,23 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     variant: BBButtonVariant.outline,
                                     onPressed:
                                         loading ? null : _signInWithApple,
+                                  ),
+                                ],
+                                // Debug builds only (tree-shaken in release) and only
+                                // with an explicit local-dev client configuration.
+                                if (kDebugMode && _auth.canDevLogin) ...[
+                                  const SizedBox(height: SK.s2),
+                                  Center(
+                                    child: TextButton(
+                                      key: const ValueKey('dev-login-open'),
+                                      onPressed: loading
+                                          ? null
+                                          : () => showDevLoginSheet(
+                                                context,
+                                                _auth,
+                                              ),
+                                      child: const Text('Dev-вход (локально)'),
+                                    ),
                                   ),
                                 ],
                                 if (_auth.errorMessage != null) ...[

@@ -93,6 +93,35 @@ class SKTheme extends InheritedWidget {
 
       textTheme: tt,
 
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? c.cta
+              : Colors.transparent,
+        ),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+        side: BorderSide(color: c.accent, width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      dividerTheme: DividerThemeData(
+        color: c.hairline,
+        thickness: 1,
+        space: 1,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? Colors.white : c.accent,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? c.cta : c.accentSoft,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? c.cta : c.accent,
+        ),
+      ),
+
       // ── Buttons ──────────────────────────────────────────────────────────
 
       filledButtonTheme: FilledButtonThemeData(
