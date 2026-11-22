@@ -34,7 +34,7 @@ enum BBMascotPose {
   giftBalloons('boom_gift_balloons', 0.644,
       heroHeight: 272, heroRight: -4, heroBottom: -8, textFraction: 0.60),
   celebrate('boom_celebrate', 0.80,
-      heroHeight: 190, heroRight: -6, heroBottom: 6, textFraction: 0.60),
+      heroHeight: 170, heroRight: 14, heroBottom: 12, textFraction: 0.60),
   megaphone('boom_megaphone', 0.795,
       heroHeight: 246, heroRight: -10, heroBottom: -10, textFraction: 0.62),
   beckonWalk('boom_beckon_walk', 0.57,

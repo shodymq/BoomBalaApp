@@ -66,6 +66,8 @@ Asset quality: the delivered PNG/WebP files were RGB on a black background (no a
 backgrounds. None was rejected; identity drift is minor. For the next batch: deliver real alpha or pure `#000` background, no baked
 floor shadow or glow, keep the fleece smooth and the crown consistent.
 
+Final visual QA: `celebrate` was cropped at the card's right corner on the device after the first placement; moved/reduced (170 px, inset 14/12) and re-checked on the device at normal and large text, no crop or overlap. Identity sheet `screens/boom_identity_sheet.png`: face, flame crown, chest emblem, glowing seams, orange-soled boots and render style are consistent across all poses; minor variation only (crown flames slightly darker on `empty_hands`, `gift_balloons` smirk). Known, not touched: the existing confetti overlays the success text for about 2 s.
+
 Verification: device captures (iPhone 17 Pro Max, `sim_pose_*.png`, text at accessibility-large `sim_pose_promotions_text130.png`) for
 Birthdays, Promotions and the success header; widget renders for Home, empty Tickets and Onboarding (RU and KK, 100 % and 130 % text,
 `gallery_07_boom_poses_kk_text130.png`), failing on any overflow. Not captured on the device: Home new-family, empty Tickets and
