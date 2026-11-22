@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -130,9 +131,24 @@ class MobileAuthSessionStorage {
     }
   }
 
-  Duration get _platformTimeout => kDebugMode
+  /// The short timeout exists only so unit tests (where the platform channel
+  /// has no responder and would hang) fail fast. A debug build running on a
+  /// simulator or device has a real Keychain whose first cold-start access can
+  /// exceed 100 ms; with the short timeout the read returned "no session" and
+  /// Home showed "sign in" errors until Retry. Debug runs now use the same
+  /// 2 s as release. A timed-out read still never deletes the stored session.
+  Duration get _platformTimeout => _isFlutterTest
       ? const Duration(milliseconds: 100)
       : const Duration(seconds: 2);
+
+  static bool get _isFlutterTest {
+    if (kIsWeb) return false;
+    try {
+      return Platform.environment.containsKey('FLUTTER_TEST');
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Map<String, dynamic> _encodeSession(MobileAuthSession session) {
     return {
