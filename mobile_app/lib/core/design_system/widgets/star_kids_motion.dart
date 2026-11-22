@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-const starKidsPageTransitionDuration = Duration(milliseconds: 300);
-const starKidsMotionDuration = Duration(milliseconds: 220);
-const starKidsPressMotionDuration = Duration(milliseconds: 110);
+import '../motion/bb_motion.dart';
+
+const starKidsPageTransitionDuration = BBMotion.page;
+const starKidsMotionDuration = BBMotion.reveal;
+const starKidsPressMotionDuration = BBMotion.press;
 const starKidsMotionOffset = Offset(0, 0.04);
 
 Duration starKidsStaggerDelay(int index, {int initialMs = 0, int stepMs = 40}) {
-  return Duration(milliseconds: initialMs + (index * stepMs));
+  // Capped: item 7+ appears with item 6 so nothing waits >~240 ms.
+  final i = index.clamp(0, BBMotion.staggerMaxItems);
+  return Duration(milliseconds: initialMs + (i * stepMs));
 }
 
 Route<T> buildStarKidsPageRoute<T>({
@@ -19,6 +23,26 @@ Route<T> buildStarKidsPageRoute<T>({
   return CupertinoPageRoute<T>(
     settings: settings,
     builder: (_) => page,
+  );
+}
+
+/// Sibling root destinations (Home / Tickets / Birthdays / Profile) are on
+/// the same level, so switching between them cross-fades in place instead of
+/// sliding like a drill-down push (origin awareness). Drill-downs keep the
+/// native Cupertino push with its interruptible edge-swipe back.
+Route<T> buildBBTabRoute<T>({
+  required Widget page,
+  required RouteSettings settings,
+}) {
+  return PageRouteBuilder<T>(
+    settings: settings,
+    transitionDuration: BBMotion.tabSwitch,
+    reverseTransitionDuration: BBMotion.tabSwitch,
+    pageBuilder: (_, __, ___) => page,
+    transitionsBuilder: (_, animation, __, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: BBMotion.standard),
+      child: child,
+    ),
   );
 }
 
@@ -38,12 +62,20 @@ Future<T?> showStarKidsModalBottomSheet<T>({
     backgroundColor: backgroundColor,
     shape: shape,
     clipBehavior: clipBehavior,
-    builder: (context) => StarKidsReveal(
-      duration: starKidsMotionDuration,
-      beginOffset: const Offset(0, 0.06),
-      curve: Curves.easeOutCubic,
-      child: builder(context),
-    ),
+    // The route already slides the sheet; do not stack a second reveal on
+    // its content. Tokens keep open/close consistent; Reduce Motion fades.
+    sheetAnimationStyle: BBMotion.reduced(context)
+        ? const AnimationStyle(
+            duration: BBMotion.reducedFade,
+            reverseDuration: BBMotion.reducedFade,
+          )
+        : const AnimationStyle(
+            duration: BBMotion.sheetIn,
+            reverseDuration: BBMotion.sheetOut,
+            curve: BBMotion.standard,
+            reverseCurve: BBMotion.exit,
+          ),
+    builder: builder,
   );
 }
 
@@ -110,14 +142,16 @@ class _StarKidsRevealState extends State<StarKidsReveal> {
 
   @override
   Widget build(BuildContext context) {
+    // Reduce Motion: no travel, a short cross-fade only.
+    final reduced = BBMotion.reduced(context);
     return AnimatedOpacity(
-      duration: widget.duration,
+      duration: reduced ? BBMotion.reducedFade : widget.duration,
       curve: widget.curve,
       opacity: _isVisible ? 1 : 0,
       child: AnimatedSlide(
-        duration: widget.duration,
+        duration: reduced ? Duration.zero : widget.duration,
         curve: widget.curve,
-        offset: _isVisible ? Offset.zero : widget.beginOffset,
+        offset: (_isVisible || reduced) ? Offset.zero : widget.beginOffset,
         child: widget.child,
       ),
     );
@@ -138,16 +172,18 @@ class StarKidsContentSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduced = BBMotion.reduced(context);
     return AnimatedSwitcher(
-      duration: duration,
-      switchInCurve: Curves.easeInOut,
-      switchOutCurve: Curves.easeInOut,
+      duration: reduced ? BBMotion.reducedFade : duration,
+      switchInCurve: BBMotion.standard,
+      switchOutCurve: BBMotion.exit,
       transitionBuilder: (child, animation) {
         final transition = CurvedAnimation(
           parent: animation,
-          curve: Curves.easeInOut,
-          reverseCurve: Curves.easeInOut,
+          curve: BBMotion.standard,
+          reverseCurve: BBMotion.exit,
         );
+        if (reduced) return FadeTransition(opacity: transition, child: child);
 
         return FadeTransition(
           opacity: transition,
@@ -165,8 +201,7 @@ class StarKidsContentSwitcher extends StatelessWidget {
   }
 }
 
-/// Elastic liquid press effect: presses down quickly and bounces back
-/// with a springy elastic out curve for a satisfying "liquid" feel.
+/// Press effect: responds on pointer-down, returns without overshoot.
 class StarKidsPressEffect extends StatefulWidget {
   const StarKidsPressEffect({
     super.key,
@@ -191,14 +226,15 @@ class _StarKidsPressEffectState extends State<StarKidsPressEffect>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 130),
-      reverseDuration: const Duration(milliseconds: 380),
+      duration: BBMotion.press,
+      reverseDuration: const Duration(milliseconds: 180),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 0.968).animate(
+    // Critically damped: a quick press and a clean return, no wobble.
+    _scaleAnim = Tween<double>(begin: 1.0, end: BBMotion.pressScale).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: Curves.easeInCubic,
-        reverseCurve: Curves.elasticOut,
+        curve: BBMotion.pressDown,
+        reverseCurve: BBMotion.standard,
       ),
     );
   }

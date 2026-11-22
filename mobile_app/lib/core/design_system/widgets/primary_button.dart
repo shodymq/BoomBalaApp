@@ -3,6 +3,8 @@
 // DestructiveButton: danger-soft background, for destructive actions.
 
 import 'package:flutter/material.dart';
+
+import '../motion/bb_motion.dart';
 import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
@@ -82,8 +84,8 @@ class _BBPillButtonState extends State<BBPillButton> {
     final press = _down && !disabled ? 3.0 : 0.0;
 
     final face = AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOut,
+      duration: BBMotion.press,
+      curve: BBMotion.pressDown,
       transform: Matrix4.translationValues(0, press, 0),
       height: h,
       padding: const EdgeInsets.symmetric(horizontal: 20),
