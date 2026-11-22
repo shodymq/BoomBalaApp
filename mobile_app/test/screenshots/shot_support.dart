@@ -12,12 +12,16 @@ final shotKey = GlobalKey();
 const shotDir = String.fromEnvironment('SHOT_DIR', defaultValue: '/tmp/bb_shots');
 const shotTag = String.fromEnvironment('SHOT_TAG', defaultValue: 'after');
 
-const _sdkFonts = '/Users/shody/flutter/bin/cache/artifacts/material_fonts';
+/// Flutter SDK material fonts; resolved from FLUTTER_ROOT so CI works too.
+final _sdkFonts = '${Platform.environment['FLUTTER_ROOT'] ?? ''}'
+    '/bin/cache/artifacts/material_fonts';
 
 Future<ByteData> _bytes(String path) async =>
     ByteData.view(Uint8List.fromList(await File(path).readAsBytes()).buffer);
 
 Future<void> loadShotFonts() async {
+  // Icons/Roboto are only needed for readable screenshots; skip if absent.
+  if (!File('$_sdkFonts/MaterialIcons-Regular.otf').existsSync()) return;
   final icons = FontLoader('MaterialIcons')
     ..addFont(_bytes('$_sdkFonts/MaterialIcons-Regular.otf'));
   await icons.load();
