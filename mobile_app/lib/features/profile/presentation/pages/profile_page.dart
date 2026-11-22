@@ -1111,32 +1111,6 @@ class _AddChildButton extends StatelessWidget {
   }
 }
 
-class _DecorativeCloud extends StatelessWidget {
-  const _DecorativeCloud({
-    required this.width,
-    required this.height,
-    required this.color,
-  });
-
-  final double width;
-  final double height;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(height),
-        ),
-      ),
-    );
-  }
-}
-
 class _ChildCard extends StatelessWidget {
   const _ChildCard({
     required this.child,
@@ -1158,28 +1132,10 @@ class _ChildCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.elevated,
         borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline, width: 0.5),
+        border: Border.all(color: c.hairline),
       ),
       child: Stack(
         children: [
-          Positioned(
-            top: -16,
-            right: -12,
-            child: _DecorativeCloud(
-              width: 120,
-              height: 86,
-              color: c.accentSoft,
-            ),
-          ),
-          Positioned(
-            left: -20,
-            bottom: -24,
-            child: _DecorativeCloud(
-              width: 112,
-              height: 88,
-              color: c.cta.withValues(alpha: 0.04),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.all(SKSpacing.x3),
             child: LayoutBuilder(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../core/design_system/sk_design_tokens.dart';
 
@@ -537,31 +538,15 @@ class _MenuStateView extends StatelessWidget {
   final VoidCallback onActionTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(SKSpacing.x5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: SKSpacing.x3),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            SecondaryButton(
-              label: actionLabel,
-              icon: Icons.swap_horiz_rounded,
-              onPressed: onActionTap,
-            ),
-          ],
+  Widget build(BuildContext context) => BBStatePanel(
+        title: title,
+        description: description,
+        action: SecondaryButton(
+          label: actionLabel,
+          icon: Icons.swap_horiz_rounded,
+          onPressed: onActionTap,
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _MenuScreenData {

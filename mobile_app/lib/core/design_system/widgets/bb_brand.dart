@@ -370,3 +370,85 @@ class BBStatusPill extends StatelessWidget {
     );
   }
 }
+
+/// Empty / error / info panel with the mascot. One look for every secondary
+/// screen state (branches, notifications, menu, history ...).
+class BBStatePanel extends StatelessWidget {
+  const BBStatePanel({
+    super.key,
+    required this.title,
+    required this.description,
+    this.pose = BBMascotPose.wow,
+    this.action,
+    this.loading = false,
+    this.icon,
+  });
+
+  final String title;
+  final String description;
+  final BBMascotPose pose;
+  final Widget? action;
+  final bool loading;
+
+  /// Replaces the mascot (e.g. a lock for "sign in required").
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: c.elevated,
+              borderRadius: BorderRadius.circular(SKRadius.xl),
+              border: Border.all(color: c.hairline),
+              boxShadow: SKShadows.soft,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (loading)
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  )
+                else if (icon != null)
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: c.accent, size: 30),
+                  )
+                else
+                  BBMascot(pose: pose, height: 120),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: SKTextStyles.body.copyWith(color: c.textSecondary),
+                ),
+                if (action != null) ...[const SizedBox(height: 20), action!],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

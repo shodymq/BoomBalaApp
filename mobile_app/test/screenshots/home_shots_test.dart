@@ -92,6 +92,7 @@ Future<void> _pumpHome(
 
   await tester.pumpWidget(
     buildTestApp(
+      locale: Locale(const String.fromEnvironment("SHOT_LANG", defaultValue: "ru")),
       child: RepaintBoundary(
           key: shotKey,
           child: HomePage(
