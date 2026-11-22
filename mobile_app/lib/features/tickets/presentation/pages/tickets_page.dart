@@ -386,7 +386,7 @@ class _TicketsStateCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Center(
-              child: BBMascot(pose: BBMascotPose.present, height: 150)),
+              child: BBMascot(pose: BBMascotPose.emptyHands, height: 190)),
           const SizedBox(height: SKSpacing.x4),
           Text(title,
               style: SKTextStyles.h1.copyWith(color: SKColors.grape800)),

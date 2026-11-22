@@ -429,18 +429,22 @@ class _BirthdayHero extends StatelessWidget {
                 ),
               ),
             ),
-            const Positioned(
-              right: -14,
-              bottom: -4,
-              child: BBMascot(pose: BBMascotPose.present, height: 250),
+            Positioned(
+              right: BBMascotPose.giftBalloons.heroRight,
+              bottom: BBMascotPose.giftBalloons.heroBottom,
+              child: BBMascot(
+                pose: BBMascotPose.giftBalloons,
+                height: BBMascotPose.giftBalloons.heroHeight,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(SKSpacing.x5),
               child: LayoutBuilder(
                 builder: (context, box) => ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: 250,
-                    maxWidth: box.maxWidth * 0.74,
+                    minHeight: 260,
+                    maxWidth:
+                        box.maxWidth * BBMascotPose.giftBalloons.textFraction,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,26 +462,30 @@ class _BirthdayHero extends StatelessWidget {
                         ),
                         const SizedBox(height: SKSpacing.x2),
                       ],
-                      Text.rich(
-                        TextSpan(
-                          style: SKTextStyles.d3
-                              .copyWith(color: c.onSlab, fontSize: 24),
-                          children: [
-                            TextSpan(
-                                text: AppL10n.of(context).t(
-                                    'Праздник, который дети ',
-                                    'Балалар ұмытпайтын ')),
-                            TextSpan(
-                              text: AppL10n.of(context).t('запомнят', 'мереке'),
-                              style: TextStyle(
-                                color: c.sun,
-                                decoration: TextDecoration.underline,
-                                decorationColor: c.sun,
-                                decorationThickness: 3,
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.1,
+                        child: Text.rich(
+                          TextSpan(
+                            style: SKTextStyles.d3
+                                .copyWith(color: c.onSlab, fontSize: 24),
+                            children: [
+                              TextSpan(
+                                  text: AppL10n.of(context).t(
+                                      'Праздник, который дети ',
+                                      'Балалар ұмытпайтын ')),
+                              TextSpan(
+                                text:
+                                    AppL10n.of(context).t('запомнят', 'мереке'),
+                                style: TextStyle(
+                                  color: c.sun,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: c.sun,
+                                  decorationThickness: 3,
+                                ),
                               ),
-                            ),
-                            const TextSpan(text: '.'),
-                          ],
+                              const TextSpan(text: '.'),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: SKSpacing.x3),

@@ -202,7 +202,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         children: [
           Stack(
             children: [
-              BBHeroSlab(height: slabHeight, pose: BBMascotPose.thumbs),
+              BBHeroSlab(height: slabHeight, pose: BBMascotPose.beckonWalk),
               const SafeArea(
                 bottom: false,
                 child: Padding(

@@ -1,5 +1,6 @@
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -868,12 +869,9 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
           child: ListView(
             padding: const EdgeInsets.all(SKSpacing.x5),
             children: [
-              _RequestStatusBanner(
+              _CelebrationHeader(
                 title: widget.type.successTitle,
                 description: widget.type.successDescription,
-                backgroundColor: c.successSoft,
-                foregroundColor: c.success,
-                icon: Icons.check_circle_rounded,
               ),
               const SizedBox(height: SKSpacing.x6),
               Container(
@@ -949,6 +947,62 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Violet success header: Boom celebrates a sent request. The text keeps the
+/// request wording ("заявка", not "бронь") supplied by the request type.
+class _CelebrationHeader extends StatelessWidget {
+  const _CelebrationHeader({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    const pose = BBMascotPose.celebrate;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SKRadius.xl),
+      child: ColoredBox(
+        color: c.slab,
+        child: Stack(
+          children: [
+            Positioned(
+              right: pose.heroRight,
+              bottom: pose.heroBottom,
+              child: BBMascot(pose: pose, height: pose.heroHeight),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(SKSpacing.x5),
+              child: LayoutBuilder(
+                builder: (context, box) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: 190,
+                    maxWidth: box.maxWidth * pose.textFraction,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                      ),
+                      const SizedBox(height: SKSpacing.x2),
+                      Text(
+                        description,
+                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

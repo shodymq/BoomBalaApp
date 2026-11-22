@@ -21,9 +21,13 @@ import '../../../content/domain/public_content_block.dart';
 import '../../../requests/domain/request_type.dart';
 import '../../../requests/presentation/models/request_page_args.dart';
 import '../../domain/promotion_offer.dart';
+import '../../domain/promotion_repository.dart';
 
 class PromotionsPage extends StatelessWidget {
-  const PromotionsPage({super.key});
+  const PromotionsPage({super.key, this.promotionRepository});
+
+  /// Injectable for tests and screenshots; defaults to the live repository.
+  final PromotionRepository? promotionRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +52,8 @@ class PromotionsPage extends StatelessWidget {
             ),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,
-              tooltip: AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
+              tooltip:
+                  AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
               onPressed: () =>
                   Navigator.of(context).pushNamed(AppRoutes.branchSelection),
             ),
@@ -73,12 +78,14 @@ class PromotionsPage extends StatelessWidget {
                     return StarKidsContentSwitcher(
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-error'),
-                        title: AppL10n.of(context).t('Акции пока недоступны', 'Акциялар әзірге қолжетімсіз'),
+                        title: AppL10n.of(context).t('Акции пока недоступны',
+                            'Акциялар әзірге қолжетімсіз'),
                         description: AppL10n.of(context).t(
                           'Не удалось загрузить предложения. Попробуйте открыть экран позже.',
                           'Ұсыныстар жүктелмеді. Экранды кейінірек ашып көріңіз.',
                         ),
-                        actionLabel: AppL10n.of(context).t('Выбрать другой филиал', 'Басқа филиалды таңдау'),
+                        actionLabel: AppL10n.of(context).t(
+                            'Выбрать другой филиал', 'Басқа филиалды таңдау'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
@@ -97,12 +104,15 @@ class PromotionsPage extends StatelessWidget {
                     return StarKidsContentSwitcher(
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-empty'),
-                        title: AppL10n.of(context).t('Скоро появятся новые предложения', 'Жаңа ұсыныстар жақын арада пайда болады'),
+                        title: AppL10n.of(context).t(
+                            'Скоро появятся новые предложения',
+                            'Жаңа ұсыныстар жақын арада пайда болады'),
                         description: AppL10n.of(context).t(
                           'Для выбранного филиала сейчас нет активных предложений.',
                           'Таңдалған филиал үшін қазір белсенді ұсыныстар жоқ.',
                         ),
-                        actionLabel: AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
+                        actionLabel: AppL10n.of(context)
+                            .t('Сменить филиал', 'Филиалды ауыстыру'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
@@ -127,8 +137,9 @@ class PromotionsPage extends StatelessWidget {
                             'Предложения для ${data.branch.shortLabel}',
                             '${data.branch.shortLabel} үшін ұсыныстар',
                           ),
-                          description:
-                              AppL10n.of(context).t('Действующие предложения выбранного филиала.', 'Таңдалған филиалдың қолданыстағы ұсыныстары.'),
+                          description: AppL10n.of(context).t(
+                              'Действующие предложения выбранного филиала.',
+                              'Таңдалған филиалдың қолданыстағы ұсыныстары.'),
                         ),
                         const SizedBox(height: SKSpacing.x4),
                         ...promotions.asMap().entries.map(
@@ -180,7 +191,8 @@ class PromotionsPage extends StatelessWidget {
                 child: SafeArea(
                   top: false,
                   child: GlassFloatingButton(
-                    label: AppL10n.of(context).t('Заявка на праздник', 'Мереке өтінімі'),
+                    label: AppL10n.of(context)
+                        .t('Заявка на праздник', 'Мереке өтінімі'),
                     icon: Icons.chat_bubble_rounded,
                     margin: const EdgeInsets.fromLTRB(
                       SKSpacing.gutter,
@@ -209,9 +221,10 @@ class PromotionsPage extends StatelessWidget {
         ServiceRegistry.branchRepository.getBranch(branchId).catchError(
               (_) => ServiceRegistry.selectedBranchController.selectedBranch,
             );
-    final promotionsFuture = ServiceRegistry.promotionRepository
-        .listPromotions(branchId)
-        .catchError((_) => const <PromotionOffer>[]);
+    final promotionsFuture =
+        (promotionRepository ?? ServiceRegistry.promotionRepository)
+            .listPromotions(branchId)
+            .catchError((_) => const <PromotionOffer>[]);
     final contentBlocksFuture = ServiceRegistry.publicContentRepository
         .listContentBlocks(surface: 'promotions')
         .catchError((_) => const <PublicContentBlock>[]);
@@ -261,18 +274,22 @@ class _PromotionsHero extends StatelessWidget {
                 ),
               ),
             ),
-            const Positioned(
-              right: -10,
-              bottom: -4,
-              child: BBMascot(pose: BBMascotPose.jump, height: 220),
+            Positioned(
+              right: BBMascotPose.megaphone.heroRight,
+              bottom: BBMascotPose.megaphone.heroBottom,
+              child: BBMascot(
+                pose: BBMascotPose.megaphone,
+                height: BBMascotPose.megaphone.heroHeight,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(SKSpacing.x5),
               child: LayoutBuilder(
                 builder: (context, box) => ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: 220,
-                    maxWidth: box.maxWidth * 0.66,
+                    minHeight: 236,
+                    maxWidth:
+                        box.maxWidth * BBMascotPose.megaphone.textFraction,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,9 +305,13 @@ class _PromotionsHero extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: SKSpacing.x2),
-                      Text(
-                        AppL10n.of(context).t('Предложения для вашего визита', 'Келуіңізге арналған ұсыныстар'),
-                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.1,
+                        child: Text(
+                          AppL10n.of(context).t('Предложения для вашего визита',
+                              'Келуіңізге арналған ұсыныстар'),
+                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                        ),
                       ),
                     ],
                   ),

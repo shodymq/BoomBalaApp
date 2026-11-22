@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 // Legacy decorative widgets remain available to non-Home surfaces during the
 // staged redesign; Home no longer renders them as primary content.
@@ -865,9 +866,9 @@ class _BrandHeroCard extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: -18,
-              bottom: -6,
-              child: BBMascot(pose: pose, height: 236),
+              right: pose.heroRight,
+              bottom: pose.heroBottom,
+              child: BBMascot(pose: pose, height: pose.heroHeight),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -879,8 +880,8 @@ class _BrandHeroCard extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, box) => ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: 236,
-                    maxWidth: box.maxWidth * 0.7,
+                    minHeight: math.max(236, pose.heroHeight - 20),
+                    maxWidth: box.maxWidth * pose.textFraction,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -988,7 +989,7 @@ class _NewFamilyHero extends StatelessWidget {
           'Күнді таңдап, алғашқы Boom Bala билетін рәсімдеңіз.'));
     }
     return _BrandHeroCard(
-      pose: returning ? BBMascotPose.jump : BBMascotPose.wave,
+      pose: returning ? BBMascotPose.jump : BBMascotPose.ticketOffer,
       eyebrow: branchLabel,
       title: returning
           ? AppL10n.of(context).t('С возвращением', 'Қайта оралуыңызбен')

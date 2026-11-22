@@ -28,7 +28,7 @@ Galleries (`screens/`): `gallery_01_brand_match.png`, `gallery_02_screens_ru.png
 - `PrimaryButton` / `SecondaryButton` / `BBPillButton`: 56 px pills, hard bottom edge collapsing on press. Label scale capped at 1.3.
 - `GlassBottomNav`: solid paper bar, violet active pill + yellow underline, yellow centre QR button. Text scale capped at 1.15.
 - `GlassAppBar` / `GlassIconButton`, `SolidCard`: paper bar, ringed round buttons, flat cards with `soft` shadow.
-- `bb_brand.dart`: `BBLogo`, `BBMascot` (5 poses), `BBWave`, `BBBurst`, `BBUnderline`, `BBHeroSlab`,
+- `bb_brand.dart`: `BBLogo`, `BBMascot` (11 poses), `BBWave`, `BBBurst`, `BBUnderline`, `BBHeroSlab`,
   `BBSectionHeading`, `BBStatusPill`, `BBStatePanel` (mascot empty/error panel used by secondary screens).
 - Brand assets in `assets/brand/` (logo + mascot) copied from the site repo.
 
@@ -44,6 +44,32 @@ Galleries (`screens/`): `gallery_01_brand_match.png`, `gallery_02_screens_ru.png
 | Profile / Family | Redesigned: violet header, stats, cards, child avatars. Invented name, e-mail and counts removed |
 | Promotions, promotion detail, content blocks | Redesigned; developer-style placeholder copy removed |
 | Branches, Notifications, Menu, Contacts, Request history, Request form, Loyalty | Token and component pass plus `BBStatePanel` states. No bespoke data layouts |
+
+## Boom mascot poses (P0 batch)
+
+Six new poses from `BOOM_ASSET_BRIEF.md` are integrated through the existing `BBMascotPose` enum
+(`bb_brand.dart`: asset, aspect, hero placement, text-column fraction). No second image system.
+
+![six poses in real screens](screens/gallery_06_boom_poses.png)
+
+| Pose | Screen / state | Notes |
+|---|---|---|
+| `ticket_offer` | Home, new family hero | returning family keeps `jump`, checked-in keeps `thumbs` |
+| `empty_hands` | Tickets, empty state | 190 px, inside the state card |
+| `gift_balloons` | Birthdays main hero | text column 60 % |
+| `celebrate` | Birthday-request success (`Заявка принята`) | new violet header replaces the plain status banner |
+| `megaphone` | Promotions hero | text column 62 %, title scale capped at 1.1 so words never break |
+| `beckon_walk` | Onboarding welcome | mirrored in the slab so he walks toward the CTA |
+
+Asset quality: the delivered PNG/WebP files were RGB on a black background (no alpha). They were keyed to real alpha
+(flood-fill matte, pocket removal, edge decontamination) and re-encoded as WebP, 100-152 KB each, checked on violet and light
+backgrounds. None was rejected; identity drift is minor. For the next batch: deliver real alpha or pure `#000` background, no baked
+floor shadow or glow, keep the fleece smooth and the crown consistent.
+
+Verification: device captures (iPhone 17 Pro Max, `sim_pose_*.png`, text at accessibility-large `sim_pose_promotions_text130.png`) for
+Birthdays, Promotions and the success header; widget renders for Home, empty Tickets and Onboarding (RU and KK, 100 % and 130 % text,
+`gallery_07_boom_poses_kk_text130.png`), failing on any overflow. Not captured on the device: Home new-family, empty Tickets and
+Onboarding (the synthetic user already has tickets and finished onboarding), and KK on the device. Decode size is bounded by `cacheHeight`.
 
 ## Kazakh (KK)
 
@@ -119,7 +145,7 @@ first Home requests can show "sign in" error states until Retry. Not touched.
 | Check | Result |
 |---|---|
 | `flutter analyze lib test` | clean |
-| `flutter test` | 287 passed |
+| `flutter test` | 303 passed (incl. mascot pose renders) |
 | Layout sweep | 13 screens x RU/KK x 100%/130% text: no overflow |
 | iOS Simulator (iPhone 17 Pro Max, iOS 26.5, debug) | signed-in walk-through above, plus auth at normal and extra-large text |
 | iOS release build (`--release --no-codesign`) | built (earlier iteration, before the dev-login commit) |

@@ -7,26 +7,101 @@ import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
-/// Mascot poses shipped in `assets/brand/`.
-enum BBMascotPose { wave, jump, present, thumbs, wow }
+/// Mascot poses shipped in `assets/brand/` and their hero-card placement.
+///
+/// One place describes every pose: the asset, its aspect ratio and how a hero
+/// card should place it (height, bleed off the right/bottom edge, and how much
+/// of the card width the text column may use so it never meets the figure).
+/// See docs/redesign/BOOM_ASSET_BRIEF.md.
+enum BBMascotPose {
+  // Original five (1086x1448 canvases with side margins).
+  wave('wave', 0.75,
+      heroHeight: 236, heroRight: -18, heroBottom: -6, textFraction: 0.70),
+  jump('jump', 0.75,
+      heroHeight: 236, heroRight: -18, heroBottom: -6, textFraction: 0.66),
+  present('present', 0.75,
+      heroHeight: 250, heroRight: -14, heroBottom: -4, textFraction: 0.68),
+  thumbs('thumbs', 0.75,
+      heroHeight: 236, heroRight: -18, heroBottom: -6, textFraction: 0.70),
+  wow('wow', 0.75,
+      heroHeight: 236, heroRight: -18, heroBottom: -6, textFraction: 0.70),
+
+  // Batch 1 (tight crops, transparent).
+  ticketOffer('boom_ticket_offer', 0.70,
+      heroHeight: 252, heroRight: 2, heroBottom: -14, textFraction: 0.56),
+  emptyHands('boom_empty_hands', 0.546,
+      heroHeight: 190, heroRight: 0, heroBottom: 0, textFraction: 1),
+  giftBalloons('boom_gift_balloons', 0.644,
+      heroHeight: 272, heroRight: -4, heroBottom: -8, textFraction: 0.60),
+  celebrate('boom_celebrate', 0.80,
+      heroHeight: 190, heroRight: -6, heroBottom: 6, textFraction: 0.60),
+  megaphone('boom_megaphone', 0.795,
+      heroHeight: 246, heroRight: -10, heroBottom: -10, textFraction: 0.62),
+  beckonWalk('boom_beckon_walk', 0.57,
+      heroHeight: 250,
+      heroRight: 12,
+      heroBottom: 0,
+      textFraction: 1,
+      mirrorInSlab: true);
+
+  const BBMascotPose(
+    this.file,
+    this.aspect, {
+    required this.heroHeight,
+    required this.heroRight,
+    required this.heroBottom,
+    required this.textFraction,
+    this.mirrorInSlab = false,
+  });
+
+  final String file;
+
+  /// Width / height of the image canvas.
+  final double aspect;
+
+  /// Default size and offsets inside a hero card.
+  final double heroHeight;
+  final double heroRight;
+  final double heroBottom;
+
+  /// Maximum fraction of the hero card width the text column may use.
+  final double textFraction;
+
+  /// Flip horizontally when used on the full-width slab (walking pose should
+  /// lead into the content rather than off the screen).
+  final bool mirrorInSlab;
+
+  String get asset => 'assets/brand/$file.webp';
+}
 
 class BBMascot extends StatelessWidget {
-  const BBMascot({super.key, this.pose = BBMascotPose.wave, this.height = 240});
+  const BBMascot({
+    super.key,
+    this.pose = BBMascotPose.wave,
+    this.height = 240,
+    this.mirror = false,
+  });
 
   final BBMascotPose pose;
   final double height;
+  final bool mirror;
 
   @override
   Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Image.asset(
-        'assets/brand/${pose.name}.webp',
-        height: height,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => SizedBox(height: height),
-      ),
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    Widget image = Image.asset(
+      pose.asset,
+      height: height,
+      // Decode at display size (<= source) instead of the full 1100 px bitmap.
+      cacheHeight: (height * dpr).round().clamp(64, 1100),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => SizedBox(height: height),
     );
+    if (mirror) {
+      image = Transform.flip(flipX: true, child: image);
+    }
+    return ExcludeSemantics(child: image);
   }
 }
 
@@ -254,7 +329,11 @@ class BBHeroSlab extends StatelessWidget {
           Positioned(
             right: 12,
             bottom: showWave ? 4 : 0,
-            child: BBMascot(pose: pose, height: height * 0.94),
+            child: BBMascot(
+              pose: pose,
+              height: height * 0.94,
+              mirror: pose.mirrorInSlab,
+            ),
           ),
           if (showWave)
             Positioned(
