@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/design_system/motion/bb_motion.dart';
 import '../../core/design_system/widgets/glass_bottom_nav.dart';
 import '../../core/l10n/app_l10n.dart';
 import '../router/app_routes.dart';
@@ -48,6 +49,7 @@ class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
 
   Future<void> _open(BuildContext context, String id) async {
     if (id == widget.current || _isNavigating) return;
+    BBHaptics.selection();
     if (id == 'actions') {
       await showStarKidsQuickActionsSheet(context);
       return;

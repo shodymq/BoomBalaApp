@@ -1,5 +1,6 @@
-import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/motion/bb_celebration.dart';
+import '../../../../core/design_system/motion/bb_motion.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
@@ -840,23 +841,11 @@ class _RequestSuccessView extends StatefulWidget {
 }
 
 class _RequestSuccessViewState extends State<_RequestSuccessView> {
-  late final ConfettiController _confettiController;
-
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 3),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _confettiController.play();
-    });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
+    // The success view only exists after the backend confirmed the request.
+    BBHaptics.success();
   }
 
   @override
@@ -931,21 +920,6 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
             ],
           ),
         ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiController,
-            blastDirectionality: BlastDirectionality.explosive,
-            numberOfParticles: 30,
-            colors: const [
-              Color(0xFF4D1BA3),
-              Color(0xFFFFC60A),
-              Color(0xFF7A3FE0),
-              Color(0xFFD8C7FF),
-              Color(0xFFFF7A1A),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -967,40 +941,43 @@ class _CelebrationHeader extends StatelessWidget {
       borderRadius: BorderRadius.circular(SKRadius.xl),
       child: ColoredBox(
         color: c.slab,
-        child: Stack(
-          children: [
-            Positioned(
-              right: pose.heroRight,
-              bottom: pose.heroBottom,
-              child: BBMascot(pose: pose, height: pose.heroHeight),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(SKSpacing.x5),
-              child: LayoutBuilder(
-                builder: (context, box) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: 190,
-                    maxWidth: box.maxWidth * pose.textFraction,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                      ),
-                      const SizedBox(height: SKSpacing.x2),
-                      Text(
-                        description,
-                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
-                      ),
-                    ],
+        child: BBCelebrationBurst(
+          child: Stack(
+            children: [
+              Positioned(
+                right: pose.heroRight,
+                bottom: pose.heroBottom,
+                child: BBMascot(pose: pose, height: pose.heroHeight),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(SKSpacing.x5),
+                child: LayoutBuilder(
+                  builder: (context, box) => ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: 190,
+                      maxWidth: box.maxWidth * pose.textFraction,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                        ),
+                        const SizedBox(height: SKSpacing.x2),
+                        Text(
+                          description,
+                          style:
+                              SKTextStyles.body.copyWith(color: c.onSlabMuted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1034,28 +1011,15 @@ class _ContactRequestSuccessView extends StatefulWidget {
 
 class _ContactRequestSuccessViewState
     extends State<_ContactRequestSuccessView> {
-  late final ConfettiController _confettiController;
-
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 3),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _confettiController.play();
-    });
+    BBHaptics.success();
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         widget.onBackHome();
       }
     });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
   }
 
   @override
@@ -1129,21 +1093,6 @@ class _ContactRequestSuccessViewState
                   child: Text(widget.submission.type.createAnotherLabel),
                 ),
               ),
-            ],
-          ),
-        ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiController,
-            blastDirectionality: BlastDirectionality.explosive,
-            numberOfParticles: 30,
-            colors: const [
-              Color(0xFF4D1BA3),
-              Color(0xFFFFC60A),
-              Color(0xFF7A3FE0),
-              Color(0xFFD8C7FF),
-              Color(0xFFFF7A1A),
             ],
           ),
         ),
