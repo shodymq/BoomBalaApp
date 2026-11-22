@@ -20,6 +20,8 @@ abstract final class SKTypography {
       GoogleFonts.nunito(fontWeight: FontWeight.w900).fontFamily!;
   static String get body => GoogleFonts.onest().fontFamily!;
   static String get mono => body;
+  static List<String> get bodyFallback =>
+      [GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!];
 }
 
 /// Text style helpers — getters so Google Fonts can resolve lazily.
@@ -73,6 +75,7 @@ abstract final class SKTextStyles {
         fontWeight: FontWeight.w800,
         height: 1.1,
       );
+
   /// Uppercase eyebrow, tracking .14em like the site hero label.
   static TextStyle get eyebrow => GoogleFonts.nunito(
         fontSize: 13,
@@ -87,34 +90,39 @@ abstract final class SKTextStyles {
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 
+  /// Onest lacks the Kazakh-specific Cyrillic letters (Ә Ғ Қ Ң Ө Ұ Ү Һ І),
+  /// so every body style falls back to Nunito Regular, which has them.
+  static List<String> get bodyFallback =>
+      [GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!];
+
   // Body — Onest
   static TextStyle get bodyL => GoogleFonts.onest(
         fontSize: 16,
         fontWeight: FontWeight.w400,
         height: 1.5,
-      );
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get body => GoogleFonts.onest(
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
-      );
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get small => GoogleFonts.onest(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.4,
-      );
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get micro => GoogleFonts.onest(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.4,
-      );
+      ).copyWith(fontFamilyFallback: bodyFallback);
 
   static TextStyle get mono => GoogleFonts.onest(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.5,
         fontFeatures: const [FontFeature.tabularFigures()],
-      );
+      ).copyWith(fontFamilyFallback: bodyFallback);
 }
 
 // ── Spacing (4-pt scale) ────────────────────────────────────────────────────
@@ -170,6 +178,7 @@ abstract final class SKShadows {
     ),
   ];
   static const pill = soft;
+
   /// Hard bottom edges used by the site's pill buttons (press collapses them).
   static const ctaYellowEdge = [
     BoxShadow(color: Color(0xFFB98600), offset: Offset(0, 4)),

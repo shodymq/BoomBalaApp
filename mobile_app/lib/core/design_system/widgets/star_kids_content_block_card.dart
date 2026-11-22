@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
-import 'glass_card.dart';
 import 'star_kids_motion.dart';
 
 class StarKidsContentBlockCard extends StatelessWidget {
@@ -21,15 +21,17 @@ class StarKidsContentBlockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final c = SKTheme.of(context).colors;
     final compact = MediaQuery.sizeOf(context).width < 380;
 
     return StarKidsReveal(
       delay: revealDelay,
-      child: SolidCard(
-        radius: SKRadius.xl,
-        padding: EdgeInsets.all(compact ? SKSpacing.x3 : SKSpacing.x4),
+      child: Container(
+        padding: EdgeInsets.all(compact ? SKSpacing.x4 : SKSpacing.x5),
+        decoration: BoxDecoration(
+          color: c.sunSoft,
+          borderRadius: BorderRadius.circular(SKRadius.xl),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -37,27 +39,30 @@ class StarKidsContentBlockCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: SKSpacing.x3,
-                  vertical: SKSpacing.x2,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: c.accentSoft,
+                  color: c.sun,
                   borderRadius: BorderRadius.circular(SKRadius.pill),
                 ),
                 child: Text(
                   label!,
-                  style: textTheme.labelMedium?.copyWith(color: c.cta),
+                  style: SKTextStyles.nav.copyWith(
+                    color: c.onSun,
+                    fontSize: 13,
+                  ),
                 ),
               ),
               const SizedBox(height: SKSpacing.x3),
             ],
             Text(
               title,
-              style: compact ? textTheme.titleMedium : textTheme.titleLarge,
+              style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
             ),
             const SizedBox(height: SKSpacing.x2),
             Text(
               body,
-              style: compact ? textTheme.bodyMedium : textTheme.bodyLarge,
+              style: SKTextStyles.body.copyWith(color: SKColors.grape900),
             ),
           ],
         ),

@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
+import 'package:star_kids_mobile/features/auth/presentation/pages/social_auth_gate_page.dart';
+import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
+import 'package:star_kids_mobile/features/birthdays/domain/birthday_package_repository.dart';
+import 'package:star_kids_mobile/features/birthdays/presentation/pages/birthdays_page.dart';
+import 'package:star_kids_mobile/features/tickets/presentation/pages/tickets_page.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
 import 'package:star_kids_mobile/features/branches/presentation/pages/branch_details_page.dart';
 import 'package:star_kids_mobile/features/branches/presentation/pages/branch_selection_page.dart';
@@ -30,7 +35,29 @@ final _pages = <String, Widget Function()>{
   'my_requests': () => const RequestHistoryPage(),
   'request_form': () => const RequestPage(),
   'onboarding': () => const OnboardingPage(),
+  'tickets': () => const TicketsPage(),
+  'auth_gate': () => const SocialAuthGatePage(),
+  'birthdays': () => BirthdaysPage(packageRepository: _FakePackages()),
 };
+
+class _FakePackages implements BirthdayPackageRepository {
+  @override
+  Future<List<BirthdayPackage>> listPackages({String? branchId}) async =>
+      const [
+        BirthdayPackage(
+          id: 'p1',
+          name: 'Праздник без хлопот для большой и дружной компании',
+          priceLabel: 'от 12 000 ₸',
+          guestLabel: 'до 10 детей',
+          description: 'Тестовый пакет для проверки переносов длинного текста.',
+          highlights: ['Первый пункт', 'Второй пункт'],
+          imagePath: 'assets/images/birthday_hero.jpg',
+          isFeatured: true,
+        ),
+      ];
+  @override
+  Future<BirthdayPackage?> getPackageById(String packageId) async => null;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,25 +71,28 @@ void main() {
   });
 
   for (final entry in _pages.entries) {
-    for (final scale in [1.0, 1.3]) {
-      testWidgets('${entry.key} @$scale', (tester) async {
-        tester.view.physicalSize = const Size(390, 844);
-        tester.view.devicePixelRatio = 1;
-        tester.platformDispatcher.textScaleFactorTestValue = scale;
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await tester.pumpWidget(
-          buildTestApp(
-            child: RepaintBoundary(key: shotKey, child: entry.value()),
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 800));
-        await tester.pump(const Duration(milliseconds: 800));
-        await shot(tester, '${entry.key}_x${(scale * 100).round()}');
-        // Pending timers from real network repos are expected; drain them.
-        await tester.pump(const Duration(seconds: 6));
-      });
+    for (final lang in ['ru', 'kk']) {
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('${entry.key} $lang @$scale', (tester) async {
+          tester.view.physicalSize = const Size(390, 844);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpWidget(
+            buildTestApp(
+              locale: Locale(lang),
+              child: RepaintBoundary(key: shotKey, child: entry.value()),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 800));
+          await tester.pump(const Duration(milliseconds: 800));
+          await shot(tester, '${entry.key}_${lang}_x${(scale * 100).round()}');
+          // Pending timers from real network repos are expected; drain them.
+          await tester.pump(const Duration(seconds: 6));
+        });
+      }
     }
   }
 }

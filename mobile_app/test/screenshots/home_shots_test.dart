@@ -29,7 +29,6 @@ import 'package:star_kids_mobile/features/visits/domain/current_visit_repository
 
 import '../helpers/test_app_harness.dart';
 
-
 import 'shot_support.dart';
 
 void main() {
@@ -38,26 +37,40 @@ void main() {
   setUp(() async {
     NewsFeedController.clearCache();
     SharedPreferences.setMockInitialValues({});
-    await ServiceRegistry.selectedBranchController.selectBranch(
-      defaultBranchId, selectedBranch: getBranchById(defaultBranchId));
+    await ServiceRegistry.selectedBranchController.selectBranch(defaultBranchId,
+        selectedBranch: getBranchById(defaultBranchId));
   });
 
   testWidgets('home new family', (tester) async {
-    await _pumpHome(tester, tickets: const [], childrenController: _childrenController(const []));
+    await _pumpHome(tester,
+        tickets: const [], childrenController: _childrenController(const []));
     await tester.pumpAndSettle();
     await shot(tester, 'home_new');
   });
   testWidgets('home active ticket', (tester) async {
-    await _pumpHome(tester, tickets: [_ticket(id: 't1')], childrenController: _childrenController([
-      Child(id: 'c1', name: 'Алиса', birthDate: DateTime(2020, 9, 20), gender: ChildGender.female)]));
+    await _pumpHome(tester,
+        tickets: [_ticket(id: 't1')],
+        childrenController: _childrenController([
+          Child(
+              id: 'c1',
+              name: 'Алиса',
+              birthDate: DateTime(2020, 9, 20),
+              gender: ChildGender.female)
+        ]));
     await tester.pumpAndSettle();
     await shot(tester, 'home_ticket');
   });
   testWidgets('home checked in', (tester) async {
-    await _pumpHome(tester, tickets: [_ticket(id: 't1')], childrenController: _childrenController(const []),
-      currentVisitRepository: _FakeCurrentVisitRepository(currentVisit: CurrentVisit(
-        visitId: 'v1', branchId: defaultBranchId, branchName: 'Boom Bala Алматы', status: 'active',
-        startedAt: DateTime(2026, 9, 1, 12, 30))));
+    await _pumpHome(tester,
+        tickets: [_ticket(id: 't1')],
+        childrenController: _childrenController(const []),
+        currentVisitRepository: _FakeCurrentVisitRepository(
+            currentVisit: CurrentVisit(
+                visitId: 'v1',
+                branchId: defaultBranchId,
+                branchName: 'Boom Bala Алматы',
+                status: 'active',
+                startedAt: DateTime(2026, 9, 1, 12, 30))));
     await tester.pumpAndSettle();
     await shot(tester, 'home_checkedin');
   });
@@ -79,18 +92,20 @@ Future<void> _pumpHome(
 
   await tester.pumpWidget(
     buildTestApp(
-      child: RepaintBoundary(key: shotKey, child: HomePage(
-        issuedTicketRepository: _FakeIssuedTicketRepository(tickets),
-        childrenController: childrenController,
-        newsController: NewsFeedController(
-          repository: const _EmptyNewsRepository(),
-        ),
-        nowProvider: nowProvider ?? _fixedToday,
-        requestHistoryController:
-            requestHistoryController ?? _requestHistoryController(requests),
-        currentVisitRepository: currentVisitRepository,
-        loyaltyController: loyaltyController,
-      )),
+      child: RepaintBoundary(
+          key: shotKey,
+          child: HomePage(
+            issuedTicketRepository: _FakeIssuedTicketRepository(tickets),
+            childrenController: childrenController,
+            newsController: NewsFeedController(
+              repository: const _EmptyNewsRepository(),
+            ),
+            nowProvider: nowProvider ?? _fixedToday,
+            requestHistoryController:
+                requestHistoryController ?? _requestHistoryController(requests),
+            currentVisitRepository: currentVisitRepository,
+            loyaltyController: loyaltyController,
+          )),
     ),
   );
   await tester.pump();

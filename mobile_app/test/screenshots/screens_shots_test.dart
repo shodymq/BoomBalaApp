@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
+import 'package:star_kids_mobile/core/design_system/sk_color_scheme.dart';
+import 'package:star_kids_mobile/core/design_system/sk_design_tokens.dart';
 import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
 import 'package:star_kids_mobile/features/birthdays/domain/birthday_package_repository.dart';
 import 'package:star_kids_mobile/features/birthdays/presentation/pages/birthdays_page.dart';
@@ -76,10 +78,36 @@ void main() {
     await _pump(tester, BirthdaysPage(packageRepository: _Packages(const [])));
     await shot(tester, 'birthdays_empty');
   });
+  kazakhGlyphs();
   testWidgets('birthdays large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _pump(tester, BirthdaysPage(packageRepository: _Packages(_fixture)));
     await shot(tester, 'birthdays_text160');
+  });
+}
+
+void kazakhGlyphs() {
+  testWidgets('kazakh glyphs', (tester) async {
+    await _pump(
+      tester,
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Әә Іі Ңң Ғғ Үү Ұұ Ққ Өө Һһ',
+                  style: SKTextStyles.d2.copyWith(color: SKColors.grape800)),
+              Text('Туған күнге өтінім қалдыру',
+                  style: SKTextStyles.button.copyWith(fontSize: 24)),
+              Text('Әкімшілік ұйымдастырушы: ғажайып қызық',
+                  style: SKTextStyles.bodyL),
+            ],
+          ),
+        ),
+      ),
+    );
+    await shot(tester, 'kk_glyphs');
   });
 }

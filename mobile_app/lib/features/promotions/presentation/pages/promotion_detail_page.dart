@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
+import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../../../core/design_system/widgets/star_kids_media_image.dart';
@@ -21,7 +23,20 @@ class PromotionDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final branch = ServiceRegistry.selectedBranchController.selectedBranch;
     return Scaffold(
-      appBar: const GlassAppBar(title: Text('Акция')),
+      appBar: GlassAppBar(
+        leading: GlassIconButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Назад',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Center(
+          child: Text(
+            'Акция',
+            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+          ),
+        ),
+        trailing: const SizedBox(width: 44),
+      ),
       body: StableFutureBuilder<PromotionOffer?>(
         cacheKey: '${branch.id}:${args.promotionId}',
         futureFactory: () async {
@@ -54,14 +69,31 @@ class PromotionDetailPage extends StatelessWidget {
                         fallbackSource: 'assets/images/promo_hero.jpg')),
               ),
               const SizedBox(height: SKSpacing.x5),
-              Text(offer.badgeLabel,
-                  style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: SKSpacing.x2),
+              if (offer.badgeLabel.trim().isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: SKSpacing.x3, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: SKTheme.of(context).colors.sun,
+                      borderRadius: BorderRadius.circular(SKRadius.pill),
+                    ),
+                    child: Text(
+                      offer.badgeLabel,
+                      style: SKTextStyles.nav.copyWith(
+                          color: SKTheme.of(context).colors.onSun,
+                          fontSize: 13),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: SKSpacing.x3),
               Text(offer.title,
-                  style: Theme.of(context).textTheme.headlineMedium),
+                  style: SKTextStyles.d3.copyWith(color: SKColors.grape800)),
               const SizedBox(height: SKSpacing.x3),
               Text(offer.description,
-                  style: Theme.of(context).textTheme.bodyLarge),
+                  style: SKTextStyles.bodyL.copyWith(
+                      color: SKTheme.of(context).colors.textSecondary)),
               const SizedBox(height: SKSpacing.x5),
               PrimaryButton(
                 label: offer.ctaLabel,

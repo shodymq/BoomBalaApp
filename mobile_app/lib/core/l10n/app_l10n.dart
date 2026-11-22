@@ -13,6 +13,9 @@ class AppL10n {
     return AppL10n._(isKk);
   }
 
+  /// Inline RU/KK pair for screen chrome: `l.t('Купить билет', 'Билет сатып алу')`.
+  String t(String ru, String kk) => _kk ? kk : ru;
+
   // ─── App-wide ─────────────────────────────────────────────────────────────
 
   String get appTitle => _kk ? 'Boom Bala' : 'Boom Bala';

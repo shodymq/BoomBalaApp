@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
 import '../../../../core/design_system/widgets/glass_card.dart';
@@ -13,7 +16,6 @@ import '../../../../core/design_system/widgets/star_kids_motion.dart';
 import '../../../../core/design_system/widgets/star_kids_promo_card.dart';
 import '../../../../core/design_system/widgets/star_kids_section_header.dart';
 import '../../../../core/design_system/widgets/stable_future_builder.dart';
-import '../../../../core/design_system/widgets/star_kids_media_image.dart';
 import '../../../branches/domain/branch_option.dart';
 import '../../../content/domain/public_content_block.dart';
 import '../../../requests/domain/request_type.dart';
@@ -38,10 +40,15 @@ class PromotionsPage extends StatelessWidget {
               tooltip: 'Назад',
               onPressed: () => Navigator.of(context).maybePop(),
             ),
-            title: Text('Акции', style: Theme.of(context).textTheme.titleLarge),
+            title: Center(
+              child: Text(
+                AppL10n.of(context).t('Акции', 'Акциялар'),
+                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+              ),
+            ),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,
-              tooltip: 'Сменить филиал',
+              tooltip: AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
               onPressed: () =>
                   Navigator.of(context).pushNamed(AppRoutes.branchSelection),
             ),
@@ -66,10 +73,10 @@ class PromotionsPage extends StatelessWidget {
                     return StarKidsContentSwitcher(
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-error'),
-                        title: 'Акции пока недоступны',
+                        title: AppL10n.of(context).t('Акции пока недоступны', 'Акциялар әзірге қолжетімсіз'),
                         description:
                             'Не удалось загрузить коммерческие предложения. Попробуйте открыть экран позже.',
-                        actionLabel: 'Выбрать другой филиал',
+                        actionLabel: AppL10n.of(context).t('Выбрать другой филиал', 'Басқа филиалды таңдау'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
@@ -77,8 +84,7 @@ class PromotionsPage extends StatelessWidget {
                     );
                   }
 
-                  final data =
-                      snapshot.data ??
+                  final data = snapshot.data ??
                       _PromotionsScreenData(
                         branch: branch,
                         promotions: <PromotionOffer>[],
@@ -89,18 +95,16 @@ class PromotionsPage extends StatelessWidget {
                     return StarKidsContentSwitcher(
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-empty'),
-                        title: 'Скоро появятся новые предложения',
+                        title: AppL10n.of(context).t('Скоро появятся новые предложения', 'Жаңа ұсыныстар жақын арада пайда болады'),
                         description:
                             'Экран уже готов для коммерческого контента, но по текущему филиалу пока нет активных офферов.',
-                        actionLabel: 'Сменить филиал',
+                        actionLabel: AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
                       ),
                     );
                   }
-
-                  final textTheme = Theme.of(context).textTheme;
 
                   return StarKidsContentSwitcher(
                     child: ListView(
@@ -117,64 +121,48 @@ class PromotionsPage extends StatelessWidget {
                         StarKidsSectionHeader(
                           title: 'Предложения для ${data.branch.shortLabel}',
                           description:
-                              'Коммерческий экран должен быстро показать, почему сюда стоит вернуться именно сейчас.',
+                              AppL10n.of(context).t('Действующие предложения выбранного филиала.', 'Таңдалған филиалдың қолданыстағы ұсыныстары.'),
                         ),
                         const SizedBox(height: SKSpacing.x4),
                         ...promotions.asMap().entries.map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: SKSpacing.x4,
-                            ),
-                            child: StarKidsPromoCard(
-                              revealDelay: starKidsStaggerDelay(entry.key),
-                              title: entry.value.title,
-                              description: entry.value.description,
-                              imagePath: entry.value.imagePath,
-                              badgeLabel: entry.value.badgeLabel,
-                              actionLabel: entry.value.ctaLabel,
-                              onTap: () => Navigator.of(context).pushNamed(
-                                AppRoutes.requests,
-                                arguments: const RequestPageArgs(
-                                  initialType: RequestType.birthdayRequest,
+                              (entry) => Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: SKSpacing.x4,
+                                ),
+                                child: StarKidsPromoCard(
+                                  revealDelay: starKidsStaggerDelay(entry.key),
+                                  title: entry.value.title,
+                                  description: entry.value.description,
+                                  imagePath: entry.value.imagePath,
+                                  badgeLabel: entry.value.badgeLabel,
+                                  actionLabel: entry.value.ctaLabel,
+                                  onTap: () => Navigator.of(context).pushNamed(
+                                    AppRoutes.requests,
+                                    arguments: const RequestPageArgs(
+                                      initialType: RequestType.birthdayRequest,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
                         const SizedBox(height: SKSpacing.x4),
                         if (data.contentBlocks.isNotEmpty)
                           ...data.contentBlocks.asMap().entries.map(
-                            (entry) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: SKSpacing.x3,
-                              ),
-                              child: StarKidsContentBlockCard(
-                                revealDelay: starKidsStaggerDelay(entry.key),
-                                title: entry.value.title,
-                                body: entry.value.body,
-                                label: entry.value.ctaLabel,
-                              ),
-                            ),
-                          )
+                                (entry) => Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: SKSpacing.x3,
+                                  ),
+                                  child: StarKidsContentBlockCard(
+                                    revealDelay:
+                                        starKidsStaggerDelay(entry.key),
+                                    title: entry.value.title,
+                                    body: entry.value.body,
+                                    label: entry.value.ctaLabel,
+                                  ),
+                                ),
+                              )
                         else
-                          SolidCard(
-                            padding: const EdgeInsets.all(SKSpacing.x4),
-                            radius: SKRadius.xl,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Зачем открывать приложение снова',
-                                  style: textTheme.titleLarge,
-                                ),
-                                const SizedBox(height: SKSpacing.x2),
-                                Text(
-                                  'Филиалы, акции и birthday flow уже собраны в один сценарий: посмотреть, выбрать и оставить заявку за пару минут.',
-                                  style: textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
-                          ),
+                          const SizedBox.shrink(),
                       ],
                     ),
                   );
@@ -185,7 +173,7 @@ class PromotionsPage extends StatelessWidget {
                 child: SafeArea(
                   top: false,
                   child: GlassFloatingButton(
-                    label: 'Оставить заявку на праздник',
+                    label: AppL10n.of(context).t('Заявка на праздник', 'Мереке өтінімі'),
                     icon: Icons.chat_bubble_rounded,
                     margin: const EdgeInsets.fromLTRB(
                       SKSpacing.gutter,
@@ -210,11 +198,10 @@ class PromotionsPage extends StatelessWidget {
   }
 
   Future<_PromotionsScreenData> _loadScreenData(String branchId) async {
-    final branchFuture = ServiceRegistry.branchRepository
-        .getBranch(branchId)
-        .catchError(
-          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-        );
+    final branchFuture =
+        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
+              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+            );
     final promotionsFuture = ServiceRegistry.promotionRepository
         .listPromotions(branchId)
         .catchError((_) => const <PromotionOffer>[]);
@@ -245,48 +232,62 @@ class _PromotionsHero extends StatelessWidget {
     final c = SKTheme.of(context).colors;
     return ClipRRect(
       borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: SizedBox(
-        height: 220,
+      child: ColoredBox(
+        color: c.slab,
         child: Stack(
-          fit: StackFit.expand,
           children: [
-            const StarKidsMediaImage(
-              source: 'assets/images/promo_hero.jpg',
-              fallbackSource: 'assets/images/home_hero_generated.png',
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    c.textPrimary.withValues(alpha: 0.05),
-                    c.textPrimary.withValues(alpha: 0.82),
-                  ],
+            Positioned(
+              left: -4,
+              top: -8,
+              child: ExcludeSemantics(
+                child: Transform.rotate(
+                  angle: -0.105,
+                  child: Text(
+                    'BOOM',
+                    style: SKTextStyles.d1.copyWith(
+                      fontSize: 132,
+                      height: 1,
+                      letterSpacing: -4,
+                      color: c.slabDeep,
+                    ),
+                  ),
                 ),
               ),
             ),
+            const Positioned(
+              right: -10,
+              bottom: -4,
+              child: BBMascot(pose: BBMascotPose.jump, height: 220),
+            ),
             Padding(
               padding: const EdgeInsets.all(SKSpacing.x5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text(
-                    branch.shortLabel,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.84),
-                    ),
+              child: LayoutBuilder(
+                builder: (context, box) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: 220,
+                    maxWidth: box.maxWidth * 0.66,
                   ),
-                  const SizedBox(height: SKSpacing.x1),
-                  Text(
-                    'Предложения для вашего визита',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        branch.shortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SKTextStyles.eyebrow.copyWith(
+                          fontSize: 12,
+                          color: c.sun,
+                        ),
+                      ),
+                      const SizedBox(height: SKSpacing.x2),
+                      Text(
+                        AppL10n.of(context).t('Предложения для вашего визита', 'Келуіңізге арналған ұсыныстар'),
+                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -323,19 +324,21 @@ class _PromotionsStateView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(SKRadius.lg),
-                  child: const AspectRatio(
-                    aspectRatio: 16 / 7,
-                    child: StarKidsMediaImage(
-                      source: 'assets/images/promo_hero.jpg',
-                    ),
-                  ),
+                const Center(
+                  child: BBMascot(pose: BBMascotPose.wow, height: 140),
                 ),
                 const SizedBox(height: SKSpacing.x4),
-                Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  title,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                ),
                 const SizedBox(height: SKSpacing.x2),
-                Text(description, style: Theme.of(context).textTheme.bodyLarge),
+                Text(
+                  description,
+                  style: SKTextStyles.bodyL.copyWith(
+                    color: SKTheme.of(context).colors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: SKSpacing.x4),
                 SecondaryButton(
                   label: actionLabel,

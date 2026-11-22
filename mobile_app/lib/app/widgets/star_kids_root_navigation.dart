@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/design_system/widgets/glass_bottom_nav.dart';
+import '../../core/l10n/app_l10n.dart';
 import '../router/app_routes.dart';
 import 'star_kids_quick_actions_sheet.dart';
 
@@ -17,27 +18,27 @@ class StarKidsRootNavigation extends StatefulWidget {
 }
 
 class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
-  static const items = <GlassNavItem>[
-    GlassNavItem(id: 'home', icon: Icons.home_rounded, label: 'Главная'),
+  List<GlassNavItem> _items(AppL10n l) => <GlassNavItem>[
+    GlassNavItem(id: 'home', icon: Icons.home_rounded, label: l.t('Главная', 'Басты')),
     GlassNavItem(
       id: 'tickets',
       icon: Icons.confirmation_num_rounded,
-      label: 'Билеты',
+      label: l.t('Билеты', 'Билеттер'),
     ),
-    GlassNavItem(
+    const GlassNavItem(
       id: 'actions',
       icon: Icons.qr_code_rounded,
       label: 'QR',
       prominent: true,
     ),
-    GlassNavItem(id: 'birthdays', icon: Icons.cake_rounded, label: 'Праздники'),
-    GlassNavItem(id: 'profile', icon: Icons.person_rounded, label: 'Профиль'),
+    GlassNavItem(id: 'birthdays', icon: Icons.cake_rounded, label: l.t('Праздники', 'Мерекелер')),
+    GlassNavItem(id: 'profile', icon: Icons.person_rounded, label: l.t('Профиль', 'Профиль')),
   ];
 
   @override
   Widget build(BuildContext context) {
     return GlassBottomNav(
-      items: items,
+      items: _items(AppL10n.of(context)),
       value: widget.current,
       onChanged: _isNavigating ? (_) {} : (id) => unawaited(_open(context, id)),
     );

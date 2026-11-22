@@ -51,9 +51,10 @@ class SKTheme extends InheritedWidget {
     // Plus Jakarta Sans as the base text theme; Bricolage Grotesque overrides
     // the display/headline slots below.
     // Only weights bundled under google_fonts/ are requested (no network).
-    final base = (dark ? ThemeData.dark() : ThemeData.light())
-        .textTheme
-        .apply(fontFamily: SKTextStyles.body.fontFamily);
+    final base = (dark ? ThemeData.dark() : ThemeData.light()).textTheme.apply(
+          fontFamily: SKTextStyles.body.fontFamily,
+          fontFamilyFallback: SKTextStyles.bodyFallback,
+        );
 
     final tt = base.copyWith(
       displayLarge: SKTextStyles.d1.copyWith(color: c.textPrimary),

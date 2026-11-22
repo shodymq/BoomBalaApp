@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -40,7 +41,7 @@ class BirthdaysPage extends StatelessWidget {
             leading: const SizedBox(width: 44),
             title: Center(
               child: Text(
-                'Дни рождения',
+                AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
                 style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
               ),
             ),
@@ -107,37 +108,41 @@ class BirthdaysPage extends StatelessWidget {
                       children: [
                         _BirthdayHero(chip: resolvedBranch.shortLabel),
                         const SizedBox(height: SKSpacing.x6),
-                        const StarKidsSectionHeader(
-                          title: 'Что входит',
+                        StarKidsSectionHeader(
+                          title: AppL10n.of(context)
+                              .t('Как это работает', 'Бұл қалай жұмыс істейді'),
                         ),
                         const SizedBox(height: SKSpacing.x4),
-                        const Column(
+                        Column(
                           children: [
                             _IncludedRow(
-                              title: 'Аниматоры и шоу',
-                              subtitle: 'Авторские программы под возраст',
-                              icon: Icons.auto_awesome_rounded,
+                              icon: Icons.looks_one_rounded,
+                              title: AppL10n.of(context)
+                                  .t('Выберите пакет', 'Пакетті таңдаңыз'),
+                              subtitle: AppL10n.of(context).t(
+                                  'Состав и условия указаны в карточке',
+                                  'Құрамы мен шарттары картада көрсетілген'),
                             ),
                             _IncludedRow(
-                              icon: Icons.sports_gymnastics_rounded,
-                              title: 'Безлимит активити-парк',
-                              subtitle: '3000 м² зон, лабиринты, батуты',
+                              icon: Icons.looks_two_rounded,
+                              title: AppL10n.of(context)
+                                  .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
+                              subtitle: AppL10n.of(context).t(
+                                  'Дата и желаемое время, без оплаты',
+                                  'Күні мен қалаған уақыты, төлемсіз'),
                             ),
                             _IncludedRow(
-                              icon: Icons.cake_rounded,
-                              title: 'Торт и угощения',
-                              subtitle: 'Меню по бюджету',
-                            ),
-                            _IncludedRow(
-                              icon: Icons.send_rounded,
-                              title: 'Заявка без переписок',
-                              subtitle: 'Менеджер свяжется после заявки',
+                              icon: Icons.looks_3_rounded,
+                              title: AppL10n.of(context).t(
+                                  'Менеджер свяжется', 'Менеджер хабарласады'),
+                              subtitle:
+                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
                             ),
                           ],
                         ),
                         const SizedBox(height: SKSpacing.x6),
-                        const StarKidsSectionHeader(
-                          title: 'Пакеты',
+                        StarKidsSectionHeader(
+                          title: AppL10n.of(context).t('Пакеты', 'Пакеттер'),
                         ),
                         const SizedBox(height: SKSpacing.x3),
                         SizedBox(
@@ -201,34 +206,6 @@ class BirthdaysPage extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                        ] else ...[
-                          const StarKidsSectionHeader(
-                            title: 'Какой пакет подойдет',
-                          ),
-                          const SizedBox(height: SKSpacing.x3),
-                          const SolidCard(
-                            padding: EdgeInsets.all(SKSpacing.x4),
-                            radius: SKRadius.xl,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _ComparisonRow(
-                                  title: 'Нужен быстрый семейный праздник',
-                                  value: 'Выбирайте WOW PARTY',
-                                ),
-                                SizedBox(height: SKSpacing.x3),
-                                _ComparisonRow(
-                                  title: 'Нужен wow-эффект и шоу',
-                                  value: 'Лучше всего подойдет STAR PARTY',
-                                ),
-                                SizedBox(height: SKSpacing.x3),
-                                _ComparisonRow(
-                                  title: 'Большая компания и семейный формат',
-                                  value: 'Берите MAGIC PARTY',
-                                ),
-                              ],
-                            ),
-                          ),
                         ],
                       ],
                     ),
@@ -252,7 +229,8 @@ class BirthdaysPage extends StatelessWidget {
                   child: SafeArea(
                     top: false,
                     child: GlassFloatingButton(
-                      label: 'Оставить заявку',
+                      label: AppL10n.of(context)
+                          .t('Оставить заявку', 'Өтінім қалдыру'),
                       icon: Icons.arrow_forward_rounded,
                       margin: const EdgeInsets.fromLTRB(
                         SKSpacing.gutter,
@@ -404,30 +382,6 @@ class _BirthdaysStateView extends StatelessWidget {
   }
 }
 
-class _ComparisonRow extends StatelessWidget {
-  const _ComparisonRow({required this.title, required this.value});
-
-  final String title;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: SKTextStyles.small.copyWith(color: c.textSecondary)),
-        const SizedBox(height: SKSpacing.x1),
-        Text(
-          value,
-          style: SKTextStyles.h3.copyWith(color: SKColors.grape800),
-        ),
-      ],
-    );
-  }
-}
-
 class _BirthdaysScreenData {
   const _BirthdaysScreenData({
     required this.branch,
@@ -484,7 +438,7 @@ class _BirthdayHero extends StatelessWidget {
                 builder: (context, box) => ConstrainedBox(
                   constraints: BoxConstraints(
                     minHeight: 250,
-                    maxWidth: box.maxWidth * 0.68,
+                    maxWidth: box.maxWidth * 0.74,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,11 +458,15 @@ class _BirthdayHero extends StatelessWidget {
                       ],
                       Text.rich(
                         TextSpan(
-                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                          style: SKTextStyles.d3.copyWith(
+                              color: c.onSlab, fontSize: 24),
                           children: [
-                            const TextSpan(text: 'Праздник, который дети '),
                             TextSpan(
-                              text: 'запомнят',
+                                text: AppL10n.of(context).t(
+                                    'Праздник, который дети ',
+                                    'Балалар ұмытпайтын ')),
+                            TextSpan(
+                              text: AppL10n.of(context).t('запомнят', 'мереке'),
                               style: TextStyle(
                                 color: c.sun,
                                 decoration: TextDecoration.underline,
@@ -522,7 +480,9 @@ class _BirthdayHero extends StatelessWidget {
                       ),
                       const SizedBox(height: SKSpacing.x3),
                       Text(
-                        'Игровая зона, аниматор, кафе и торт в одном сценарии.',
+                        AppL10n.of(context).t(
+                            'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
+                            'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.'),
                         style: SKTextStyles.body.copyWith(
                           color: c.onSlabMuted,
                         ),

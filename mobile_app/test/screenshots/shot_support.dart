@@ -9,7 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Screenshot harness (widget-test render, not a device). Nunito/Onest come
 /// from the bundled google_fonts/ assets, so type matches the app.
 final shotKey = GlobalKey();
-const shotDir = String.fromEnvironment('SHOT_DIR', defaultValue: '/tmp/bb_shots');
+const shotDir =
+    String.fromEnvironment('SHOT_DIR', defaultValue: '/tmp/bb_shots');
 const shotTag = String.fromEnvironment('SHOT_TAG', defaultValue: 'after');
 
 /// Flutter SDK material fonts; resolved from FLUTTER_ROOT so CI works too.
@@ -35,7 +36,8 @@ Future<void> loadShotFonts() async {
 
 Future<void> shot(WidgetTester tester, String name) async {
   // Let asset images decode (they resolve outside the fake-async zone).
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+  await tester
+      .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
   await tester.pump(const Duration(milliseconds: 50));
   await tester.pump(const Duration(milliseconds: 50));
   await tester.runAsync(() async {

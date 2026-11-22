@@ -28,6 +28,7 @@ abstract final class SKColors {
   static const sun300 = Color(0xFFFFD84A);
   static const sun400 = Color(0xFFFFC60A);
   static const sun500 = Color(0xFFF2B200);
+
   /// Hard bottom edge of the yellow button on the site (`#b98600`).
   static const sunEdge = Color(0xFFB98600);
 
