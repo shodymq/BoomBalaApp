@@ -73,6 +73,10 @@ Birthdays, Promotions and the success header; widget renders for Home, empty Tic
 `gallery_07_boom_poses_kk_text130.png`), failing on any overflow. Not captured on the device: Home new-family, empty Tickets and
 Onboarding (the synthetic user already has tickets and finished onboarding), and KK on the device. Decode size is bounded by `cacheHeight`.
 
+## UX and motion
+
+See `UX_19_PRINCIPLES.md` (19 principles, applied and rejected, with evidence) and `MOTION_SYSTEM.md` (tokens, components, rules). Device evidence: `video/success_after.mp4`, `video/tabs_after.mp4`, `screens/motion_*`.
+
 ## Kazakh (KK)
 
 - Only Profile used localisation before. `AppL10n.t(ru, kk)` now covers chrome of: navigation, auth,
