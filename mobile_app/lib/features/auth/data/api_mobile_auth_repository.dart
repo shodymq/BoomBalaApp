@@ -334,7 +334,8 @@ class ApiMobileAuthRepository
       final String token;
       if (stored.refreshToken == refreshToken) {
         token = refreshToken;
-      } else if (_sessionStorage.isRotatedOut(refreshToken)) {
+      } else if (_sessionStorage.isRotatedOutFor(
+          refreshToken, stored.user?.id)) {
         token = stored.refreshToken; // same account, newer rotation
       } else {
         return const Failure<MobileAuthSession>(_supersededMessage);
@@ -405,12 +406,12 @@ class ApiMobileAuthRepository
           expectedEpoch: epoch,
           retainOnFailure: true,
         );
-        _sessionStorage.markRotatedOut(refreshToken);
+        _sessionStorage.markRotatedOut(refreshToken, session.user?.id);
         return _RefreshOutcome(_RefreshKind.persisted, session);
       } on SessionSupersededException {
         return const _RefreshOutcome(_RefreshKind.superseded);
       } on SessionPersistenceException {
-        _sessionStorage.markRotatedOut(refreshToken);
+        _sessionStorage.markRotatedOut(refreshToken, session.user?.id);
         return _RefreshOutcome(_RefreshKind.notPersisted, session);
       }
     }

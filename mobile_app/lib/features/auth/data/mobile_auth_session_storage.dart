@@ -71,7 +71,9 @@ class MobileAuthSessionStorage {
   bool _signedOut = false;
   MobileAuthSession? _latest;
   Future<void> _tail = Future<void>.value();
-  final List<String> _rotatedOut = <String>[];
+  String? _latestRaw; // encoded form of _latest, for reconciliation
+  // refresh token -> user id it belonged to (same-account rotation mapping).
+  final Map<String, String?> _rotatedOut = <String, String?>{};
   final bool? _allowMemoryFallback;
 
   MobileAuthSessionStorage({
@@ -113,15 +115,21 @@ class MobileAuthSessionStorage {
     return done.future;
   }
 
-  /// Remembers that [token] was replaced by a rotation in this process, so a
-  /// stale caller can be mapped to the current session of the SAME account.
-  void markRotatedOut(String token) {
-    if (_rotatedOut.contains(token)) return;
-    _rotatedOut.add(token);
-    if (_rotatedOut.length > 16) _rotatedOut.removeAt(0);
+  /// Remembers that [token] (of [userId]) was replaced by a rotation in this
+  /// process, so a stale caller can be mapped to the current session of the
+  /// SAME account. Forgotten on every sign-in and logout.
+  void markRotatedOut(String token, String? userId) {
+    _rotatedOut.remove(token);
+    _rotatedOut[token] = userId;
+    if (_rotatedOut.length > 16) _rotatedOut.remove(_rotatedOut.keys.first);
   }
 
-  bool isRotatedOut(String token) => _rotatedOut.contains(token);
+  /// True only if [token] was rotated out AND belonged to [userId]. A missing
+  /// user id on either side is never treated as a match.
+  bool isRotatedOutFor(String token, String? userId) =>
+      userId != null &&
+      _rotatedOut.containsKey(token) &&
+      _rotatedOut[token] == userId;
 
   /// Bumped by every sign-in save and by [clearSession]. Refresh results carry
   /// the epoch they started under (see [saveSession]'s `expectedEpoch`).
@@ -160,6 +168,7 @@ class MobileAuthSessionStorage {
       throw const SessionSupersededException();
     }
     final myEpoch = expectedEpoch ?? ++_epoch;
+    if (expectedEpoch == null) _rotatedOut.clear(); // new sign-in: new chain
     final raw = jsonEncode(_encodeSession(session));
     return _locked<void>(() async {
       // Superseded while waiting for earlier operations: do not even write.
@@ -176,6 +185,7 @@ class MobileAuthSessionStorage {
         _clearPending = false;
         _signedOut = false;
         _latest = session;
+        _latestRaw = raw;
         final preferences = await SharedPreferences.getInstance();
         await preferences.remove(_legacySessionKey);
         return;
@@ -183,6 +193,7 @@ class MobileAuthSessionStorage {
       if (retainOnFailure) {
         _signedOut = false;
         _latest = session;
+        _latestRaw = raw;
         _unpersisted = raw;
       }
       throw const SessionPersistenceException(
@@ -201,7 +212,10 @@ class MobileAuthSessionStorage {
       if (cap != _epoch) return null;
       if (raw != null && raw.trim().isNotEmpty) {
         final decoded = _decodeSession(raw);
-        _latest ??= decoded;
+        if (_latest == null && decoded != null) {
+          _latest = decoded;
+          _latestRaw = raw;
+        }
         return decoded;
       }
       final preferences = await SharedPreferences.getInstance();
@@ -246,7 +260,10 @@ class MobileAuthSessionStorage {
       }
     }
     final decoded = raw == null ? null : _decodeSession(raw);
-    _latest ??= decoded;
+    if (_latest == null && decoded != null) {
+      _latest = decoded;
+      _latestRaw = raw;
+    }
     return decoded;
   }
 
@@ -256,6 +273,7 @@ class MobileAuthSessionStorage {
     _epoch++;
     _signedOut = true;
     _latest = null;
+    _latestRaw = null;
     _unpersisted = null;
     _testFallbackValue = null;
     _rotatedOut.clear();
@@ -297,10 +315,12 @@ class MobileAuthSessionStorage {
     final delays = _retryDelaysOverride ?? _retryDelays;
     for (var attempt = 0; attempt <= delays.length; attempt++) {
       if (attempt > 0) await Future<void>.delayed(delays[attempt - 1]);
+      // Future.sync: a synchronous platform error must reach the try below.
+      final native = Future<void>.sync(
+        () => _platformStorage.write(key: _secureSessionKey, value: value),
+      );
       try {
-        await _platformStorage
-            .write(key: _secureSessionKey, value: value)
-            .timeout(_platformTimeout);
+        await native.timeout(_platformTimeout);
         return true;
       } on MissingPluginException {
         if (_memoryFallbackAllowed) {
@@ -309,12 +329,50 @@ class MobileAuthSessionStorage {
         }
         return false; // no secure storage: never pretend it was saved
       } on TimeoutException {
+        // Dart stops waiting but the native call cannot be cancelled: it may
+        // still land later, over a newer session. Reconcile when it does.
+        unawaited(native.then<void>(
+          (_) => _locked<void>(() => _reconcileLateWrite(value)),
+          onError: (Object _) {},
+        ));
         if (await _readBackEquals(value)) return true;
       } on PlatformException {
         if (await _readBackEquals(value)) return true;
       }
     }
     return false;
+  }
+
+  /// An abandoned native write of [landed] finished after Dart gave up. Make
+  /// the Keychain reflect the in-process truth again:
+  /// * authoritative session equals [landed] -> nothing to do;
+  /// * a different session is authoritative -> write it back;
+  /// * nobody is authoritative (logged out, or a failed login) -> delete the
+  ///   orphan so it can never be restored by a cold start.
+  Future<void> _reconcileLateWrite(String landed) async {
+    final authoritative = _signedOut ? null : _latestRaw;
+    if (authoritative == landed) return;
+    String? stored;
+    try {
+      stored = await _platformStorage
+          .read(key: _secureSessionKey)
+          .timeout(_platformTimeout);
+    } catch (_) {
+      // Cannot verify: be conservative about restoring anything.
+      if (authoritative == null) {
+        _clearPending = true;
+      } else {
+        _unpersisted = authoritative;
+      }
+      return;
+    }
+    if (stored != landed) return; // not our value on disk: leave it alone
+    if (authoritative == null) {
+      // Retry later (via readSession) if the delete cannot be confirmed.
+      if (!await _deleteConfirmed()) _clearPending = true;
+    } else if (!await _writeConfirmed(authoritative)) {
+      _unpersisted = authoritative; // re-persisted by the next read
+    }
   }
 
   Future<bool> _readBackEquals(String value) async {
