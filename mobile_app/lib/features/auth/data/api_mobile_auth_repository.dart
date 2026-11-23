@@ -93,6 +93,10 @@ class ApiMobileAuthRepository
       return const Failure<MobileAuthSession>(
         'Не удалось войти через социальный аккаунт. Проверьте интернет и попробуйте снова.',
       );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return const Failure<MobileAuthSession>(
         'Не удалось войти через социальный аккаунт. Проверьте интернет и попробуйте снова.',
@@ -170,6 +174,10 @@ class ApiMobileAuthRepository
       return const Failure<MobileAuthSession>(
         'Не удалось подтвердить код. Попробуйте снова немного позже.',
       );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return const Failure<MobileAuthSession>(
         'Не удалось подтвердить код. Попробуйте снова немного позже.',
@@ -213,6 +221,10 @@ class ApiMobileAuthRepository
       }
       return const Failure<MobileAuthSession>(
         'Dev-вход не выполнен. Проверьте локальный сервер.',
+      );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
       );
     } catch (_) {
       return const Failure<MobileAuthSession>(
@@ -275,6 +287,10 @@ class ApiMobileAuthRepository
       return const Failure<MobileAuthSession?>(
         'Не удалось обновить профиль. Попробуйте снова немного позже.',
       );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession?>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return const Failure<MobileAuthSession?>(
         'Не удалось обновить профиль. Проверьте интернет и попробуйте снова.',
@@ -303,6 +319,10 @@ class ApiMobileAuthRepository
 
       return const Failure<MobileAuthSession>(
         'Не удалось восстановить сессию. Попробуйте снова немного позже.',
+      );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
       );
     } catch (_) {
       return const Failure<MobileAuthSession>(
@@ -435,6 +455,10 @@ class ApiMobileAuthRepository
       }
 
       return Failure<MobileAuthSession>(fallbackMessage);
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return Failure<MobileAuthSession>(fallbackMessage);
     }
