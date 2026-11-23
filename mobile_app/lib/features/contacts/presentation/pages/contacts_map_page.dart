@@ -129,16 +129,16 @@ class ContactsMapPage extends StatelessWidget {
                               Text(
                                 'Boom Bala · ${branchDetail.shortLabel}'
                                     .toUpperCase(),
-                                style: const TextStyle(
-                                  fontFamily: 'GeistMono',
+                                style: TextStyle(
+                                  fontFamily: SKTypography.mono,
                                   fontSize: 11,
                                   letterSpacing: 1.32,
                                   color: SK.ink3,
                                 ),
                               ),
                               const SizedBox(height: SK.s3),
-                              const Text.rich(
-                                TextSpan(
+                              Text.rich(
+                                const TextSpan(
                                   children: [
                                     TextSpan(text: 'Связаться\n'),
                                     TextSpan(
@@ -149,7 +149,7 @@ class ContactsMapPage extends StatelessWidget {
                                   ],
                                 ),
                                 style: TextStyle(
-                                  fontFamily: 'Fraunces',
+                                  fontFamily: SKTypography.display,
                                   fontSize: 34,
                                   height: 1.05,
                                   letterSpacing: -0.85,
@@ -507,22 +507,26 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
             onTapCancel: () => setState(() => _pressed = false),
             splashColor: Colors.white.withValues(alpha: 0.18),
             highlightColor: Colors.transparent,
-            child: const SizedBox(
+            child: SizedBox(
               height: 56,
               width: double.infinity,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.chat_bubble_outline,
+                  const Icon(Icons.chat_bubble_outline,
                       color: Colors.white, size: 18),
-                  SizedBox(width: SKSpacing.x2),
-                  Text(
-                    'Написать в WhatsApp',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'Geist',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(width: SKSpacing.x2),
+                  Flexible(
+                    child: Text(
+                      'Написать в WhatsApp',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: SKTypography.body,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

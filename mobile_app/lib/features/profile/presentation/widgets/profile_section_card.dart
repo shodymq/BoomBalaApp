@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
 import '../../../../core/design_system/sk_theme.dart';
 
@@ -27,8 +28,8 @@ class ProfileSectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.elevated,
         borderRadius: BorderRadius.circular(SKRadius.lg),
-        border: Border.all(color: c.hairline, width: 0.5),
-        boxShadow: SKShadows.sm,
+        border: Border.all(color: c.hairline),
+        boxShadow: SKShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,7 +39,7 @@ class ProfileSectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: textTheme.titleLarge,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
                 ),
               ),
               if (trailing != null) trailing!,

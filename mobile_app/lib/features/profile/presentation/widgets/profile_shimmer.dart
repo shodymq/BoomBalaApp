@@ -56,9 +56,9 @@ class _ProfileShimmerBlockState extends State<ProfileShimmerBlock>
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
               colors: const [
-                Color(0xFFEDE0E8),
-                Color(0xFFF8F0F5),
-                Color(0xFFEDE0E8),
+                Color(0xFFECE3FF),
+                Color(0xFFF5F0FF),
+                Color(0xFFECE3FF),
               ],
               stops: [
                 (_animation.value - 0.3).clamp(0.0, 1.0),

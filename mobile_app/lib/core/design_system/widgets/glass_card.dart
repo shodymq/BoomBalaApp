@@ -48,7 +48,7 @@ class SolidCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(SKSpacing.x4),
     this.radius,
     this.onTap,
-    this.shadow = SKShadows.sm,
+    this.shadow = SKShadows.soft,
   });
 
   @override
@@ -59,7 +59,7 @@ class SolidCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.elevated,
         borderRadius: BorderRadius.circular(r),
-        border: Border.all(color: c.hairline, width: 0.5),
+        border: Border.all(color: c.hairline, width: 1),
         boxShadow: shadow,
       ),
       child: Material(

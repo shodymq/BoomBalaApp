@@ -34,6 +34,7 @@ class GlassFloatingButton extends StatelessWidget {
         icon: icon,
         onPressed: onPressed,
         size: SKButtonSize.lg,
+        tone: BBButtonVariant.accent,
       ),
     );
   }

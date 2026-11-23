@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/nested_navigation.dart';
@@ -222,41 +223,16 @@ class _NotificationsStateView extends StatelessWidget {
   final Future<void> Function()? onActionTap;
 
   @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(SKSpacing.x5),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(SKSpacing.x5),
-          decoration: BoxDecoration(
-            color: c.elevated,
-            borderRadius: BorderRadius.circular(SKRadius.xl),
-            border: Border.all(color: c.hairline, width: 0.5),
-            boxShadow: SKShadows.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: SKSpacing.x2),
-              Text(description, style: Theme.of(context).textTheme.bodyLarge),
-              if (actionLabel != null && onActionTap != null) ...[
-                const SizedBox(height: SKSpacing.x5),
-                PrimaryButton(
-                  label: actionLabel!,
-                  onPressed: () => onActionTap!(),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BBStatePanel(
+        title: title,
+        description: description,
+        action: actionLabel != null && onActionTap != null
+            ? PrimaryButton(
+                label: actionLabel!,
+                onPressed: () => onActionTap!(),
+              )
+            : null,
+      );
 }
 
 class _NotificationsInlineErrorCard extends StatelessWidget {

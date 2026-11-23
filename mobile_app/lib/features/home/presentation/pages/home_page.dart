@@ -1,16 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 // Legacy decorative widgets remain available to non-Home surfaces during the
 // staged redesign; Home no longer renders them as primary content.
 // ignore_for_file: unused_element
 
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
 import '../../../../core/design_system/widgets/glass_container.dart';
@@ -256,7 +260,7 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.menu_rounded,
               onPressed: () => _scaffoldKey.currentState?.openDrawer(),
             ),
-            title: _BranchPill(branch: branch),
+            title: const Center(child: BBLogo(height: 34)),
             trailing: GlassIconButton(
               icon: Icons.notifications_none_rounded,
               onPressed: () =>
@@ -284,6 +288,12 @@ class _HomePageState extends State<HomePage> {
                       ),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: IntrinsicWidth(
+                                child: _BranchPill(branch: branch)),
+                          ),
+                          const SizedBox(height: SKSpacing.x4),
                           _buildPrimarySection(context),
                           const SizedBox(height: SKSpacing.x5),
                           _buildLoyaltySection(context),
@@ -391,10 +401,11 @@ class _HomePageState extends State<HomePage> {
         .where((ticket) => isUpcomingIssuedTicket(ticket, today))
         .toList();
     if (_ticketsLoading && _issuedTickets.isEmpty) {
-      return const _HomeStateCard(
-        key: ValueKey('home-tickets-loading'),
+      return _HomeStateCard(
+        key: const ValueKey('home-tickets-loading'),
         icon: Icons.confirmation_num_outlined,
-        title: 'Проверяем ваши билеты',
+        title: AppL10n.of(context)
+            .t('Проверяем ваши билеты', 'Билеттеріңіз тексерілуде'),
         description: 'Это займет несколько секунд.',
         showProgress: true,
       );
@@ -403,14 +414,15 @@ class _HomePageState extends State<HomePage> {
       return _HomeStateCard(
         key: const ValueKey('home-tickets-error'),
         icon: Icons.cloud_off_rounded,
-        title: 'Билеты пока недоступны',
+        title: AppL10n.of(context)
+            .t('Билеты пока недоступны', 'Билеттер әзірге қолжетімсіз'),
         description: _ticketsError!,
         action: SecondaryButton(
-          label: 'Повторить',
+          label: AppL10n.of(context).t('Повторить', 'Қайталау'),
           onPressed: _loadIssuedTickets,
         ),
         secondaryAction: PrimaryButton(
-          label: 'Купить билет',
+          label: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
         ),
@@ -420,10 +432,11 @@ class _HomePageState extends State<HomePage> {
       return _HomeStateCard(
         key: const ValueKey('home-no-tickets'),
         icon: Icons.local_activity_outlined,
-        title: 'Планируете посещение?',
+        title: AppL10n.of(context)
+            .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
         description: 'Купите билет заранее — он появится здесь после оплаты.',
         action: PrimaryButton(
-          label: 'Купить билет',
+          label: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
         ),
@@ -440,7 +453,9 @@ class _HomePageState extends State<HomePage> {
       key: const ValueKey('home-upcoming-ticket'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const StarKidsSectionHeader(title: 'Ваш ближайший визит'),
+        StarKidsSectionHeader(
+            title: AppL10n.of(context)
+                .t('Ваш ближайший визит', 'Жақын арадағы келуіңіз')),
         const SizedBox(height: SKSpacing.x3),
         _HomeTicketCard(
           ticket: ticket,
@@ -450,7 +465,8 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: SKSpacing.x3),
         SecondaryButton(
-          label: 'Купить ещё билет',
+          label:
+              AppL10n.of(context).t('Купить ещё билет', 'Тағы билет сатып алу'),
           icon: Icons.add_rounded,
           onPressed: _openTicketPurchase,
         ),
@@ -506,7 +522,7 @@ class _HomePageState extends State<HomePage> {
               key: const ValueKey('home-loyalty-error'),
               child: Row(
                 children: [
-                  const Icon(Icons.stars_rounded),
+                  const Icon(Icons.stars_rounded, color: SKColors.grape700),
                   const SizedBox(width: SKSpacing.x3),
                   Expanded(
                     child: Text(
@@ -515,7 +531,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Повторить',
+                    tooltip: AppL10n.of(context).t('Повторить', 'Қайталау'),
                     onPressed: _loyaltyController.load,
                     icon: const Icon(Icons.refresh_rounded),
                   ),
@@ -538,12 +554,15 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Бонусы',
+                          AppL10n.of(context).t('Бонусы', 'Бонустар'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: SKSpacing.x1),
                         Text(
-                          '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
+                          AppL10n.of(context).t(
+                            '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
+                            '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді',
+                          ),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -595,7 +614,7 @@ class _HomePageState extends State<HomePage> {
             title: 'Данные детей недоступны',
             description: 'Билеты и покупка остаются доступны.',
             action: SecondaryButton(
-              label: 'Повторить',
+              label: AppL10n.of(context).t('Повторить', 'Қайталау'),
               onPressed: _childrenController.retry,
             ),
             compact: true,
@@ -733,48 +752,180 @@ class _BirthdaySalesCard extends StatelessWidget {
     final c = SKTheme.of(context).colors;
     final child = birthday?.child;
     final days = birthday?.nextBirthday.difference(homeDateOnly(now)).inDays;
+    final l = AppL10n.of(context);
     final when = days == null
         ? null
         : days == 0
-            ? 'сегодня'
-            : 'через $days дней';
-    return SolidCard(
+            ? l.t('сегодня', 'бүгін')
+            : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
+    // Site "perks" panel: sun-100 surface, grape text, rounded-[2rem].
+    return Container(
       padding: const EdgeInsets.all(SKSpacing.x5),
+      decoration: BoxDecoration(
+        color: c.sunSoft,
+        borderRadius: BorderRadius.circular(SKRadius.xl),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const _HomeSectionIcon(icon: Icons.cake_rounded),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: c.sun,
+                  borderRadius: BorderRadius.circular(SKRadius.md),
+                ),
+                child: Icon(Icons.cake_rounded, color: c.onSun),
+              ),
               const SizedBox(width: SKSpacing.x3),
               Expanded(
                 child: Text(
                   child == null
-                      ? 'День рождения в Boom Bala'
-                      : '${child.name} скоро ${birthday!.birthdayAge} лет',
+                      ? AppL10n.of(context).t('День рождения в Boom Bala',
+                          'Boom Bala-дағы туған күн')
+                      : l.t(
+                          '${child.name} скоро ${birthday!.birthdayAge} ${_ruYears(birthday!.birthdayAge)}',
+                          '${child.name} жақында ${birthday!.birthdayAge} жасқа толады',
+                        ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: SKSpacing.x2),
+          const SizedBox(height: SKSpacing.x3),
           Text(
             child == null
-                ? 'Посмотрите программы и оставьте заявку менеджеру.'
-                : 'День рождения $when. Подберите праздник в Boom Bala.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: c.textSecondary),
+                ? AppL10n.of(context).t(
+                    'Посмотрите программы и оставьте заявку менеджеру.',
+                    'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.')
+                : l.t(
+                    'День рождения $when. Подберите праздник в Boom Bala.',
+                    'Туған күні $when. Boom Bala-дан мереке таңдаңыз.',
+                  ),
+            style: SKTextStyles.bodyL.copyWith(color: SKColors.grape900),
           ),
           const SizedBox(height: SKSpacing.x4),
           PrimaryButton(
-            label: 'Посмотреть праздники',
+            label: AppL10n.of(context)
+                .t('Посмотреть праздники', 'Мерекелерді қарау'),
             icon: Icons.arrow_forward_rounded,
             onPressed: onOpen,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BrandHeroCard extends StatelessWidget {
+  const _BrandHeroCard({
+    required this.title,
+    required this.lines,
+    required this.cta,
+    required this.onCta,
+    this.eyebrow,
+    this.pose = BBMascotPose.wave,
+  });
+
+  final String title;
+  final List<String> lines;
+  final String cta;
+  final VoidCallback onCta;
+  final String? eyebrow;
+  final BBMascotPose pose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SKRadius.xl),
+      child: ColoredBox(
+        color: c.slab,
+        child: Stack(
+          children: [
+            Positioned(
+              left: -4,
+              top: -6,
+              child: ExcludeSemantics(
+                child: Transform.rotate(
+                  angle: -0.105,
+                  child: Text(
+                    'BOOM',
+                    style: SKTextStyles.d1.copyWith(
+                      fontSize: 132,
+                      height: 1,
+                      letterSpacing: -4,
+                      color: c.slabDeep,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: pose.heroRight,
+              bottom: pose.heroBottom,
+              child: BBMascot(pose: pose, height: pose.heroHeight),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                SKSpacing.x5,
+                SKSpacing.x5,
+                SKSpacing.x5,
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(236, pose.heroHeight - 20),
+                    maxWidth: box.maxWidth * pose.textFraction,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (eyebrow != null && eyebrow!.trim().isNotEmpty) ...[
+                        Text(
+                          eyebrow!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SKTextStyles.eyebrow.copyWith(
+                            fontSize: 12,
+                            color: c.sun,
+                          ),
+                        ),
+                        const SizedBox(height: SKSpacing.x2),
+                      ],
+                      Text(
+                        title,
+                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                      ),
+                      for (final line in lines) ...[
+                        const SizedBox(height: SKSpacing.x2),
+                        Text(
+                          line,
+                          style: SKTextStyles.body.copyWith(
+                            color: c.onSlabMuted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: SKSpacing.x4),
+                      PrimaryButton(
+                        label: cta,
+                        tone: BBButtonVariant.accent,
+                        size: SKButtonSize.md,
+                        onPressed: onCta,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -792,47 +943,15 @@ class _CheckedInHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
     final time = DateFormat('HH:mm').format(visit.startedAt.toLocal());
-    return SolidCard(
-      padding: const EdgeInsets.all(SKSpacing.x5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const _HomeSectionIcon(icon: Icons.check_circle_outline_rounded),
-              const SizedBox(width: SKSpacing.x3),
-              Expanded(
-                child: Text(
-                  'Вы сейчас в Boom Bala',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: SKSpacing.x2),
-          Text(
-            '$time · ${visit.branchName}',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: SKSpacing.x1),
-          Text(
-            _visitStatusLabel(visit.status),
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          PrimaryButton(
-            label: 'Открыть билеты',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: onOpenTickets,
-          ),
-        ],
-      ),
+    return _BrandHeroCard(
+      pose: BBMascotPose.thumbs,
+      eyebrow: _visitStatusLabel(context, visit.status),
+      title: AppL10n.of(context)
+          .t('Вы сейчас в Boom Bala', 'Сіз қазір Boom Bala-дасыз'),
+      lines: ['$time · ${visit.branchName}'],
+      cta: AppL10n.of(context).t('Открыть билеты', 'Билеттерді ашу'),
+      onCta: onOpenTickets,
     );
   }
 }
@@ -855,107 +974,30 @@ class _NewFamilyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
     final branchLabel = branchName?.trim();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: SizedBox(
-        height: 264,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'assets/images/home_hero_generated.png',
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Image.asset(
-                'assets/images/home_hero.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(color: c.accentSoft),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    c.textPrimary.withValues(alpha: 0.82),
-                    c.textPrimary.withValues(alpha: 0.12),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(SKSpacing.x5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (branchLabel != null && branchLabel.isNotEmpty) ...[
-                    Text(
-                      branchLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.82),
-                          ),
-                    ),
-                    const SizedBox(height: SKSpacing.x3),
-                  ],
-                  if (returning) ...[
-                    Text(
-                      'С возвращением',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                    ),
-                    const SizedBox(height: SKSpacing.x2),
-                    if (visitCount != null && visitCount! > 0)
-                      Text(
-                        'Вы были у нас ${formatVisitCount(visitCount!)}',
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.92),
-                            ),
-                      ),
-                    if (lastVisitAt != null) ...[
-                      const SizedBox(height: SKSpacing.x1),
-                      Text(
-                        'Последний визит — ${formatLastVisitDate(lastVisitAt!)}',
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.86),
-                            ),
-                      ),
-                    ],
-                  ] else ...[
-                    Text(
-                      'Планируете посещение?',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                    ),
-                    const SizedBox(height: SKSpacing.x2),
-                    Text(
-                      'Выберите дату и оформите первый билет Boom Bala.',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.86),
-                          ),
-                    ),
-                  ],
-                  const Spacer(),
-                  PrimaryButton(
-                    label: 'Купить билет',
-                    icon: Icons.arrow_forward_rounded,
-                    onPressed: onBuy,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final lines = <String>[];
+    if (returning) {
+      if (visitCount != null && visitCount! > 0) {
+        lines.add('Вы были у нас ${formatVisitCount(visitCount!)}');
+      }
+      if (lastVisitAt != null) {
+        lines.add('Последний визит — ${formatLastVisitDate(lastVisitAt!)}');
+      }
+    } else {
+      lines.add(AppL10n.of(context).t(
+          'Выберите дату и оформите первый билет Boom Bala.',
+          'Күнді таңдап, алғашқы Boom Bala билетін рәсімдеңіз.'));
+    }
+    return _BrandHeroCard(
+      pose: returning ? BBMascotPose.jump : BBMascotPose.ticketOffer,
+      eyebrow: branchLabel,
+      title: returning
+          ? AppL10n.of(context).t('С возвращением', 'Қайта оралуыңызбен')
+          : AppL10n.of(context)
+              .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
+      lines: lines,
+      cta: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
+      onCta: onBuy,
     );
   }
 }
@@ -975,7 +1017,6 @@ class _HomeTicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final c = SKTheme.of(context).colors;
     final dateLabel = ticket.visitDate == null
         ? 'Дата уточняется'
@@ -995,7 +1036,7 @@ class _HomeTicketCard extends StatelessWidget {
                   ticket.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.headlineSmall,
+                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
                 ),
               ),
               const SizedBox(width: SKSpacing.x2),
@@ -1006,11 +1047,12 @@ class _HomeTicketCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: c.successSoft,
-                  borderRadius: BorderRadius.circular(SKRadius.sm),
+                  borderRadius: BorderRadius.circular(SKRadius.pill),
                 ),
                 child: Text(
-                  'Действует',
-                  style: textTheme.labelMedium?.copyWith(color: c.success),
+                  AppL10n.of(context).t('Действует', 'Жарамды'),
+                  style:
+                      SKTextStyles.nav.copyWith(color: c.success, fontSize: 13),
                 ),
               ),
             ],
@@ -1031,21 +1073,23 @@ class _HomeTicketCard extends StatelessWidget {
             text: ticket.ticketNumber,
           ),
           const SizedBox(height: SKSpacing.x4),
-          Row(
-            children: [
-              Expanded(
-                child: PrimaryButton(
-                  label: 'Открыть билет',
-                  icon: Icons.arrow_forward_rounded,
-                  onPressed: onOpen,
-                ),
+          PrimaryButton(
+            label: AppL10n.of(context).t('Открыть билет', 'Билетті ашу'),
+            icon: Icons.arrow_forward_rounded,
+            onPressed: onOpen,
+          ),
+          const SizedBox(height: SKSpacing.x2),
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: onAllTickets,
+              style: TextButton.styleFrom(
+                foregroundColor: c.accent,
+                textStyle: SKTextStyles.button.copyWith(fontSize: 15),
               ),
-              const SizedBox(width: SKSpacing.x2),
-              TextButton(
-                onPressed: onAllTickets,
-                child: const Text('Все билеты'),
-              ),
-            ],
+              child:
+                  Text(AppL10n.of(context).t('Все билеты', 'Барлық билеттер')),
+            ),
           ),
         ],
       ),
@@ -1099,7 +1143,7 @@ class _HomeQuickActions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const StarKidsSectionHeader(title: 'Ещё'),
+        StarKidsSectionHeader(title: AppL10n.of(context).t('Ещё', 'Тағы')),
         const SizedBox(height: SKSpacing.x3),
         GridView.count(
           crossAxisCount: 2,
@@ -1107,36 +1151,41 @@ class _HomeQuickActions extends StatelessWidget {
           mainAxisSpacing: SKSpacing.x3,
           // Keep enough vertical room for the two-line editorial copy on
           // compact simulator/test widths.
-          childAspectRatio: 1.05,
+          childAspectRatio: 1.0,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _QuickActionTile(
               icon: Icons.map_outlined,
-              title: 'Филиал и маршрут',
-              subtitle: 'Как доехать и что внутри',
-              gradientColors: const [Color(0xFFFFE4DE), Color(0xFFFFF3E7)],
+              title: AppL10n.of(context)
+                  .t('Филиал и маршрут', 'Филиал және бағыт'),
+              subtitle: AppL10n.of(context).t('Как доехать и что внутри',
+                  'Қалай жетуге болады, ішінде не бар'),
+              gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onBranchTap,
             ),
             _QuickActionTile(
               icon: Icons.cake_outlined,
-              title: 'Дни рождения',
-              subtitle: 'Пакеты и заявка',
-              gradientColors: const [Color(0xFFFFE0E8), Color(0xFFFFF0F4)],
+              title: AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
+              subtitle: AppL10n.of(context)
+                  .t('Пакеты и заявка', 'Пакеттер мен өтінім'),
+              gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onBirthdayTap,
             ),
             _QuickActionTile(
               icon: Icons.restaurant_outlined,
-              title: 'Меню',
-              subtitle: 'Еда и напитки',
-              gradientColors: const [Color(0xFFE7F0F4), Color(0xFFF3F8F8)],
+              title: AppL10n.of(context).t('Меню', 'Мәзір'),
+              subtitle:
+                  AppL10n.of(context).t('Еда и напитки', 'Тағам мен сусындар'),
+              gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onMenuTap,
             ),
             _QuickActionTile(
               icon: Icons.phone_outlined,
-              title: 'Контакты',
-              subtitle: 'WhatsApp и звонок',
-              gradientColors: const [Color(0xFFE8E4F5), Color(0xFFF6F3FA)],
+              title: AppL10n.of(context).t('Контакты', 'Байланыс'),
+              subtitle: AppL10n.of(context)
+                  .t('WhatsApp и звонок', 'WhatsApp және қоңырау'),
+              gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onContactsTap,
             ),
           ],
@@ -1365,23 +1414,20 @@ class _AppDrawer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
             SKSpacing.x6,
             SKSpacing.x6,
             SKSpacing.x6,
             SKSpacing.x4,
           ),
-          child: Text(
-            'Boom Bala',
-            style: SKTextStyles.h1.copyWith(color: c.textPrimary),
-          ),
+          child: BBLogo(height: 40),
         ),
         Divider(color: c.hairline, height: 1, thickness: 0.5),
         const SizedBox(height: SKSpacing.x2),
         GlassDrawerRow(
           icon: Icons.person_outline_rounded,
-          label: 'Профиль',
+          label: AppL10n.of(context).t('Профиль', 'Профиль'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1390,7 +1436,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.storefront_outlined,
-          label: 'О филиале',
+          label: AppL10n.of(context).t('О филиале', 'Филиал туралы'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1399,7 +1445,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.history_rounded,
-          label: 'История заявок',
+          label: AppL10n.of(context).t('История заявок', 'Өтінімдер тарихы'),
           onTap: () {
             Navigator.pop(context);
             Navigator.of(context).pushNamed(AppRoutes.myRequests);
@@ -1407,7 +1453,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.local_offer_outlined,
-          label: 'Акции',
+          label: AppL10n.of(context).t('Акции', 'Акциялар'),
           onTap: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -1416,7 +1462,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.call_outlined,
-          label: 'Контакты',
+          label: AppL10n.of(context).t('Контакты', 'Байланыс'),
           onTap: () {
             Navigator.pop(context);
             Navigator.of(context).pushNamed(AppRoutes.contacts);
@@ -1424,7 +1470,7 @@ class _AppDrawer extends StatelessWidget {
         ),
         GlassDrawerRow(
           icon: Icons.notifications_none_rounded,
-          label: 'Уведомления',
+          label: AppL10n.of(context).t('Уведомления', 'Хабарландырулар'),
           onTap: () {
             Navigator.pop(context);
             Navigator.of(context).pushNamed(AppRoutes.notifications);
@@ -1447,207 +1493,66 @@ class _QuickActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  // Kept for call-site compatibility; the brand tile is a single flat surface.
   final List<Color> gradientColors;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final c = SKTheme.of(context).colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // The tile is intentionally compact on phones and narrow test surfaces;
-    // this prevents the editorial two-line copy from overflowing a 2-column
-    // grid while retaining comfortable tap targets.
-    final compact = MediaQuery.sizeOf(context).width < 500;
-
     return StarKidsReveal(
       child: StarKidsPressEffect(
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.08),
-                      Colors.white.withValues(alpha: 0.05),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.88),
-                      Colors.white.withValues(alpha: 0.68),
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(SKRadius.xl),
-            border: Border.all(color: c.glassBorder, width: 1.0),
-            boxShadow: isDark ? const [] : SKShadows.sm,
+            color: c.elevated,
+            borderRadius: BorderRadius.circular(SKRadius.lg),
+            border: Border.all(color: c.hairline),
+            boxShadow: SKShadows.soft,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(SKRadius.xl),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                splashColor: gradientColors.first.withValues(alpha: 0.4),
-                highlightColor: Colors.transparent,
-                child: Padding(
-                  padding: EdgeInsets.all(
-                    compact ? SKSpacing.x2 : SKSpacing.x3,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: compact ? 34 : 42,
-                        height: compact ? 34 : 42,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: gradientColors,
-                          ),
-                          borderRadius: BorderRadius.circular(SKRadius.md),
-                        ),
-                        child: Icon(
-                          icon,
-                          color: c.accent,
-                          size: compact ? 21 : 24,
-                        ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(SKRadius.lg),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(SKRadius.lg),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(SKSpacing.x4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(SKRadius.md),
                       ),
-                      SizedBox(height: compact ? SKSpacing.x1 : SKSpacing.x3),
-                      Text(
-                        title,
-                        maxLines: compact ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: compact
-                            ? textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              )
-                            : textTheme.titleMedium,
+                      child: Icon(icon, color: c.accent, size: 24),
+                    ),
+                    const Spacer(),
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: SKTextStyles.h3.copyWith(
+                        color: SKColors.grape800,
                       ),
-                      const SizedBox(height: SKSpacing.x1),
-                      Text(
-                        subtitle,
-                        maxLines: compact ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: compact
-                            ? textTheme.bodySmall?.copyWith(fontSize: 11)
-                            : textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: SKSpacing.x1),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: SKTextStyles.small.copyWith(
+                        color: c.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TrustBlock extends StatelessWidget {
-  const _TrustBlock({required this.branch});
-
-  final BranchOption branch;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline, width: 0.5),
-        boxShadow: SKShadows.sm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Семейный центр для детского досуга, дней рождений и незабываемых праздников в Шымкенте.',
-            style: textTheme.bodyLarge,
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          Wrap(
-            spacing: SKSpacing.x2,
-            runSpacing: SKSpacing.x2,
-            children: branch.facilities
-                .take(4)
-                .map(
-                  (facility) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SKSpacing.x3,
-                      vertical: SKSpacing.x1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(SKRadius.pill),
-                      border: Border.all(color: c.hairline, width: 0.5),
-                    ),
-                    child: Text(facility, style: textTheme.labelMedium),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          const Row(
-            children: [
-              Expanded(
-                child: _TrustStat(title: '3 000', subtitle: 'м² пространства'),
-              ),
-              SizedBox(width: SKSpacing.x2),
-              Expanded(
-                child: _TrustStat(title: '12+', subtitle: 'лет работы'),
-              ),
-              SizedBox(width: SKSpacing.x2),
-              Expanded(
-                child: _TrustStat(title: '4.9', subtitle: 'рейтинг'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TrustStat extends StatelessWidget {
-  const _TrustStat({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x3),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.lg),
-        border: Border.all(color: c.hairline, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: 'Fraunces',
-              fontSize: 24,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.48,
-              color: c.textPrimary,
-            ),
-          ),
-          const SizedBox(height: SKSpacing.x1),
-          Text(subtitle, style: textTheme.bodyMedium),
-        ],
       ),
     );
   }
@@ -1670,10 +1575,25 @@ String _formatBonusBalance(int value) {
   return buffer.toString();
 }
 
-String _visitStatusLabel(String status) {
+String _visitStatusLabel(BuildContext context, String status) {
+  final l = AppL10n.of(context);
   return switch (status) {
-    'active' => 'Визит активен',
-    'completed' => 'Визит завершён',
+    'active' => l.t('Визит активен', 'Келу белсенді'),
+    'completed' => l.t('Визит завершён', 'Келу аяқталды'),
     _ => status,
   };
+}
+
+String _ruDays(int n) {
+  final m10 = n % 10, m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'день';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
+  return 'дней';
+}
+
+String _ruYears(int n) {
+  final m10 = n % 10, m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'год';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'года';
+  return 'лет';
 }

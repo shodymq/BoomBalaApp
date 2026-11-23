@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 import 'primary_button.dart';
@@ -28,54 +29,82 @@ class StarKidsPromoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final c = SKTheme.of(context).colors;
 
     return StarKidsReveal(
       delay: revealDelay,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 19 / 10,
-              child: StarKidsMediaImage(
-                source: imagePath,
-                fallbackSource: 'assets/images/promo_hero.jpg',
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(SKSpacing.x4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.elevated,
+          borderRadius: BorderRadius.circular(SKRadius.xl),
+          border: Border.all(color: c.hairline),
+          boxShadow: SKShadows.soft,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(SKRadius.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SKSpacing.x3,
-                      vertical: SKSpacing.x2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(SKRadius.pill),
-                    ),
-                    child: Text(
-                      badgeLabel,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: c.textPrimary,
-                      ),
+                  AspectRatio(
+                    aspectRatio: 19 / 10,
+                    child: StarKidsMediaImage(
+                      source: imagePath,
+                      fallbackSource: 'assets/images/promo_hero.jpg',
                     ),
                   ),
-                  const SizedBox(height: SKSpacing.x3),
-                  Text(title, style: textTheme.titleLarge),
-                  const SizedBox(height: SKSpacing.x2),
-                  Text(description, style: textTheme.bodyMedium),
-                  const SizedBox(height: SKSpacing.x4),
-                  PrimaryButton(label: actionLabel, onPressed: onTap),
+                  if (badgeLabel.trim().isNotEmpty)
+                    Positioned(
+                      left: SKSpacing.x3,
+                      top: SKSpacing.x3,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SKSpacing.x3,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.sun,
+                          borderRadius: BorderRadius.circular(SKRadius.pill),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: SKTextStyles.nav.copyWith(
+                            color: c.onSun,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.all(SKSpacing.x5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                    ),
+                    const SizedBox(height: SKSpacing.x2),
+                    Text(
+                      description,
+                      style: SKTextStyles.body.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: SKSpacing.x4),
+                    PrimaryButton(
+                      label: actionLabel,
+                      size: SKButtonSize.md,
+                      onPressed: onTap,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

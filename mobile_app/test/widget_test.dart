@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/core/design_system/widgets/bb_brand.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/bootstrap/star_kids_bootstrap_app.dart';
@@ -26,7 +27,7 @@ void main() {
     await tester.pumpWidget(const StarKidsApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Boom Bala'), findsOneWidget);
+    expect(find.byType(BBLogo), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsOneWidget);
     expect(find.text('Номер телефона'), findsNothing);
     expect(find.text('Код подтверждения'), findsNothing);
@@ -50,7 +51,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Boom Bala'), findsOneWidget);
+    expect(find.byType(BBLogo), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsOneWidget);
 
     initialization.complete();

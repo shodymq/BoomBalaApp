@@ -1,29 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Native launch screen: boombala.kz brand violet (grape-700), matching the
+     Flutter splash so the hand-off has no colour flash. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#FFF8F1" />
-
-    <item
-        android:gravity="center"
-        android:width="176dp"
-        android:height="176dp">
-        <shape android:shape="oval">
-            <stroke
-                android:width="4dp"
-                android:color="#EB0876" />
-            <solid android:color="@android:color/transparent" />
-        </shape>
-    </item>
-
-    <item
-        android:gravity="center"
-        android:width="148dp"
-        android:height="148dp">
-        <shape android:shape="oval">
-            <solid android:color="#FFFFFFFF" />
-            <stroke
-                android:width="2dp"
-                android:color="#FCE3EF" />
-        </shape>
+    <item>
+        <color android:color="#4D1BA3" />
     </item>
 </layer-list>
