@@ -324,10 +324,22 @@ class ApiMobileAuthRepository
   @override
   Future<Result<MobileAuthSession>> refreshSession(String refreshToken) async {
     try {
-      // If a newer (rotated) session exists in this process, use its token.
+      final epoch = _sessionStorage.epoch;
       final stored = await _sessionStorage.readSession();
-      final token = stored?.refreshToken ?? refreshToken;
-      final outcome = await _refreshOnce(token, _sessionStorage.epoch);
+      // Logout, a different account, or an unknown token: a stale caller must
+      // not send any refresh token and must not touch the current session.
+      if (stored == null || _sessionStorage.epoch != epoch) {
+        return const Failure<MobileAuthSession>(_supersededMessage);
+      }
+      final String token;
+      if (stored.refreshToken == refreshToken) {
+        token = refreshToken;
+      } else if (_sessionStorage.isRotatedOut(refreshToken)) {
+        token = stored.refreshToken; // same account, newer rotation
+      } else {
+        return const Failure<MobileAuthSession>(_supersededMessage);
+      }
+      final outcome = await _refreshOnce(token, epoch);
       switch (outcome.kind) {
         case _RefreshKind.persisted:
           return Success<MobileAuthSession>(outcome.session!);
@@ -337,7 +349,9 @@ class ApiMobileAuthRepository
           return const Failure<MobileAuthSession>(_supersededMessage);
         case _RefreshKind.unauthorized:
           final now = await _sessionStorage.readSession();
-          if (now != null && now.refreshToken != token) {
+          if (now == null ||
+              now.refreshToken != token ||
+              _sessionStorage.epoch != epoch) {
             return const Failure<MobileAuthSession>(_supersededMessage);
           }
           await _sessionStorage.clearSession();
@@ -391,10 +405,12 @@ class ApiMobileAuthRepository
           expectedEpoch: epoch,
           retainOnFailure: true,
         );
+        _sessionStorage.markRotatedOut(refreshToken);
         return _RefreshOutcome(_RefreshKind.persisted, session);
       } on SessionSupersededException {
         return const _RefreshOutcome(_RefreshKind.superseded);
       } on SessionPersistenceException {
+        _sessionStorage.markRotatedOut(refreshToken);
         return _RefreshOutcome(_RefreshKind.notPersisted, session);
       }
     }

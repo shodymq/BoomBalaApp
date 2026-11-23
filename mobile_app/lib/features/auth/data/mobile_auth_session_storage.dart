@@ -70,6 +70,8 @@ class MobileAuthSessionStorage {
   int _epoch = 0;
   bool _signedOut = false;
   MobileAuthSession? _latest;
+  Future<void> _tail = Future<void>.value();
+  final List<String> _rotatedOut = <String>[];
   final bool? _allowMemoryFallback;
 
   MobileAuthSessionStorage({
@@ -92,6 +94,34 @@ class MobileAuthSessionStorage {
   /// In-memory stand-in for the platform storage exists only under
   /// `flutter test` (no platform channel responder). Never in an app build.
   bool get _memoryFallbackAllowed => _allowMemoryFallback ?? _isFlutterTest;
+
+  /// Runs [body] after every earlier storage mutation finished, so a late
+  /// operation can never interleave with (or clean up after) a newer one.
+  /// Epoch bumps happen BEFORE queuing, so an older queued operation sees it
+  /// has been superseded and aborts or undoes itself.
+  Future<T> _locked<T>(Future<T> Function() body) {
+    final done = Completer<T>();
+    final previous = _tail;
+    _tail = done.future.then<void>((_) {}, onError: (_) {});
+    previous.then((_) async {
+      try {
+        done.complete(await body());
+      } catch (e, st) {
+        done.completeError(e, st);
+      }
+    });
+    return done.future;
+  }
+
+  /// Remembers that [token] was replaced by a rotation in this process, so a
+  /// stale caller can be mapped to the current session of the SAME account.
+  void markRotatedOut(String token) {
+    if (_rotatedOut.contains(token)) return;
+    _rotatedOut.add(token);
+    if (_rotatedOut.length > 16) _rotatedOut.removeAt(0);
+  }
+
+  bool isRotatedOut(String token) => _rotatedOut.contains(token);
 
   /// Bumped by every sign-in save and by [clearSession]. Refresh results carry
   /// the epoch they started under (see [saveSession]'s `expectedEpoch`).
@@ -131,33 +161,59 @@ class MobileAuthSessionStorage {
     }
     final myEpoch = expectedEpoch ?? ++_epoch;
     final raw = jsonEncode(_encodeSession(session));
-    final confirmed = await _writeConfirmed(raw);
-    if (myEpoch != _epoch) {
-      // Logout or another sign-in won the race: undo and discard.
-      if (confirmed) await _deleteConfirmed();
-      throw const SessionSupersededException();
-    }
-    if (confirmed) {
-      _unpersisted = null;
-      _clearPending = false;
-      _signedOut = false;
-      _latest = session;
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.remove(_legacySessionKey);
-      return;
-    }
-    if (retainOnFailure) {
-      _signedOut = false;
-      _latest = session;
-      _unpersisted = raw;
-    }
-    throw const SessionPersistenceException(
-      'Secure storage did not confirm the session write.',
-      uncertain: true,
-    );
+    return _locked<void>(() async {
+      // Superseded while waiting for earlier operations: do not even write.
+      if (myEpoch != _epoch) throw const SessionSupersededException();
+      final confirmed = await _writeConfirmed(raw);
+      if (myEpoch != _epoch) {
+        // Logout or another sign-in won the race while the write was in
+        // flight. Undo only what THIS operation wrote; never a newer value.
+        if (confirmed) await _deleteIfStoredEquals(raw);
+        throw const SessionSupersededException();
+      }
+      if (confirmed) {
+        _unpersisted = null;
+        _clearPending = false;
+        _signedOut = false;
+        _latest = session;
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove(_legacySessionKey);
+        return;
+      }
+      if (retainOnFailure) {
+        _signedOut = false;
+        _latest = session;
+        _unpersisted = raw;
+      }
+      throw const SessionPersistenceException(
+        'Secure storage did not confirm the session write.',
+        uncertain: true,
+      );
+    });
   }
 
   Future<MobileAuthSession?> readSession() async {
+    // Fast path: nothing to repair, so a plain read needs no serialization
+    // (reads never mutate). A logout/sign-in during the read wins.
+    if (!_signedOut && !_clearPending && _unpersisted == null) {
+      final cap = _epoch;
+      final raw = await _readSecure();
+      if (cap != _epoch) return null;
+      if (raw != null && raw.trim().isNotEmpty) {
+        final decoded = _decodeSession(raw);
+        _latest ??= decoded;
+        return decoded;
+      }
+      final preferences = await SharedPreferences.getInstance();
+      final legacy = preferences.getString(_legacySessionKey);
+      if (cap != _epoch) return null;
+      if (legacy == null || legacy.trim().isEmpty) return null; // signed out
+    }
+    // Pending write/delete or legacy migration: these mutate, so serialize.
+    return _locked(_readSessionLocked);
+  }
+
+  Future<MobileAuthSession?> _readSessionLocked() async {
     if (_signedOut) {
       if (_clearPending && await _deleteConfirmed()) _clearPending = false;
       return null;
@@ -172,7 +228,7 @@ class MobileAuthSessionStorage {
       final cap = _epoch;
       final ok = await _writeConfirmed(pending);
       if (cap != _epoch) {
-        if (ok) await _deleteConfirmed();
+        if (ok) await _deleteIfStoredEquals(pending);
         return null;
       }
       if (ok) _unpersisted = null;
@@ -195,18 +251,40 @@ class MobileAuthSessionStorage {
   }
 
   Future<void> clearSession() async {
+    // State flips immediately (before queuing) so older queued operations
+    // see they were superseded; the Keychain delete is serialized.
     _epoch++;
     _signedOut = true;
     _latest = null;
     _unpersisted = null;
     _testFallbackValue = null;
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.remove(_legacySessionKey);
-    if (!_hasServicesBinding) return;
-    // If deletion cannot be confirmed, remember it so readSession() keeps
-    // returning "signed out" and retries, instead of restoring a revoked
-    // session. Never throws: the server session is already revoked.
-    _clearPending = !await _deleteConfirmed();
+    _rotatedOut.clear();
+    final cap = _epoch;
+    await _locked<void>(() async {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_legacySessionKey);
+      if (!_hasServicesBinding) return;
+      // If deletion cannot be confirmed, remember it so readSession() keeps
+      // returning "signed out" and retries, instead of restoring a revoked
+      // session. Never throws: the server session is already revoked.
+      final ok = await _deleteConfirmed();
+      // A sign-in that started after this logout owns the storage now.
+      if (cap == _epoch) _clearPending = !ok;
+    });
+  }
+
+  /// Deletes the stored value only if it is still exactly [raw] (the value the
+  /// caller wrote). A newer session written by someone else is never removed.
+  Future<void> _deleteIfStoredEquals(String raw) async {
+    try {
+      final stored = await _platformStorage
+          .read(key: _secureSessionKey)
+          .timeout(_platformTimeout);
+      if (stored == raw) await _deleteConfirmed();
+    } catch (_) {
+      // Cannot verify: leave the storage untouched rather than risk deleting
+      // a newer session.
+    }
   }
 
   /// Writes and confirms. Retries a bounded number of times; after a timeout
