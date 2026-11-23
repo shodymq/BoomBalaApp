@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
@@ -32,6 +33,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
+    AppEnvironment.onlinePaymentsTestOverride = true;
     NewsFeedController.clearCache();
     SharedPreferences.setMockInitialValues({});
     await ServiceRegistry.selectedBranchController.selectBranch(
@@ -240,6 +243,39 @@ void main() {
     expect(find.byKey(const ValueKey('home-birthday-sales')), findsOneWidget);
     expect(find.text('Алия скоро 6 лет'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-no-tickets')), findsOneWidget);
+    children.dispose();
+  });
+
+  testWidgets('V1 without online payments: Home has no buy/pay CTA', (
+    tester,
+  ) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    final children = _childrenController(const []);
+    await _pumpHome(tester, tickets: const [], childrenController: children);
+    await tester.pumpAndSettle();
+
+    for (final w in ['Купить билет', 'Купить ещё билет', 'Оплатить']) {
+      expect(find.text(w), findsNothing, reason: w);
+    }
+    expect(find.text('Цены и касса'), findsWidgets);
+    expect(find.textContaining('после оплаты'), findsNothing);
+    children.dispose();
+  });
+
+  testWidgets('V1 without online payments: an issued ticket stays openable', (
+    tester,
+  ) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    final children = _childrenController(const []);
+    await _pumpHome(
+      tester,
+      tickets: [_ticket(id: 'ticket-1')],
+      childrenController: children,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-upcoming-ticket')), findsOneWidget);
+    expect(find.text('Купить ещё билет'), findsNothing);
     children.dispose();
   });
 

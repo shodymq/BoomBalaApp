@@ -6,6 +6,28 @@ abstract final class AppEnvironment {
     defaultValue: 'development',
   );
 
+  /// Online ticket/pass sales. Off for release V1: the payment backend stays in
+  /// the repository (and is fail-closed server-side via
+  /// ONLINE_PAYMENTS_ENABLED=false), but the app shows no purchase or checkout
+  /// UI and makes no payment requests. Re-enable later with
+  /// `--dart-define=MOBILE_ONLINE_PAYMENTS_ENABLED=true`.
+  static const _onlinePaymentsRequested = bool.fromEnvironment(
+    'MOBILE_ONLINE_PAYMENTS_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _onlinePaymentsTestOverride;
+
+  static bool get onlinePaymentsEnabled =>
+      _onlinePaymentsTestOverride ?? _onlinePaymentsRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set onlinePaymentsTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _onlinePaymentsTestOverride = value;
+  }
+
   /// Explicit opt-in for the local development login. Never enough on its own:
   /// see [isDevLoginAvailable].
   static const devLoginRequested = bool.fromEnvironment(

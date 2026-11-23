@@ -1,3 +1,5 @@
+import '../../features/tickets/presentation/ticket_sales.dart';
+import '../config/app_environment.dart';
 import 'package:flutter/material.dart';
 
 import '../router/app_routes.dart';
@@ -5,7 +7,6 @@ import '../../core/design_system/sk_design_tokens.dart';
 import '../../core/design_system/widgets/glass_bottom_sheet.dart';
 import '../../features/requests/domain/request_type.dart';
 import '../../features/requests/presentation/models/request_page_args.dart';
-import '../../features/tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
 
 enum _QuickAction { customerQr, tickets, buyTicket, birthday }
 
@@ -25,7 +26,7 @@ Future<void> showStarKidsQuickActionsSheet(BuildContext context) async {
     case _QuickAction.tickets:
       await Navigator.of(context).pushNamed(AppRoutes.tickets);
     case _QuickAction.buyTicket:
-      await showTicketPurchaseFlowSheet(context);
+      await TicketSales.open(context);
     case _QuickAction.birthday:
       await Navigator.of(context).pushNamed(
         AppRoutes.requests,
@@ -64,8 +65,12 @@ class _QuickActionsList extends StatelessWidget {
           ),
           _QuickActionTile(
             icon: Icons.shopping_bag_rounded,
-            title: 'Купить входной билет',
-            subtitle: 'Выбрать дату и оформить вход',
+            title: AppEnvironment.onlinePaymentsEnabled
+                ? 'Купить входной билет'
+                : 'Цены и касса',
+            subtitle: AppEnvironment.onlinePaymentsEnabled
+                ? 'Выбрать дату и оформить вход'
+                : 'Стоимость входа и как купить билет в центре',
             onTap: () => Navigator.of(context).pop(_QuickAction.buyTicket),
           ),
           _QuickActionTile(
