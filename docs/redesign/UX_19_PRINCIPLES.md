@@ -104,3 +104,11 @@ No user timing data exists, so no improvement is claimed. Hypotheses to measure 
 | F2 session saved without confirmation (`mobile_auth_session_storage.dart`, `api_mobile_auth_repository.dart`) | `saveSession` confirms (read-back after timeout/platform error, 2 bounded retries) or throws `SessionPersistenceException`; every auth path returns `Failure`; a rotated session that failed to persist stays in memory only and is re-persisted on the next read; old refresh token never reused; failed reads/deletes never erase the stored session; unconfirmed logout cannot resurrect it | `test/features/auth/data/session_persistence_test.dart` (17 tests: success, timeout landed/not landed, MissingPlugin, PlatformException, post-refresh failure, login failure, restore after refresh, logout after error, no false Success, no tokens in SharedPreferences) |
 
 Remaining follow-ups (unchanged): F3-F7 from the review.
+
+### F2 follow-up: stale refresh token (re-review High finding)
+
+Root cause: `syncSession` trusted the session object its caller held, while the rotated session lived only in storage memory, so a second sync re-sent the rotated-out refresh token, got 401 and called `clearSession()`.
+
+Fix (`mobile_auth_session_storage.dart`, `api_mobile_auth_repository.dart`): storage is the single in-process source of truth (`resolveCurrent`); refresh/sync always use the newest session, return `Failure` for a logged-out or different-account caller, and never send a rotated-out token. Concurrent refreshes with one token share one request (single flight). Logout and a new sign-in bump an `epoch`; any save started under an older epoch is undone and discarded (`SessionSupersededException`). A failed first login retains nothing; a failed refresh save is retained in memory only and re-persisted on the next read. A 401 only ends the session if that token is still the current one.
+
+Tests: `test/features/auth/data/stale_refresh_token_test.dart` (the exact old/new/hang/second-sync sequence, in-process continuation, logout with pending rotation, logout and re-login during an in-flight refresh, failed first login, cold start, final storage failure, concurrent refresh, controller timeout).

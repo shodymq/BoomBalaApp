@@ -185,7 +185,7 @@ void main() {
         () async {
       final f = _FakeSecure()..writeScript.addAll(['hang', 'hang', 'hang']);
       final s = _storage(f);
-      await expectLater(s.saveSession(_session('r7')),
+      await expectLater(s.saveSession(_session('r7'), retainOnFailure: true),
           throwsA(isA<SessionPersistenceException>()));
       // Storage recovers: next read returns the fresh tokens AND persists them.
       final restored = await s.readSession();

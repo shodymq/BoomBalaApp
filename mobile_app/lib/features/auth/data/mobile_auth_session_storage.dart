@@ -29,7 +29,20 @@ class SessionPersistenceException implements Exception {
   String toString() => 'SessionPersistenceException: $message';
 }
 
+/// The save was discarded because a logout or a different sign-in happened
+/// while it was in flight. Nothing from the stale operation is kept.
+class SessionSupersededException extends SessionPersistenceException {
+  const SessionSupersededException()
+      : super('The session changed while the operation was in flight.');
+}
+
 /// Stores the mobile session in Keychain/Keystore-backed secure storage.
+///
+/// Single source of truth for "the current session" inside the process:
+/// every refresh/sync resolves the caller's (possibly stale) session through
+/// [resolveCurrent], so an old refresh token is never sent after the backend
+/// rotated it. Logout and a new sign-in bump [epoch]; any save that started
+/// under an older epoch is discarded and undone.
 ///
 /// Rules:
 /// * [saveSession] completes only after the value is confirmed in secure
@@ -54,6 +67,9 @@ class MobileAuthSessionStorage {
   String? _testFallbackValue;
   String? _unpersisted;
   bool _clearPending = false;
+  int _epoch = 0;
+  bool _signedOut = false;
+  MobileAuthSession? _latest;
   final bool? _allowMemoryFallback;
 
   MobileAuthSessionStorage({
@@ -77,17 +93,64 @@ class MobileAuthSessionStorage {
   /// `flutter test` (no platform channel responder). Never in an app build.
   bool get _memoryFallbackAllowed => _allowMemoryFallback ?? _isFlutterTest;
 
-  Future<void> saveSession(MobileAuthSession session) async {
+  /// Bumped by every sign-in save and by [clearSession]. Refresh results carry
+  /// the epoch they started under (see [saveSession]'s `expectedEpoch`).
+  int get epoch => _epoch;
+
+  /// Returns the session a refresh/sync must use instead of [caller]:
+  /// * `null` after logout, or when a different account signed in since;
+  /// * the newer in-process session (e.g. a rotated one that could not be
+  ///   persisted yet) when [caller] is stale;
+  /// * [caller] otherwise.
+  MobileAuthSession? resolveCurrent(MobileAuthSession caller) {
+    if (_signedOut) return null;
+    final latest = _latest;
+    if (latest == null) return caller;
+    final a = latest.user?.id;
+    final b = caller.user?.id;
+    if (a != null && b != null && a != b) return null;
+    return latest.verifiedAt.isAfter(caller.verifiedAt) ? latest : caller;
+  }
+
+  /// Persists [session] and completes only once secure storage confirmed it.
+  ///
+  /// * Sign-in saves (default) start a new epoch. If the save fails, nothing
+  ///   is retained: a failed login can never authorise the app later.
+  /// * Refresh/sync saves pass `expectedEpoch` and `retainOnFailure: true`.
+  ///   The backend already rotated the refresh token, so on failure the fresh
+  ///   session is kept in memory only (never on disk) and re-persisted by the
+  ///   next [readSession]. If a logout/sign-in happened meanwhile
+  ///   ([SessionSupersededException]) the write is undone and nothing is kept.
+  Future<void> saveSession(
+    MobileAuthSession session, {
+    int? expectedEpoch,
+    bool retainOnFailure = false,
+  }) async {
+    if (expectedEpoch != null && expectedEpoch != _epoch) {
+      throw const SessionSupersededException();
+    }
+    final myEpoch = expectedEpoch ?? ++_epoch;
     final raw = jsonEncode(_encodeSession(session));
-    _clearPending = false;
-    if (await _writeConfirmed(raw)) {
+    final confirmed = await _writeConfirmed(raw);
+    if (myEpoch != _epoch) {
+      // Logout or another sign-in won the race: undo and discard.
+      if (confirmed) await _deleteConfirmed();
+      throw const SessionSupersededException();
+    }
+    if (confirmed) {
       _unpersisted = null;
+      _clearPending = false;
+      _signedOut = false;
+      _latest = session;
       final preferences = await SharedPreferences.getInstance();
       await preferences.remove(_legacySessionKey);
       return;
     }
-    // Keep the freshest (possibly rotated) tokens for this process only.
-    _unpersisted = raw;
+    if (retainOnFailure) {
+      _signedOut = false;
+      _latest = session;
+      _unpersisted = raw;
+    }
     throw const SessionPersistenceException(
       'Secure storage did not confirm the session write.',
       uncertain: true,
@@ -95,6 +158,10 @@ class MobileAuthSessionStorage {
   }
 
   Future<MobileAuthSession?> readSession() async {
+    if (_signedOut) {
+      if (_clearPending && await _deleteConfirmed()) _clearPending = false;
+      return null;
+    }
     if (_clearPending) {
       // A logout could not confirm deletion yet: never resurrect the session.
       if (await _deleteConfirmed()) _clearPending = false;
@@ -102,7 +169,13 @@ class MobileAuthSessionStorage {
     }
     final pending = _unpersisted;
     if (pending != null) {
-      if (await _writeConfirmed(pending)) _unpersisted = null;
+      final cap = _epoch;
+      final ok = await _writeConfirmed(pending);
+      if (cap != _epoch) {
+        if (ok) await _deleteConfirmed();
+        return null;
+      }
+      if (ok) _unpersisted = null;
       return _decodeSession(pending);
     }
     var raw = await _readSecure();
@@ -116,10 +189,15 @@ class MobileAuthSessionStorage {
         raw = legacy;
       }
     }
-    return raw == null ? null : _decodeSession(raw);
+    final decoded = raw == null ? null : _decodeSession(raw);
+    _latest ??= decoded;
+    return decoded;
   }
 
   Future<void> clearSession() async {
+    _epoch++;
+    _signedOut = true;
+    _latest = null;
     _unpersisted = null;
     _testFallbackValue = null;
     final preferences = await SharedPreferences.getInstance();
