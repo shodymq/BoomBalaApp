@@ -47,3 +47,14 @@ Social sign-in (Clerk Google/Apple), session restore, profile, children, branch 
 
 ## External conditions for production
 Clerk production instance and keys; Apple Sign-In and Google OAuth configured for `kz.boombala.app`; production API URL and HTTPS; server env `APP_ENV=production`, `ONLINE_PAYMENTS_ENABLED=false`, no `DEV_LOGIN_ENABLED`; Firebase production files (already referenced) and APNs key; Android release keystore; App Store / Google Play listing, privacy policy and review accounts; production branch, price, rules, package and promotion data for each center; StarKids details above.
+
+## Final V1 review fixes (second commit)
+- `PaymentReturnCoordinator` is inert with payments off: a `starkids://payments/...` link makes no status request, emits no event and navigates nowhere; `start()` drops any stale pending payment id/kind from an older build. Issued tickets are listed from the backend and do not depend on it. (`paymentsEnabled` is injectable; default = `AppEnvironment.onlinePaymentsEnabled`.)
+- `_openPassPurchase` returns early with payments off, so no code path opens pass checkout.
+- Home children-error text no longer says "Билеты и покупка остаются доступны".
+- Loyalty: Home card shows "Баланс: N" (not "доступно"), the Loyalty page states that online use of bonuses is unavailable; it is a read-only balance and history from the backend.
+- Customer QR page says it is not a ticket and not proof of entry.
+
+Entry-point audit (payments off): no route in `AppRoutes` reaches checkout; notification destinations contain no purchase target; the only callers of the purchase and pass sheets are `TicketSales.open` (off = prices sheet) and the guarded pass method. Release binaries contain none of the purchase UI strings or payment endpoint paths.
+
+Negative API checks against the isolated backend (flag unset = false): `POST /payments/quote`, `/payments/init`, `/payments/freedom/quote`, `/payments/freedom/init`, `/passes/freedom/quote`, `/passes/freedom/init` all return 503 `online_payments_disabled`; unauthenticated returns 401; no new `mobile_payments` row was created (the single row is the synthetic QA seed); `GET /tickets` and `GET /me/qr` return 200.

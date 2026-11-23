@@ -225,6 +225,26 @@ void main() {
     children.dispose();
   });
 
+  testWidgets('V1: children error card does not promise purchase', (
+    tester,
+  ) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    final children = _childrenControllerFailure();
+    await _pumpHome(
+      tester,
+      tickets: [_ticket(id: 'ticket-1')],
+      childrenController: children,
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-children-error')), findsOneWidget);
+    expect(find.textContaining('покупка'), findsNothing);
+    expect(find.textContaining('Билеты и покупка'), findsNothing);
+    children.dispose();
+  });
+
   testWidgets('nearby birthday is a sales block, not the primary state', (
     tester,
   ) async {

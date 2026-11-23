@@ -140,6 +140,7 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   Future<void> _openPassPurchase() async {
+    if (!TicketSales.online) return; // V1: no pass checkout, even if called
     final completed =
         await showPassPurchaseFlowSheet(context, repository: _passRepository);
     if (mounted && completed) await _loadPasses();

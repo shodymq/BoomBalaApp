@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/features/loyalty/domain/loyalty_account.dart';
 import 'package:star_kids_mobile/features/loyalty/domain/loyalty_repository.dart';
 import 'package:star_kids_mobile/features/loyalty/domain/loyalty_transaction.dart';
@@ -21,6 +22,19 @@ void main() {
     expect(find.text('Начислено всего'), findsOneWidget);
     expect(find.text('Начисление бонусов'), findsOneWidget);
     expect(find.text('+250 б.'), findsOneWidget);
+  });
+
+  testWidgets('V1: states that online use of bonuses is unavailable',
+      (tester) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    addTearDown(() => AppEnvironment.onlinePaymentsTestOverride = null);
+    final controller = LoyaltyController(repository: _PageRepository());
+    await tester
+        .pumpWidget(buildTestApp(child: LoyaltyPage(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Онлайн-использование бонусов пока недоступно'),
+        findsOneWidget);
+    expect(find.textContaining('списан'), findsNothing);
   });
 }
 

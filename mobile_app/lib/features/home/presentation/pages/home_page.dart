@@ -562,9 +562,16 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: SKSpacing.x1),
                         Text(
+                          // Spending is a payment feature: with online
+                          // payments off, show a plain balance, not
+                          // "available to use".
                           AppL10n.of(context).t(
-                            '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
-                            '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді',
+                            TicketSales.online
+                                ? '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно'
+                                : 'Баланс: ${_formatBonusBalance(account?.availableBalance ?? 0)}',
+                            TicketSales.online
+                                ? '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді'
+                                : 'Баланс: ${_formatBonusBalance(account?.availableBalance ?? 0)}',
                           ),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
@@ -615,7 +622,9 @@ class _HomePageState extends State<HomePage> {
             key: const ValueKey('home-children-error'),
             icon: Icons.child_friendly_rounded,
             title: 'Данные детей недоступны',
-            description: 'Билеты и покупка остаются доступны.',
+            description: TicketSales.online
+                ? 'Билеты и покупка остаются доступны.'
+                : 'Ваши билеты и заявки доступны, данные детей можно загрузить повторно.',
             action: SecondaryButton(
               label: AppL10n.of(context).t('Повторить', 'Қайталау'),
               onPressed: _childrenController.retry,

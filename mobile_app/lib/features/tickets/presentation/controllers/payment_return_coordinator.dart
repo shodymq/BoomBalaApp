@@ -1,3 +1,4 @@
+import '../../../../app/config/app_environment.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -37,8 +38,16 @@ class PaymentReturnCoordinator {
   PaymentReturnCoordinator({
     required TicketPurchaseRepository purchaseRepository,
     required LocalStorage localStorage,
+    bool Function()? paymentsEnabled,
   })  : _purchaseRepository = purchaseRepository,
-        _localStorage = localStorage;
+        _localStorage = localStorage,
+        _paymentsEnabled =
+            paymentsEnabled ?? (() => AppEnvironment.onlinePaymentsEnabled);
+
+  /// With online payments off (release V1) a payment-return link is inert: no
+  /// status polling, no navigation, no message. Already issued tickets are
+  /// listed from the backend and do not depend on this coordinator.
+  final bool Function() _paymentsEnabled;
 
   static const _channel = MethodChannel('kz.boombala/payment_return');
 
@@ -62,6 +71,12 @@ class PaymentReturnCoordinator {
   }
 
   Future<void> _start() async {
+    if (!_paymentsEnabled()) {
+      // Drop any stale pending payment from an older build so it can never be
+      // polled later. Never touches tickets.
+      await _localStorage.clearPendingPaymentId();
+      await _localStorage.clearPendingPaymentKind();
+    }
     _channel.setMethodCallHandler((call) async {
       if (call.method != 'paymentLink') return;
       final rawLink = call.arguments?.toString();
@@ -116,6 +131,7 @@ class PaymentReturnCoordinator {
   }
 
   Future<void> handleRawLink(String rawLink) async {
+    if (!_paymentsEnabled()) return;
     final uri = Uri.tryParse(rawLink);
     if (uri == null ||
         uri.scheme.toLowerCase() != 'starkids' ||
