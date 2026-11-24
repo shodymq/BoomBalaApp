@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ticket_sales.dart';
 import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
@@ -20,7 +21,6 @@ import '../../data/api_issued_ticket_repository.dart';
 import '../../domain/issued_ticket.dart';
 import '../../domain/issued_ticket_repository.dart';
 import '../models/tickets_page_args.dart';
-import '../sheets/ticket_purchase_flow_sheet.dart';
 import 'ticket_detail_page.dart';
 
 class TicketsPage extends StatefulWidget {
@@ -135,11 +135,12 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   Future<void> _openPurchase() async {
-    final completed = await showTicketPurchaseFlowSheet(context);
+    final completed = await TicketSales.open(context);
     if (mounted && completed) await _loadTickets();
   }
 
   Future<void> _openPassPurchase() async {
+    if (!TicketSales.online) return; // V1: no pass checkout, even if called
     final completed =
         await showPassPurchaseFlowSheet(context, repository: _passRepository);
     if (mounted && completed) await _loadPasses();
@@ -206,12 +207,15 @@ class _TicketsPageState extends State<TicketsPage> {
       return _stateList(_TicketsStateCard(
           title: AppL10n.of(context)
               .t('У вас пока нет билетов', 'Сізде әзірге билет жоқ'),
-          description: AppL10n.of(context).t(
-              'Купите билет, и он появится здесь после подтверждения оплаты.',
-              'Билет сатып алыңыз, ол төлем расталған соң осы жерде пайда болады.'),
+          description: TicketSales.online
+              ? AppL10n.of(context).t(
+                  'Купите билет, и он появится здесь после подтверждения оплаты.',
+                  'Билет сатып алыңыз, ол төлем расталған соң осы жерде пайда болады.')
+              : AppL10n.of(context).t(
+                  'Билеты продаются на кассе центра. Здесь появятся билеты, выпущенные системой.',
+                  'Билеттер орталықтың кассасында сатылады. Мұнда жүйе шығарған билеттер көрінеді.'),
           action: PrimaryButton(
-              label: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
-              onPressed: _openPurchase)));
+              label: TicketSales.ctaLabel(context), onPressed: _openPurchase)));
     }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -226,8 +230,7 @@ class _TicketsPageState extends State<TicketsPage> {
                     style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
             TextButton(
                 onPressed: _openPurchase,
-                child: Text(
-                    AppL10n.of(context).t('Купить билет', 'Билет сатып алу')))
+                child: Text(TicketSales.ctaLabel(context)))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._tickets.asMap().entries.map((entry) => Padding(
@@ -263,10 +266,12 @@ class _TicketsPageState extends State<TicketsPage> {
       return _stateList(_TicketsStateCard(
           title: AppL10n.of(context)
               .t('Абонементов пока нет', 'Абонементтер әзірге жоқ'),
-          description: _plans.isEmpty
-              ? 'Для выбранного филиала сейчас нет доступных планов.'
-              : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
-          action: _plans.isEmpty
+          description: !TicketSales.online
+              ? 'Абонементы оформляются в центре. Здесь появятся абонементы, выпущенные системой.'
+              : _plans.isEmpty
+                  ? 'Для выбранного филиала сейчас нет доступных планов.'
+                  : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
+          action: (_plans.isEmpty || !TicketSales.online)
               ? const SizedBox.shrink()
               : PrimaryButton(
                   label: AppL10n.of(context)
@@ -282,9 +287,10 @@ class _TicketsPageState extends State<TicketsPage> {
             Expanded(
                 child: Text(AppL10n.of(context).t('Абонементы', 'Абонементтер'),
                     style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
-            TextButton(
-                onPressed: _openPassPurchase,
-                child: Text(AppL10n.of(context).t('Купить', 'Сатып алу')))
+            if (TicketSales.online)
+              TextButton(
+                  onPressed: _openPassPurchase,
+                  child: Text(AppL10n.of(context).t('Купить', 'Сатып алу')))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._passes.map((pass) => Padding(

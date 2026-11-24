@@ -8,11 +8,14 @@ import 'package:star_kids_mobile/features/tickets/domain/ticket_purchase_reposit
 import 'package:star_kids_mobile/features/tickets/presentation/controllers/payment_return_coordinator.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'pending_payment_id': 'payment-1',
     });
   });
+
+  paymentsOffTests();
 
   test('success deep link polls backend and emits paid status', () async {
     final repository = _FakeTicketPurchaseRepository(
@@ -28,6 +31,7 @@ void main() {
       ),
     );
     final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => true,
       purchaseRepository: repository,
       localStorage: LocalStorage(),
     );
@@ -51,6 +55,7 @@ void main() {
     final storage = LocalStorage();
     await storage.savePendingPaymentKind(PaymentCheckoutKind.pass.name);
     final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => true,
       purchaseRepository: _FakeTicketPurchaseRepository(
         status: const TicketPaymentStatus(
           paymentId: 'payment-1',
@@ -76,6 +81,7 @@ void main() {
 
   test('legacy pending payment without kind defaults to tickets', () async {
     final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => true,
       purchaseRepository: _FakeTicketPurchaseRepository(
         status: const TicketPaymentStatus(
           paymentId: 'payment-1',
@@ -103,6 +109,7 @@ void main() {
       () async {
     final storage = LocalStorage();
     final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => true,
       purchaseRepository: _FakeTicketPurchaseRepository(
         status: _status(TicketPaymentStatusValue.paid, paymentId: 'payment-x'),
       ),
@@ -121,6 +128,7 @@ void main() {
       () async {
     final storage = LocalStorage();
     final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => true,
       purchaseRepository: _FakeTicketPurchaseRepository(
         status: _status(TicketPaymentStatusValue.paid, paymentId: 'payment-x'),
       ),
@@ -136,6 +144,61 @@ void main() {
       await storage.readPendingPaymentKind(),
       PaymentCheckoutKind.ticket.name,
     );
+  });
+}
+
+// Release V1 without online payments: a return link is inert.
+void paymentsOffTests() {
+  test('payments off: a return link makes no request, event or navigation',
+      () async {
+    final repository = _FakeTicketPurchaseRepository(
+      status: _status(TicketPaymentStatusValue.paid, paymentId: 'payment-1'),
+    );
+    final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => false,
+      purchaseRepository: repository,
+      localStorage: LocalStorage(),
+    );
+    final events = <PaymentReturnEvent>[];
+    final sub = coordinator.events.listen(events.add);
+    await coordinator.handleRawLink('starkids://payments/success');
+    await coordinator
+        .handleRawLink('starkids://payments/success?paymentId=payment-9');
+    await coordinator.handleRawLink('starkids://payments/failure');
+    await sub.cancel();
+    expect(repository.requestedPaymentIds, isEmpty);
+    expect(events, isEmpty);
+  });
+
+  test('payments off: start() drops a stale pending payment, nothing polled',
+      () async {
+    final storage = LocalStorage();
+    await storage.savePendingPaymentKind(PaymentCheckoutKind.ticket.name);
+    final repository = _FakeTicketPurchaseRepository(
+      status: _status(TicketPaymentStatusValue.paid, paymentId: 'payment-1'),
+    );
+    final coordinator = PaymentReturnCoordinator(
+      paymentsEnabled: () => false,
+      purchaseRepository: repository,
+      localStorage: storage,
+    );
+    await coordinator.start();
+    expect(await storage.readPendingPaymentId(), isNull);
+    expect(await storage.readPendingPaymentKind(), isNull);
+    expect(repository.requestedPaymentIds, isEmpty);
+  });
+
+  test('default (V1) coordinator is inert without an explicit enable',
+      () async {
+    final repository = _FakeTicketPurchaseRepository(
+      status: _status(TicketPaymentStatusValue.paid, paymentId: 'payment-1'),
+    );
+    final coordinator = PaymentReturnCoordinator(
+      purchaseRepository: repository,
+      localStorage: LocalStorage(),
+    );
+    await coordinator.handleRawLink('starkids://payments/success');
+    expect(repository.requestedPaymentIds, isEmpty);
   });
 }
 

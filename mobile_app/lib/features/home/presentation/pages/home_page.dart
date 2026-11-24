@@ -33,7 +33,7 @@ import '../../../children/presentation/controllers/children_controller.dart';
 import '../../../news/presentation/controllers/news_feed_controller.dart';
 import '../../../news/presentation/widgets/home_news_section.dart';
 import '../../../promotions/domain/promotion_offer.dart';
-import '../../../tickets/presentation/sheets/ticket_purchase_flow_sheet.dart';
+import '../../../tickets/presentation/ticket_sales.dart';
 import '../../../tickets/data/api_issued_ticket_repository.dart';
 import '../../../tickets/domain/issued_ticket.dart';
 import '../../../tickets/domain/issued_ticket_repository.dart';
@@ -217,7 +217,7 @@ class _HomePageState extends State<HomePage> {
     if (_isOpeningDestination) return;
     _isOpeningDestination = true;
     try {
-      final completed = await showTicketPurchaseFlowSheet(context);
+      final completed = await TicketSales.open(context);
       if (completed && mounted) {
         await Navigator.of(context).pushReplacementNamed(AppRoutes.tickets);
       }
@@ -422,7 +422,7 @@ class _HomePageState extends State<HomePage> {
           onPressed: _loadIssuedTickets,
         ),
         secondaryAction: PrimaryButton(
-          label: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
+          label: TicketSales.ctaLabel(context),
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
         ),
@@ -434,9 +434,11 @@ class _HomePageState extends State<HomePage> {
         icon: Icons.local_activity_outlined,
         title: AppL10n.of(context)
             .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
-        description: 'Купите билет заранее — он появится здесь после оплаты.',
+        description: TicketSales.online
+            ? 'Купите билет заранее — он появится здесь после оплаты.'
+            : 'Билеты продаются на кассе центра. Здесь появятся билеты, выпущенные системой.',
         action: PrimaryButton(
-          label: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
+          label: TicketSales.ctaLabel(context),
           icon: Icons.arrow_forward_rounded,
           onPressed: _openTicketPurchase,
         ),
@@ -465,9 +467,10 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: SKSpacing.x3),
         SecondaryButton(
-          label:
-              AppL10n.of(context).t('Купить ещё билет', 'Тағы билет сатып алу'),
-          icon: Icons.add_rounded,
+          label: TicketSales.ctaLabel(context, another: true),
+          icon: TicketSales.online
+              ? Icons.add_rounded
+              : Icons.info_outline_rounded,
           onPressed: _openTicketPurchase,
         ),
       ],
@@ -559,9 +562,16 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: SKSpacing.x1),
                         Text(
+                          // Spending is a payment feature: with online
+                          // payments off, show a plain balance, not
+                          // "available to use".
                           AppL10n.of(context).t(
-                            '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно',
-                            '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді',
+                            TicketSales.online
+                                ? '${_formatBonusBalance(account?.availableBalance ?? 0)} доступно'
+                                : 'Баланс: ${_formatBonusBalance(account?.availableBalance ?? 0)}',
+                            TicketSales.online
+                                ? '${_formatBonusBalance(account?.availableBalance ?? 0)} қолжетімді'
+                                : 'Баланс: ${_formatBonusBalance(account?.availableBalance ?? 0)}',
                           ),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
@@ -612,7 +622,9 @@ class _HomePageState extends State<HomePage> {
             key: const ValueKey('home-children-error'),
             icon: Icons.child_friendly_rounded,
             title: 'Данные детей недоступны',
-            description: 'Билеты и покупка остаются доступны.',
+            description: TicketSales.online
+                ? 'Билеты и покупка остаются доступны.'
+                : 'Ваши билеты и заявки доступны, данные детей можно загрузить повторно.',
             action: SecondaryButton(
               label: AppL10n.of(context).t('Повторить', 'Қайталау'),
               onPressed: _childrenController.retry,
@@ -985,8 +997,12 @@ class _NewFamilyHero extends StatelessWidget {
       }
     } else {
       lines.add(AppL10n.of(context).t(
-          'Выберите дату и оформите первый билет Boom Bala.',
-          'Күнді таңдап, алғашқы Boom Bala билетін рәсімдеңіз.'));
+          TicketSales.online
+              ? 'Выберите дату и оформите первый билет Boom Bala.'
+              : 'Узнайте цены и режим работы филиала перед визитом.',
+          TicketSales.online
+              ? 'Күнді таңдап, алғашқы Boom Bala билетін рәсімдеңіз.'
+              : 'Келер алдында бағаны және филиалдың жұмыс уақытын біліңіз.'));
     }
     return _BrandHeroCard(
       pose: returning ? BBMascotPose.jump : BBMascotPose.ticketOffer,
@@ -996,7 +1012,7 @@ class _NewFamilyHero extends StatelessWidget {
           : AppL10n.of(context)
               .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
       lines: lines,
-      cta: AppL10n.of(context).t('Купить билет', 'Билет сатып алу'),
+      cta: TicketSales.ctaLabel(context),
       onCta: onBuy,
     );
   }

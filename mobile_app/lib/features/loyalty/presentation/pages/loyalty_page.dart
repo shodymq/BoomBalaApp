@@ -1,3 +1,4 @@
+import '../../../../app/config/app_environment.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -118,6 +119,13 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             '${_format(value)} бонусов',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
+          if (!AppEnvironment.onlinePaymentsEnabled) ...[
+            const SizedBox(height: SKSpacing.x2),
+            Text(
+              'Здесь показаны баланс и история операций. Онлайн-использование бонусов пока недоступно.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
           const SizedBox(height: SKSpacing.x4),
           Row(
             children: [
