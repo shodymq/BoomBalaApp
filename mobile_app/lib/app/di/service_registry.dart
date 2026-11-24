@@ -231,6 +231,17 @@ abstract final class ServiceRegistry {
 
   static Future<void> bootstrap() async {
     debugPrint('[BOOT] ServiceRegistry init started');
+    // Proactive refresh: repositories that read the stored session (tickets,
+    // passes, loyalty, visits, requests) renew an expired access token first
+    // instead of failing with 401 and a misleading "session expired" message.
+    mobileAuthSessionStorage.freshnessRefresher = (session) async {
+      await mobileAuthRepository.refreshSession(session.refreshToken);
+      // Revoked refresh token: storage is cleared, so also leave the
+      // authenticated UI state instead of showing a signed-in shell.
+      if (await mobileAuthSessionStorage.readSession() == null) {
+        mobileAuthController.onSessionRevoked(session);
+      }
+    };
     mobileAuthController.configureLogoutHooks(
       beforeLogout: pushTokenController.prepareForLogout,
       onLogoutAborted: pushTokenController.cancelPendingLogout,
