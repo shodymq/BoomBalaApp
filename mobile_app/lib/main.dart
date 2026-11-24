@@ -46,6 +46,13 @@ Future<void> main() async {
 
 Future<void> _initFirebaseSafely() async {
   try {
+    if (!AppEnvironment.firebaseEnabled) {
+      debugPrint(
+        '[BOOT] Firebase disabled (MOBILE_FIREBASE_ENABLED is not true)',
+      );
+      ServiceRegistry.pushTokenController.onPushProviderReady();
+      return;
+    }
     final options = DefaultFirebaseOptions.currentPlatform;
     if (!DefaultFirebaseOptions.isConfigured) {
       debugPrint(
