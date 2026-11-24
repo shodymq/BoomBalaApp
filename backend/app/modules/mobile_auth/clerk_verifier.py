@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -34,8 +35,20 @@ class ClerkSessionVerifier:
     def __init__(self, *, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
 
-    def verify(self, session_token: str) -> VerifiedClerkIdentity:
+    def verify(
+        self,
+        session_token: str,
+        *,
+        max_token_age_seconds: int | None = None,
+    ) -> VerifiedClerkIdentity:
         claims = self._decode_session_token(session_token)
+        if max_token_age_seconds is not None:
+            issued_at = claims.get('iat')
+            if (
+                not isinstance(issued_at, (int, float))
+                or time.time() - float(issued_at) > max_token_age_seconds
+            ):
+                raise ClerkTokenVerificationError('Clerk session token is not fresh.')
         clerk_user_id = claims.get('sub')
         if not isinstance(clerk_user_id, str) or not clerk_user_id.strip():
             raise ClerkTokenVerificationError('Clerk session token is missing subject.')

@@ -53,3 +53,9 @@ class MobileUser(Base):
         String(64),
         nullable=True,
     )
+    # Set when the account was erased (personal data removed, row kept because
+    # financial and visit records reference it).
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
