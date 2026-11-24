@@ -2,19 +2,24 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ...core.exceptions.http import DomainHTTPException
+from ...db.models.birthday_booking_audit import BirthdayBookingAudit
+from ...db.models.birthday_booking_command import BirthdayBookingCommand
+from ...db.models.birthday_payment_fact import BirthdayPaymentFact
 from ...db.models.birthday_request import BirthdayRequest
+from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
 from ...db.models.contact_lead import ContactLead
 from ...db.models.customer_pass import CustomerPass
 from ...db.models.issued_ticket import IssuedTicket
 from ...db.models.mobile_child import MobileChild
 from ...db.models.mobile_notification_device import MobileNotificationDevice
 from ...db.models.mobile_otp_challenge import MobileOtpChallenge
+from ...db.models.push_campaign_delivery import PushCampaignDelivery
 from ...db.models.mobile_payment import MobilePayment
 from ...db.models.mobile_session import MobileSession
 from ...db.models.mobile_user import MobileUser
@@ -30,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 CONFIRMATION_WORD = 'DELETE'
 REAUTH_MAX_TOKEN_AGE_SECONDS = 300
+REAUTH_MAX_FACTOR_AGE_MINUTES = 5
 REDACTED = '[deleted]'
 
 # Statuses that mean the customer still holds, or is owed, something.
@@ -39,7 +45,18 @@ _FUTURE_BIRTHDAY_STATUSES = ('booked', 'paid', 'confirmed')
 
 @dataclass(frozen=True)
 class DeletionOutcome:
-    identity_deletion: str  # 'completed' | 'pending'
+    status: str  # 'deleted' | 'scheduled'
+    identity_deletion: str = 'completed'  # 'completed' | 'pending' | 'not_applicable'
+    apple_revocation: str = 'not_applicable'  # see IdentityDeletionResult
+    blockers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MaintenanceReport:
+    erased_scheduled: int = 0
+    identities_finalized: int = 0
+    avatars_cleaned: int = 0
+    escalated_user_ids: tuple[str, ...] = ()
 
 
 class AccountDeletionService:
@@ -50,11 +67,13 @@ class AccountDeletionService:
         profile_service: MobileProfileService,
         verifier: ClerkSessionVerifier,
         clerk_deleter: ClerkIdentityDeleter,
+        escalation_days: int = 14,
     ) -> None:
         self._db = session
         self._profile = profile_service
         self._verifier = verifier
         self._clerk = clerk_deleter
+        self._escalation_days = escalation_days
 
     # ---- public API -------------------------------------------------------
 
@@ -73,27 +92,121 @@ class AccountDeletionService:
                 status_code=422,
             )
         self._reauthenticate(user, clerk_session_token)
+        return self.request_deletion(user, channel='app')
+
+    def request_deletion(self, user: MobileUser, *, channel: str) -> DeletionOutcome:
+        """Erase now, or - while obligations (a valid ticket or pass, ...) are
+        open - schedule the erasure so the account never blocks forever and the
+        customer keeps what they paid for. Idempotent and safe to retry."""
+        user = self._lock(user)
+        if user.deleted_at is not None:
+            return self._finish(user)
         reasons = self.blocking_reasons(user)
         if reasons:
-            raise DomainHTTPException(
-                code='account_deletion_blocked',
-                message='The account has active obligations that must be resolved first.',
-                status_code=409,
-                details=[{'field': reason, 'message': None} for reason in reasons],
-            )
-        return self.erase(user)
+            return self._schedule(user, channel, reasons)
+        return self._erase_locked(user)
 
-    def erase(self, user: MobileUser) -> DeletionOutcome:
-        """Erase personal data. Staff-processed requests call this directly
-        after verifying identity out of band (scripts/delete_mobile_account.py).
-        Idempotent."""
-        user = self._own(user)
-        clerk_user_id = user.clerk_user_id
+    def finalize_scheduled(self) -> int:
+        """Erase scheduled accounts whose obligations are gone."""
+        ids = self._db.scalars(
+            select(MobileUser.id).where(
+                MobileUser.deletion_requested_at.is_not(None), MobileUser.deleted_at.is_(None)
+            )
+        ).all()
+        done = 0
+        for uid in ids:
+            user = self._lock_by_id(uid)
+            if user is None or user.deleted_at is not None:
+                self._db.rollback()
+                continue
+            if self.blocking_reasons(user):
+                self._db.rollback()
+                continue
+            self._erase_locked(user)
+            done += 1
+        return done
+
+    def run_maintenance(self) -> MaintenanceReport:
+        """Everything a periodic job must retry: scheduled erasures, Clerk
+        identities, avatar files. Safe to run at any time, any number of times."""
+        erased = self.finalize_scheduled()
+        identities = 0
+        avatars = 0
+        for user in self._db.scalars(select(MobileUser).where(MobileUser.deleted_at.is_not(None))).all():
+            before = (user.clerk_user_id, user.avatar_url)
+            self._finish(self._lock(user))
+            identities += int(before[0] is not None and user.clerk_user_id is None)
+            avatars += int(before[1] is not None and user.avatar_url is None)
+        cutoff = datetime.now(UTC) - timedelta(days=self._escalation_days)
+        escalated = tuple(
+            self._db.scalars(
+                select(MobileUser.id).where(
+                    MobileUser.deletion_requested_at.is_not(None),
+                    MobileUser.deleted_at.is_(None),
+                    MobileUser.deletion_requested_at < cutoff,
+                )
+            ).all()
+        )
+        return MaintenanceReport(erased, identities, avatars, escalated)
+
+    # kept for callers of the previous name
+    def finalize_pending_identities(self) -> int:
+        return self.run_maintenance().identities_finalized
+
+    # ---- locking ----------------------------------------------------------
+
+    def _own(self, user: MobileUser) -> MobileUser:
+        """The row as seen by this service's own session."""
+        return self._db.get(MobileUser, user.id) or user
+
+    def _lock_by_id(self, user_id: str) -> MobileUser | None:
+        return self._db.execute(
+            select(MobileUser)
+            .where(MobileUser.id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+
+    def _lock(self, user: MobileUser) -> MobileUser:
+        """Take the user row lock that serialises this erasure against every
+        concurrent creator (see db/account_guard.py) and a second deletion."""
+        locked = self._lock_by_id(user.id)
+        return locked if locked is not None else user
+
+    # ---- states -----------------------------------------------------------
+
+    def _schedule(self, user: MobileUser, channel: str, reasons: list[str]) -> DeletionOutcome:
+        if user.deletion_requested_at is None:
+            user.deletion_requested_at = datetime.now(UTC)
+            user.deletion_channel = channel[:64]
+        # Data minimisation while the obligation runs its course: nothing that
+        # is not needed to honour it is kept or used.
+        self._db.execute(delete(MobileNotificationDevice).where(MobileNotificationDevice.mobile_user_id == user.id))
+        self._db.execute(delete(MobileOtpChallenge).where(MobileOtpChallenge.mobile_user_id == user.id))
+        self._db.add(user)
+        self._db.commit()
         self._remove_avatar(user)
-        self._erase_local(user)
+        return DeletionOutcome(status='scheduled', identity_deletion='not_applicable', blockers=tuple(reasons))
+
+    def _erase_locked(self, user: MobileUser) -> DeletionOutcome:
+        """Erase. The caller holds the user row lock and has re-checked blockers."""
+        self._erase_local(user)  # ONE transaction: all or nothing
+        return self._finish(user)
+
+    def _finish(self, user: MobileUser) -> DeletionOutcome:
+        """Complete the external, retryable steps of an erased account:
+        avatar file, then the Clerk identity (with Apple revocation).
+
+        Re-takes the user row lock (held across the external calls) so two
+        concurrent deletions cannot both talk to Clerk."""
+        user = self._lock(user)
+        self._remove_avatar(user)
         identity = 'completed'
-        if clerk_user_id:
-            if self._clerk.delete(clerk_user_id):
+        apple = 'not_applicable'
+        if user.clerk_user_id:
+            result = self._clerk.delete(user.clerk_user_id)
+            apple = result.apple
+            if result.deleted:
                 user.clerk_user_id = None
                 self._db.add(user)
                 self._db.commit()
@@ -101,28 +214,9 @@ class AccountDeletionService:
                 # The id stays on the (inactive) row so sign-in with that
                 # Clerk identity keeps being refused and a retry can finish.
                 identity = 'pending'
-        return DeletionOutcome(identity_deletion=identity)
-
-    def finalize_pending_identities(self) -> int:
-        """Retry Clerk deletion for erased accounts. Returns how many finished."""
-        pending = self._db.scalars(
-            select(MobileUser).where(
-                MobileUser.deleted_at.is_not(None),
-                MobileUser.clerk_user_id.is_not(None),
-            )
-        ).all()
-        done = 0
-        for user in pending:
-            if self._clerk.delete(user.clerk_user_id):
-                user.clerk_user_id = None
-                self._db.add(user)
-                self._db.commit()
-                done += 1
-        return done
-
-    def _own(self, user: MobileUser) -> MobileUser:
-        """The row as seen by this service's own session."""
-        return self._db.get(MobileUser, user.id) or user
+        else:
+            self._db.commit()
+        return DeletionOutcome(status='deleted', identity_deletion=identity, apple_revocation=apple)
 
     # ---- checks -----------------------------------------------------------
 
@@ -148,7 +242,12 @@ class AccountDeletionService:
         if db.scalar(
             select(func.count())
             .select_from(CustomerPass)
-            .where(CustomerPass.mobile_user_id == user.id, CustomerPass.status == 'active')
+            .where(
+                CustomerPass.mobile_user_id == user.id,
+                CustomerPass.status == 'active',
+                # A lapsed pass is no longer an obligation.
+                CustomerPass.expires_at > datetime.now(UTC),
+            )
         ):
             reasons.append('active_pass')
 
@@ -194,6 +293,7 @@ class AccountDeletionService:
             identity = self._verifier.verify(
                 clerk_session_token,
                 max_token_age_seconds=REAUTH_MAX_TOKEN_AGE_SECONDS,
+                max_first_factor_age_minutes=REAUTH_MAX_FACTOR_AGE_MINUTES,
             )
         except ClerkTokenVerificationError as exc:
             raise DomainHTTPException(
@@ -214,9 +314,10 @@ class AccountDeletionService:
         if user.avatar_url:
             try:
                 self._profile.delete_avatar(user)
-            except Exception:  # storage trouble must not block erasure
-                logger.warning('Avatar removal failed during account erasure')
-                user.avatar_url = None
+            except Exception:
+                # Storage trouble must not block erasure, but the pointer is
+                # KEPT so run_maintenance() retries until the file is gone.
+                logger.warning('Avatar removal failed; will be retried')
 
     def _erase_local(self, user: MobileUser) -> None:
         db = self._db
@@ -270,13 +371,15 @@ class AccountDeletionService:
             contact.message = None
             db.add(contact)
 
+        self._scrub_secondary_copies(uid)
+
         # The account row itself: kept only as an inactive, anonymous anchor
         # for payments, visits, passes and the loyalty ledger.
         user.phone = None
         user.email = None
         user.first_name = None
         user.last_name = None
-        user.avatar_url = None
+        # avatar_url is cleared only once the stored file is really deleted.
         user.child_birth_date = None
         user.password_hash = None
         user.privacy_consent_at = None
@@ -286,3 +389,53 @@ class AccountDeletionService:
         user.deleted_at = now
         db.add(user)
         db.commit()
+
+    # Copies of personal data outside the account/lead rows themselves.
+    _PII_JSON_KEYS = frozenset(
+        {'note', 'notes', 'customerName', 'customer_name', 'childName', 'child_name', 'phone', 'email'}
+    )
+
+    @classmethod
+    def _scrub_json(cls, value):  # noqa: ANN001, ANN206
+        if isinstance(value, dict):
+            return {
+                k: (None if k in cls._PII_JSON_KEYS and v is not None else cls._scrub_json(v))
+                for k, v in value.items()
+            }
+        if isinstance(value, list):
+            return [cls._scrub_json(v) for v in value]
+        return value
+
+    def _scrub_secondary_copies(self, uid: str) -> None:
+        db = self._db
+        # FCM token copies kept per delivery (delivery status/counters stay).
+        db.execute(
+            update(PushCampaignDelivery)
+            .where(PushCampaignDelivery.mobile_user_id == uid)
+            .values(token_snapshot=REDACTED, last_error_message=None)
+        )
+        # Admin free text attached to this customer's birthday bookings.
+        request_ids = db.scalars(select(BirthdayRequest.id).where(BirthdayRequest.mobile_user_id == uid)).all()
+        if not request_ids:
+            return
+        db.execute(
+            update(BirthdayPaymentFact).where(BirthdayPaymentFact.birthday_request_id.in_(request_ids)).values(note=None)
+        )
+        reservation_ids = db.scalars(
+            select(BirthdaySlotReservation.id).where(BirthdaySlotReservation.birthday_request_id.in_(request_ids))
+        ).all()
+        db.execute(
+            update(BirthdaySlotReservation)
+            .where(BirthdaySlotReservation.id.in_(reservation_ids))
+            .values(note=None, release_reason=None)
+        ) if reservation_ids else None
+        if reservation_ids:
+            for command in db.scalars(
+                select(BirthdayBookingCommand).where(BirthdayBookingCommand.reservation_id.in_(reservation_ids))
+            ).all():
+                command.response_json = self._scrub_json(command.response_json)
+            for audit in db.scalars(
+                select(BirthdayBookingAudit).where(BirthdayBookingAudit.reservation_id.in_(reservation_ids))
+            ).all():
+                audit.before_json = self._scrub_json(audit.before_json)
+                audit.after_json = self._scrub_json(audit.after_json)

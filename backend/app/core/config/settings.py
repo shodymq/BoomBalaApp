@@ -98,6 +98,13 @@ class Settings(BaseSettings):
     clerk_issuer: str | None = None
     clerk_jwks_url: str | None = None
     clerk_authorized_parties: str | None = None
+    # Sign in with Apple token revocation (optional; see docs/account-deletion).
+    apple_team_id: str | None = None
+    apple_key_id: str | None = None
+    apple_private_key: str | None = None
+    apple_client_id: str | None = None
+    # Scheduled account deletions older than this are escalated to staff.
+    account_deletion_escalation_days: int = Field(default=14, gt=0, le=365)
 
     storage_backend: str = 'local'
     media_root: str = './media'

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest import mock
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -13,6 +14,7 @@ from app.core.config.settings import Settings
 from app.core.database.session import get_db_session
 from app.core.storage.backend import LocalStorageBackend
 from app.db.models import Base
+from app.db.models.account_deletion_request import AccountDeletionRequest
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.branch import Branch
 from app.db.models.contact_lead import ContactLead
@@ -24,6 +26,7 @@ from app.db.models.mobile_user import MobileUser
 from app.db.models.visit import Visit
 from app.main import app
 from app.modules.mobile_account_deletion.dependencies import get_account_deletion_service
+from app.modules.mobile_account_deletion.clerk_deleter import IdentityDeletionResult
 from app.modules.mobile_account_deletion.service import AccountDeletionService
 from app.modules.mobile_auth.clerk_verifier import (
     ClerkTokenVerificationError,
@@ -38,8 +41,14 @@ from app.db.repositories.mobile_user_repository import MobileUserRepository
 class FakeVerifier:
     """Token 'tok-<clerk id>' is valid; 'stale' is not fresh; others invalid."""
 
-    def verify(self, session_token: str, *, max_token_age_seconds: int | None = None):
-        if session_token == 'stale':
+    def verify(
+        self,
+        session_token: str,
+        *,
+        max_token_age_seconds: int | None = None,
+        max_first_factor_age_minutes: int | None = None,
+    ):
+        if session_token in ('stale', 'old-login'):
             raise ClerkTokenVerificationError('Clerk session token is not fresh.')
         if not session_token.startswith('tok-'):
             raise ClerkTokenVerificationError('Invalid Clerk session token.')
@@ -51,11 +60,12 @@ class FakeVerifier:
 class FakeDeleter:
     def __init__(self) -> None:
         self.ok = True
+        self.apple = 'not_applicable'
         self.calls: list[str] = []
 
-    def delete(self, clerk_user_id: str) -> bool:
+    def delete(self, clerk_user_id: str) -> IdentityDeletionResult:
         self.calls.append(clerk_user_id)
-        return self.ok
+        return IdentityDeletionResult(deleted=self.ok, apple=self.apple)
 
 
 class AccountDeletionTests(unittest.TestCase):
@@ -113,8 +123,10 @@ class AccountDeletionTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.deleter.ok = True
+        self.deleter.apple = 'not_applicable'
         self.deleter.calls.clear()
         with self.SessionLocal() as s:
+            s.query(AccountDeletionRequest).delete()
             for model in (Visit, MobilePayment, BirthdayRequest, ContactLead,
                           MobileNotificationDevice, MobileChild, MobileSession,
                           MobileUser, Branch):
@@ -145,6 +157,15 @@ class AccountDeletionTests(unittest.TestCase):
         s.flush()
         return b
 
+    def _service(self, s: Session) -> AccountDeletionService:
+        return AccountDeletionService(
+            session=s,
+            profile_service=MobileProfileService(
+                user_repository=MobileUserRepository(s),
+                request_history_repository=MobileRequestHistoryRepository(s),
+                storage=self.storage, settings=self.settings),
+            verifier=FakeVerifier(), clerk_deleter=self.deleter, escalation_days=14)
+
     def _delete(self, auth: dict, token: str, confirmation: str = 'DELETE'):
         return self.client.post(
             '/api/v1/mobile/me/account-deletion', headers=self._h(auth),
@@ -164,7 +185,7 @@ class AccountDeletionTests(unittest.TestCase):
 
     def test_reauthentication_must_be_fresh_valid_and_same_identity(self) -> None:
         auth = self._signup('a2@example.com', 'c2')
-        for token in ('garbage', 'stale', 'tok-someone-else'):
+        for token in ('garbage', 'stale', 'old-login', 'tok-someone-else'):
             r = self._delete(auth, token)
             self.assertEqual(r.status_code, 403, (token, r.text))
             self.assertEqual(r.json()['error']['code'], 'reauthentication_failed')
@@ -201,7 +222,11 @@ class AccountDeletionTests(unittest.TestCase):
 
         r = self._delete(auth, 'tok-c4')
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json(), {'status': 'deleted', 'identityDeletion': 'completed'})
+        self.assertEqual(
+            r.json(),
+            {'status': 'deleted', 'identityDeletion': 'completed',
+             'appleRevocation': 'not_applicable', 'blockers': []},
+        )
         self.assertEqual(self.deleter.calls, ['c4'])
 
         # Every session is dead: access and refresh.
@@ -267,30 +292,208 @@ class AccountDeletionTests(unittest.TestCase):
         with self.SessionLocal() as s:
             self.assertIsNone(s.get(MobileUser, auth['user']['id']).clerk_user_id)
 
-    def test_active_obligations_block_deletion_and_change_nothing(self) -> None:
+    def test_active_obligations_schedule_deletion_instead_of_blocking_forever(self) -> None:
         auth = self._signup('a7@example.com', 'c7')
         uid = auth['user']['id']
         with self.SessionLocal() as s:
             b = self._branch(s)
+            sess = s.scalars(select(MobileSession).where(MobileSession.mobile_user_id == uid)).first()
+            s.add(MobileNotificationDevice(mobile_user_id=uid, mobile_session_id=sess.id,
+                                           platform='ios', push_token='tok'))
             s.add(MobilePayment(mobile_user_id=uid, branch_id=b.id, payable_entity_type='t',
                                 payable_entity_id='x', local_order_id='o1', idempotency_key='k1',
                                 amount_tenge=1000, quantity=1, status='pending'))
-            s.add(BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='N', phone='+7',
-                                  status='booked', requested_date=date.today() + timedelta(days=10),
-                                  contact_method='phone', source='mobile'))
+            booking = BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='N', phone='+7',
+                                      status='booked', requested_date=date.today() + timedelta(days=10),
+                                      contact_method='phone', source='mobile')
+            s.add(booking)
             s.commit()
         r = self._delete(auth, 'tok-c7')
-        self.assertEqual(r.status_code, 409, r.text)
-        body = r.json()['error']
-        self.assertEqual(body['code'], 'account_deletion_blocked')
-        reasons = {d['field'] for d in body['details']}
-        self.assertEqual(reasons, {'payment_in_progress', 'confirmed_birthday'})
-        self.assertEqual(self.deleter.calls, [])
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertEqual(body['status'], 'scheduled')
+        self.assertEqual(set(body['blockers']), {'payment_in_progress', 'confirmed_birthday'})
+        self.assertEqual(self.deleter.calls, [])  # identity untouched while obligations run
+        # The customer keeps access to what they paid for ...
         self.assertEqual(self.client.get('/api/v1/mobile/me', headers=self._h(auth)).status_code, 200)
         with self.SessionLocal() as s:
             u = s.get(MobileUser, uid)
             self.assertTrue(u.is_active)
             self.assertIsNone(u.deleted_at)
+            self.assertIsNotNone(u.deletion_requested_at)
+            self.assertEqual(u.deletion_channel, 'app')
+            self.assertEqual(s.scalars(select(MobileNotificationDevice)).all(), [])  # minimised now
+        # ... but takes no NEW obligations or personal data.
+        r = self.client.post('/api/v1/mobile/me/children', headers=self._h(auth),
+                             json={'name': 'New', 'birthDate': '2020-01-01', 'gender': 'female'})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(r.json()['error']['code'], 'account_deletion_pending')
+        # Asking again is idempotent.
+        self.assertEqual(self._delete(auth, 'tok-c7').json()['status'], 'scheduled')
+
+        # Not yet: the maintenance job leaves it alone.
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().erased_scheduled, 0)
+        # Obligations end -> erased automatically.
+        with self.SessionLocal() as s:
+            s.query(MobilePayment).update({'status': 'failed'})
+            s.query(BirthdayRequest).update({'status': 'completed'})
+            s.commit()
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().erased_scheduled, 1)
+        with self.SessionLocal() as s:
+            u = s.get(MobileUser, uid)
+            self.assertIsNotNone(u.deleted_at)
+            self.assertIsNone(u.email)
+        self.assertEqual(self.deleter.calls, ['c7'])
+        self.assertEqual(self.client.get('/api/v1/mobile/me', headers=self._h(auth)).status_code, 401)
+
+    def test_long_pending_requests_are_escalated_to_staff(self) -> None:
+        auth = self._signup('a7b@example.com', 'c7b')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            s.add(Visit(mobile_user_id=uid, branch_id=b.id, status='active'))
+            s.commit()
+        self.assertEqual(self._delete(auth, 'tok-c7b').json()['status'], 'scheduled')
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().escalated_user_ids, ())
+            s.get(MobileUser, uid).deletion_requested_at = datetime.now(UTC) - timedelta(days=30)
+            s.commit()
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().escalated_user_ids, (uid,))
+
+    def test_lapsed_pass_and_past_ticket_are_not_obligations(self) -> None:
+        auth = self._signup('a7c@example.com', 'c7c')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            from app.db.models.customer_pass import CustomerPass
+            now = datetime.now(UTC)
+            b = self._branch(s)
+            child = MobileChild(user_id=uid, name='K', birth_date=date(2020, 1, 1), gender='male')
+            pay = MobilePayment(mobile_user_id=uid, branch_id=b.id, payable_entity_type='t',
+                                payable_entity_id='x', local_order_id='o9', idempotency_key='k9',
+                                amount_tenge=1, quantity=1, status='paid')
+            s.add_all([child, pay])
+            s.flush()
+            s.add(CustomerPass(mobile_user_id=uid, child_id=child.id, mobile_payment_id=pay.id,
+                               pass_plan_id='p', name_snapshot='n', price_tenge_snapshot=1,
+                               visit_limit_snapshot=1, validity_days_snapshot=1, daily_limit_snapshot=1,
+                               activated_at=now - timedelta(days=40), expires_at=now - timedelta(days=10),
+                               remaining_visits=1, status='active'))
+            s.commit()
+        self.assertEqual(self._delete(auth, 'tok-c7c').json()['status'], 'deleted')
+
+    def test_double_submit_and_retry_after_partial_failure_are_idempotent(self) -> None:
+        auth = self._signup('a9@example.com', 'c9')
+        uid = auth['user']['id']
+        # Step 1 fails midway: nothing may be half-erased (single transaction).
+        with self.SessionLocal() as s:
+            svc = self._service(s)
+            with mock.patch.object(AccountDeletionService, '_scrub_secondary_copies',
+                                   side_effect=RuntimeError('boom')):
+                with self.assertRaises(RuntimeError):
+                    svc.request_deletion(s.get(MobileUser, uid), channel='app')
+            s.rollback()
+        with self.SessionLocal() as s:
+            u = s.get(MobileUser, uid)
+            self.assertIsNone(u.deleted_at)
+            self.assertEqual(u.first_name, 'Aigerim')
+            self.assertEqual(len(s.scalars(select(MobileSession).where(
+                MobileSession.mobile_user_id == uid, MobileSession.revoked_at.is_(None))).all()) > 0, True)
+        # Step 2: DB erasure commits, Clerk is down -> pending; retried until done.
+        self.deleter.ok = False
+        self.assertEqual(self._delete(auth, 'tok-c9').json()['identityDeletion'], 'pending')
+        self.deleter.ok = True
+        with self.SessionLocal() as s:
+            svc = self._service(s)
+            out1 = svc.request_deletion(s.get(MobileUser, uid), channel='app')
+            out2 = svc.request_deletion(s.get(MobileUser, uid), channel='app')
+        self.assertEqual((out1.status, out1.identity_deletion), ('deleted', 'completed'))
+        self.assertEqual((out2.status, out2.identity_deletion), ('deleted', 'completed'))
+        self.assertEqual(self.deleter.calls.count('c9'), 2)  # failed once, succeeded once, not re-sent
+        with self.SessionLocal() as s:
+            self.assertEqual(s.get(MobileUser, uid).deleted_at is not None, True)
+
+    def test_avatar_pointer_survives_storage_failure_and_is_retried(self) -> None:
+        auth = self._signup('a10@example.com', 'c10')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            s.get(MobileUser, uid).avatar_url = 'http://testserver/media/avatars/x.png'
+            s.commit()
+        with mock.patch.object(LocalStorageBackend, 'delete', side_effect=OSError('disk')):
+            self.assertEqual(self._delete(auth, 'tok-c10').json()['status'], 'deleted')
+        with self.SessionLocal() as s:
+            u = s.get(MobileUser, uid)
+            self.assertIsNotNone(u.deleted_at)
+            self.assertIsNotNone(u.avatar_url)  # kept: proves the file is still owed
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().avatars_cleaned, 1)
+        with self.SessionLocal() as s:
+            self.assertIsNone(s.get(MobileUser, uid).avatar_url)
+
+    def test_erased_account_cannot_gain_new_rows_even_with_a_stale_session(self) -> None:
+        """Race guard: a creator that authenticated before the erasure cannot
+        insert afterwards (it takes the same user-row lock and re-checks)."""
+        from app.core.exceptions.http import DomainHTTPException
+        auth = self._signup('a11@example.com', 'c11')
+        uid = auth['user']['id']
+        with self.SessionLocal() as stale:
+            stale.get(MobileUser, uid)  # creator's view from before the erasure
+            self.assertEqual(self._delete(auth, 'tok-c11').json()['status'], 'deleted')
+            stale.add(MobileChild(user_id=uid, name='Late', birth_date=date(2020, 1, 1), gender='male'))
+            with self.assertRaises(DomainHTTPException) as ctx:
+                stale.flush()
+            self.assertEqual(ctx.exception.code, 'account_unavailable')
+            stale.rollback()
+        with self.SessionLocal() as s:
+            self.assertEqual(s.scalars(select(MobileChild).where(MobileChild.user_id == uid)).all(), [])
+
+    def test_secondary_copies_of_personal_data_are_scrubbed(self) -> None:
+        from app.db.models.push_campaign_delivery import PushCampaignDelivery
+        auth = self._signup('a12@example.com', 'c12')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            from app.db.models.push_campaign import PushCampaign
+            b = self._branch(s)
+            camp = PushCampaign(title='t', body='b', status='sent', audience_type='all') if False else None
+            req = BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='N', phone='+7',
+                                  status='completed', contact_method='phone', source='mobile')
+            s.add(req)
+            s.commit()
+        # Exercise the JSON scrubber directly (shape used by booking audit/command rows).
+        scrubbed = AccountDeletionService._scrub_json(
+            {'note': 'allergy', 'customerName': 'N', 'priceKzt': 5, 'x': [{'phone': '+7', 'k': 1}]}
+        )
+        self.assertEqual(scrubbed, {'note': None, 'customerName': None, 'priceKzt': 5,
+                                    'x': [{'phone': None, 'k': 1}]})
+
+    def test_public_web_request_is_queued_not_erased_and_does_not_leak_existence(self) -> None:
+        auth = self._signup('a13@example.com', 'c13')
+        known = self.client.post('/api/v1/public/account-deletion-requests',
+                                 json={'contact': 'a13@example.com'})
+        unknown = self.client.post('/api/v1/public/account-deletion-requests',
+                                   json={'contact': 'nobody@example.com'})
+        self.assertEqual((known.status_code, unknown.status_code), (201, 201))
+        self.assertEqual(set(known.json()), set(unknown.json()))
+        self.assertEqual(known.json()['received'], unknown.json()['received'])
+        # Nothing is erased by an unauthenticated request.
+        self.assertEqual(self.client.get('/api/v1/mobile/me', headers=self._h(auth)).status_code, 200)
+        self.assertEqual(self.deleter.calls, [])
+        with self.SessionLocal() as s:
+            self.assertEqual(len(s.scalars(select(AccountDeletionRequest)).all()), 2)
+        # Per-contact throttle: further submissions are accepted silently, not stored.
+        for _ in range(5):
+            self.client.post('/api/v1/public/account-deletion-requests',
+                             json={'contact': 'a13@example.com'})
+        with self.SessionLocal() as s:
+            self.assertEqual(len(s.scalars(select(AccountDeletionRequest).where(
+                AccountDeletionRequest.contact == 'a13@example.com')).all()), 3)
+
+    def test_apple_not_confirmed_is_reported(self) -> None:
+        auth = self._signup('a14@example.com', 'c14')
+        self.deleter.apple = 'not_confirmed'
+        self.assertEqual(self._delete(auth, 'tok-c14').json()['appleRevocation'], 'not_confirmed')
 
     def test_deleted_clerk_identity_cannot_sign_in_again_while_pending(self) -> None:
         auth = self._signup('a8@example.com', 'c8')
@@ -299,7 +502,7 @@ class AccountDeletionTests(unittest.TestCase):
         from app.modules.mobile_auth.clerk_verifier import ClerkSessionVerifier as V
 
         class _V(FakeVerifier):
-            def verify(self, session_token, *, max_token_age_seconds=None):
+            def verify(self, session_token, **_kwargs):
                 return VerifiedClerkIdentity(clerk_user_id='c8', email='a8@example.com',
                                              email_verified=True)
 

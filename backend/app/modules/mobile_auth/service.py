@@ -285,7 +285,7 @@ class MobileAuthService:
         self._validate_password_strength(payload.password)
 
         if self.user_repository.find_by_email(email) is not None:
-            logger.info('Mobile registration rejected for duplicate email=%s', email)
+            logger.info('Mobile registration rejected for duplicate email')
             raise self.account_already_exists_exception()
 
         try:

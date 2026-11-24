@@ -59,3 +59,11 @@ class MobileUser(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    # Deletion requested while obligations (valid ticket/pass, ...) are still
+    # open: the account stays usable for those, accepts no new obligations,
+    # and is erased automatically once they are gone.
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    deletion_channel: Mapped[str | None] = mapped_column(String(64), nullable=True)

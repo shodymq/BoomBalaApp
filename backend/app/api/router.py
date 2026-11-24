@@ -24,6 +24,7 @@ from ..modules.leads.router import router as leads_router
 from ..modules.mobile_auth.router import dev_router as mobile_dev_auth_router
 from ..modules.mobile_auth.router import router as mobile_auth_router
 from ..modules.mobile_account_deletion.router import router as mobile_account_deletion_router
+from ..modules.mobile_account_deletion.router import public_router as account_deletion_public_router
 from ..modules.mobile_children.router import router as mobile_children_router
 from ..modules.mobile_payments.router import mobile_router as mobile_payments_router
 from ..modules.mobile_payments.router import public_router as public_payments_router
@@ -55,6 +56,7 @@ api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile
 api_router.include_router(mobile_onboarding_router, prefix='/mobile/onboarding', tags=['mobile-onboarding'])
 api_router.include_router(mobile_children_router, prefix='/mobile', tags=['mobile-children'])
 api_router.include_router(mobile_account_deletion_router, prefix='/mobile', tags=['mobile-account-deletion'])
+api_router.include_router(account_deletion_public_router, prefix='/public', tags=['account-deletion-public'])
 api_router.include_router(home_router, prefix='/mobile', tags=['mobile-home'])
 api_router.include_router(branches_router, prefix='/mobile', tags=['mobile-branches'])
 api_router.include_router(birthdays_router, prefix='/mobile', tags=['mobile-birthdays'])

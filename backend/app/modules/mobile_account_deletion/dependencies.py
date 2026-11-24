@@ -22,4 +22,5 @@ def get_account_deletion_service(
         profile_service=profile_service,
         verifier=verifier,
         clerk_deleter=ClerkIdentityDeleter(settings),
+        escalation_days=settings.account_deletion_escalation_days,
     )
