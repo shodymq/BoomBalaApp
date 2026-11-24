@@ -66,7 +66,13 @@ def find_user(session, *, user_id=None, email=None, phone=None):  # noqa: ANN001
     elif email:
         query = query.where(MobileUser.email == email.lower().strip())
     elif phone:
-        query = query.where(MobileUser.phone == phone.strip())
+        from app.modules.mobile_account_deletion.schemas import normalize_contact
+
+        try:
+            phone = normalize_contact(phone)
+        except ValueError:
+            return None
+        query = query.where(MobileUser.phone == phone)
     else:
         return None
     return session.scalar(query)
@@ -127,6 +133,8 @@ def main() -> int:
     parser.add_argument('--identity-verified', action='store_true')
     parser.add_argument('--operator', help='who verified the requester (stored for audit)')
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--confirm-no-account', action='store_true',
+                        help='close a web request that matches no account (the requester loses the request)')
     args = parser.parse_args()
 
     session = SessionLocal()
@@ -139,7 +147,8 @@ def main() -> int:
                 .order_by(AccountDeletionRequest.created_at)
             ).all()
             for r in rows:
-                print(f'{r.id}  {r.created_at:%Y-%m-%d %H:%M}  {r.contact}')
+                # repr(): control characters in user input cannot forge lines
+                print(f'{r.id}  {r.created_at:%Y-%m-%d %H:%M}  {r.contact!r}')
             print(f'{len(rows)} open request(s)')
             return 0
         if args.maintenance:
@@ -150,6 +159,8 @@ def main() -> int:
             )
             for uid in report.escalated_user_ids:
                 print(f'ESCALATE (settle with the customer): account {uid}')
+            for uid in report.apple_unconfirmed_user_ids:
+                print(f'FOLLOW UP (Apple revocation not confirmed, Clerk identity kept): account {uid}')
             return 0
 
         if not (args.user_id or args.email or args.phone or args.process_request):
@@ -169,6 +180,10 @@ def main() -> int:
                 **({'email': contact} if '@' in contact else {'phone': contact}),
             )
             if user is None:
+                if not args.confirm_no_account:
+                    print(f'no account matches {contact!r}. Check for another spelling or a legacy account, '
+                          'then re-run with --confirm-no-account to close the request')
+                    return 4
                 status = 'no_account'
                 print('no account matches this contact (nothing to erase)')
             else:

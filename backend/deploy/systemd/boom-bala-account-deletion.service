@@ -1,0 +1,12 @@
+[Unit]
+Description=Boom Bala account deletion maintenance (scheduled erasures, Clerk and avatar retries)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=boom-bala
+Group=boom-bala
+WorkingDirectory=/opt/boom-bala/backend
+EnvironmentFile=/etc/boom-bala/staging.env
+ExecStart=/opt/boom-bala/backend/.venv/bin/python scripts/delete_mobile_account.py --maintenance

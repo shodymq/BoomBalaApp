@@ -91,6 +91,9 @@ void main() {
           _json(200, {'status': 'deleted', 'identityDeletion': 'completed'}));
       final out = await r.repo.deleteAccount('clerk-token');
       expect(out.identityDeletionPending, isFalse);
+      // Cleanup waits for the user to leave the result screen.
+      expect(r.deleted, isEmpty);
+      await r.repo.completeLocalCleanup();
       expect(r.deleted.length, 1);
       final req = r.sent.single;
       expect(req.url.path, endsWith('/me/account-deletion'));
@@ -130,7 +133,7 @@ void main() {
           }));
       final out = await r.repo.deleteAccount('t');
       expect(out.appleRevocationUnconfirmed, isTrue);
-      expect(r.deleted.length, 1);
+      expect(r.deleted, isEmpty);
     });
 
     test('403: re-authentication failed, nothing cleared locally', () async {
@@ -294,6 +297,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('deletion-google')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('deletion-apple-note')), findsOneWidget);
+      // The outcome stays readable; local sign-in is dropped only on "Готово".
+      expect(repo.cleanups, 0);
+      await tester.tap(find.text('Готово'));
+      await tester.pumpAndSettle();
+      expect(repo.cleanups, 1);
     });
 
     testWidgets('Apple button only where Apple sign-in exists', (tester) async {
@@ -310,6 +318,9 @@ class _FakeRepo implements AccountDeletionRepository {
   final AccountDeletionException? error;
   final AccountDeletionOutcome? outcome;
   final calls = <String>[];
+  var cleanups = 0;
+  @override
+  Future<void> completeLocalCleanup() async => cleanups++;
   @override
   Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) async {
     calls.add(clerkSessionToken);

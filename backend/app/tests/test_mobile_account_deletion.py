@@ -490,6 +490,69 @@ class AccountDeletionTests(unittest.TestCase):
             self.assertEqual(len(s.scalars(select(AccountDeletionRequest).where(
                 AccountDeletionRequest.contact == 'a13@example.com')).all()), 3)
 
+    def test_paid_order_awaiting_issuance_blocks_erasure(self) -> None:
+        auth = self._signup('a15@example.com', 'c15')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            s.add(MobilePayment(mobile_user_id=uid, branch_id=b.id, payable_entity_type='t',
+                                payable_entity_id='x', local_order_id='o15', idempotency_key='k15',
+                                amount_tenge=1000, quantity=1, status='paid',
+                                ticket_issuance_required=True))
+            s.commit()
+        body = self._delete(auth, 'tok-c15').json()
+        self.assertEqual((body['status'], body['blockers']), ('scheduled', ['issuance_pending']))
+        with self.SessionLocal() as s:
+            s.query(MobilePayment).update({'ticket_issuance_required': False})
+            s.commit()
+        with self.SessionLocal() as s:
+            self.assertEqual(self._service(s).run_maintenance().erased_scheduled, 1)
+
+    def test_scheduled_account_cannot_register_or_steal_a_push_token(self) -> None:
+        auth = self._signup('a16@example.com', 'c16')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            s.add(Visit(mobile_user_id=uid, branch_id=b.id, status='active'))
+            s.commit()
+        self.assertEqual(self._delete(auth, 'tok-c16').json()['status'], 'scheduled')
+        r = self.client.put('/api/v1/mobile/notifications/device', headers=self._h(auth),
+                            json={'platform': 'ios', 'pushToken': 'x' * 40, 'appVersion': '1'})
+        self.assertIn(r.status_code, (404, 405, 409, 422), r.text)
+
+    def test_maintenance_survives_one_bad_account(self) -> None:
+        a = self._signup('a17@example.com', 'c17')
+        b = self._signup('b18@example.com', 'c18')
+        self.deleter.ok = False
+        self._delete(a, 'tok-c17')
+        self._delete(b, 'tok-c18')
+        calls = []
+
+        def flaky(cid):
+            calls.append(cid)
+            if cid == 'c17':
+                raise RuntimeError('bad key')
+            return IdentityDeletionResult(deleted=True)
+
+        self.deleter.delete = flaky  # type: ignore[method-assign]
+        try:
+            with self.SessionLocal() as s:
+                report = self._service(s).run_maintenance()
+        finally:
+            del self.deleter.delete
+        self.assertEqual(sorted(calls), ['c17', 'c18'])
+        self.assertEqual(report.identities_finalized, 1)
+
+    def test_public_request_validates_contact(self) -> None:
+        for bad in ('x', 'a b', 'no-at-sign.kz', 'a@b', '12'):
+            r = self.client.post('/api/v1/public/account-deletion-requests', json={'contact': bad})
+            self.assertEqual(r.status_code, 422, bad)
+        ok = self.client.post('/api/v1/public/account-deletion-requests',
+                              json={'contact': '+7 (777) 123-45-67'})
+        self.assertEqual(ok.status_code, 201)
+        with self.SessionLocal() as s:
+            self.assertEqual(s.scalars(select(AccountDeletionRequest.contact)).first(), '+77771234567')
+
     def test_apple_not_confirmed_is_reported(self) -> None:
         auth = self._signup('a14@example.com', 'c14')
         self.deleter.apple = 'not_confirmed'

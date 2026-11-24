@@ -46,11 +46,9 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
       final body = response.jsonBody;
       final scheduled = body?['status'] == 'scheduled';
       final pending = body?['identityDeletion'] == 'pending';
-      if (!scheduled) {
-        // Scheduled: keep the session so the customer can still use what
-        // they paid for; the server erases the account when it ends.
-        await _onDeleted();
-      }
+      // Local sign-in is cleared by completeLocalCleanup() when the user
+      // leaves the result screen. Scheduled: it is never cleared, so the
+      // customer keeps using what they paid for.
       return AccountDeletionOutcome(
         identityDeletionPending: pending,
         scheduled: scheduled,
@@ -92,6 +90,9 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
         );
     }
   }
+
+  @override
+  Future<void> completeLocalCleanup() => _onDeleted();
 
   Map<String, dynamic>? _error(ApiClientResponse response) {
     final body = response.jsonBody;

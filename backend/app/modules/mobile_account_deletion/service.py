@@ -57,6 +57,7 @@ class MaintenanceReport:
     identities_finalized: int = 0
     avatars_cleaned: int = 0
     escalated_user_ids: tuple[str, ...] = ()
+    apple_unconfirmed_user_ids: tuple[str, ...] = ()
 
 
 class AccountDeletionService:
@@ -101,6 +102,8 @@ class AccountDeletionService:
         user = self._lock(user)
         if user.deleted_at is not None:
             return self._finish(user)
+        if user.deletion_channel is None:
+            user.deletion_channel = channel[:64]  # who asked, kept for audit
         reasons = self.blocking_reasons(user)
         if reasons:
             return self._schedule(user, channel, reasons)
@@ -122,8 +125,12 @@ class AccountDeletionService:
             if self.blocking_reasons(user):
                 self._db.rollback()
                 continue
-            self._erase_locked(user)
-            done += 1
+            try:
+                self._erase_locked(user)
+                done += 1
+            except Exception:
+                self._db.rollback()
+                logger.exception('Scheduled erasure failed for one account')
         return done
 
     def run_maintenance(self) -> MaintenanceReport:
@@ -132,11 +139,29 @@ class AccountDeletionService:
         erased = self.finalize_scheduled()
         identities = 0
         avatars = 0
-        for user in self._db.scalars(select(MobileUser).where(MobileUser.deleted_at.is_not(None))).all():
-            before = (user.clerk_user_id, user.avatar_url)
-            self._finish(self._lock(user))
-            identities += int(before[0] is not None and user.clerk_user_id is None)
-            avatars += int(before[1] is not None and user.avatar_url is None)
+        apple_followup: list[str] = []
+        todo = self._db.scalars(
+            select(MobileUser.id).where(
+                MobileUser.deleted_at.is_not(None),
+                (MobileUser.clerk_user_id.is_not(None)) | (MobileUser.avatar_url.is_not(None)),
+            )
+        ).all()
+        for uid in todo:
+            try:
+                user = self._lock_by_id(uid)
+                if user is None:
+                    self._db.rollback()
+                    continue
+                before = (user.clerk_user_id, user.avatar_url)
+                outcome = self._finish(user)
+                self._db.commit()  # always release the row lock
+                identities += int(before[0] is not None and user.clerk_user_id is None)
+                avatars += int(before[1] is not None and user.avatar_url is None)
+                if outcome.apple_revocation == 'not_confirmed':
+                    apple_followup.append(uid)
+            except Exception:  # one bad account must not stop the run
+                self._db.rollback()
+                logger.exception('Account deletion maintenance failed for one account')
         cutoff = datetime.now(UTC) - timedelta(days=self._escalation_days)
         escalated = tuple(
             self._db.scalars(
@@ -147,7 +172,7 @@ class AccountDeletionService:
                 )
             ).all()
         )
-        return MaintenanceReport(erased, identities, avatars, escalated)
+        return MaintenanceReport(erased, identities, avatars, escalated, tuple(apple_followup))
 
     # kept for callers of the previous name
     def finalize_pending_identities(self) -> int:
@@ -214,6 +239,7 @@ class AccountDeletionService:
                 # The id stays on the (inactive) row so sign-in with that
                 # Clerk identity keeps being refused and a retry can finish.
                 identity = 'pending'
+                self._db.commit()
         else:
             self._db.commit()
         return DeletionOutcome(status='deleted', identity_deletion=identity, apple_revocation=apple)
@@ -260,6 +286,21 @@ class AccountDeletionService:
             )
         ):
             reasons.append('payment_in_progress')
+
+        # Paid, but the ticket/pass/bonus settlement has not completed yet: the
+        # reconciliation job still has to deliver it to this very account.
+        if db.scalar(
+            select(func.count())
+            .select_from(MobilePayment)
+            .where(
+                MobilePayment.mobile_user_id == user.id,
+                MobilePayment.status == 'paid',
+                (MobilePayment.ticket_issuance_required.is_(True))
+                | (MobilePayment.pass_issuance_required.is_(True))
+                | (MobilePayment.loyalty_settlement_required.is_(True)),
+            )
+        ):
+            reasons.append('issuance_pending')
 
         if db.scalar(
             select(func.count())

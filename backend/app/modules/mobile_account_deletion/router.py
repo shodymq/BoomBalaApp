@@ -72,7 +72,7 @@ def create_public_deletion_request(
     nothing is erased: staff verify the requester out of band first. The reply
     is identical whatever the contact is, so it cannot be used to probe which
     emails or phones have accounts."""
-    contact = payload.contact.strip().lower()
+    contact = payload.contact
     since = datetime.now(UTC) - timedelta(hours=1)
     recent = session.scalar(
         select(func.count()).select_from(AccountDeletionRequest).where(AccountDeletionRequest.created_at >= since)

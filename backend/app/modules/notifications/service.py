@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from ...core.exceptions.http import DomainHTTPException
 from ...db.models.mobile_session import MobileSession
 from ...db.models.mobile_user import MobileUser
 from ...db.repositories.mobile_notification_device_repository import (
@@ -73,6 +74,14 @@ class NotificationService:
         payload: MobileNotificationDeviceUpsertRequest,
     ) -> MobileNotificationDeviceResponse:
         self._ensure_current_session_belongs_to_user(current_user, current_session)
+        if current_user.deletion_requested_at is not None or current_user.deleted_at is not None:
+            # An UPDATE that re-assigns an existing token is not an insert, so
+            # the flush guard cannot see it.
+            raise DomainHTTPException(
+                code='account_deletion_pending',
+                message='Account deletion is in progress; new requests are not accepted.',
+                status_code=409,
+            )
         repository = self._require_device_repository()
         device = repository.upsert(
             mobile_user_id=current_user.id,

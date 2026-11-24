@@ -55,7 +55,19 @@ class ClerkIdentityDeleter:
             return IdentityDeletionResult(deleted=True)
         apple = 'not_applicable'
         if self._has_apple(payload):
-            apple = 'revoked' if self._revoke_apple(clerk_user_id) else 'not_confirmed'
+            try:
+                result = self._revoke_apple(clerk_user_id)
+            except Exception:
+                logger.warning('Apple revocation failed unexpectedly')
+                result = 'failed'
+            apple = 'revoked' if result == 'revoked' else 'not_confirmed'
+            if result == 'failed':
+                # A token exists (or Clerk/Apple errored) but revocation did
+                # not succeed: keep the Clerk user so it can be retried, since
+                # Clerk is the only holder of the token. When there is simply
+                # no token to revoke ('unavailable') nothing can be retried,
+                # so deletion proceeds and the user is told the manual steps.
+                return IdentityDeletionResult(deleted=False, apple='not_confirmed')
         return IdentityDeletionResult(deleted=self._delete_user(clerk_user_id), apple=apple)
 
     # ---- Clerk ------------------------------------------------------------
@@ -72,7 +84,7 @@ class ClerkIdentityDeleter:
                 return response.status, (json.loads(raw) if raw else None)
         except HTTPError as exc:
             return exc.code, None
-        except (URLError, TimeoutError, json.JSONDecodeError):
+        except Exception:  # network resets, short reads, bad encodings
             return 0, None
 
     def _get_user(self, clerk_user_id: str) -> dict | None:
@@ -118,18 +130,20 @@ class ClerkIdentityDeleter:
             headers={'kid': s.apple_key_id},
         )
 
-    def _revoke_apple(self, clerk_user_id: str) -> bool:
+    def _revoke_apple(self, clerk_user_id: str) -> str:
         """Revoke the Apple grant using the provider token Clerk holds.
 
         Whether Clerk exposes a usable Apple token is UNVERIFIED against a real
         instance; any gap means 'not confirmed', never 'revoked'.
         """
         if not self._apple_configured():
-            return False
+            return 'unavailable'
         status, body = self._clerk(f'/users/{clerk_user_id}/oauth_access_tokens/oauth_apple', 'GET')
         tokens = body if isinstance(body, list) else (body or {}).get('data') if isinstance(body, dict) else None
-        if status != 200 or not tokens:
-            return False
+        if status != 200:
+            return 'failed'
+        if not tokens:
+            return 'unavailable'
         ok = True
         for entry in tokens:
             token = entry.get('token') if isinstance(entry, dict) else None
@@ -153,6 +167,6 @@ class ClerkIdentityDeleter:
             try:
                 with urlopen(request, timeout=10) as response:
                     ok = ok and response.status == 200
-            except (HTTPError, URLError, TimeoutError):
+            except Exception:
                 ok = False
-        return ok
+        return 'revoked' if ok else 'failed'

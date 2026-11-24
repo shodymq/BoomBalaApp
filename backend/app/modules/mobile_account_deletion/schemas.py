@@ -1,6 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+import re
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AccountDeletionRequest(BaseModel):
@@ -25,9 +27,41 @@ class AccountDeletionResponse(BaseModel):
     blockers: list[str] = []
 
 
+_EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+def normalize_contact(value: str) -> str:
+    """Canonical e-mail (lower case) or phone (+7XXXXXXXXXX). Raises ValueError."""
+    v = ''.join(ch for ch in value.strip() if ch.isprintable())
+    if '@' in v:
+        if not _EMAIL.match(v):
+            raise ValueError('invalid e-mail')
+        return v.lower()
+    digits = re.sub(r'\D', '', v)
+    if len(digits) == 11 and digits[0] in '78':
+        return '+7' + digits[1:]
+    if len(digits) == 10:
+        return '+7' + digits
+    if 8 <= len(digits) <= 15 and v.startswith('+'):
+        return '+' + digits
+    raise ValueError('invalid phone')
+
+
 class PublicDeletionRequest(BaseModel):
     contact: str = Field(min_length=3, max_length=255)
     note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator('contact')
+    @classmethod
+    def _contact(cls, v: str) -> str:
+        return normalize_contact(v)
+
+    @field_validator('note')
+    @classmethod
+    def _note(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return ''.join(ch for ch in v if ch.isprintable() or ch == '\n').strip() or None
 
 
 class PublicDeletionReceipt(BaseModel):

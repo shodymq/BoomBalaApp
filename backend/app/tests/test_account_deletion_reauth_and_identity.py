@@ -115,7 +115,7 @@ class IdentityDeletionTests(unittest.TestCase):
             ('GET', '/users/u1/oauth_access_tokens/oauth_apple'): (200, []),
             ('DELETE', '/users/u1'): (200, {}),
         })
-        r = _deleter(settings, clerk).delete('u1')
+        r = _deleter(settings, clerk).delete('u1')  # nothing to revoke: not retryable
         self.assertEqual((r.deleted, r.apple), (True, 'not_confirmed'))
 
     def test_apple_revocation_success_is_reported_only_on_apple_200(self) -> None:
@@ -145,6 +145,18 @@ class IdentityDeletionTests(unittest.TestCase):
             with mock.patch('app.modules.mobile_account_deletion.clerk_deleter.urlopen',
                             side_effect=HTTPError('u', 400, 'bad', {}, None)):
                 self.assertEqual(_deleter(settings, clerk).delete('u1').apple, 'not_confirmed')
+
+    def test_configured_apple_revoke_failure_keeps_the_clerk_user(self) -> None:
+        settings = Settings(**self.base, apple_team_id='T', apple_key_id='K',
+                            apple_private_key='not-a-key', apple_client_id='C')
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('GET', '/users/u1/oauth_access_tokens/oauth_apple'): (200, [{'token': 't'}]),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(settings, clerk).delete('u1')  # bad key must not raise
+        self.assertEqual((r.deleted, r.apple), (False, 'not_confirmed'))
+        self.assertNotIn(('DELETE', '/users/u1'), clerk.calls)
 
     def test_clerk_delete_failure_is_reported_as_pending(self) -> None:
         clerk = FakeClerk({
