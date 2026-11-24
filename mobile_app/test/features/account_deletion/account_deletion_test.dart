@@ -106,6 +106,33 @@ void main() {
       expect((await r.repo.deleteAccount('t')).identityDeletionPending, isTrue);
     });
 
+    test('scheduled: session is KEPT (customer still uses what they paid for)',
+        () async {
+      final r = await _rig((_) => _json(200, {
+            'status': 'scheduled',
+            'identityDeletion': 'not_applicable',
+            'appleRevocation': 'not_applicable',
+            'blockers': ['valid_ticket', 'weird']
+          }));
+      final out = await r.repo.deleteAccount('t');
+      expect(out.scheduled, isTrue);
+      expect(out.blockers, [AccountDeletionBlocker.validTicket]);
+      expect(r.deleted, isEmpty);
+      expect(await r.st.readSession(), isNotNull);
+    });
+
+    test('apple revocation not confirmed is surfaced', () async {
+      final r = await _rig((_) => _json(200, {
+            'status': 'deleted',
+            'identityDeletion': 'completed',
+            'appleRevocation': 'not_confirmed',
+            'blockers': []
+          }));
+      final out = await r.repo.deleteAccount('t');
+      expect(out.appleRevocationUnconfirmed, isTrue);
+      expect(r.deleted.length, 1);
+    });
+
     test('403: re-authentication failed, nothing cleared locally', () async {
       final r = await _rig((_) => _json(403, {
             'error': {'code': 'reauthentication_failed', 'message': 'x'}
@@ -238,6 +265,37 @@ void main() {
       expect(find.byKey(const ValueKey('deletion-done')), findsNothing);
     });
 
+    testWidgets('scheduled outcome explains what happens and why',
+        (tester) async {
+      final repo = _FakeRepo(
+          outcome: const AccountDeletionOutcome(
+              identityDeletionPending: false,
+              scheduled: true,
+              blockers: [AccountDeletionBlocker.validTicket]));
+      await pump(tester, repo);
+      await tester.tap(find.byKey(const ValueKey('deletion-understood')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('deletion-google')));
+      await tester.pumpAndSettle();
+      expect(find.text('Удаление запланировано'), findsOneWidget);
+      expect(find.textContaining('действующий билет'), findsOneWidget);
+      expect(find.text('Аккаунт удалён'), findsNothing);
+    });
+
+    testWidgets('unconfirmed Apple revocation shows manual steps',
+        (tester) async {
+      final repo = _FakeRepo(
+          outcome: const AccountDeletionOutcome(
+              identityDeletionPending: false,
+              appleRevocationUnconfirmed: true));
+      await pump(tester, repo);
+      await tester.tap(find.byKey(const ValueKey('deletion-understood')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('deletion-google')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('deletion-apple-note')), findsOneWidget);
+    });
+
     testWidgets('Apple button only where Apple sign-in exists', (tester) async {
       await pump(tester, _FakeRepo(), apple: false);
       expect(find.byKey(const ValueKey('deletion-apple')), findsNothing);
@@ -248,13 +306,15 @@ void main() {
 }
 
 class _FakeRepo implements AccountDeletionRepository {
-  _FakeRepo({this.error});
+  _FakeRepo({this.error, this.outcome});
   final AccountDeletionException? error;
+  final AccountDeletionOutcome? outcome;
   final calls = <String>[];
   @override
   Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) async {
     calls.add(clerkSessionToken);
     if (error != null) throw error!;
-    return const AccountDeletionOutcome(identityDeletionPending: false);
+    return outcome ??
+        const AccountDeletionOutcome(identityDeletionPending: false);
   }
 }

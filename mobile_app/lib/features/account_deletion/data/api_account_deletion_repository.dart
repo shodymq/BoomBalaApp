@@ -43,9 +43,20 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
     }
 
     if (response.isSuccess) {
-      final pending = response.jsonBody?['identityDeletion'] == 'pending';
-      await _onDeleted();
-      return AccountDeletionOutcome(identityDeletionPending: pending);
+      final body = response.jsonBody;
+      final scheduled = body?['status'] == 'scheduled';
+      final pending = body?['identityDeletion'] == 'pending';
+      if (!scheduled) {
+        // Scheduled: keep the session so the customer can still use what
+        // they paid for; the server erases the account when it ends.
+        await _onDeleted();
+      }
+      return AccountDeletionOutcome(
+        identityDeletionPending: pending,
+        scheduled: scheduled,
+        blockers: _blockerNames(body?['blockers']),
+        appleRevocationUnconfirmed: body?['appleRevocation'] == 'not_confirmed',
+      );
     }
 
     final error = _error(response);
@@ -67,6 +78,11 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
             blockers: _blockers(error),
           );
         }
+        if (code == 'account_deletion_pending') {
+          throw const AccountDeletionException(
+            'Удаление аккаунта уже запрошено.',
+          );
+        }
         throw const AccountDeletionException(
           'Этот аккаунт нельзя удалить из приложения. Обратитесь в центр.',
         );
@@ -86,6 +102,14 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
   List<AccountDeletionBlocker> _blockers(Map<String, dynamic>? error) {
     final details = error?['details'];
     if (details is! List) return const [];
+    return _blockerNames([
+      for (final d in details)
+        if (d is Map<String, dynamic>) d['field'],
+    ]);
+  }
+
+  List<AccountDeletionBlocker> _blockerNames(Object? names) {
+    if (names is! List) return const [];
     const map = {
       'valid_ticket': AccountDeletionBlocker.validTicket,
       'active_pass': AccountDeletionBlocker.activePass,
@@ -94,9 +118,8 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
       'confirmed_birthday': AccountDeletionBlocker.confirmedBirthday,
     };
     return [
-      for (final d in details)
-        if (d is Map<String, dynamic> && map.containsKey(d['field']))
-          map[d['field']]!,
+      for (final n in names)
+        if (map.containsKey(n)) map[n]!,
     ];
   }
 }

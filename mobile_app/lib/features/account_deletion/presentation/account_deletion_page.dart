@@ -48,6 +48,9 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   String? _error;
   List<AccountDeletionBlocker> _blockers = const [];
   var _identityPending = false;
+  var _scheduled = false;
+  var _appleUnconfirmed = false;
+  List<AccountDeletionBlocker> _scheduledFor = const [];
 
   AccountDeletionRepository get _repo =>
       widget.repository ?? ServiceRegistry.accountDeletionRepository;
@@ -75,6 +78,9 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
       setState(() {
         _phase = _Phase.done;
         _identityPending = outcome.identityDeletionPending;
+        _scheduled = outcome.scheduled;
+        _scheduledFor = outcome.blockers;
+        _appleUnconfirmed = outcome.appleRevocationUnconfirmed;
       });
     } on AccountDeletionException catch (e) {
       if (!mounted) return;
@@ -139,17 +145,42 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.t('Аккаунт удалён', 'Аккаунт жойылды'),
-              key: const ValueKey('deletion-done'), style: text.headlineMedium),
+          Text(
+              _scheduled
+                  ? l.t('Удаление запланировано', 'Жою жоспарланды')
+                  : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
+              key: const ValueKey('deletion-done'),
+              style: text.headlineMedium),
           const SizedBox(height: SKSpacing.x3),
           Text(
-            l.t(
-              'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без привязки к вам.',
-              'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер сізге байланыстырылмай сақталады.',
-            ),
+            _scheduled
+                ? l.t(
+                    'Мы приняли запрос. Пока есть незавершённые обязательства, аккаунт остаётся доступным, чтобы вы могли ими воспользоваться; новые заявки и покупки не принимаются. Аккаунт будет удалён автоматически, когда они закончатся. Лишние данные (push-токены) уже удалены.',
+                    'Сұраныс қабылданды. Аяқталмаған міндеттемелер болғанша аккаунт қолжетімді болады; жаңа өтінімдер мен сатып алулар қабылданбайды. Олар аяқталғанда аккаунт автоматты түрде жойылады. Артық деректер (push-токендер) жойылды.')
+                : l.t(
+                    'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без привязки к вам.',
+                    'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер сізге байланыстырылмай сақталады.',
+                  ),
             style: text.bodyLarge,
           ),
-          if (_identityPending) ...[
+          if (_scheduled)
+            for (final b in _scheduledFor)
+              Padding(
+                padding: const EdgeInsets.only(top: SKSpacing.x1),
+                child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
+              ),
+          if (_appleUnconfirmed) ...[
+            const SizedBox(height: SKSpacing.x3),
+            Text(
+              l.t(
+                'Мы не смогли подтвердить отзыв доступа «Вход через Apple». Чтобы убрать его самостоятельно: Настройки iPhone → Apple ID → Пароль и безопасность → Вход через Apple → Boom Bala → Прекратить использование.',
+                '«Apple арқылы кіру» рұқсатының қайтарылғанын растай алмадық. Өзіңіз алып тастау үшін: iPhone Параметрлері → Apple ID → Құпиясөз және қауіпсіздік → Apple арқылы кіру → Boom Bala → Қолдануды тоқтату.',
+              ),
+              key: const ValueKey('deletion-apple-note'),
+              style: text.bodyMedium,
+            ),
+          ],
+          if (_identityPending && !_scheduled) ...[
             const SizedBox(height: SKSpacing.x3),
             Text(
               l.t(

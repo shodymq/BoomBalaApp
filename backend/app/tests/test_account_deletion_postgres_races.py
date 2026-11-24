@@ -160,6 +160,14 @@ class PostgresRaceTests(unittest.TestCase):
             s.add(BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='N', phone='+7',
                                   child_name='C', status='completed', contact_method='phone',
                                   source='mobile', paid_amount_tenge=5000))
+            from app.db.models.push_campaign import PushCampaign
+            from app.db.models.push_campaign_delivery import PushCampaignDelivery
+
+            camp = PushCampaign(internal_name='n', title='t', body='b', audience_type='all_users', destination='home')
+            s.add(camp)
+            s.flush()
+            s.add(PushCampaignDelivery(campaign_id=camp.id, mobile_user_id=uid, token_snapshot='fcm-secret-token',
+                                       status='sent', last_error_message='x'))
             s.commit()
 
         class Deleter:
@@ -184,6 +192,10 @@ class PostgresRaceTests(unittest.TestCase):
             lead = s.scalars(select(BirthdayRequest).where(BirthdayRequest.mobile_user_id == uid)).one()
             self.assertEqual((lead.customer_name, lead.paid_amount_tenge), ('[deleted]', 5000))
             self.assertEqual(len(s.scalars(select(Visit).where(Visit.mobile_user_id == uid)).all()), 1)
+            from app.db.models.push_campaign_delivery import PushCampaignDelivery
+
+            d = s.scalars(select(PushCampaignDelivery).where(PushCampaignDelivery.mobile_user_id == uid)).one()
+            self.assertEqual((d.token_snapshot, d.status, d.last_error_message), ('[deleted]', 'sent', None))
 
 
 if __name__ == '__main__':

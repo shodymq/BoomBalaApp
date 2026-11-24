@@ -1,4 +1,4 @@
-/// Why the server refused to erase the account right now.
+/// Obligations that postpone the erasure of the account.
 enum AccountDeletionBlocker {
   validTicket,
   activePass,
@@ -25,7 +25,22 @@ class AccountDeletionException implements Exception {
 }
 
 class AccountDeletionOutcome {
-  const AccountDeletionOutcome({required this.identityDeletionPending});
+  const AccountDeletionOutcome({
+    required this.identityDeletionPending,
+    this.scheduled = false,
+    this.blockers = const [],
+    this.appleRevocationUnconfirmed = false,
+  });
+
+  /// Obligations (valid ticket/pass, ...) are still open: nothing is erased
+  /// yet, the account stays usable for them and is erased automatically when
+  /// they end. The user stays signed in.
+  final bool scheduled;
+  final List<AccountDeletionBlocker> blockers;
+
+  /// The user had Sign in with Apple and the server could not confirm that
+  /// Apple's grant was revoked; they can remove it in Apple ID settings.
+  final bool appleRevocationUnconfirmed;
 
   /// The data is erased; removal of the sign-in identity at the provider is
   /// still being retried by the server.

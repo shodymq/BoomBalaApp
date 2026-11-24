@@ -72,9 +72,34 @@ def find_user(session, *, user_id=None, email=None, phone=None):  # noqa: ANN001
     return session.scalar(query)
 
 
+def report_unlinked_copies(session, user) -> None:  # noqa: ANN001
+    """Leads made on the website / via WhatsApp are not linked to the account
+    (mobile_user_id is NULL), so erasure does not touch them. They may belong
+    to someone else sharing the number, so they are only REPORTED: review them
+    in the CRM and handle by hand."""
+    from app.db.models.birthday_request import BirthdayRequest
+    from app.db.models.contact_lead import ContactLead
+    from sqlalchemy import func, or_
+
+    for model, label in ((ContactLead, 'contact leads'), (BirthdayRequest, 'birthday requests')):
+        conds = []
+        if user.phone:
+            conds.append(model.phone == user.phone)
+        if getattr(model, 'email', None) is not None and user.email:
+            conds.append(model.email == user.email)
+        if not conds:
+            continue
+        n = session.scalar(
+            select(func.count()).select_from(model).where(model.mobile_user_id.is_(None), or_(*conds))
+        )
+        if n:
+            print(f'REVIEW: {n} unlinked {label} match this phone/e-mail (CRM copy, not erased automatically)')
+
+
 def process(service, session, user, *, operator: str, dry_run: bool) -> str:  # noqa: ANN001
     reasons = service.blocking_reasons(user)
     print(f'account {user.id}: open obligations = {reasons or "none"}')
+    report_unlinked_copies(session, user)
     if dry_run:
         return 'dry-run'
     outcome = service.request_deletion(user, channel=f'staff:{operator}')
