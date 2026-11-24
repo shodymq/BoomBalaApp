@@ -41,6 +41,33 @@ void main() {
       expect(repository.syncedAccessToken, 'access-token');
     });
 
+    test('onSessionRevoked aligns UI state only for the session it was about',
+        () async {
+      MobileAuthSession mk(String t) => MobileAuthSession(
+            user: null,
+            phone: '+77071234567',
+            accessToken: t,
+            refreshToken: 'r-$t',
+            tokenType: 'bearer',
+            verifiedAt: DateTime(2026, 4, 8),
+          );
+      final a = mk('A');
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(restoredSession: a),
+      );
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isAuthenticated, isTrue);
+
+      // A stale revocation for a different session is ignored.
+      controller.onSessionRevoked(mk('OTHER'));
+      expect(controller.isAuthenticated, isTrue);
+
+      controller.onSessionRevoked(a);
+      expect(controller.isAuthenticated, isFalse);
+      expect(controller.status, MobileAuthStatus.unauthenticated);
+    });
+
     test('bootstrap clears stale session when backend rejects it', () async {
       final repository = _FakeMobileAuthRepository(
         restoredSession: MobileAuthSession(

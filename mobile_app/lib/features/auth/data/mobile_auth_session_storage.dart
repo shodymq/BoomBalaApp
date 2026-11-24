@@ -225,12 +225,24 @@ class MobileAuthSessionStorage {
     if (DateTime.now().isBefore(expiresAt.subtract(staleMargin))) {
       return session;
     }
+    // A refresh does not bump the epoch (it saves with expectedEpoch); a
+    // logout or a different sign-in does. A read that started under account A
+    // must never come back carrying account B's tokens.
+    final epochBefore = _epoch;
+    final userBefore = session.user?.id;
     try {
       await refresh(session);
     } catch (_) {
       // Fall through: use whatever is stored.
     }
-    return readSession();
+    final latest = await readSession();
+    if (latest == null) return null;
+    if (_epoch != epochBefore) return null;
+    final userAfter = latest.user?.id;
+    if (userBefore != null && userAfter != null && userBefore != userAfter) {
+      return null;
+    }
+    return latest;
   }
 
   Future<MobileAuthSession?> readSession() async {

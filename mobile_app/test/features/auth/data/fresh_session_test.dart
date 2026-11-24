@@ -65,8 +65,11 @@ void main() {
     st.freshnessRefresher = (s) async {
       calls++;
       expect(s.refreshToken, 'old');
+      // A refresh saves within the current epoch (like the real repository).
       await st.saveSession(
-          _s('new', exp: DateTime.now().add(const Duration(minutes: 30))));
+          _s('new', exp: DateTime.now().add(const Duration(minutes: 30))),
+          expectedEpoch: st.epoch,
+          retainOnFailure: true);
     };
     final r = await st.readFreshSession();
     expect(calls, 1);
