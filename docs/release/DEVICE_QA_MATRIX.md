@@ -10,7 +10,7 @@ Devices: at least one physical iPhone (current iOS and one older supported versi
 - [ ] Test Google and Apple accounts; Clerk instance that matches the build.
 
 ## Build and install (staging)
-Required defines (a release build **throws at launch** without them):
+Required defines (a release build **throws at launch** without them). Firebase/push is OFF unless `MOBILE_FIREBASE_ENABLED=true` (committed Firebase files = production project); `RELEASE_BUILD_RUN.md` supersedes this block:
 ```bash
 export API=https://api-staging.boombala.kz/api/v1/mobile
 export DEFS="--dart-define=MOBILE_APP_ENV=production \
