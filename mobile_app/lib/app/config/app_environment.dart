@@ -170,6 +170,16 @@ abstract final class AppEnvironment {
       appEnv.trim().toLowerCase() == 'test' ||
       appEnv.trim().toLowerCase() == 'testing';
 
+  /// Firebase (push) is OFF unless a build explicitly opts in with
+  /// `--dart-define=MOBILE_FIREBASE_ENABLED=true`. The committed Firebase
+  /// client files point at the PRODUCTION project, so a staging build must
+  /// never register push tokens there; forgetting the flag fails safe (no
+  /// push) instead of polluting production.
+  static const firebaseEnabled = bool.fromEnvironment(
+    'MOBILE_FIREBASE_ENABLED',
+    defaultValue: false,
+  );
+
   static const privacyPolicyUrl = String.fromEnvironment(
     'MOBILE_PRIVACY_POLICY_URL',
     defaultValue: '',
