@@ -203,6 +203,48 @@ class MobileAuthSessionStorage {
     });
   }
 
+  /// Set once at startup by the app: refreshes an (almost) expired session.
+  /// Kept as a callback so the storage does not depend on the repository.
+  Future<void> Function(MobileAuthSession session)? freshnessRefresher;
+
+  /// How long before expiry a session counts as stale.
+  static const staleMargin = Duration(seconds: 60);
+
+  /// Like [readSession], but if the access token is expired (or about to be)
+  /// it first runs [freshnessRefresher] (single-flight, rotation-safe) and
+  /// returns the newest session. Without a refresher, with an unknown expiry,
+  /// or when the refresh fails for network reasons it returns what is stored,
+  /// so the request proceeds exactly as before. If the refresh proves the
+  /// session invalid, the result is null (signed out).
+  Future<MobileAuthSession?> readFreshSession() async {
+    final session = await readSession();
+    if (session == null) return null;
+    final expiresAt = session.accessExpiresAt;
+    final refresh = freshnessRefresher;
+    if (expiresAt == null || refresh == null) return session;
+    if (DateTime.now().isBefore(expiresAt.subtract(staleMargin))) {
+      return session;
+    }
+    // A refresh does not bump the epoch (it saves with expectedEpoch); a
+    // logout or a different sign-in does. A read that started under account A
+    // must never come back carrying account B's tokens.
+    final epochBefore = _epoch;
+    final userBefore = session.user?.id;
+    try {
+      await refresh(session);
+    } catch (_) {
+      // Fall through: use whatever is stored.
+    }
+    final latest = await readSession();
+    if (latest == null) return null;
+    if (_epoch != epochBefore) return null;
+    final userAfter = latest.user?.id;
+    if (userBefore != null && userAfter != null && userBefore != userAfter) {
+      return null;
+    }
+    return latest;
+  }
+
   Future<MobileAuthSession?> readSession() async {
     // Fast path: nothing to repair, so a plain read needs no serialization
     // (reads never mutate). A logout/sign-in during the read wins.

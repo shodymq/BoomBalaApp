@@ -14,7 +14,7 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
 
   @override
   Future<Result<LoyaltyAccount>> fetchAccount() async {
-    final session = await sessionStorage.readSession();
+    final session = await sessionStorage.readFreshSession();
     if (session == null) return const Failure('Пользователь не авторизован.');
     try {
       final response = await apiClient.getJson('/loyalty/account', headers: buildMobileAuthAuthorizationHeader(session));
@@ -27,7 +27,7 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
 
   @override
   Future<Result<List<LoyaltyTransaction>>> fetchTransactions({int limit = 20, int offset = 0}) async {
-    final session = await sessionStorage.readSession();
+    final session = await sessionStorage.readFreshSession();
     if (session == null) return const Failure('Пользователь не авторизован.');
     try {
       final response = await apiClient.getJson('/loyalty/transactions?limit=$limit&offset=$offset', headers: buildMobileAuthAuthorizationHeader(session));
