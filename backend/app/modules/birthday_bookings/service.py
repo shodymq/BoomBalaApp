@@ -741,6 +741,13 @@ class BirthdayBookingService:
         """Record manager evidence without changing booking or lead status."""
         self._ensure_enabled()
         self._require_role(access, BOOKING_ROLES)
+        minimum = get_settings().birthday_prepayment_minimum_kzt
+        if payload.amountKzt < minimum:
+            raise DomainHTTPException(
+                code='birthday_prepayment_below_minimum',
+                message='The recorded prepayment is below the configured minimum.',
+                status_code=409,
+            )
         received_at = payload.receivedAt or datetime.now(UTC)
         if received_at.tzinfo is None:
             received_at = received_at.replace(tzinfo=UTC)
