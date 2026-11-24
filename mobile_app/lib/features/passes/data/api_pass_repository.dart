@@ -18,7 +18,7 @@ class ApiPassRepository implements PassRepository {
 
   @override
   Future<Result<List<PassPlan>>> listPlans({String? branchId}) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final suffix = branchId == null
@@ -43,7 +43,7 @@ class ApiPassRepository implements PassRepository {
 
   @override
   Future<Result<List<CustomerPass>>> listPasses() async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final response = await _apiClient.getJson(
@@ -70,7 +70,7 @@ class ApiPassRepository implements PassRepository {
 
   @override
   Future<Result<String>> getPassQrPayload(String passId) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final response = await _apiClient.getJson(
@@ -93,7 +93,7 @@ class ApiPassRepository implements PassRepository {
     required String passPlanId,
     required String branchId,
   }) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final response = await _apiClient.postJson(
@@ -121,7 +121,7 @@ class ApiPassRepository implements PassRepository {
     required String branchId,
     required String idempotencyKey,
   }) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final response = await _apiClient.postJson(
@@ -144,7 +144,7 @@ class ApiPassRepository implements PassRepository {
   }
 
   Future<Result<CustomerPass>> _getPass(String path) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) return const Failure('Войдите в аккаунт.');
     try {
       final response = await _apiClient.getJson(

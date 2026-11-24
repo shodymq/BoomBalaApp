@@ -429,6 +429,23 @@ class MobileAuthController extends ChangeNotifier {
     await requestOtp(challenge.phone);
   }
 
+  /// A background refresh proved [revoked] invalid and storage is already
+  /// cleared. Align the UI state, but only if this controller still holds that
+  /// very session: a newer login, or a logout in progress, owns the state.
+  void onSessionRevoked(MobileAuthSession revoked) {
+    final current = _session;
+    if (current == null ||
+        _isLoggingOut ||
+        current.accessToken != revoked.accessToken) {
+      return;
+    }
+    _authOperationGeneration++;
+    _session = null;
+    _pendingChallenge = null;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
+  }
+
   Future<void> refreshProfile() async {
     final session = _session;
     if (session == null || _isRefreshingProfile || _isLoggingOut) {
