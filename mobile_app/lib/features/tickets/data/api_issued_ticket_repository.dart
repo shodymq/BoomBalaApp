@@ -22,7 +22,7 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
 
   @override
   Future<List<IssuedTicket>> listIssuedTickets() async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) {
       throw const IssuedTicketApiException(
         'Войдите в аккаунт, чтобы посмотреть билеты.',
@@ -45,7 +45,7 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
 
   @override
   Future<IssuedTicket> getIssuedTicket(String ticketId) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) {
       throw const IssuedTicketApiException(
         'Войдите в аккаунт, чтобы открыть билет.',
@@ -66,7 +66,7 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
 
   @override
   Future<String> getIssuedTicketQrPayload(String ticketId) async {
-    final session = await _sessionStorage.readSession();
+    final session = await _sessionStorage.readFreshSession();
     if (session == null) {
       throw const IssuedTicketApiException(
         'Войдите в аккаунт, чтобы открыть QR-код билета.',
