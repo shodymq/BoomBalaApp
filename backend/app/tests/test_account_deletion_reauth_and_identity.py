@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import time
+import unittest
+from unittest import mock
+
+from app.core.config.settings import Settings
+from app.modules.mobile_account_deletion.clerk_deleter import ClerkIdentityDeleter
+from app.modules.mobile_auth.clerk_verifier import (
+    ClerkSessionVerifier,
+    ClerkTokenVerificationError,
+)
+
+
+def _verifier(claims: dict) -> ClerkSessionVerifier:
+    v = ClerkSessionVerifier(settings=Settings(app_env='test'))
+    v._decode_session_token = lambda token: claims  # type: ignore[method-assign]
+    v._fetch_clerk_user = lambda uid: {  # type: ignore[method-assign]
+        'primary_email_address_id': 'e',
+        'email_addresses': [{'id': 'e', 'email_address': 'a@b.kz', 'verification': {'status': 'verified'}}],
+    }
+    return v
+
+
+class RealReauthenticationTests(unittest.TestCase):
+    """`iat` alone proves only that a session is alive (tokens are re-minted
+    every minute); `fva` proves the person authenticated recently."""
+
+    def _claims(self, **extra) -> dict:
+        return {'sub': 'user_1', 'iat': time.time(), 'exp': time.time() + 60, **extra}
+
+    def test_fresh_token_of_a_long_lived_session_is_rejected(self) -> None:
+        v = _verifier(self._claims(fva=[600, -1]))  # signed in 10 hours ago
+        with self.assertRaises(ClerkTokenVerificationError):
+            v.verify('t', max_token_age_seconds=300, max_first_factor_age_minutes=5)
+
+    def test_recent_first_factor_is_accepted(self) -> None:
+        v = _verifier(self._claims(fva=[1, -1]))
+        self.assertEqual(
+            v.verify('t', max_token_age_seconds=300, max_first_factor_age_minutes=5).clerk_user_id,
+            'user_1',
+        )
+
+    def test_missing_malformed_or_negative_fva_fails_closed(self) -> None:
+        for extra in ({}, {'fva': []}, {'fva': 'x'}, {'fva': [-1, -1]}, {'fva': [True, 0]}, {'fva': [None]}):
+            with self.assertRaises(ClerkTokenVerificationError, msg=str(extra)):
+                _verifier(self._claims(**extra)).verify(
+                    't', max_token_age_seconds=300, max_first_factor_age_minutes=5
+                )
+
+    def test_old_iat_still_rejected_even_with_recent_factor(self) -> None:
+        v = _verifier({'sub': 'u', 'iat': time.time() - 1000, 'exp': time.time() + 60, 'fva': [0, -1]})
+        with self.assertRaises(ClerkTokenVerificationError):
+            v.verify('t', max_token_age_seconds=300, max_first_factor_age_minutes=5)
+
+    def test_normal_sign_in_unaffected(self) -> None:
+        # No freshness arguments: ordinary exchange keeps working.
+        _verifier(self._claims()).verify('t')
+
+
+class FakeClerk:
+    """Replaces ClerkIdentityDeleter._clerk (status, body)."""
+
+    def __init__(self, routes: dict) -> None:
+        self.routes = routes
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, path: str, method: str):
+        self.calls.append((method, path))
+        return self.routes.get((method, path), (0, None))
+
+
+def _deleter(settings: Settings, clerk: FakeClerk) -> ClerkIdentityDeleter:
+    d = ClerkIdentityDeleter(settings)
+    d._clerk = clerk  # type: ignore[method-assign]
+    return d
+
+
+class IdentityDeletionTests(unittest.TestCase):
+    base = dict(app_env='test', clerk_secret_key='sk_test')
+
+    def test_unconfigured_secret_means_pending_not_success(self) -> None:
+        d = ClerkIdentityDeleter(Settings(app_env='test'))
+        self.assertFalse(d.delete('u1').deleted)
+
+    def test_already_gone_counts_as_deleted(self) -> None:
+        d = _deleter(Settings(**self.base), FakeClerk({('GET', '/users/u1'): (404, None)}))
+        self.assertTrue(d.delete('u1').deleted)
+
+    def test_lookup_failure_does_not_claim_deletion(self) -> None:
+        d = _deleter(Settings(**self.base), FakeClerk({}))  # network down
+        self.assertFalse(d.delete('u1').deleted)
+
+    def test_google_only_user_is_deleted_without_apple_step(self) -> None:
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_google'}]}),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(Settings(**self.base), clerk).delete('u1')
+        self.assertEqual((r.deleted, r.apple), (True, 'not_applicable'))
+
+    def test_apple_user_without_apple_config_is_deleted_but_flagged(self) -> None:
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(Settings(**self.base), clerk).delete('u1')
+        self.assertEqual((r.deleted, r.apple), (True, 'not_confirmed'))
+
+    def test_apple_user_with_no_token_available_is_flagged_never_claimed_revoked(self) -> None:
+        settings = Settings(**self.base, apple_team_id='T', apple_key_id='K',
+                            apple_private_key='x', apple_client_id='C')
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('GET', '/users/u1/oauth_access_tokens/oauth_apple'): (200, []),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(settings, clerk).delete('u1')  # nothing to revoke: not retryable
+        self.assertEqual((r.deleted, r.apple), (True, 'not_confirmed'))
+
+    def test_apple_revocation_success_is_reported_only_on_apple_200(self) -> None:
+        settings = Settings(**self.base, apple_team_id='T', apple_key_id='K',
+                            apple_private_key='x', apple_client_id='C')
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('GET', '/users/u1/oauth_access_tokens/oauth_apple'): (200, [{'token': 'apple-token'}]),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        d = _deleter(settings, clerk)
+
+        class Resp:
+            def __init__(self, status): self.status = status
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        with mock.patch.object(ClerkIdentityDeleter, '_apple_client_secret', return_value='jwt'):
+            with mock.patch('app.modules.mobile_account_deletion.clerk_deleter.urlopen',
+                            return_value=Resp(200)) as opened:
+                r = d.delete('u1')
+                body = opened.call_args[0][0].data.decode()
+        self.assertEqual((r.deleted, r.apple), (True, 'revoked'))
+        self.assertIn('token=apple-token', body)
+        from urllib.error import HTTPError
+        with mock.patch.object(ClerkIdentityDeleter, '_apple_client_secret', return_value='jwt'):
+            with mock.patch('app.modules.mobile_account_deletion.clerk_deleter.urlopen',
+                            side_effect=HTTPError('u', 400, 'bad', {}, None)):
+                self.assertEqual(_deleter(settings, clerk).delete('u1').apple, 'not_confirmed')
+
+    def test_configured_apple_revoke_failure_keeps_the_clerk_user(self) -> None:
+        settings = Settings(**self.base, apple_team_id='T', apple_key_id='K',
+                            apple_private_key='not-a-key', apple_client_id='C')
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('GET', '/users/u1/oauth_access_tokens/oauth_apple'): (200, [{'token': 't'}]),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(settings, clerk).delete('u1')  # bad key must not raise
+        self.assertEqual((r.deleted, r.apple), (False, 'not_confirmed'))
+        self.assertNotIn(('DELETE', '/users/u1'), clerk.calls)
+
+    def test_clerk_delete_failure_is_reported_as_pending(self) -> None:
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': []}),
+            ('DELETE', '/users/u1'): (500, None),
+        })
+        self.assertFalse(_deleter(Settings(**self.base), clerk).delete('u1').deleted)
+
+
+if __name__ == '__main__':
+    unittest.main()

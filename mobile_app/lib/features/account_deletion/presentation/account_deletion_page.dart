@@ -1,0 +1,308 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+
+import '../../../app/di/service_registry.dart';
+import '../../../app/router/nested_navigation.dart';
+import '../../../core/design_system/sk_design_tokens.dart';
+import '../../../core/design_system/sk_theme.dart';
+import '../../../core/design_system/widgets/glass_app_bar.dart';
+import '../../../core/design_system/widgets/glass_card.dart';
+import '../../../core/design_system/widgets/primary_button.dart';
+import '../../../core/l10n/app_l10n.dart';
+import '../../auth/data/apple_clerk_session_token_requester.dart';
+import '../../auth/data/google_clerk_session_token_requester.dart';
+import '../../auth/data/google_sign_in_gateway.dart';
+import '../domain/account_deletion_repository.dart';
+
+typedef SessionTokenRequest = Future<String> Function(BuildContext context);
+
+/// In-app account deletion. Steps: read what happens, tick the confirmation,
+/// then re-confirm identity with a NEW sign-in at the provider. Only that
+/// fresh sign-in makes the server erase anything.
+class AccountDeletionPage extends StatefulWidget {
+  const AccountDeletionPage({
+    super.key,
+    this.repository,
+    this.requestGoogleToken,
+    this.requestAppleToken,
+    this.appleAvailable,
+  });
+
+  final AccountDeletionRepository? repository;
+  final SessionTokenRequest? requestGoogleToken;
+  final SessionTokenRequest? requestAppleToken;
+  final bool? appleAvailable;
+
+  @override
+  State<AccountDeletionPage> createState() => _AccountDeletionPageState();
+}
+
+enum _Phase { form, working, done }
+
+class _AccountDeletionPageState extends State<AccountDeletionPage> {
+  final _google = NativeGoogleClerkSessionTokenRequester();
+  final _apple = NativeAppleClerkSessionTokenRequester();
+  var _understood = false;
+  var _phase = _Phase.form;
+  String? _error;
+  List<AccountDeletionBlocker> _blockers = const [];
+  var _identityPending = false;
+  var _scheduled = false;
+  var _appleUnconfirmed = false;
+  List<AccountDeletionBlocker> _scheduledFor = const [];
+
+  AccountDeletionRepository get _repo =>
+      widget.repository ?? ServiceRegistry.accountDeletionRepository;
+
+  bool get _showApple =>
+      widget.appleAvailable ?? defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _run(SessionTokenRequest request) async {
+    if (!_understood || _phase == _Phase.working) return;
+    setState(() {
+      _phase = _Phase.working;
+      _error = null;
+      _blockers = const [];
+    });
+    try {
+      final token = (await request(context)).trim();
+      if (token.isEmpty) {
+        throw const AccountDeletionException(
+          'Не удалось подтвердить личность. Попробуйте снова.',
+          reauthenticationFailed: true,
+        );
+      }
+      final outcome = await _repo.deleteAccount(token);
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.done;
+        _identityPending = outcome.identityDeletionPending;
+        _scheduled = outcome.scheduled;
+        _scheduledFor = outcome.blockers;
+        _appleUnconfirmed = outcome.appleRevocationUnconfirmed;
+      });
+    } on AccountDeletionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.form;
+        _error = e.message;
+        _blockers = e.blockers;
+      });
+    } on GoogleAuthCancelledException {
+      if (mounted) setState(() => _phase = _Phase.form);
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.form;
+        if (e.code != AuthorizationErrorCode.canceled) {
+          _error = 'Не удалось подтвердить личность через Apple.';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.form;
+        _error = 'Не удалось подтвердить личность. Попробуйте снова.';
+      });
+    }
+  }
+
+  String _blockerText(AppL10n l, AccountDeletionBlocker b) => switch (b) {
+        AccountDeletionBlocker.validTicket => l.t(
+            'Есть действующий билет. Используйте его или обратитесь в центр.',
+            'Жарамды билет бар. Оны пайдаланыңыз немесе орталыққа хабарласыңыз.'),
+        AccountDeletionBlocker.activePass =>
+          l.t('Есть действующий абонемент.', 'Жарамды абонемент бар.'),
+        AccountDeletionBlocker.paymentInProgress =>
+          l.t('Есть незавершённый платёж.', 'Аяқталмаған төлем бар.'),
+        AccountDeletionBlocker.visitInProgress =>
+          l.t('Сейчас идёт посещение.', 'Қазір қонақ болу жүріп жатыр.'),
+        AccountDeletionBlocker.confirmedBirthday => l.t(
+            'Есть подтверждённый день рождения. Обратитесь к менеджеру.',
+            'Расталған туған күн бар. Менеджерге хабарласыңыз.'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: GlassAppBar(
+        leading: const NestedBackButton(),
+        title: Text(l.t('Удаление аккаунта', 'Аккаунтты жою'),
+            style: text.titleLarge),
+      ),
+      body: SafeArea(
+        child: _phase == _Phase.done ? _done(l, text) : _form(l, text),
+      ),
+    );
+  }
+
+  Widget _done(AppL10n l, TextTheme text) {
+    return Padding(
+      padding: const EdgeInsets.all(SKSpacing.x5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+              _scheduled
+                  ? l.t('Удаление запланировано', 'Жою жоспарланды')
+                  : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
+              key: const ValueKey('deletion-done'),
+              style: text.headlineMedium),
+          const SizedBox(height: SKSpacing.x3),
+          Text(
+            _scheduled
+                ? l.t(
+                    'Мы приняли запрос. Пока есть незавершённые обязательства, аккаунт остаётся доступным, чтобы вы могли ими воспользоваться; новые заявки и покупки не принимаются. Аккаунт будет удалён автоматически, когда они закончатся. Лишние данные (push-токены) уже удалены.',
+                    'Сұраныс қабылданды. Аяқталмаған міндеттемелер болғанша аккаунт қолжетімді болады; жаңа өтінімдер мен сатып алулар қабылданбайды. Олар аяқталғанда аккаунт автоматты түрде жойылады. Артық деректер (push-токендер) жойылды.')
+                : l.t(
+                    'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без вашего имени и контактов.',
+                    'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер атыңызсыз және байланыс деректеріңізсіз сақталады.',
+                  ),
+            style: text.bodyLarge,
+          ),
+          if (_scheduled)
+            for (final b in _scheduledFor)
+              Padding(
+                padding: const EdgeInsets.only(top: SKSpacing.x1),
+                child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
+              ),
+          if (_appleUnconfirmed) ...[
+            const SizedBox(height: SKSpacing.x3),
+            Text(
+              l.t(
+                'Мы не смогли подтвердить отзыв доступа «Вход через Apple». Чтобы убрать его самостоятельно: Настройки iPhone → Apple ID → Пароль и безопасность → Вход через Apple → Boom Bala → Прекратить использование.',
+                '«Apple арқылы кіру» рұқсатының қайтарылғанын растай алмадық. Өзіңіз алып тастау үшін: iPhone Параметрлері → Apple ID → Құпиясөз және қауіпсіздік → Apple арқылы кіру → Boom Bala → Қолдануды тоқтату.',
+              ),
+              key: const ValueKey('deletion-apple-note'),
+              style: text.bodyMedium,
+            ),
+          ],
+          if (_identityPending && !_scheduled) ...[
+            const SizedBox(height: SKSpacing.x3),
+            Text(
+              l.t(
+                'Удаление входа через Google/Apple завершится автоматически; повторный вход с этим аккаунтом пока недоступен.',
+                'Google/Apple арқылы кіруді жою автоматты түрде аяқталады; бұл аккаунтпен қайта кіру әзірге қолжетімсіз.',
+              ),
+              style: text.bodyMedium,
+            ),
+          ],
+          const Spacer(),
+          PrimaryButton(
+            label: l.t('Готово', 'Дайын'),
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              if (!_scheduled) await _repo.completeLocalCleanup();
+              nav.popUntil((route) => route.isFirst);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _form(AppL10n l, TextTheme text) {
+    final danger = SKTheme.of(context).colors.danger;
+    final working = _phase == _Phase.working;
+    return ListView(
+      padding: const EdgeInsets.all(SKSpacing.x5),
+      children: [
+        Text(
+          l.t('Это действие нельзя отменить.',
+              'Бұл әрекетті қайтару мүмкін емес.'),
+          style: text.titleLarge,
+        ),
+        const SizedBox(height: SKSpacing.x4),
+        SolidCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('Будет удалено', 'Жойылады'), style: text.titleMedium),
+              const SizedBox(height: SKSpacing.x2),
+              Text(
+                l.t(
+                  '• имя, телефон, e-mail, фото\n• дети и их даты рождения\n• данные в заявках на праздник и обращениях\n• токены push-уведомлений, все входы на всех устройствах\n• вход через Google/Apple в Boom Bala',
+                  '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер\n• Boom Bala-ға Google/Apple арқылы кіру',
+                ),
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: SKSpacing.x3),
+              Text(
+                  l.t('Сохраняется без вашего имени и контактов',
+                      'Атыңызсыз және байланыс деректеріңізсіз сақталады'),
+                  style: text.titleMedium),
+              const SizedBox(height: SKSpacing.x2),
+              Text(
+                l.t(
+                  '• записи об оплатах, билетах и посещениях (бухгалтерский и правовой учёт)\n• история бонусов',
+                  '• төлемдер, билеттер және келулер жазбалары (бухгалтерлік және құқықтық есеп)\n• бонустар тарихы',
+                ),
+                style: text.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: SKSpacing.x4),
+        CheckboxListTile(
+          key: const ValueKey('deletion-understood'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _understood,
+          onChanged:
+              working ? null : (v) => setState(() => _understood = v ?? false),
+          title: Text(
+            l.t('Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
+                'Аккаунт пен деректер қайтарымсыз жойылатынын түсінемін.'),
+            style: text.bodyMedium,
+          ),
+        ),
+        const SizedBox(height: SKSpacing.x2),
+        Text(
+          l.t('Чтобы подтвердить, что это вы, войдите ещё раз тем же способом.',
+              'Бұл сіз екеніңізді растау үшін сол әдіспен қайта кіріңіз.'),
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: SKSpacing.x3),
+        if (_error != null) ...[
+          Text(_error!,
+              key: const ValueKey('deletion-error'),
+              style: text.bodyMedium?.copyWith(color: danger)),
+          for (final b in _blockers)
+            Padding(
+              padding: const EdgeInsets.only(top: SKSpacing.x1),
+              child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
+            ),
+          const SizedBox(height: SKSpacing.x3),
+        ],
+        PrimaryButton(
+          key: const ValueKey('deletion-google'),
+          label: l.t('Подтвердить через Google', 'Google арқылы растау'),
+          onPressed: (_understood && !working)
+              ? () => _run(
+                  widget.requestGoogleToken ?? (ctx) => _google.request(ctx))
+              : null,
+        ),
+        if (_showApple) ...[
+          const SizedBox(height: SKSpacing.x3),
+          SecondaryButton(
+            key: const ValueKey('deletion-apple'),
+            label: l.t('Подтвердить через Apple', 'Apple арқылы растау'),
+            fullWidth: true,
+            onPressed: (_understood && !working)
+                ? () => _run(
+                    widget.requestAppleToken ?? (ctx) => _apple.request(ctx))
+                : null,
+          ),
+        ],
+        if (working)
+          const Padding(
+            padding: EdgeInsets.only(top: SKSpacing.x4),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      ],
+    );
+  }
+}

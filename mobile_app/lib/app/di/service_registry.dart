@@ -1,3 +1,5 @@
+import '../../features/account_deletion/data/api_account_deletion_repository.dart';
+import '../../features/account_deletion/domain/account_deletion_repository.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -87,6 +89,12 @@ abstract final class ServiceRegistry {
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,
     devLoginAllowed: () => AppEnvironment.isDevLoginAvailable,
+  );
+  static final AccountDeletionRepository accountDeletionRepository =
+      ApiAccountDeletionRepository(
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+    onDeleted: () => mobileAuthController.onAccountDeleted(),
   );
   static final BranchRepository branchRepository = ApiBranchRepository(
     apiClient: apiClient,
