@@ -1,10 +1,12 @@
-from datetime import UTC, datetime, timedelta
+import hashlib
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from ...core.config.settings import get_settings
 from ...core.database.session import get_db_session
+from ...core.rate_limit.service import get_rate_limit_service
+from ..auth_security.dependencies import resolve_client_ip
 from ...core.exceptions.http import DomainHTTPException
 from ...core.exceptions.schemas import ErrorResponse
 from ...db.models.account_deletion_request import AccountDeletionRequest
@@ -54,39 +56,69 @@ def delete_account(
 
 public_router = APIRouter()
 
-_PER_CONTACT_PER_HOUR = 3
-_GLOBAL_PER_HOUR = 100
+
+def _client_ip(request: Request) -> str:
+    return resolve_client_ip(
+        immediate_peer=request.client.host if request.client is not None else '',
+        forwarded_for=request.headers.get('x-forwarded-for'),
+        trusted_proxy_networks=get_settings().trusted_proxy_networks,
+    )
+
+
+def _too_many() -> DomainHTTPException:
+    return DomainHTTPException(
+        code='rate_limited', message='Too many requests. Try again later.', status_code=429
+    )
 
 
 @public_router.post(
     '/account-deletion-requests',
     response_model=PublicDeletionReceipt,
     status_code=201,
-    responses={429: {'model': ErrorResponse}},
+    responses={429: {'model': ErrorResponse}, 503: {'model': ErrorResponse}},
 )
 def create_public_deletion_request(
     payload: PublicDeletionRequest,
+    request: Request,
     session: Session = Depends(get_db_session),
 ) -> PublicDeletionReceipt:
     """Queue a deletion request from the web. Identity is NOT verified here and
     nothing is erased: staff verify the requester out of band first. The reply
     is identical whatever the contact is, so it cannot be used to probe which
-    emails or phones have accounts."""
+    emails or phones have accounts.
+
+    Abuse limits use the shared RateLimitService (atomic in Redis; in staging
+    and production it fails closed with 503 if Redis is unavailable): per
+    client IP, per contact (stored as a hash, never the address), and a global
+    backstop. The IP is checked first so one client cannot burn the shared
+    budgets of the others."""
+    settings = get_settings()
+    limiter = get_rate_limit_service()
+    window = settings.account_deletion_public_window_seconds
+    ip_status = limiter.consume(
+        f'account-deletion:ip:{_client_ip(request)}',
+        limit=settings.account_deletion_public_limit_per_ip,
+        window_seconds=window,
+    )
+    if not ip_status.allowed:
+        raise _too_many()
     contact = payload.contact
-    since = datetime.now(UTC) - timedelta(hours=1)
-    recent = session.scalar(
-        select(func.count()).select_from(AccountDeletionRequest).where(AccountDeletionRequest.created_at >= since)
-    ) or 0
-    if recent >= _GLOBAL_PER_HOUR:
-        raise DomainHTTPException(code='rate_limited', message='Too many requests. Try again later.', status_code=429)
-    same = session.scalar(
-        select(func.count())
-        .select_from(AccountDeletionRequest)
-        .where(AccountDeletionRequest.created_at >= since, AccountDeletionRequest.contact == contact)
-    ) or 0
-    if same >= _PER_CONTACT_PER_HOUR:
+    contact_key = hashlib.sha256(contact.encode('utf-8')).hexdigest()[:32]
+    contact_status = limiter.consume(
+        f'account-deletion:contact:{contact_key}',
+        limit=settings.account_deletion_public_limit_per_contact,
+        window_seconds=window,
+    )
+    if not contact_status.allowed:
         # Same receipt, nothing stored: repeated submissions add no work.
         return PublicDeletionReceipt(reference='duplicate')
+    global_status = limiter.consume(
+        'account-deletion:global',
+        limit=settings.account_deletion_public_limit_global,
+        window_seconds=window,
+    )
+    if not global_status.allowed:
+        raise _too_many()
     row = AccountDeletionRequest(contact=contact, note=(payload.note or '').strip() or None)
     session.add(row)
     session.commit()

@@ -122,6 +122,9 @@ class AccountDeletionTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self) -> None:
+        from app.core.rate_limit.service import reset_rate_limit_state
+
+        reset_rate_limit_state()
         self.deleter.ok = True
         self.deleter.apple = 'not_applicable'
         self.deleter.calls.clear()
@@ -552,6 +555,86 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(ok.status_code, 201)
         with self.SessionLocal() as s:
             self.assertEqual(s.scalars(select(AccountDeletionRequest.contact)).first(), '+77771234567')
+
+    def test_public_endpoint_is_limited_per_ip_contact_and_globally(self) -> None:
+        url = '/api/v1/public/account-deletion-requests'
+        # per contact: 3 stored, the rest get the same receipt but store nothing
+        for _ in range(6):
+            self.assertEqual(self.client.post(url, json={'contact': 'same@example.com'}).status_code, 201)
+        with self.SessionLocal() as s:
+            self.assertEqual(len(s.scalars(select(AccountDeletionRequest)).all()), 3)
+        # per IP: the 11th request from one client is refused (6 already used)
+        codes = [self.client.post(url, json={'contact': f'u{i}@example.com'}).status_code for i in range(8)]
+        self.assertEqual(codes, [201, 201, 201, 201, 429, 429, 429, 429])
+        with self.SessionLocal() as s:
+            self.assertEqual(len(s.scalars(select(AccountDeletionRequest)).all()), 7)
+
+    def test_public_endpoint_global_limit_and_hashed_contact_key(self) -> None:
+        from app.core.rate_limit import service as rl
+
+        url = '/api/v1/public/account-deletion-requests'
+        from unittest.mock import patch
+
+        from app.core.config.settings import get_settings
+
+        with patch.object(get_settings(), 'account_deletion_public_limit_global', 2):
+            codes = [self.client.post(url, json={'contact': f'g{i}@example.com'}).status_code for i in range(4)]
+        self.assertEqual(codes, [201, 201, 429, 429])
+        # personal contact is never used as a limiter key
+        self.assertFalse(any('example.com' in key for key in rl._MEMORY_BUCKETS))
+
+    def test_residual_identifiers_are_scrubbed_but_financial_facts_stay(self) -> None:
+        from datetime import UTC, datetime
+
+        from app.db.models.auth_throttle_state import AuthThrottleState
+        from app.db.models.mobile_otp_challenge import MobileOtpChallenge
+
+        auth = self._signup('a20@example.com', 'c20')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            u = s.get(MobileUser, uid)
+            u.phone = '+77005550000'
+            kept = MobileChild(user_id=uid, name='Miras', birth_date=date(2019, 5, 5), gender='female')
+            s.add(kept)
+            s.flush()
+            s.add(Visit(mobile_user_id=uid, branch_id=b.id, child_id=kept.id, status='completed'))
+            s.add(BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='N', phone='+77005550000',
+                                  status='completed', contact_method='phone', source='whatsapp',
+                                  source_conversation_id='wa-thread-1', source_page='/birthday?x=1',
+                                  paid_amount_tenge=7000))
+            # OTP row for the phone without an account link, and throttle rows keyed by the identifiers
+            s.add(MobileOtpChallenge(phone='+77005550000', code_hash='h', max_attempts=5,
+                                     expires_at=datetime.now(UTC)))
+            s.add(AuthThrottleState(auth_scope='mobile_email', bucket_type='ip_identifier',
+                                    bucket_key='1.2.3.4|a20@example.com', ip_address='1.2.3.4',
+                                    identifier='a20@example.com'))
+            s.add(AuthThrottleState(auth_scope='mobile_email', bucket_type='ip',
+                                    bucket_key='9.9.9.9', ip_address='9.9.9.9', identifier=None))
+            s.commit()
+        self.assertEqual(self._delete(auth, 'tok-c20').json()['status'], 'deleted')
+        with self.SessionLocal() as s:
+            self.assertEqual(s.scalars(select(MobileOtpChallenge)).all(), [])
+            keys = [t.bucket_key for t in s.scalars(select(AuthThrottleState)).all()]
+            self.assertNotIn('1.2.3.4|a20@example.com', keys)
+            self.assertIn('9.9.9.9', keys)  # rows without the account's identifier stay
+            self.assertEqual(s.scalars(select(MobileChild)).one().gender, 'unspecified')
+            req = s.scalars(select(BirthdayRequest)).one()
+            self.assertEqual((req.source_conversation_id, req.source_page, req.paid_amount_tenge),
+                             (None, None, 7000))
+
+    def test_login_logs_contain_no_email(self) -> None:
+        from app.core.logging.privacy import log_ref
+
+        self.assertNotIn('@', log_ref('someone@example.com'))
+        self.assertEqual(log_ref('Someone@Example.com '), log_ref('someone@example.com'))
+        with self.assertLogs('app.modules.mobile_auth.service', level='INFO') as logs:
+            r = self.client.post('/api/v1/mobile/auth/login',
+                                 json={'email': 'ghost@example.com', 'password': 'Wrong-pass-1'})
+        self.assertGreaterEqual(r.status_code, 400)
+        joined = '\n'.join(logs.output)
+        self.assertIn('ref:', joined)
+        self.assertNotIn('ghost@example.com', joined)
 
     def test_apple_not_confirmed_is_reported(self) -> None:
         auth = self._signup('a14@example.com', 'c14')

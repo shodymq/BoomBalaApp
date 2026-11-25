@@ -37,6 +37,7 @@ from app.db.models.mobile_user import MobileUser
 from app.db.repositories.mobile_request_history_repository import MobileRequestHistoryRepository
 from app.db.repositories.mobile_user_repository import MobileUserRepository
 from app.modules.mobile_account_deletion.clerk_deleter import ClerkIdentityDeleter
+from app.modules.mobile_account_deletion.dependencies import build_journal
 from app.modules.mobile_account_deletion.service import REDACTED, AccountDeletionService
 from app.modules.mobile_auth.clerk_verifier import ClerkSessionVerifier
 from app.modules.mobile_profile.service import MobileProfileService
@@ -56,6 +57,7 @@ def build_service(session) -> AccountDeletionService:  # noqa: ANN001
         verifier=ClerkSessionVerifier(settings=settings),
         clerk_deleter=ClerkIdentityDeleter(settings),
         escalation_days=settings.account_deletion_escalation_days,
+        journal=build_journal(settings),
     )
 
 

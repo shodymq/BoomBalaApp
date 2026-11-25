@@ -17,6 +17,7 @@ from ...core.config.validation import (
     validate_runtime_configuration,
 )
 from ...core.exceptions.http import DomainHTTPException
+from ...core.logging.privacy import log_ref
 from ...core.security.passwords import (
     PasswordPolicyError,
     hash_password,
@@ -296,8 +297,8 @@ class MobileAuthService:
         except IntegrityError as exc:
             self.user_repository.db.rollback()
             logger.warning(
-                'Mobile registration hit email uniqueness conflict for email=%s',
-                email,
+                'Mobile registration hit email uniqueness conflict for identifier=%s',
+                log_ref(email),
             )
             raise self.account_already_exists_exception() from exc
 
@@ -330,7 +331,7 @@ class MobileAuthService:
             logger.warning(
                 'Mobile login failed: ip=%s identifier=%s reason=user_not_found',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='mobile_email',
@@ -347,7 +348,7 @@ class MobileAuthService:
             logger.warning(
                 'Mobile login failed: ip=%s identifier=%s reason=invalid_password',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='mobile_email',
@@ -373,7 +374,7 @@ class MobileAuthService:
         logger.info(
             'Mobile login succeeded: ip=%s identifier=%s',
             context.ip_address,
-            email,
+            log_ref(email),
         )
         return self._build_auth_response(user, token_pair)
 
@@ -714,9 +715,9 @@ class MobileAuthService:
         except IntegrityError as exc:
             self.user_repository.db.rollback()
             logger.warning(
-                'Clerk mobile auth exchange hit uniqueness conflict: clerk_user_id=%s email=%s',
+                'Clerk mobile auth exchange hit uniqueness conflict: clerk_user_id=%s identifier=%s',
                 identity.clerk_user_id,
-                email,
+                log_ref(email),
             )
             raise self.account_already_linked_exception() from exc
 

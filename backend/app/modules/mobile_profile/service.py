@@ -145,7 +145,14 @@ class MobileProfileService:
                 self._storage.delete(old_key)
 
         stored = self._storage.save(data, storage_key, content_type)
-        self._user_repository.update(user, avatar_url=stored.url)
+        try:
+            self._user_repository.update(user, avatar_url=stored.url)
+        except Exception:
+            # e.g. the account was erased meanwhile (account_guard): do not
+            # leave an orphan personal file behind.
+            self._user_repository.db.rollback()
+            self._storage.delete(storage_key)
+            raise
 
         return MobileAvatarUploadResponse(avatarUrl=stored.url)
 

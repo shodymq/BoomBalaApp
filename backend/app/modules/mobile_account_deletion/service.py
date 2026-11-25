@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ...core.exceptions.http import DomainHTTPException
@@ -18,6 +18,7 @@ from ...db.models.customer_pass import CustomerPass
 from ...db.models.issued_ticket import IssuedTicket
 from ...db.models.mobile_child import MobileChild
 from ...db.models.mobile_notification_device import MobileNotificationDevice
+from ...db.models.auth_throttle_state import AuthThrottleState
 from ...db.models.mobile_otp_challenge import MobileOtpChallenge
 from ...db.models.push_campaign_delivery import PushCampaignDelivery
 from ...db.models.mobile_payment import MobilePayment
@@ -30,6 +31,7 @@ from ..mobile_auth.clerk_verifier import (
 )
 from ..mobile_profile.service import MobileProfileService
 from .clerk_deleter import ClerkIdentityDeleter
+from .journal import DeletionJournal
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +71,9 @@ class AccountDeletionService:
         verifier: ClerkSessionVerifier,
         clerk_deleter: ClerkIdentityDeleter,
         escalation_days: int = 14,
+        journal: DeletionJournal | None = None,
     ) -> None:
+        self._journal = journal or DeletionJournal(None, required=False)
         self._db = session
         self._profile = profile_service
         self._verifier = verifier
@@ -207,7 +211,7 @@ class AccountDeletionService:
         # Data minimisation while the obligation runs its course: nothing that
         # is not needed to honour it is kept or used.
         self._db.execute(delete(MobileNotificationDevice).where(MobileNotificationDevice.mobile_user_id == user.id))
-        self._db.execute(delete(MobileOtpChallenge).where(MobileOtpChallenge.mobile_user_id == user.id))
+        self._delete_otp_and_throttle_traces(user)
         self._db.add(user)
         self._db.commit()
         self._remove_avatar(user)
@@ -351,6 +355,21 @@ class AccountDeletionService:
 
     # ---- erasure ----------------------------------------------------------
 
+    def _delete_otp_and_throttle_traces(self, user: MobileUser) -> None:
+        """OTP challenges (also those keyed only by phone) and failed-login
+        throttle rows keyed by the account's e-mail/phone. Must run while the
+        identifiers are still on the row."""
+        db = self._db
+        conds = [MobileOtpChallenge.mobile_user_id == user.id]
+        if user.phone:
+            conds.append(MobileOtpChallenge.phone == user.phone)
+        db.execute(delete(MobileOtpChallenge).where(or_(*conds)))
+        idents = [v for v in (user.email, user.phone) if v]
+        if idents:
+            tconds = [AuthThrottleState.identifier.in_(idents)]
+            tconds += [AuthThrottleState.bucket_key.endswith(f'|{i}', autoescape=True) for i in idents]
+            db.execute(delete(AuthThrottleState).where(or_(*tconds)))
+
     def _remove_avatar(self, user: MobileUser) -> None:
         if user.avatar_url:
             try:
@@ -360,7 +379,25 @@ class AccountDeletionService:
                 # KEPT so run_maintenance() retries until the file is gone.
                 logger.warning('Avatar removal failed; will be retried')
 
-    def _erase_local(self, user: MobileUser) -> None:
+    def replay_erasure(self, user_id: str) -> str:
+        """Re-erase an account the deletion journal says was erased but whose
+        row came back (database restored from an older backup). No blocker
+        check: the person already asked and was erased; only personal data is
+        removed, financial and visit facts stay. Idempotent.
+        Returns 'missing' | 'already_erased' | 'erased'."""
+        user = self._lock_by_id(user_id)
+        if user is None:
+            self._db.rollback()
+            return 'missing'
+        if user.deleted_at is not None:
+            self._db.rollback()
+            return 'already_erased'
+        user.deletion_channel = 'journal-replay'
+        self._erase_local(user, journal=False)
+        self._finish(user)
+        return 'erased'
+
+    def _erase_local(self, user: MobileUser, *, journal: bool = True) -> None:
         db = self._db
         now = datetime.now(UTC)
         uid = user.id
@@ -372,7 +409,7 @@ class AccountDeletionService:
             .values(revoked_at=now)
         )
         db.execute(delete(MobileNotificationDevice).where(MobileNotificationDevice.mobile_user_id == uid))
-        db.execute(delete(MobileOtpChallenge).where(MobileOtpChallenge.mobile_user_id == uid))
+        self._delete_otp_and_throttle_traces(user)
 
         # Children: delete when nothing restricts it, otherwise anonymise.
         for child in db.scalars(select(MobileChild).where(MobileChild.user_id == uid)).all():
@@ -384,6 +421,7 @@ class AccountDeletionService:
             if referenced:
                 child.name = REDACTED
                 child.birth_date = date(1900, 1, 1)
+                child.gender = 'unspecified'
                 db.add(child)
             else:
                 db.delete(child)
@@ -402,6 +440,8 @@ class AccountDeletionService:
             lead.child_name_snapshot = None
             lead.child_birth_date_snapshot = None
             lead.source_referrer = None
+            lead.source_conversation_id = None  # WhatsApp thread id: links back to a person
+            lead.source_page = None
             db.add(lead)
         for contact in db.scalars(
             select(ContactLead).where(ContactLead.mobile_user_id == uid)
@@ -429,6 +469,9 @@ class AccountDeletionService:
         user.is_active = False
         user.deleted_at = now
         db.add(user)
+        db.flush()  # surface constraint errors before anything is journaled
+        if journal:
+            self._journal.record(uid, user.deletion_channel)  # durable, before commit
         db.commit()
 
     # Copies of personal data outside the account/lead rows themselves.

@@ -200,3 +200,154 @@ class PostgresRaceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(URL, 'ACCOUNT_DELETION_POSTGRES_URL not set')
+class PostgresUpdateRaceTests(PostgresRaceTests):
+    """Writers of the account row (profile PATCH, avatar upload) versus erasure."""
+
+    def _erase_in(self, eraser, uid):
+        from datetime import UTC, datetime
+
+        from app.db.models.mobile_user import MobileUser
+
+        user = eraser.get(MobileUser, uid)
+        user.first_name = None
+        user.email = None
+        user.is_active = False
+        user.deleted_at = datetime.now(UTC)
+        eraser.commit()
+
+    def test_stale_profile_update_cannot_restore_pii_after_erasure(self) -> None:
+        from app.core.exceptions.http import DomainHTTPException
+        from app.db.models.mobile_user import MobileUser
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+
+        uid = self._user()
+        writer = self.Session()
+        stale = writer.get(MobileUser, uid)  # authenticated BEFORE the erasure
+        with self.Session() as e:
+            self._erase_in(e, uid)
+        with self.assertRaises(DomainHTTPException) as ctx:
+            MobileUserRepository(writer).update(stale, first_name='Restored', email='back@x.kz')
+        self.assertEqual(ctx.exception.code, 'account_unavailable')
+        writer.rollback()
+        writer.close()
+        with self.Session() as s:
+            u = s.get(MobileUser, uid)
+            self.assertIsNone(u.first_name)
+            self.assertIsNone(u.email)
+
+    def test_profile_update_waiting_on_the_lock_is_refused_after_erasure(self) -> None:
+        from app.core.exceptions.http import DomainHTTPException
+        from app.db.models.mobile_user import MobileUser
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+
+        uid = self._user()
+        eraser = self.Session()
+        eraser.execute(select(MobileUser).where(MobileUser.id == uid).with_for_update())
+        result: dict = {}
+
+        def writer() -> None:
+            with self.Session() as s:
+                u = s.get(MobileUser, uid)
+                try:
+                    MobileUserRepository(s).update(u, first_name='Late')
+                    result['outcome'] = 'written'
+                except DomainHTTPException as exc:
+                    result['outcome'] = exc.code
+
+        t = threading.Thread(target=writer)
+        t.start()
+        time.sleep(1.0)
+        self.assertTrue(t.is_alive(), 'profile write was not blocked by the erasure lock')
+        self._erase_in(eraser, uid)
+        t.join(timeout=10)
+        self.assertEqual(result['outcome'], 'account_unavailable')
+        with self.Session() as s:
+            self.assertIsNone(s.get(MobileUser, uid).first_name)
+        eraser.close()
+
+    def test_clearing_values_on_an_erased_row_is_still_allowed(self) -> None:
+        from app.db.models.mobile_user import MobileUser
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+
+        uid = self._user()
+        with self.Session() as s:
+            s.get(MobileUser, uid).avatar_url = 'http://x/avatars/a.png'
+            s.commit()
+        with self.Session() as e:
+            self._erase_in(e, uid)
+        with self.Session() as s:  # avatar/Clerk retries only ever clear
+            MobileUserRepository(s).update(s.get(MobileUser, uid), avatar_url=None, clerk_user_id=None)
+            self.assertIsNone(s.get(MobileUser, uid).avatar_url)
+
+    def test_avatar_upload_after_erasure_is_refused_and_leaves_no_file(self) -> None:
+        from unittest.mock import MagicMock
+
+        from app.core.config.settings import get_settings
+        from app.core.exceptions.http import DomainHTTPException
+        from app.db.models.mobile_user import MobileUser
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.modules.mobile_profile.service import MobileProfileService
+
+        uid = self._user()
+        writer = self.Session()
+        stale = writer.get(MobileUser, uid)
+        with self.Session() as e:
+            self._erase_in(e, uid)
+        storage = MagicMock()
+        storage.save.return_value = MagicMock(url='http://x/avatars/new.png')
+        svc = MobileProfileService(
+            user_repository=MobileUserRepository(writer), request_history_repository=MagicMock(),
+            storage=storage, settings=get_settings(),
+        )
+        with self.assertRaises(DomainHTTPException):
+            svc.upload_avatar(stale, 'image/png', b'\x89PNG\r\n\x1a\n' + b'0' * 64)
+        storage.delete.assert_called_once()  # the just-written file is removed
+        with self.Session() as s:
+            self.assertIsNone(s.get(MobileUser, uid).avatar_url)
+        writer.close()
+
+
+@unittest.skipUnless(URL, 'ACCOUNT_DELETION_POSTGRES_URL not set')
+class PostgresPublicEndpointTests(PostgresRaceTests):
+    """The public form under concurrent load: the limiter must be atomic."""
+
+    def test_concurrent_requests_from_one_ip_store_exactly_the_limit(self) -> None:
+        from fastapi.testclient import TestClient
+
+        from app.core.database.session import get_db_session
+        from app.core.rate_limit.service import reset_rate_limit_state
+        from app.db.models.account_deletion_request import AccountDeletionRequest
+        from app.main import app
+
+        reset_rate_limit_state()
+
+        def override():
+            with self.Session() as s:
+                yield s
+
+        app.dependency_overrides[get_db_session] = override
+        try:
+            with self.Session() as s:
+                s.query(AccountDeletionRequest).delete()
+                s.commit()
+            codes: list[int] = []
+            lock = threading.Lock()
+            client = TestClient(app)
+
+            def post(i: int) -> None:
+                r = client.post('/api/v1/public/account-deletion-requests', json={'contact': f'p{i}@example.com'})
+                with lock:
+                    codes.append(r.status_code)
+
+            threads = [threading.Thread(target=post, args=(i,)) for i in range(30)]
+            [t.start() for t in threads]
+            [t.join(timeout=30) for t in threads]
+            self.assertEqual(sorted(codes), [201] * 10 + [429] * 20)  # default: 10 per IP
+            with self.Session() as s:
+                self.assertEqual(len(s.scalars(select(AccountDeletionRequest)).all()), 10)
+        finally:
+            app.dependency_overrides.pop(get_db_session, None)
+            reset_rate_limit_state()
