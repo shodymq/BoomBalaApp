@@ -1,26 +1,44 @@
-# Birthday requests from the app: where they go and how they reach the working CRM
+# Mobile requests to the working CRM: delivery contract
 
-Status 2026-12-06, read from `main` `10c0c97` and `boombala/docs/platform/UNIFIED-CRM-FASTAPI-CUTOVER-V1.md`. Nothing here was run against production.
+Status 2026-12-06. FastAPI side (sender) is implemented in PR #55. The receiver in the Platform CRM is owned by Jarvis/Codex and is **not built yet**. Nothing was run against production.
 
-## Facts
-1. The app sends `POST /api/v1/mobile/leads/birthday` (`mobile_app/lib/features/requests/data/birthday_request_api_contract.dart`). The FastAPI service stores one row in `birthday_requests` (linked to the signed-in parent, child, branch, package) and answers `201 {requestId, submittedAt, nextStep}`. A repeated `idempotencyKey` returns the same request, so a retry after a timeout does not create a duplicate.
-2. **Nothing else happens.** `leads/service.py` has no notification, outbox, Telegram or WhatsApp call. A new request is visible only to someone who opens the FastAPI lead inbox (`GET /api/v1/admin/leads`, roles `super_admin`, `operator`, `sales_manager`; an operator sees only the own branch).
-3. The employee CRM in production is the Next.js Platform. Per the cutover contract it still uses its own database and its own writer; the FastAPI adapter is **disabled** (`UNIFIED_FASTAPI_CRM_ENABLED=false`) and has no per-staff service credential yet.
+## Problem
+A request sent from the store build used to land only in the FastAPI database (`birthday_requests`, `contact_leads`) and nobody was told. Manual checking of a second inbox is not an acceptable process.
 
-**Consequence: a request submitted in the store build lands in the FastAPI database and no manager is told.** That is the single largest functional gap for a public release, ahead of any UI item.
+## Design (push, no second booking writer)
+FastAPI stores the lead and, **in the same database transaction**, a row in `lead_delivery_outbox`. A dispatcher (`python -m scripts.dispatch_lead_outbox --once`, systemd timer or loop) POSTs a signed event to the CRM. The CRM creates or updates its own lead and alerts managers. FastAPI never writes to the CRM database and never creates a booking or a payment fact.
 
-## Contract to agree with Jarvis / Codex (CRM owners)
-Proposal, smallest safe step, read-only first (no writer switch, no production data move):
-| Step | Owner | What |
-|---|---|---|
-| 1 | CRM | Server-side job in the Platform reads `GET /admin/leads?status=new` (and detail `GET /admin/leads/{id}/birthday`) through the approved per-staff bridge session. No browser token, no shared owner token. |
-| 2 | CRM | Show the rows in the existing lead inbox as source `mobile_app`, keyed by the FastAPI `requestId` (idempotent upsert, never create twice). Read-only: status changes stay in the Platform until the cutover is approved. |
-| 3 | CRM | Alert managers on a new `mobile_app` lead (channel the owner already uses; the backend has none). |
-| 4 | Mobile | No change. The app already tells the parent that a manager will call; keep that text only while step 3 is live. |
-Fields the app guarantees: parent name and phone, `branchId`, optional `preferredDate`, `guestCount`, `comment`, `packageId`, `childId`; consent is the in-app privacy consent (`MOBILE_PRIVACY_CONSENT_VERSION`). Erased accounts keep the row with name and phone replaced by `[deleted]` (PR #53), so the CRM job must tolerate that value.
+Guarantees: a stored lead always has an outbox row (no lost lead); at-least-once delivery with exponential backoff (30 s, 2 min, 10 min, 30 min, 1 h, 2 h, then every 2 h) up to `CRM_LEAD_DELIVERY_MAX_ATTEMPTS` (12), then status `dead` for operator attention; one outbox row per `(event, leadType, leadId)`; an idempotent app retry (same `idempotencyKey`) creates no second lead and no second row.
 
-## Until step 1 to 3 exist (interim, owner decision)
-A named person opens the FastAPI admin lead inbox at least twice a day and calls the parent. If nobody can commit to that, do not publish the request form: change the store build to the contact screen (call / WhatsApp) only. This is an owner decision, recorded in `OWNER_ACTIONS.md`.
+## Request the CRM must accept
+`POST {CRM_LEAD_WEBHOOK_URL}` (e.g. `/api/inbound/mobile-leads`), JSON body, headers:
+- `Idempotency-Key: <event>:<leadType>:<leadId>` - dedup key; reply **2xx or 409** if already stored.
+- `X-BoomBala-Timestamp: <unix seconds>` - reject if older than 5 minutes.
+- `X-BoomBala-Signature: v1=<hex>` where hex = HMAC-SHA256(secret, `timestamp + "." + raw body`). Shared secret >= 32 chars, `CRM_LEAD_WEBHOOK_SECRET`. Compare in constant time, verify before parsing.
+
+Reply codes the sender understands: 2xx/409 delivered; 408/429/5xx/network error retry; any other 4xx (e.g. 400, 401) marks the row `dead` immediately, so the CRM must use 5xx for its own temporary failures.
+
+### `created` (leadType `birthday`)
+`{event, leadType, leadId, source:"mobile_app", customerName, phone, branchId, preferredDate?, guestCount?, comment?, packageName?, childName?, childBirthDate?, consentVersion?}`
+### `created` (leadType `contact`)
+`{event, leadType, leadId, source:"mobile_app", customerName, phone, email?, message?}`
+### `redacted`
+`{event:"redacted", leadType, leadId}` - sent when the parent deletes the account (see lifecycle).
+
+## CRM responsibilities (Jarvis/Codex)
+1. Upsert by `leadId` + source `mobile_app` (never create twice), status `new`, into the existing lead inbox.
+2. Alert managers of the branch (`branchId` is the FastAPI branch id; the mapping to the CRM branch is a CRM decision).
+3. On `redacted`: replace name, phone, comment/message, email, child name and birth date with `[deleted]`/null, keep the non-personal record for statistics and audit. Do not recreate the lead if `created` arrives after `redacted` for the same `leadId`.
+4. Acknowledge only after the record is committed.
+
+## Personal data lifecycle
+The CRM copy is personal data of a parent and a child. Retention in the CRM follows the CRM's policy once a manager has processed the lead; account deletion in the app must trigger `redacted`. `enqueue_redaction(db, lead_type=..., lead_id=...)` in `app/modules/leads/outbox.py` is the hook for the account-deletion flow of PR #53 (call in the deletion transaction for every birthday and contact lead of the user). It is wired in the integration PR after #53 is approved.
+
+## Configuration (not set anywhere; owner/DevOps)
+`CRM_LEAD_WEBHOOK_URL`, `CRM_LEAD_WEBHOOK_SECRET`, optional `CRM_LEAD_WEBHOOK_TIMEOUT_SECONDS` (10), `CRM_LEAD_DELIVERY_MAX_ATTEMPTS` (12). Unset URL or short secret: rows stay `pending`, nothing is sent. Monitor rows with status `dead` or `pending` older than 15 minutes.
+
+## Until the CRM receiver exists
+Requests accumulate in the outbox and stay visible in the FastAPI admin lead inbox (`GET /api/v1/admin/leads`). Do not publish the request form to the stores before the receiver is live on staging and a test request reaches a manager; otherwise hide the form and keep call/WhatsApp only.
 
 ## Not verified
-Whether the Platform inbox already reads FastAPI leads (the adapter file exists; its flag is off). Whether the FastAPI admin panel is deployed anywhere staff can reach. Both need the CRM owners.
+Receiver, manager alert channel, branch id mapping, and the dispatcher against a real endpoint (tests use an injected sender).

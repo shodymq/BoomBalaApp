@@ -20,6 +20,7 @@ from .birthday_slot_reservation import BirthdaySlotReservation
 from .birthday_request import BirthdayRequest
 from .branch import Branch
 from .contact_lead import ContactLead
+from .lead_delivery_outbox import LeadDeliveryOutbox
 from .content_block import ContentBlock
 from .faq_entry import FAQEntry
 from .mobile_session import MobileSession
@@ -74,6 +75,7 @@ __all__ = [
     'BirthdaySlotReservation',
     'BirthdayRequest',
     'ContactLead',
+    'LeadDeliveryOutbox',
     'Promotion',
     'PromotionBranch',
     'FAQEntry',
