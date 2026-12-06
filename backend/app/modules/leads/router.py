@@ -37,10 +37,6 @@ def _enforce_lead_rate_limit(
     """Public lead forms feed the managers' inbox: cap submissions per signed-in
     parent, or per client IP when anonymous (shared RateLimitService; fails
     closed with 503 in staging/production when Redis is unavailable)."""
-    if replay_of_existing:
-        # An idempotent retry of an already stored request creates nothing new,
-        # so a flaky network must not burn the parent's quota or get a 429.
-        return
     settings = get_settings()
     if mobile_user is not None:
         actor = f'user:{mobile_user.id}'
@@ -50,9 +46,16 @@ def _enforce_lead_rate_limit(
             forwarded_for=request.headers.get('x-forwarded-for'),
             trusted_proxy_networks=settings.trusted_proxy_networks,
         )
+    # An idempotent retry of an already stored request creates nothing new, so it
+    # must not burn the creation quota, but it is still bounded by its own, higher
+    # per-actor limit (no unlimited lookup/abuse path).
     status_ = get_rate_limit_service().consume(
-        f'leads:submit:{actor}',
-        limit=settings.lead_submit_limit_per_actor,
+        f'leads:replay:{actor}' if replay_of_existing else f'leads:submit:{actor}',
+        limit=(
+            settings.lead_replay_limit_per_actor
+            if replay_of_existing
+            else settings.lead_submit_limit_per_actor
+        ),
         window_seconds=settings.lead_submit_window_seconds,
     )
     if not status_.allowed:

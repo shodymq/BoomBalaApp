@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     crm_lead_webhook_secret: str | None = None
     crm_lead_webhook_timeout_seconds: int = Field(default=10, gt=0, le=60)
     crm_lead_delivery_max_attempts: int = Field(default=12, gt=0, le=100)
+    lead_replay_limit_per_actor: int = Field(default=120, gt=0, le=5000)
     lead_submit_limit_per_actor: int = Field(default=20, gt=0, le=1000)
     lead_submit_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_request_window_seconds: int = Field(default=3600, gt=0, le=86400)

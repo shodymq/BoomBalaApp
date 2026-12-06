@@ -1,3 +1,4 @@
+import os
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -167,6 +168,12 @@ class LeadSubmitRateLimitTests(unittest.TestCase):
             replay = self._birthday('retry-key-0001')
             self.assertEqual(replay.status_code, 201)
             self.assertEqual(replay.json()['requestId'], first.json()['requestId'])
+        # Replays have their own bucket: new submissions still have the full quota ...
+        self.assertEqual(self._birthday('retry-key-0002').status_code, 201)
+        # ... but replays are not an unbounded path.
+        replay_limit = get_settings().lead_replay_limit_per_actor
+        codes = [self._birthday('retry-key-0001').status_code for _ in range(replay_limit)]
+        self.assertIn(429, codes)
 
     def test_concurrent_consumption_never_exceeds_the_limit(self) -> None:
         # The shared limiter is the concurrency-critical part (Redis uses an atomic
@@ -224,6 +231,40 @@ class LeadSubmitRateLimitTests(unittest.TestCase):
             response = self._contact()
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()['error']['code'], 'rate_limit_unavailable')
+
+
+@unittest.skipUnless(os.getenv('REDIS_TEST_URL'), 'REDIS_TEST_URL is not configured')
+class RealRedisLimiterTests(unittest.TestCase):
+    def test_concurrent_consumption_against_real_redis_is_exact(self) -> None:
+        from app.core.config.settings import Settings
+
+        service = RateLimitService(
+            settings=Settings(app_env='production', redis_url=os.environ['REDIS_TEST_URL'],
+                              redis_key_prefix=f'lead-test-{os.getpid()}')
+        )
+        results: list[bool] = []
+        lock = threading.Lock()
+
+        def worker() -> None:
+            allowed = service.consume('leads:submit:ip:203.0.113.9', limit=20, window_seconds=60).allowed
+            with lock:
+                results.append(allowed)
+
+        threads = [threading.Thread(target=worker) for _ in range(50)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        service.clear('leads:submit:ip:203.0.113.9')
+        self.assertEqual(results.count(True), 20)
+        self.assertEqual(results.count(False), 30)
+
+    def test_real_redis_down_fails_closed_in_production(self) -> None:
+        from app.core.config.settings import Settings
+
+        service = RateLimitService(
+            settings=Settings(app_env='production', redis_url='redis://127.0.0.1:1/0')
+        )
+        with self.assertRaises(RateLimitUnavailableError):
+            service.consume('leads:submit:ip:203.0.113.10', limit=20, window_seconds=60)
 
 
 if __name__ == '__main__':

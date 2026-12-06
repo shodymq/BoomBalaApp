@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Boom Bala lead outbox every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Unit=boom-bala-lead-outbox-health.service
+
+[Install]
+WantedBy=timers.target

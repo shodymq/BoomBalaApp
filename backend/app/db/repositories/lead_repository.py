@@ -117,10 +117,6 @@ class LeadRepository(Repository):
                     'guestCount': request.guest_count,
                     'comment': request.notes,
                     'packageName': request.package_name_snapshot,
-                    'childName': request.child_name_snapshot,
-                    'childBirthDate': request.child_birth_date_snapshot.isoformat()
-                    if request.child_birth_date_snapshot
-                    else None,
                     'consentVersion': request.consent_document_version,
                 },
             )

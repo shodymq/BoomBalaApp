@@ -1,0 +1,11 @@
+[Unit]
+Description=Boom Bala lead outbox health (non-zero exit when dead rows exist or pending is stale)
+ConditionPathExists=/etc/boom-bala/staging.env
+
+[Service]
+Type=oneshot
+User=boom-bala
+Group=boom-bala
+WorkingDirectory=/opt/boom-bala/backend
+EnvironmentFile=/etc/boom-bala/staging.env
+ExecStart=/opt/boom-bala/backend/.venv/bin/python -m scripts.dispatch_lead_outbox --status

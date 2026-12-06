@@ -15,7 +15,6 @@ from ...db.models.birthday_request import BirthdayRequest
 from ...db.models.birthday_slot_reservation import BirthdaySlotReservation
 from ...db.models.contact_lead import ContactLead
 from ...db.models.customer_pass import CustomerPass
-from ...db.models.lead_delivery_outbox import LeadDeliveryOutbox
 from ...db.models.issued_ticket import IssuedTicket
 from ...db.models.mobile_child import MobileChild
 from ...db.models.mobile_notification_device import MobileNotificationDevice
@@ -30,7 +29,7 @@ from ..mobile_auth.clerk_verifier import (
     ClerkSessionVerifier,
     ClerkTokenVerificationError,
 )
-from ..leads.outbox import enqueue_redaction
+from ..leads.outbox import enqueue_redaction, suppress_unsent_created
 from ..mobile_profile.service import MobileProfileService
 from .clerk_deleter import ClerkIdentityDeleter
 from .journal import DeletionJournal
@@ -494,24 +493,10 @@ class AccountDeletionService:
             return [cls._scrub_json(v) for v in value]
         return value
 
-    _OUTBOX_PII_KEYS = frozenset(
-        {'customerName', 'phone', 'email', 'message', 'comment', 'childName', 'childBirthDate'}
-    )
-
     def _redact_crm_copy(self, lead_type: str, lead_id: str) -> None:
-        """Strip our queued copy and tell the CRM to erase its own copy."""
-        db = self._db
-        for row in db.scalars(
-            select(LeadDeliveryOutbox).where(
-                LeadDeliveryOutbox.lead_type == lead_type, LeadDeliveryOutbox.lead_id == lead_id
-            )
-        ).all():
-            row.payload = {
-                k: (None if k in self._OUTBOX_PII_KEYS and v is not None else v)
-                for k, v in row.payload.items()
-            }
-            db.add(row)
-        enqueue_redaction(db, lead_type=lead_type, lead_id=lead_id)
+        """Cancel and scrub our queued copy, then queue the terminal CRM tombstone."""
+        suppress_unsent_created(self._db, lead_type=lead_type, lead_id=lead_id)
+        enqueue_redaction(self._db, lead_type=lead_type, lead_id=lead_id)
 
     def _scrub_secondary_copies(self, uid: str) -> None:
         db = self._db
