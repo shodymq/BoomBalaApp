@@ -29,6 +29,7 @@ import '../../../notifications/presentation/controllers/mobile_notifications_con
 import '../../../request_history/domain/request_history_item.dart';
 import '../../../loyalty/presentation/controllers/loyalty_controller.dart';
 import '../../../loyalty/presentation/pages/loyalty_page.dart';
+import '../../../account_deletion/presentation/account_deletion_page.dart';
 import '../../domain/user_profile.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/profile_section_card.dart';
@@ -659,6 +660,20 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Text(
               l.logout,
               style: TextStyle(color: SKTheme.of(context).colors.danger),
+            ),
+          ),
+        ),
+        Center(
+          child: TextButton(
+            key: const ValueKey('profile-delete-account'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AccountDeletionPage(),
+              ),
+            ),
+            child: Text(
+              l.t('Удалить аккаунт', 'Аккаунтты жою'),
+              style: textTheme.bodyMedium,
             ),
           ),
         ),

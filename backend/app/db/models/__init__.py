@@ -1,3 +1,4 @@
+from .account_deletion_request import AccountDeletionRequest
 from .admin_session import AdminSession
 from .admin_user import AdminUser
 from .auth_throttle_state import AuthThrottleState
@@ -53,6 +54,7 @@ from .pass_redemption import PassRedemption
 from .lifecycle_journey_execution import LifecycleJourneyExecution
 
 __all__ = [
+    'AccountDeletionRequest',
     'Base',
     'AdminSession',
     'AdminUser',
@@ -107,3 +109,12 @@ __all__ = [
     'PassRedemption',
     'LifecycleJourneyExecution',
 ]
+
+
+def _register_account_guard() -> None:
+    from ..account_guard import register
+
+    register()
+
+
+_register_account_guard()

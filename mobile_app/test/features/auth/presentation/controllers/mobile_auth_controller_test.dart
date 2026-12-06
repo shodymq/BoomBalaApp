@@ -68,6 +68,28 @@ void main() {
       expect(controller.status, MobileAuthStatus.unauthenticated);
     });
 
+    test('onAccountDeleted clears storage and leaves the authenticated state',
+        () async {
+      final a = MobileAuthSession(
+        user: null,
+        phone: '+77071234567',
+        accessToken: 'A',
+        refreshToken: 'rA',
+        tokenType: 'bearer',
+        verifiedAt: DateTime(2026, 4, 8),
+      );
+      final repo = _FakeMobileAuthRepository(restoredSession: a);
+      final controller = MobileAuthController(repository: repo);
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isAuthenticated, isTrue);
+
+      await controller.onAccountDeleted();
+      expect(controller.isAuthenticated, isFalse);
+      expect(controller.status, MobileAuthStatus.unauthenticated);
+      expect(repo.wasCleared, isTrue);
+    });
+
     test('bootstrap clears stale session when backend rejects it', () async {
       final repository = _FakeMobileAuthRepository(
         restoredSession: MobileAuthSession(

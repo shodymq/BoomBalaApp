@@ -446,6 +446,19 @@ class MobileAuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The server erased this account and revoked every session. Drop all local
+  /// authentication state without a logout call (the session no longer exists).
+  Future<void> onAccountDeleted() async {
+    _authOperationGeneration++;
+    await _repository.clearSession();
+    _session = null;
+    _pendingChallenge = null;
+    _errorMessage = null;
+    _isLoggingOut = false;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
+  }
+
   Future<void> refreshProfile() async {
     final session = _session;
     if (session == null || _isRefreshingProfile || _isLoggingOut) {

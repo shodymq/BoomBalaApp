@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -34,8 +35,36 @@ class ClerkSessionVerifier:
     def __init__(self, *, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
 
-    def verify(self, session_token: str) -> VerifiedClerkIdentity:
+    def verify(
+        self,
+        session_token: str,
+        *,
+        max_token_age_seconds: int | None = None,
+        max_first_factor_age_minutes: int | None = None,
+    ) -> VerifiedClerkIdentity:
         claims = self._decode_session_token(session_token)
+        if max_token_age_seconds is not None:
+            issued_at = claims.get('iat')
+            if (
+                not isinstance(issued_at, (int, float))
+                or time.time() - float(issued_at) > max_token_age_seconds
+            ):
+                raise ClerkTokenVerificationError('Clerk session token is not fresh.')
+        if max_first_factor_age_minutes is not None:
+            # A session token is re-minted every ~60 s for as long as the
+            # session lives, so `iat` only proves the session is alive. Clerk's
+            # `fva` claim ([minutes since first factor, minutes since second
+            # factor]) proves when the person actually authenticated. Fail
+            # closed when it is absent or the factor was never verified (-1).
+            factor_age = claims.get('fva')
+            first = factor_age[0] if isinstance(factor_age, list) and factor_age else None
+            if (
+                isinstance(first, bool)
+                or not isinstance(first, (int, float))
+                or first < 0
+                or first > max_first_factor_age_minutes
+            ):
+                raise ClerkTokenVerificationError('Clerk session was not authenticated recently.')
         clerk_user_id = claims.get('sub')
         if not isinstance(clerk_user_id, str) or not clerk_user_id.strip():
             raise ClerkTokenVerificationError('Clerk session token is missing subject.')
