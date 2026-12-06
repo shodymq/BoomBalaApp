@@ -32,7 +32,7 @@ Reply codes the sender understands: 2xx/409 delivered; 408/429/5xx/network error
 4. Acknowledge only after the record is committed.
 
 ## Personal data lifecycle
-The CRM copy is personal data of a parent and a child. Retention in the CRM follows the CRM's policy once a manager has processed the lead; account deletion in the app must trigger `redacted`. `enqueue_redaction(db, lead_type=..., lead_id=...)` in `app/modules/leads/outbox.py` is the hook for the account-deletion flow of PR #53 (call in the deletion transaction for every birthday and contact lead of the user). It is wired in the integration PR after #53 is approved.
+The CRM copy is personal data of a parent and a child. Retention in the CRM follows the CRM's policy once a manager has processed the lead; account deletion in the app must trigger `redacted`. `enqueue_redaction(db, lead_type=..., lead_id=...)` in `app/modules/leads/outbox.py` is the hook for the account-deletion flow of PR #53 (call in the deletion transaction for every birthday and contact lead of the user). On the integration branch (#53 + #55) account deletion calls it for every birthday and contact lead and also nulls name, phone, email, comment and child fields in the not-yet-delivered outbox copies. Covered by `test_mobile_account_deletion`.
 
 ## Configuration (not set anywhere; owner/DevOps)
 `CRM_LEAD_WEBHOOK_URL`, `CRM_LEAD_WEBHOOK_SECRET`, optional `CRM_LEAD_WEBHOOK_TIMEOUT_SECONDS` (10), `CRM_LEAD_DELIVERY_MAX_ATTEMPTS` (12). Unset URL or short secret: rows stay `pending`, nothing is sent. Monitor rows with status `dead` or `pending` older than 15 minutes.

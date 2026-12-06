@@ -18,6 +18,7 @@ from app.db.models.account_deletion_request import AccountDeletionRequest
 from app.db.models.birthday_request import BirthdayRequest
 from app.db.models.branch import Branch
 from app.db.models.contact_lead import ContactLead
+from app.db.models.lead_delivery_outbox import LeadDeliveryOutbox
 from app.db.models.mobile_child import MobileChild
 from app.db.models.mobile_notification_device import MobileNotificationDevice
 from app.db.models.mobile_payment import MobilePayment
@@ -215,12 +216,21 @@ class AccountDeletionTests(unittest.TestCase):
             s.add(kept)
             s.flush()
             s.add(Visit(mobile_user_id=uid, branch_id=b.id, child_id=kept.id, status='completed'))
-            s.add(BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='Aigerim K',
+            crm_req = BirthdayRequest(mobile_user_id=uid, branch_id=b.id, customer_name='Aigerim K',
                                   phone='+77001112233', child_name='Alisa', child_age=6,
                                   notes='allergy: nuts', status='completed',
-                                  paid_amount_tenge=50000, contact_method='phone', source='mobile'))
+                                  paid_amount_tenge=50000, contact_method='phone', source='mobile')
+            s.add(crm_req)
             s.add(ContactLead(mobile_user_id=uid, customer_name='Aigerim K', phone='+77001112233',
                               email='a4@example.com', message='hello', source='mobile', status='new'))
+            s.flush()
+            crm_lead_id = crm_req.id
+            s.add(LeadDeliveryOutbox(
+                lead_type='birthday', lead_id=crm_lead_id, event='created',
+                dedup_key=f'created:birthday:{crm_lead_id}',
+                payload={'event': 'created', 'leadType': 'birthday', 'leadId': crm_lead_id,
+                         'customerName': 'Aigerim K', 'phone': '+77001112233',
+                         'comment': 'allergy: nuts', 'branchId': b.id}))
             s.commit()
 
         r = self._delete(auth, 'tok-c4')
@@ -259,6 +269,17 @@ class AccountDeletionTests(unittest.TestCase):
             self.assertEqual((c.customer_name, c.phone, c.email, c.message),
                              ('[deleted]', '[deleted]', None, None))
             self.assertEqual(len(s.scalars(select(Visit)).all()), 1)  # visit record kept
+            # The queued CRM copy is scrubbed and the CRM is told to erase its own copy.
+            created = s.scalars(select(LeadDeliveryOutbox).where(
+                LeadDeliveryOutbox.event == 'created', LeadDeliveryOutbox.lead_id == crm_lead_id)).one()
+            self.assertIsNone(created.payload['customerName'])
+            self.assertIsNone(created.payload['phone'])
+            self.assertIsNone(created.payload['comment'])
+            self.assertEqual(created.payload['branchId'], b.id)
+            redactions = s.scalars(select(LeadDeliveryOutbox).where(LeadDeliveryOutbox.event == 'redacted')).all()
+            mine = [x for x in redactions if x.lead_id != 'x' and x.lead_type in ('birthday', 'contact')]
+            self.assertIn(f'redacted:birthday:{crm_lead_id}', [x.dedup_key for x in mine])
+            self.assertIn('contact', [x.lead_type for x in mine])
 
     def test_other_users_data_is_untouched(self) -> None:
         a = self._signup('a5@example.com', 'c5')
