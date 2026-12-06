@@ -5,8 +5,8 @@ Mobile release candidate, V1 without online payments. Nothing here has been done
 ## 1. Decisions
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | SMS provider | Not needed for V1. Production sign-in is Clerk Google and Apple only; the phone OTP and password routes are disabled outside dev/test. Buy SMS only if you want phone sign-in later; confirm Clerk's Kazakhstan SMS coverage first (unconfirmed). |
-| D2 | Who reads birthday requests | Name one person to check the FastAPI admin inbox twice a day until Jarvis/Codex wire requests into the CRM (`BIRTHDAY_REQUEST_TO_CRM.md`). If nobody can, unpublish the request form. |
+| D1 | SMS provider | Do not buy yet (owner decision 2026-12-06): first prove real Google and Apple sign-in on physical devices, then decide on phone OTP separately. Not needed for V1. Production sign-in is Clerk Google and Apple only; the phone OTP and password routes are disabled outside dev/test. Buy SMS only if you want phone sign-in later; confirm Clerk's Kazakhstan SMS coverage first (unconfirmed). |
+| D2 | Requests to the CRM | No manual inbox. FastAPI sends signed events from an outbox (PR #55); Jarvis/Codex build the receiver (contract in `BIRTHDAY_REQUEST_TO_CRM.md`, request posted in the private CURRENT_STATUS). Give DevOps `CRM_LEAD_WEBHOOK_URL` and a 32+ character `CRM_LEAD_WEBHOOK_SECRET` shared with the CRM. Do not publish the request form until a staging request reaches a manager. |
 | D3 | Account deletion (PR #53) | Give permission to merge after Legal confirms retention rules. Not merged without it. |
 | D4 | Brand and branches | Final app name, StarKids decision, branch addresses, hours, phones. |
 
@@ -33,3 +33,9 @@ Mobile release candidate, V1 without online payments. Nothing here has been done
 ## 5. Verified by me and not verified
 Verified: analyze and 381 Flutter tests, 537 backend tests, signed release APK and unsigned iOS build with no dev-login, localhost or payment strings, live API smoke (onboarding, children, profile, lead, refresh, logout, payments 503).
 Not verified, needs your assets: real Google and Apple sign-in, session restore on devices, push, deletion end to end, staging backend, store review.
+
+## 6. Real-device proof (owner provides devices and test accounts)
+Sign in with Google and Apple on a physical iPhone and an Android phone using the release build; kill and reopen the app (session restore); sign out; delete the account (re-authentication, Clerk and Apple revocation) and confirm the sign-in no longer works; send a birthday request and confirm a manager is alerted in the CRM; check that online purchase is absent. Record results in `DEVICE_QA_MATRIX.md`.
+
+## 7. Production catalog
+Approve and load branch, price, rules and package data: `PRODUCTION_CATALOG.md`.
