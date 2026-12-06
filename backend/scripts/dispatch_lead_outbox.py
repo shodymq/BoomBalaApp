@@ -2,7 +2,7 @@
 
     python -m scripts.dispatch_lead_outbox --once          # one batch (systemd timer)
     python -m scripts.dispatch_lead_outbox --check-config  # exit 0 configured, 3 disabled
-    python -m scripts.dispatch_lead_outbox --status        # JSON metrics; exit 2 if unhealthy
+    python -m scripts.dispatch_lead_outbox --status        # JSON metrics; exit 2 if unhealthy (dead, stuck or stale)
     python -m scripts.dispatch_lead_outbox --requeue-dead [--lead-id ID]
 
 Without --once it loops (default every 15 s). Safe to run in several processes:
@@ -44,11 +44,11 @@ def main() -> int:
         return 0 if problem is None else 3
     if args.status:
         with SessionLocal() as session:
-            data = metrics(session)
+            data = metrics(session, stuck_attempts=settings.crm_lead_delivery_max_attempts)
         data['delivery_enabled'] = problem is None
         data['delivery_disabled_reason'] = problem
         print(json.dumps(data))
-        unhealthy = data['dead'] > 0 or data['oldest_pending_age_seconds'] > args.stale_seconds
+        unhealthy = data['dead'] > 0 or data['stuck'] > 0 or data['oldest_pending_age_seconds'] > args.stale_seconds
         return 2 if unhealthy else 0
     if args.requeue_dead:
         with SessionLocal() as session:

@@ -47,6 +47,12 @@ logger = logging.getLogger(__name__)
 SECRET_MIN_LENGTH = 32
 LEASE_SLACK_SECONDS = 60
 _BACKOFF_SECONDS = (30, 120, 600, 1800, 3600, 7200)
+MAX_RETRY_AFTER_SECONDS = 6 * 3600
+# Only an explicit, permanent rejection of this very request kills a lead.
+# 401/403 (secret rotation, clock skew), 408, 409 without confirmation, 425, 429,
+# 5xx and network errors are transient: the row keeps retrying and the health
+# check alerts when it is stuck. Nothing is dropped because the CRM was down.
+_PERMANENT_REJECTIONS = frozenset({400, 404, 405, 410, 413, 414, 415, 422})
 
 
 def enqueue_event(
@@ -117,6 +123,7 @@ class SendResult:
     status_code: int | None
     error: str | None = None
     body: bytes | None = None
+    retry_after: int | None = None
 
 
 Sender = Callable[[str, dict[str, str], bytes, int], SendResult]
@@ -138,7 +145,12 @@ def _http_sender(url: str, headers: dict[str, str], body: bytes, timeout: int) -
             raw = exc.read(4096)
         except Exception:  # noqa: BLE001
             raw = None
-        return SendResult(status_code=exc.code, body=raw)
+        retry_after = None
+        try:
+            retry_after = int(exc.headers.get('Retry-After', ''))
+        except (TypeError, ValueError, AttributeError):
+            pass
+        return SendResult(status_code=exc.code, body=raw, retry_after=retry_after)
     except (URLError, TimeoutError, OSError) as exc:
         return SendResult(status_code=None, error=type(exc).__name__)
 
@@ -221,14 +233,15 @@ def _has_tombstone(db: Session, row: Outbox) -> bool:
     ) > 0
 
 
-def _claim(db: Session, row: Outbox, now: datetime, lease: timedelta) -> bool:
+def _claim(db: Session, row: Outbox, now: datetime, lease: timedelta) -> datetime | None:
+    lease_until = now + lease
     result = db.execute(
         update(Outbox)
         .where(Outbox.id == row.id, Outbox.status == 'pending', Outbox.next_attempt_at <= now, _unlocked(now))
-        .values(locked_until=now + lease, attempts=Outbox.attempts + 1)
+        .values(locked_until=lease_until, attempts=Outbox.attempts + 1)
     )
     db.commit()
-    return result.rowcount == 1
+    return lease_until if result.rowcount == 1 else None
 
 
 def _finalize(
@@ -239,17 +252,25 @@ def _finalize(
     now: datetime,
     error: str | None,
     next_attempt_at: datetime | None = None,
+    lease_until: datetime | None = None,
 ) -> None:
+    """Record an outcome. Delivery is a fact and is always recorded; any other
+    outcome is ignored by a worker whose lease already expired (another worker
+    owns the row and may have delivered it)."""
     values: dict[str, object] = {'locked_until': None, 'last_error': error}
     if status == 'delivered':
         values['delivered_at'] = now
     if next_attempt_at is not None:
         values['next_attempt_at'] = next_attempt_at
-    # A row suppressed by account deletion mid-flight keeps its status; only the lease is cleared.
-    db.execute(update(Outbox).where(Outbox.id == row_id).values(locked_until=None))
-    db.execute(
-        update(Outbox).where(Outbox.id == row_id, Outbox.status == 'pending').values(status=status, **values)
-    )
+    conditions = [Outbox.id == row_id, Outbox.status == 'pending']
+    if status != 'delivered' and lease_until is not None:
+        conditions.append(Outbox.locked_until == lease_until)
+    db.execute(update(Outbox).where(*conditions).values(status=status, **values))
+    # Release our own lease even when the row was suppressed mid-flight (redacted waits on it).
+    release = [Outbox.id == row_id]
+    if lease_until is not None:
+        release.append(Outbox.locked_until == lease_until)
+    db.execute(update(Outbox).where(*release).values(locked_until=None))
     db.commit()
 
 
@@ -291,12 +312,13 @@ def dispatch_pending(
             db.commit()
             counts['suppressed'] += 1
             continue
-        if not _claim(db, candidate, now_, lease):
+        lease_until = _claim(db, candidate, now_, lease)
+        if lease_until is None:
             continue
         # Re-read after the claim: a deletion may have scrubbed or suppressed it.
         row = db.scalars(select(Outbox).where(Outbox.id == candidate.id).execution_options(populate_existing=True)).one()
         if row.status != 'pending':
-            _finalize(db, row.id, status=row.status, now=now_, error=None)
+            _finalize(db, row.id, status=row.status, now=now_, error=None, lease_until=lease_until)
             counts['suppressed'] += 1
             continue
         body = json.dumps(row.payload, ensure_ascii=False, separators=(',', ':')).encode()
@@ -315,25 +337,30 @@ def dispatch_pending(
         finished = clock()
         error = f'http_{code}' if code else (result.error or 'error')
         if (code is not None and 200 <= code < 300) or _is_confirmed_duplicate(result, row.dedup_key):
-            _finalize(db, row.id, status='delivered', now=finished, error=None)
+            _finalize(db, row.id, status='delivered', now=finished, error=None, lease_until=lease_until)
             counts['delivered'] += 1
-        elif code is not None and 300 <= code < 400:
-            _finalize(db, row.id, status='dead', now=finished, error='redirect_refused')
+        elif code is not None and (300 <= code < 400 or code in _PERMANENT_REJECTIONS):
+            _finalize(
+                db, row.id, status='dead', now=finished, lease_until=lease_until,
+                error='redirect_refused' if code >= 300 and code < 400 else error,
+            )
             counts['dead'] += 1
-        elif (code is not None and 400 <= code < 500 and code not in (408, 429)) or row.attempts >= settings.crm_lead_delivery_max_attempts:
-            _finalize(db, row.id, status='dead', now=finished, error=error)
-            counts['dead'] += 1
-            logger.error('Lead outbox %s is dead after %s attempts: %s', row.id, row.attempts, error)
+            logger.error('Lead outbox %s rejected permanently: %s', row.id, error)
         else:
+            delay = _next_delay(row.attempts)
+            if result.retry_after:
+                delay = max(delay, timedelta(seconds=min(result.retry_after, MAX_RETRY_AFTER_SECONDS)))
             _finalize(
                 db, row.id, status='pending', now=finished, error=error,
-                next_attempt_at=finished + _next_delay(row.attempts),
+                next_attempt_at=finished + delay, lease_until=lease_until,
             )
             counts['retry'] += 1
     return counts
 
 
-def metrics(db: Session, *, now: datetime | None = None) -> dict[str, object]:
+def metrics(
+    db: Session, *, now: datetime | None = None, stuck_attempts: int = 12
+) -> dict[str, object]:
     now = now or datetime.now(UTC)
     by_status = dict(db.execute(select(Outbox.status, func.count()).group_by(Outbox.status)).all())
     oldest = db.scalar(select(func.min(Outbox.created_at)).where(Outbox.status == 'pending'))
@@ -344,6 +371,7 @@ def metrics(db: Session, *, now: datetime | None = None) -> dict[str, object]:
         'dead': by_status.get('dead', 0),
         'suppressed': by_status.get('suppressed', 0),
         'delivered': by_status.get('delivered', 0),
+        'stuck': db.scalar(select(func.count()).select_from(Outbox).where(Outbox.status == 'pending', Outbox.attempts >= stuck_attempts)) or 0,
         'retrying': db.scalar(select(func.count()).select_from(Outbox).where(Outbox.status == 'pending', Outbox.attempts > 0)) or 0,
         'max_attempts_pending': db.scalar(select(func.max(Outbox.attempts)).where(Outbox.status == 'pending')) or 0,
         'oldest_pending_age_seconds': int((now - oldest).total_seconds()) if oldest else 0,

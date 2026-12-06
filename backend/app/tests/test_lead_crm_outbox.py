@@ -172,30 +172,47 @@ class DeliveryTests(OutboxBase):
     def test_only_confirmed_duplicate_409_counts_as_delivered(self) -> None:
         self._post_birthday()
         key = self._rows()[0].dedup_key
+        now = datetime.now(UTC)
         for bad in (SendResult(409), SendResult(409, body=b'{"error":"conflict"}'),
                     SendResult(409, body=json.dumps({'status': 'duplicate', 'idempotencyKey': 'other'}).encode())):
-            self.assertEqual(self._dispatch(lambda *a, r=bad: r)['dead'], 1)
-            self.assertEqual(self._rows()[0].status, 'dead')
-            with self.SessionLocal() as s:
-                requeue_dead(s)
-        self.assertEqual(self._dispatch(lambda *a: duplicate(key))['delivered'], 1)
+            now += timedelta(hours=10)
+            self.assertEqual(self._dispatch(lambda *a, r=bad: r, now=now)['retry'], 1)  # not success, not lost
+            self.assertEqual(self._rows()[0].status, 'pending')
+        now += timedelta(hours=10)
+        self.assertEqual(self._dispatch(lambda *a: duplicate(key), now=now)['delivered'], 1)
 
-    def test_redirects_4xx_and_5xx(self) -> None:
+    def test_permanent_rejections_and_redirects_die_everything_else_retries(self) -> None:
+        for code, expected in ((302, 'dead'), (400, 'dead'), (404, 'dead'), (410, 'dead'), (422, 'dead'),
+                               (401, 'retry'), (403, 'retry'), (408, 'retry'), (425, 'retry'), (429, 'retry'),
+                               (500, 'retry'), (502, 'retry'), (503, 'retry')):
+            with self.SessionLocal() as s:
+                s.query(LeadDeliveryOutbox).delete()
+                s.commit()
+            self._post_birthday()
+            self.assertEqual(self._dispatch(lambda *a, c=code: SendResult(c))[expected], 1, code)
+        self.assertEqual(self._rows()[0].last_error, 'http_503')
+
+    def test_transient_failures_never_kill_a_lead_however_many_attempts(self) -> None:
         self._post_birthday()
-        self.assertEqual(self._dispatch(lambda *a: SendResult(302))['dead'], 1)
-        self.assertEqual(self._rows()[0].last_error, 'redirect_refused')
-        with self.SessionLocal() as s:
-            requeue_dead(s)
-        self.assertEqual(self._dispatch(lambda *a: SendResult(401))['dead'], 1)
-        with self.SessionLocal() as s:
-            requeue_dead(s)
         now = datetime.now(UTC)
-        self.assertEqual(self._dispatch(lambda *a: SendResult(503), now=now)['retry'], 1)
-        self.assertEqual(sum(self._dispatch(lambda *a: 1 / 0, now=now).values()), 0)  # not due
-        now += timedelta(hours=3)
-        self.assertEqual(self._dispatch(lambda *a: SendResult(None, 'URLError'), now=now)['retry'], 1)
-        now += timedelta(hours=3)
-        self.assertEqual(self._dispatch(lambda *a: SendResult(500), now=now)['dead'], 1)
+        for n in range(30):  # far beyond crm_lead_delivery_max_attempts
+            now += timedelta(hours=8)
+            self.assertEqual(self._dispatch(lambda *a: SendResult(429 if n % 2 else 408), now=now)['retry'], 1)
+        row = self._rows()[0]
+        self.assertEqual((row.status, row.attempts), ('pending', 30))
+        with self.SessionLocal() as s:
+            self.assertEqual(metrics(s, stuck_attempts=SETTINGS.crm_lead_delivery_max_attempts)['stuck'], 1)
+        now += timedelta(hours=8)
+        self.assertEqual(self._dispatch(lambda *a: SendResult(201), now=now)['delivered'], 1)  # recovers
+
+    def test_retry_after_is_honored_and_capped(self) -> None:
+        self._post_birthday()
+        now = datetime.now(UTC)
+        self._dispatch(lambda *a: SendResult(429, retry_after=1800), now=now)
+        nxt = self._rows()[0].next_attempt_at
+        nxt = nxt if nxt.tzinfo else nxt.replace(tzinfo=UTC)
+        self.assertGreaterEqual((nxt - now).total_seconds(), 1799)
+        self.assertEqual(sum(self._dispatch(lambda *a: 1 / 0, now=now + timedelta(minutes=29)).values()), 0)  # not due yet
 
     def test_sender_exception_is_a_retry_not_a_stall(self) -> None:
         self._post_birthday()
@@ -220,6 +237,54 @@ class DeliveryTests(OutboxBase):
         later = now + timedelta(seconds=SETTINGS.crm_lead_webhook_timeout_seconds + 120)
         self.assertEqual(self._dispatch(lambda u, h, b, t: (seen.append(h['Idempotency-Key']), duplicate(key))[1], now=later)['delivered'], 1)
         self.assertEqual(seen, [key, key])
+
+    def test_lease_expires_during_send_second_worker_sends_same_key_and_state_stays_consistent(self) -> None:
+        self._post_birthday()
+        key = self._rows()[0].dedup_key
+        t0 = datetime.now(UTC)
+        later = t0 + timedelta(seconds=SETTINGS.crm_lead_webhook_timeout_seconds + 120)
+        keys = []
+
+        def slow_sender(url, headers, body, timeout):
+            keys.append(headers['Idempotency-Key'])
+            # while this HTTP request hangs, the lease expires and worker B takes over
+            self._dispatch(lambda u, h, b, t: (keys.append(h['Idempotency-Key']), duplicate(key))[1], now=later)
+            return SendResult(202)
+
+        self._dispatch(slow_sender, now=t0)
+        self.assertEqual(keys, [key, key])  # duplicate send is safe: same Idempotency-Key
+        row = self._rows()[0]
+        self.assertEqual((row.status, row.locked_until), ('delivered', None))
+
+    def test_stale_worker_failure_cannot_undo_or_reschedule_another_workers_outcome(self) -> None:
+        self._post_birthday()
+        t0 = datetime.now(UTC)
+        later = t0 + timedelta(seconds=SETTINGS.crm_lead_webhook_timeout_seconds + 120)
+
+        def stale_sender(url, headers, body, timeout):
+            self._dispatch(lambda *a: SendResult(201), now=later)  # B delivers
+            return SendResult(503)  # A's stale failure arrives afterwards
+
+        self._dispatch(stale_sender, now=t0)
+        row = self._rows()[0]
+        self.assertEqual((row.status, row.last_error, row.locked_until), ('delivered', None, None))
+
+    def test_stale_worker_failure_is_ignored_while_another_worker_holds_the_lease(self) -> None:
+        self._post_birthday()
+        t0 = datetime.now(UTC)
+        b_lease = t0 + timedelta(minutes=30)
+
+        def stale_sender(url, headers, body, timeout):
+            with self.SessionLocal() as s:  # worker B re-claimed the row after A's lease expired
+                s.query(LeadDeliveryOutbox).update({'locked_until': b_lease, 'attempts': 2})
+                s.commit()
+            return SendResult(503)
+
+        self._dispatch(stale_sender, now=t0)
+        row = self._rows()[0]
+        self.assertEqual((row.status, row.attempts, row.last_error), ('pending', 2, None))
+        locked = row.locked_until if row.locked_until.tzinfo else row.locked_until.replace(tzinfo=UTC)
+        self.assertEqual(locked, b_lease)  # B's lease untouched; A did not reschedule
 
     def test_batch_deadline_stops_the_batch(self) -> None:
         for n in range(4):

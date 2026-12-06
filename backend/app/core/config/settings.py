@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     crm_lead_webhook_url: str | None = None
     crm_lead_webhook_secret: str | None = None
     crm_lead_webhook_timeout_seconds: int = Field(default=10, gt=0, le=60)
+    # Alert threshold only: transient failures (408/429/5xx/network) never drop a lead; a row
+    # with this many attempts is reported as `stuck` by the health check.
     crm_lead_delivery_max_attempts: int = Field(default=12, gt=0, le=100)
     lead_replay_limit_per_actor: int = Field(default=120, gt=0, le=5000)
     lead_submit_limit_per_actor: int = Field(default=20, gt=0, le=1000)
