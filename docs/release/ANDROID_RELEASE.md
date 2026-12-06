@@ -31,3 +31,21 @@ Online payments are off, the redesign is unchanged, iOS is untouched. Nothing wa
 3. Staging then production backend with approved catalog (`PRODUCTION_CATALOG.md`) and the CRM receiver (`BIRTHDAY_REQUEST_TO_CRM.md`). Without the receiver, publish without the birthday request form (call/WhatsApp only).
 4. Real-device proof of Google sign-in. Apple/iOS follows after Android; nothing was removed.
 5. Merge approval for #56 (including #53) and production migrations `20261125_0063`, `20261206_0064`.
+
+## Hardening added
+`allowBackup=false`, `fullBackupContent=false` and `data_extraction_rules.xml` exclude all app data from cloud backup and device transfer, so Keystore-bound tokens are never restored onto another device (which would break session restore). The release APK is not debuggable. Cleartext HTTP is off by default for targetSdk 36 and the production build already refuses a non-HTTPS API URL.
+
+## Physical-device test script (nobody has run it; needs a phone and the owner's test Google account)
+```bash
+adb devices                                   # phone listed as "device"
+adb install -r app-release.apk                # release build signed with the upload or test key
+adb shell am start -n kz.boombala.app/com.example.star_kids_mobile.MainActivity
+adb logcat -s flutter:V AndroidRuntime:E      # watch for crashes while testing
+```
+1. First launch: onboarding, consent screen shows the privacy link; sign in with Google; parent profile, add a child.
+2. Session persistence: swipe the app away (`adb shell am force-stop kz.boombala.app`), reopen: still signed in. Airplane mode, reopen: cached state or a clear offline message, no crash. Wait for access-token expiry (or revoke on the server) and open tickets/loyalty: refreshes silently.
+3. Sign out, reopen: back at sign-in. Sign in again with the same account: same profile.
+4. Birthday request: submit with a dropped connection, then retry: one request only (idempotency); with the CRM receiver live, a manager is alerted.
+5. Account deletion: Profile, Delete account, re-authenticate: the account is gone, sign-in creates a fresh empty account, the request history is empty.
+6. Prices and rules for each branch match `PRODUCTION_CATALOG.md`; there is no purchase or payment UI anywhere.
+7. Record device model, Android version and result per step in `DEVICE_QA_MATRIX.md`. Two devices minimum, one low-end.
