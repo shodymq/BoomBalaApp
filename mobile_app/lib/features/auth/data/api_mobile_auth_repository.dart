@@ -8,9 +8,11 @@ import '../domain/otp_challenge.dart';
 import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
+import 'phone_auth_api.dart';
+import '../domain/phone_auth.dart';
 
 class ApiMobileAuthRepository
-    implements MobileAuthRepository, DevLoginRepository {
+    implements MobileAuthRepository, DevLoginRepository, PhoneSignInRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
@@ -102,6 +104,41 @@ class ApiMobileAuthRepository
         'Не удалось войти через социальный аккаунт. Проверьте интернет и попробуйте снова.',
       );
     }
+  }
+
+  @override
+  Future<OtpChallenge> requestPhoneSignInCode({
+    required String phone,
+    required String locale,
+  }) async {
+    final response = await phonePost(
+      _apiClient,
+      '/otp/request',
+      {'phone': phone, 'locale': locale},
+    );
+    if (!response.isSuccess) throw phoneFailure(response);
+    return challengeFrom(response, phone: phone);
+  }
+
+  @override
+  Future<Result<MobileAuthSession>> verifyPhoneSignIn({
+    required String phone,
+    required String verificationId,
+    required String code,
+  }) async {
+    final response = await phonePost(
+      _apiClient,
+      '/otp/verify',
+      {'phone': phone, 'verificationId': verificationId, 'code': code},
+    );
+    if (!response.isSuccess) throw phoneFailure(response);
+    try {
+      final session = await _storeTokenResponse(response.jsonBody);
+      if (session != null) return Success<MobileAuthSession>(session);
+    } on SessionPersistenceException {
+      throw const PhoneAuthException('session_storage');
+    }
+    throw const PhoneAuthException('bad_response');
   }
 
   @override

@@ -63,6 +63,30 @@ class Settings(BaseSettings):
     whatsapp_service_token: str | None = None
     whatsapp_allowed_ips: str = '127.0.0.1,::1'
     whatsapp_rate_limit_per_minute: int = Field(default=30, gt=0, le=600)
+    # Own WhatsApp OTP through the official Meta Cloud API. OFF by default; the
+    # app hides the option and every /auth/phone endpoint refuses while off.
+    whatsapp_otp_enabled: bool = False
+    whatsapp_otp_provider: str = 'meta'  # 'console' only in development/test
+    whatsapp_cloud_api_base: str = 'https://graph.facebook.com'
+    whatsapp_cloud_api_version: str | None = None  # e.g. v23.0, chosen by the owner
+    whatsapp_cloud_phone_number_id: str | None = None
+    whatsapp_cloud_access_token: str | None = None
+    whatsapp_otp_template_name: str | None = None  # approved AUTHENTICATION template
+    whatsapp_otp_template_lang_ru: str = 'ru'
+    whatsapp_otp_template_lang_kk: str = 'kk'
+    whatsapp_otp_hmac_key: str | None = None  # dedicated key, never JWT_SECRET_KEY
+    whatsapp_otp_ttl_seconds: int = Field(default=300, gt=0, le=900)
+    whatsapp_otp_max_attempts: int = Field(default=5, gt=0, le=10)
+    whatsapp_otp_resend_cooldown_seconds: int = Field(default=60, gt=0, le=600)
+    whatsapp_otp_limit_per_phone_hour: int = Field(default=3, gt=0, le=50)
+    whatsapp_otp_limit_per_ip_hour: int = Field(default=10, gt=0, le=500)
+    # Global spending guards: total WhatsApp OTP messages the system may send.
+    whatsapp_otp_global_cap_hour: int = Field(default=60, gt=0, le=100_000)
+    whatsapp_otp_global_cap_day: int = Field(default=300, gt=0, le=1_000_000)
+    whatsapp_otp_send_timeout_seconds: int = Field(default=8, gt=0, le=30)
+    # Privacy-policy versions the server accepts as consent (comma separated),
+    # set from the legally approved document. Never invented by engineering.
+    privacy_consent_accepted_versions: str = ''
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
     auth_login_max_failures: int = 5
@@ -193,6 +217,10 @@ class Settings(BaseSettings):
     @property
     def dev_login_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
         return parse_trusted_proxy_cidrs(self.dev_login_allowed_cidrs)
+
+    @property
+    def privacy_consent_versions_list(self) -> list[str]:
+        return [v.strip() for v in self.privacy_consent_accepted_versions.split(',') if v.strip()]
 
     @property
     def is_development(self) -> bool:

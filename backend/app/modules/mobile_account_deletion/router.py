@@ -42,6 +42,8 @@ def delete_account(
     outcome = service.delete_with_reauthentication(
         user=user,
         clerk_session_token=payload.clerk_session_token,
+        phone_verification_id=payload.phone_verification_id,
+        phone_code=payload.phone_code,
         confirmation=payload.confirmation,
     )
     return AccountDeletionResponse(

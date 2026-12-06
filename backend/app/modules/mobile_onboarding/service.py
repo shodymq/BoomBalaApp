@@ -6,6 +6,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ...core.config.settings import Settings, get_settings
 from ...core.exceptions.http import DomainHTTPException
 from ...db.models.mobile_child import MobileChild
 from ...db.models.mobile_user import MobileUser
@@ -15,8 +16,30 @@ from .schemas import OnboardingCompleteRequest, OnboardingCompleteResponse
 
 
 class MobileOnboardingService:
-    def __init__(self, *, session: Session) -> None:
+    def __init__(self, *, session: Session, settings: Settings | None = None) -> None:
         self._session = session
+        self._settings = settings or get_settings()
+
+    def _validate_consent_version(self, version: str) -> None:
+        """The server, not the client, decides which policy version counts as
+        consent. Accepted versions come from the legally approved configuration
+        (PRIVACY_CONSENT_ACCEPTED_VERSIONS); engineering never invents one."""
+        accepted = self._settings.privacy_consent_versions_list
+        if accepted:
+            if version.strip() not in accepted:
+                raise DomainHTTPException(
+                    code='consent_version_not_accepted',
+                    message='Версия политики конфиденциальности устарела. Обновите приложение.',
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    details=[{'field': 'privacyConsentVersion', 'message': 'not an approved version'}],
+                )
+            return
+        if self._settings.is_production or self._settings.is_staging:
+            raise DomainHTTPException(
+                code='consent_not_configured',
+                message='Согласие временно недоступно.',
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
     def complete(
         self,
@@ -30,6 +53,8 @@ class MobileOnboardingService:
                 message='Подтвердите согласие на обработку персональных данных.',
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
+
+        self._validate_consent_version(payload.privacyConsentVersion)
 
         locked_user = self._session.scalar(
             select(MobileUser)

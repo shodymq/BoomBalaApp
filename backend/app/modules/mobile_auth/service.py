@@ -391,6 +391,14 @@ class MobileAuthService:
         token_pair = self._create_session_for_user(user)
         return self._build_auth_response(user, token_pair)
 
+    def open_session_for_verified_user(self, user: MobileUser) -> MobileAuthResponse:
+        """Issue the normal FastAPI session for an identity another module has
+        already proven (verified WhatsApp phone). No identity decisions here."""
+        self._ensure_runtime_configuration()
+        self.user_repository.record_successful_login(user)
+        token_pair = self._create_session_for_user(user)
+        return self._build_auth_response(user, token_pair)
+
     def refresh(self, payload: MobileRefreshRequest) -> MobileAuthResponse:
         self._ensure_runtime_configuration()
         token_payload = self._decode_token(

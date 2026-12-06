@@ -91,6 +91,9 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
             raise ProductionConfigurationError(
                 'JWT_SECRET_KEY must be a unique value of at least 32 characters'
             )
+        wa_errors = whatsapp_otp_configuration_errors(settings)
+        if wa_errors:
+            raise ProductionConfigurationError('; '.join(wa_errors))
         return status
 
     if not (settings.is_production or settings.is_staging):
@@ -171,10 +174,58 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     clerk_error = _clerk_configuration_error(settings)
     if clerk_error:
         errors.append(clerk_error)
+    errors.extend(_consent_configuration_errors(settings))
+    errors.extend(_whatsapp_otp_configuration_errors(settings))
 
     if errors:
         raise ProductionConfigurationError('; '.join(errors))
     return status
+
+
+_PLACEHOLDER_VERSION_MARKERS = ('pending', 'placeholder', 'todo', 'changeme', 'change_me', 'example')
+
+
+def _consent_configuration_errors(settings: Settings) -> list[str]:
+    versions = settings.privacy_consent_versions_list
+    if not versions:
+        return ['PRIVACY_CONSENT_ACCEPTED_VERSIONS must list the legally approved policy version(s)']
+    if any(any(m in v.lower() for m in _PLACEHOLDER_VERSION_MARKERS) for v in versions):
+        return ['PRIVACY_CONSENT_ACCEPTED_VERSIONS must not contain placeholder versions']
+    return []
+
+
+def whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
+    """Problems that make the WhatsApp OTP feature unsafe to enable. Empty when
+    the feature is off (the default)."""
+    if not settings.whatsapp_otp_enabled:
+        return []
+    errors: list[str] = []
+    prod_like = settings.is_production or settings.is_staging
+    if settings.whatsapp_otp_provider not in {'meta', 'console'}:
+        errors.append('WHATSAPP_OTP_PROVIDER must be meta')
+    if settings.whatsapp_otp_provider == 'console' and prod_like:
+        errors.append('WHATSAPP_OTP_PROVIDER=console is allowed only in development and test')
+    if settings.whatsapp_otp_provider == 'meta':
+        for name in (
+            'whatsapp_cloud_api_version',
+            'whatsapp_cloud_phone_number_id',
+            'whatsapp_cloud_access_token',
+            'whatsapp_otp_template_name',
+        ):
+            if not (getattr(settings, name) or '').strip():
+                errors.append(f'{name.upper()} is required when WHATSAPP_OTP_ENABLED=true')
+        if not settings.whatsapp_cloud_api_base.startswith('https://'):
+            errors.append('WHATSAPP_CLOUD_API_BASE must be https')
+    key = settings.whatsapp_otp_hmac_key or ''
+    if len(key) < 32 or key == settings.jwt_secret_key:
+        errors.append('WHATSAPP_OTP_HMAC_KEY must be a dedicated value of at least 32 characters')
+    if prod_like and not settings.redis_url:
+        errors.append('REDIS_URL is required for WhatsApp OTP')
+    return errors
+
+
+def _whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
+    return whatsapp_otp_configuration_errors(settings)
 
 
 def _trusted_proxy_configuration_error(

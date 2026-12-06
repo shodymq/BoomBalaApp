@@ -157,6 +157,26 @@ abstract final class AppEnvironment {
     return true;
   }
 
+  /// WhatsApp one-time-code sign-in. OFF unless a build opts in with
+  /// `--dart-define=MOBILE_WHATSAPP_OTP_ENABLED=true`; the server has its own
+  /// switch (WHATSAPP_OTP_ENABLED) and refuses requests while it is off.
+  static const _whatsappOtpRequested = bool.fromEnvironment(
+    'MOBILE_WHATSAPP_OTP_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _whatsappOtpTestOverride;
+
+  static bool get whatsappOtpEnabled =>
+      _whatsappOtpTestOverride ?? _whatsappOtpRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set whatsappOtpTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _whatsappOtpTestOverride = value;
+  }
+
   static const _useMockBirthdayRequests = bool.fromEnvironment(
     'MOBILE_USE_MOCK_BIRTHDAY_REQUESTS',
     defaultValue: false,

@@ -19,7 +19,21 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
   final Future<void> Function() _onDeleted;
 
   @override
-  Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) async {
+  Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) {
+    // The real confirmation is the fresh provider sign-in; the typed word
+    // exists for API clients and is supplied by the app.
+    return _delete({'clerkSessionToken': clerkSessionToken});
+  }
+
+  @override
+  Future<AccountDeletionOutcome> deleteAccountWithPhoneCode({
+    required String verificationId,
+    required String code,
+  }) {
+    return _delete({'phoneVerificationId': verificationId, 'phoneCode': code});
+  }
+
+  Future<AccountDeletionOutcome> _delete(Map<String, dynamic> proof) async {
     final session = await _sessionStorage.readFreshSession();
     if (session == null) {
       throw const AccountDeletionException('Войдите в аккаунт и повторите.');
@@ -29,9 +43,7 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
       response = await _apiClient.postJson(
         '/me/account-deletion',
         body: {
-          'clerkSessionToken': clerkSessionToken,
-          // The real confirmation is the fresh provider sign-in; the typed
-          // word exists for API clients and is supplied by the app.
+          ...proof,
           'confirmation': 'DELETE',
         },
         headers: buildMobileAuthAuthorizationHeader(session),

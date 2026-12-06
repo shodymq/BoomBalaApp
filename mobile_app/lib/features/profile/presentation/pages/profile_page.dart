@@ -7,6 +7,8 @@ import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/config/app_environment.dart';
+import '../../../auth/presentation/widgets/phone_otp_panel.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
@@ -409,6 +411,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ? _controller.profile!.email!
                   : AppL10n.of(context).t('Не указан', 'Көрсетілмеген'),
             ),
+            if (AppEnvironment.whatsappOtpEnabled) ...[
+              const SizedBox(height: SKSpacing.x3),
+              _buildWhatsappRow(context, l),
+            ],
           ] else ...[
             StarKidsInputField(
               controller: _firstNameTextController,
@@ -645,6 +651,49 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (selected != null) await _settingsController.setThemeMode(selected);
+  }
+
+  /// Verified-phone ownership is explicit: a phone is attached to this account
+  /// only after a code sent by WhatsApp to that number is confirmed here.
+  Widget _buildWhatsappRow(BuildContext context, AppL10n l) {
+    final phone = _controller.profile?.phone?.trim();
+    if (phone != null && phone.isNotEmpty) {
+      return _ReadOnlyProfileRow(label: 'WhatsApp', value: phone);
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: _ReadOnlyProfileRow(
+            label: 'WhatsApp',
+            value: l.t('Не привязан', 'Байланбаған'),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('profile-link-phone'),
+          onPressed: () async {
+            await showPhoneOtpSheet(
+              context,
+              title: l.t('Привязать номер', 'Нөмірді байлау'),
+              hint: l.t(
+                  'Мы отправим код в WhatsApp. После подтверждения номер будет привязан к этому аккаунту.',
+                  'Кодты WhatsApp-қа жібереміз. Растағаннан кейін нөмір осы аккаунтқа байланады.'),
+              requestCode: (phone, locale) => ServiceRegistry
+                  .phoneAccountRepository
+                  .requestLinkCode(phone: phone, locale: locale),
+              verifyCode: (challenge, code) async {
+                await ServiceRegistry.phoneAccountRepository.verifyLink(
+                  phone: challenge.phone,
+                  verificationId: challenge.verificationId,
+                  code: code,
+                );
+                await _controller.load();
+              },
+            );
+          },
+          child: Text(l.t('Привязать', 'Байлау')),
+        ),
+      ],
+    );
   }
 
   Widget _buildFooter(BuildContext context, AppL10n l) {

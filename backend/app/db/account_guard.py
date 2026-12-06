@@ -44,6 +44,7 @@ _GUARDED: dict[type, tuple[str, bool]] = {
 # Columns of the account row that carry personal data or its liveness.
 _USER_PII_COLUMNS = (
     'phone',
+    'phone_verified_at',
     'email',
     'first_name',
     'last_name',
