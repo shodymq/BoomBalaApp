@@ -252,7 +252,18 @@ abstract final class AppEnvironment {
     }
   }
 
-  static bool get allowsDevelopmentFixtures => isDevelopment || isTest;
+  static bool? _fixturesTestOverride;
+
+  /// Tests only (ignored in release builds): lets a test behave like a store
+  /// build, where seed data and mock repositories must never be used.
+  @visibleForTesting
+  static set fixturesTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _fixturesTestOverride = value;
+  }
+
+  static bool get allowsDevelopmentFixtures =>
+      _fixturesTestOverride ?? (isDevelopment || isTest);
 
   static bool get useMockBirthdayRequests =>
       allowsDevelopmentFixtures && _useMockBirthdayRequests;

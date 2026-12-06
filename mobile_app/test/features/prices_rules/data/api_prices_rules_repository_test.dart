@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/core/api/api_client.dart';
 import 'package:star_kids_mobile/features/prices_rules/data/api_prices_rules_repository.dart';
 import 'package:star_kids_mobile/features/prices_rules/domain/branch_prices_rules.dart';
@@ -94,5 +95,38 @@ void main() {
       throwsA(isA<StateError>()),
     );
     expect(fallback.calls, 1);
+  });
+
+  group('store build (no development fixtures)', () {
+    setUp(() => AppEnvironment.fixturesTestOverride = false);
+    tearDown(() => AppEnvironment.fixturesTestOverride = null);
+
+    for (final status in [404, 500, 503]) {
+      test('HTTP $status never yields seed or invented prices', () async {
+        final fallback = _CountingFallback();
+        final client = MockClient((_) async => http.Response(
+              jsonEncode({'error': {'code': 'not_found'}}),
+              status,
+              headers: {'content-type': 'application/json'},
+            ));
+
+        await expectLater(
+          _repo(client, fallback).getForBranch('b1'),
+          throwsA(isA<StateError>()),
+        );
+        expect(fallback.calls, 0, reason: 'seed data must not be used in a store build');
+      });
+    }
+
+    test('network failure never yields seed prices', () async {
+      final fallback = _CountingFallback();
+      final client = MockClient((_) async => throw http.ClientException('offline'));
+
+      await expectLater(
+        _repo(client, fallback).getForBranch('b1'),
+        throwsA(isA<StateError>()),
+      );
+      expect(fallback.calls, 0);
+    });
   });
 }

@@ -26,7 +26,23 @@ class Settings(BaseSettings):
     otp_resend_cooldown_seconds: int = Field(default=60, gt=0, le=3600)
     otp_request_limit_per_phone: int = Field(default=5, gt=0, le=100)
     otp_request_limit_per_ip: int = Field(default=20, gt=0, le=500)
+    # Delivery of mobile leads to the employee CRM (signed webhook, outbox + retry).
+    # Unset URL or a secret shorter than 32 characters keeps rows pending; nothing is sent.
+    crm_lead_webhook_url: str | None = None
+    crm_lead_webhook_secret: str | None = None
+    crm_lead_webhook_timeout_seconds: int = Field(default=10, gt=0, le=60)
+    # Alert threshold only: transient failures (408/429/5xx/network) never drop a lead; a row
+    # with this many attempts is reported as `stuck` by the health check.
+    crm_lead_delivery_max_attempts: int = Field(default=12, gt=0, le=100)
+    lead_replay_limit_per_actor: int = Field(default=120, gt=0, le=5000)
+    lead_submit_limit_per_actor: int = Field(default=20, gt=0, le=1000)
+    lead_submit_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_request_window_seconds: int = Field(default=3600, gt=0, le=86400)
+    account_deletion_journal_path: str = ''
+    account_deletion_public_limit_per_ip: int = Field(default=10, gt=0, le=500)
+    account_deletion_public_limit_per_contact: int = Field(default=3, gt=0, le=100)
+    account_deletion_public_limit_global: int = Field(default=100, gt=0, le=10000)
+    account_deletion_public_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_verify_limit_per_ip_phone: int = Field(default=10, gt=0, le=100)
     otp_verify_window_seconds: int = Field(default=600, gt=0, le=86400)
     dev_login_enabled: bool = False
@@ -98,6 +114,13 @@ class Settings(BaseSettings):
     clerk_issuer: str | None = None
     clerk_jwks_url: str | None = None
     clerk_authorized_parties: str | None = None
+    # Sign in with Apple token revocation (optional; see docs/account-deletion).
+    apple_team_id: str | None = None
+    apple_key_id: str | None = None
+    apple_private_key: str | None = None
+    apple_client_id: str | None = None
+    # Scheduled account deletions older than this are escalated to staff.
+    account_deletion_escalation_days: int = Field(default=14, gt=0, le=365)
 
     storage_backend: str = 'local'
     media_root: str = './media'

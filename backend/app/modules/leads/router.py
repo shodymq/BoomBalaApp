@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
+from ...core.config.settings import get_settings
 from ...core.database.session import get_db_session
+from ...core.exceptions.http import DomainHTTPException
+from ...core.rate_limit.service import get_rate_limit_service
+from ..auth_security.dependencies import resolve_client_ip
 from ...db.models.mobile_user import MobileUser
 from ...db.repositories.branch_repository import BranchRepository
 from ...db.repositories.birthday_package_repository import BirthdayPackageRepository
@@ -24,6 +28,44 @@ from .service import LeadService
 router = APIRouter()
 
 
+def _enforce_lead_rate_limit(
+    request: Request,
+    mobile_user: MobileUser | None,
+    *,
+    replay_of_existing: bool = False,
+) -> None:
+    """Public lead forms feed the managers' inbox: cap submissions per signed-in
+    parent, or per client IP when anonymous (shared RateLimitService; fails
+    closed with 503 in staging/production when Redis is unavailable)."""
+    settings = get_settings()
+    if mobile_user is not None:
+        actor = f'user:{mobile_user.id}'
+    else:
+        actor = 'ip:' + resolve_client_ip(
+            immediate_peer=request.client.host if request.client is not None else '',
+            forwarded_for=request.headers.get('x-forwarded-for'),
+            trusted_proxy_networks=settings.trusted_proxy_networks,
+        )
+    # An idempotent retry of an already stored request creates nothing new, so it
+    # must not burn the creation quota, but it is still bounded by its own, higher
+    # per-actor limit (no unlimited lookup/abuse path).
+    status_ = get_rate_limit_service().consume(
+        f'leads:replay:{actor}' if replay_of_existing else f'leads:submit:{actor}',
+        limit=(
+            settings.lead_replay_limit_per_actor
+            if replay_of_existing
+            else settings.lead_submit_limit_per_actor
+        ),
+        window_seconds=settings.lead_submit_window_seconds,
+    )
+    if not status_.allowed:
+        raise DomainHTTPException(
+            code='rate_limited',
+            message='Too many requests. Try again later.',
+            status_code=429,
+        )
+
+
 @router.post(
     '/leads/contact',
     response_model=LeadCreatedResponse,
@@ -31,9 +73,11 @@ router = APIRouter()
 )
 def create_contact_lead(
     payload: ContactLeadCreate,
+    request: Request,
     session: Session = Depends(get_db_session),
     mobile_user: MobileUser | None = Depends(get_optional_authenticated_mobile_user),
 ) -> LeadCreatedResponse:
+    _enforce_lead_rate_limit(request, mobile_user)
     contact_lead_service = LeadService(
         repository=LeadRepository(session),
     )
@@ -55,9 +99,18 @@ def create_contact_lead(
 )
 def create_birthday_lead(
     payload: BirthdayLeadCreate,
+    request: Request,
     session: Session = Depends(get_db_session),
     mobile_user: MobileUser | None = Depends(get_optional_authenticated_mobile_user),
 ) -> BirthdayLeadSubmittedResponse:
+    replay = bool(payload.idempotencyKey) and (
+        LeadRepository(session).get_birthday_lead_by_idempotency_key(
+            mobile_user_id=mobile_user.id if mobile_user is not None else None,
+            idempotency_key=payload.idempotencyKey,
+        )
+        is not None
+    )
+    _enforce_lead_rate_limit(request, mobile_user, replay_of_existing=replay)
     birthday_lead_service = LeadService(
         repository=LeadRepository(session),
         branch_repository=BranchRepository(session),

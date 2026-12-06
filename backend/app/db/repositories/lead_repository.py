@@ -1,5 +1,7 @@
 from sqlalchemy import select
 
+from ...modules.leads.outbox import enqueue_event
+
 from ..models.birthday_request import BirthdayRequest
 from ..models.contact_lead import ContactLead
 from .base import Repository
@@ -47,6 +49,20 @@ class LeadRepository(Repository):
             message=payload.get('message'),
         )
         self.db.add(lead)
+        self.db.flush()
+        enqueue_event(
+            self.db,
+            lead_type='contact',
+            lead_id=lead.id,
+            event='created',
+            payload={
+                'source': 'mobile_app',
+                'customerName': lead.customer_name,
+                'phone': lead.phone,
+                'email': lead.email,
+                'message': lead.message,
+            },
+        )
         self.db.commit()
         self.db.refresh(lead)
         return lead
@@ -85,6 +101,25 @@ class LeadRepository(Repository):
             package_price_snapshot=payload.get('package_price_snapshot'),
         )
         self.db.add(request)
+        self.db.flush()
+        if request.source == 'mobile_app':
+            enqueue_event(
+                self.db,
+                lead_type='birthday',
+                lead_id=request.id,
+                event='created',
+                payload={
+                    'source': 'mobile_app',
+                    'customerName': request.customer_name,
+                    'phone': request.phone,
+                    'branchId': request.branch_id,
+                    'preferredDate': request.requested_date.isoformat() if request.requested_date else None,
+                    'guestCount': request.guest_count,
+                    'comment': request.notes,
+                    'packageName': request.package_name_snapshot,
+                    'consentVersion': request.consent_document_version,
+                },
+            )
         self.db.commit()
         self.db.refresh(request)
         return request
