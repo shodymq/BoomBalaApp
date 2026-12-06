@@ -28,10 +28,19 @@ from .service import LeadService
 router = APIRouter()
 
 
-def _enforce_lead_rate_limit(request: Request, mobile_user: MobileUser | None) -> None:
+def _enforce_lead_rate_limit(
+    request: Request,
+    mobile_user: MobileUser | None,
+    *,
+    replay_of_existing: bool = False,
+) -> None:
     """Public lead forms feed the managers' inbox: cap submissions per signed-in
     parent, or per client IP when anonymous (shared RateLimitService; fails
     closed with 503 in staging/production when Redis is unavailable)."""
+    if replay_of_existing:
+        # An idempotent retry of an already stored request creates nothing new,
+        # so a flaky network must not burn the parent's quota or get a 429.
+        return
     settings = get_settings()
     if mobile_user is not None:
         actor = f'user:{mobile_user.id}'
@@ -91,7 +100,14 @@ def create_birthday_lead(
     session: Session = Depends(get_db_session),
     mobile_user: MobileUser | None = Depends(get_optional_authenticated_mobile_user),
 ) -> BirthdayLeadSubmittedResponse:
-    _enforce_lead_rate_limit(request, mobile_user)
+    replay = bool(payload.idempotencyKey) and (
+        LeadRepository(session).get_birthday_lead_by_idempotency_key(
+            mobile_user_id=mobile_user.id if mobile_user is not None else None,
+            idempotency_key=payload.idempotencyKey,
+        )
+        is not None
+    )
+    _enforce_lead_rate_limit(request, mobile_user, replay_of_existing=replay)
     birthday_lead_service = LeadService(
         repository=LeadRepository(session),
         branch_repository=BranchRepository(session),
