@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     otp_resend_cooldown_seconds: int = Field(default=60, gt=0, le=3600)
     otp_request_limit_per_phone: int = Field(default=5, gt=0, le=100)
     otp_request_limit_per_ip: int = Field(default=20, gt=0, le=500)
+    # Delivery of mobile leads to the employee CRM (signed webhook, outbox + retry).
+    # Unset URL or a secret shorter than 32 characters keeps rows pending; nothing is sent.
+    crm_lead_webhook_url: str | None = None
+    crm_lead_webhook_secret: str | None = None
+    crm_lead_webhook_timeout_seconds: int = Field(default=10, gt=0, le=60)
+    crm_lead_delivery_max_attempts: int = Field(default=12, gt=0, le=100)
+    lead_submit_limit_per_actor: int = Field(default=20, gt=0, le=1000)
+    lead_submit_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_request_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_verify_limit_per_ip_phone: int = Field(default=10, gt=0, le=100)
     otp_verify_window_seconds: int = Field(default=600, gt=0, le=86400)

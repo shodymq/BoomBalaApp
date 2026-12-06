@@ -24,7 +24,9 @@ Facts below were read from the repository at `main` `a444e32`. Store policy stat
 - Apple: Sign in with Apple capability and Clerk/Apple service configuration for `kz.boombala.app`. Guideline 4.8 is satisfied only if Apple sign-in is offered next to Google, which it is.
 - Firebase/APNs: production Firebase files are committed (client config); APNs auth key must be uploaded to Firebase by the owner.
 
-## Account deletion: BLOCKER
+## Account deletion: BLOCKER (implemented in PR #53, not merged)
+Status: PR #53 (`claude/account-deletion`) implements in-app deletion, a backend endpoint, a deletion journal and a scheduled job. It is not merged and needs the owner's explicit permission plus the Legal and DevOps gates listed in `OWNER_ACTIONS.md`. The text below is the original finding.
+
 The app lets people create an account (social sign-in) and store personal data including children's names and birthdays, but **there is no in-app account deletion and no backend delete endpoint** (the backend route table has `DELETE` only for avatar, a child and the notification device). Apple (5.1.1(v)) and Google Play require in-app account deletion for apps that create accounts, and Google also requires a web link. Needs a product decision and a separate PR: request deletion flow (immediate or via a staff-processed request), backend support, retention rules for tickets and legal records. I did not build it (feature freeze).
 
 ## Privacy disclosures (draft inputs for the owner and Legal)
@@ -33,7 +35,7 @@ Collected: name, phone, email, social-sign-in identifiers, children's names, dat
 ## Fixtures, mocks and placeholders
 - Release binaries contain no dev-login, QA fixtures, purchase UI or payment endpoint strings (UTF-8 and UTF-16 scan, PR #49).
 - Dev fixtures are gated by `allowsDevelopmentFixtures` (development/test only).
-- `assets/images/` bundles a file named like an Instagram download (`645959303_..._n.jpg`) and `IMAGE_PROMPTS.md`: confirm image rights; remove the prompt doc from the bundle (cosmetic).
+- `assets/images/` bundles a file named like an Instagram download (`645959303_..._n.jpg`) : confirm image rights. The prompt doc was moved out of the bundle to `docs/redesign/IMAGE_PROMPTS.md`.
 - Branch data comes from the API; the unresolved placeholder carries no address, hours or phone.
 
 ## What the owner must provide
