@@ -9,6 +9,7 @@ import 'app/bootstrap/star_kids_bootstrap_app.dart';
 import 'app/config/app_environment.dart';
 import 'app/di/service_registry.dart';
 import 'app/router/notification_navigation_coordinator.dart';
+import 'core/logging/release_logging.dart';
 import 'firebase_options.dart';
 
 /// FCM background message handler.  Must be a top-level function.
@@ -22,6 +23,7 @@ Future<void> _onBackgroundMessage(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureReleaseLogging();
   debugPrint('[BOOT] main started');
 
   // Production/release builds must carry an approved, externally hosted
@@ -83,10 +85,8 @@ Future<void> _initFirebaseSafely() async {
     // app is open, so show a visible in-app notification and route its action
     // through the same semantic coordinator as background taps.
     FirebaseMessaging.onMessage.listen((message) {
-      debugPrint(
-        '[FCM] Foreground message: ${message.notification?.title} '
-        '— ${message.notification?.body}',
-      );
+      // Never log notification text or data: it can name a child or parent.
+      debugPrint('[FCM] Foreground message received');
       NotificationNavigationCoordinator.instance.showForegroundMessage(
         title: message.notification?.title,
         body: message.notification?.body,
@@ -96,7 +96,7 @@ Future<void> _initFirebaseSafely() async {
 
     // Tap on notification while app is in the background (not terminated).
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      debugPrint('[FCM] Opened via notification tap: ${message.data}');
+      debugPrint('[FCM] Opened via notification tap');
       NotificationNavigationCoordinator.instance.handlePayload(message.data);
     });
 
@@ -108,9 +108,7 @@ Future<void> _initFirebaseSafely() async {
     // Check if the app was launched from a terminated state via notification tap.
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) {
-      debugPrint(
-        '[FCM] App launched from terminated notification: ${initialMessage.data}',
-      );
+      debugPrint('[FCM] App launched from terminated notification');
       NotificationNavigationCoordinator.instance.handlePayload(
         initialMessage.data,
       );
