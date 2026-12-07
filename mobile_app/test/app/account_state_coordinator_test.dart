@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +14,10 @@ import 'package:star_kids_mobile/features/profile/domain/user_profile.dart';
 import 'package:star_kids_mobile/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:star_kids_mobile/features/request_history/domain/request_history_item.dart';
 import 'package:star_kids_mobile/features/request_history/domain/request_history_repository.dart';
+import 'package:star_kids_mobile/features/loyalty/domain/loyalty_account.dart';
+import 'package:star_kids_mobile/features/loyalty/domain/loyalty_repository.dart';
+import 'package:star_kids_mobile/features/loyalty/domain/loyalty_transaction.dart';
+import 'package:star_kids_mobile/features/loyalty/presentation/controllers/loyalty_controller.dart';
 
 void main() {
   test(
@@ -94,6 +100,72 @@ void main() {
     expect(profileController.profile, isNull);
     expect(childrenController.children, isEmpty);
     coordinator.dispose();
+  });
+  group('F-08 account-scoped state', () {
+    test('logout and account switch drop the loyalty balance', () async {
+      final auth = _IdentityNotifier('account-a');
+      final loyalty = LoyaltyController(repository: _LoyaltyRepository());
+      var storageClears = 0;
+      final coordinator = AccountStateCoordinator(
+        authListenable: auth,
+        readIdentity: () => auth.identity,
+        profileController: _profileController(),
+        childrenController: _childrenController(),
+        loyaltyController: loyalty,
+        clearAccountStorage: () async => storageClears++,
+      );
+
+      await loyalty.load();
+      expect(loyalty.account?.balance, 4700);
+
+      auth.setIdentity('account-b');
+      expect(loyalty.account, isNull);
+      expect(loyalty.transactions, isEmpty);
+      expect(storageClears, 1);
+
+      await loyalty.load();
+      auth.setIdentity(null);
+      expect(loyalty.account, isNull);
+      expect(storageClears, 2);
+      coordinator.dispose();
+    });
+
+    test('a response for the previous account is ignored after the switch',
+        () async {
+      final auth = _IdentityNotifier('account-a');
+      final repo = _LoyaltyRepository()..hold = Completer<void>();
+      final loyalty = LoyaltyController(repository: repo);
+      final coordinator = AccountStateCoordinator(
+        authListenable: auth,
+        readIdentity: () => auth.identity,
+        profileController: _profileController(),
+        childrenController: _childrenController(),
+        loyaltyController: loyalty,
+      );
+
+      final pending = loyalty.load();
+      auth.setIdentity('account-b');
+      repo.hold!.complete();
+      await pending;
+      expect(loyalty.account, isNull);
+      coordinator.dispose();
+    });
+
+    test('cold-start restore (null -> account) keeps the offline QR cache',
+        () {
+      final auth = _IdentityNotifier(null);
+      var storageClears = 0;
+      final coordinator = AccountStateCoordinator(
+        authListenable: auth,
+        readIdentity: () => auth.identity,
+        profileController: _profileController(),
+        childrenController: _childrenController(),
+        clearAccountStorage: () async => storageClears++,
+      );
+      auth.setIdentity('account-a');
+      expect(storageClears, 0);
+      coordinator.dispose();
+    });
   });
 }
 
@@ -190,4 +262,29 @@ class _EmptyChildrenRepository implements ChildrenRepository {
   @override
   Future<Result<void>> deleteChild(String childId) async =>
       const Failure<void>('not implemented');
+}
+
+class _LoyaltyRepository implements LoyaltyRepository {
+  Completer<void>? hold;
+
+  @override
+  Future<Result<LoyaltyAccount>> fetchAccount() async {
+    await hold?.future;
+    return const Success<LoyaltyAccount>(
+      LoyaltyAccount(
+        balance: 4700,
+        reservedBalance: 0,
+        availableBalance: 4700,
+        lifetimeEarned: 4700,
+        lifetimeSpent: 0,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<List<LoyaltyTransaction>>> fetchTransactions({
+    int limit = 20,
+    int offset = 0,
+  }) async =>
+      const Success<List<LoyaltyTransaction>>([]);
 }

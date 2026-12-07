@@ -53,6 +53,8 @@ class _StarKidsAppState extends State<StarKidsApp> {
       ),
       profileController: ServiceRegistry.profileController,
       childrenController: ServiceRegistry.childrenController,
+      loyaltyController: ServiceRegistry.loyaltyController,
+      clearAccountStorage: ServiceRegistry.localStorage.clearAccountScopedData,
     );
     _paymentReturnSubscription =
         ServiceRegistry.paymentReturnCoordinator.events.listen(

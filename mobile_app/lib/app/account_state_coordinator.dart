@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../features/children/presentation/controllers/children_controller.dart';
+import '../features/loyalty/presentation/controllers/loyalty_controller.dart';
 import '../features/profile/presentation/controllers/profile_controller.dart';
 
 typedef AccountIdentityReader = String? Function();
@@ -17,7 +20,11 @@ class AccountStateCoordinator {
     required AccountIdentityReader readIdentity,
     required ProfileController profileController,
     required ChildrenController childrenController,
+    LoyaltyController? loyaltyController,
+    Future<void> Function()? clearAccountStorage,
   })  : _authListenable = authListenable,
+        _loyaltyController = loyaltyController,
+        _clearAccountStorage = clearAccountStorage,
         _readIdentity = readIdentity,
         _profileController = profileController,
         _childrenController = childrenController,
@@ -29,6 +36,8 @@ class AccountStateCoordinator {
   final AccountIdentityReader _readIdentity;
   final ProfileController _profileController;
   final ChildrenController _childrenController;
+  final LoyaltyController? _loyaltyController;
+  final Future<void> Function()? _clearAccountStorage;
   String? _lastIdentity;
 
   void _handleAuthChanged() {
@@ -37,9 +46,22 @@ class AccountStateCoordinator {
       return;
     }
 
+    final previousIdentity = _lastIdentity;
     _lastIdentity = nextIdentity;
     _profileController.resetForAccountChange();
     _childrenController.resetForAccountChange();
+    _loyaltyController?.resetForAccountChange();
+    // Only when leaving a known account (logout or switch). A cold start
+    // restoring the same account goes null -> account and must keep the
+    // offline ticket/pass QR cache.
+    final clearStorage = _clearAccountStorage;
+    if (clearStorage != null && previousIdentity != null) {
+      unawaited(
+        clearStorage().catchError((Object _) {
+          // Best effort: a storage failure must not block sign-out.
+        }),
+      );
+    }
   }
 
   void dispose() {
