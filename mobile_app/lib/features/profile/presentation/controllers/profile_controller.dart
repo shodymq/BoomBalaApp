@@ -108,24 +108,14 @@ class ProfileController extends ChangeNotifier {
     return null;
   }
 
-  String? get emailError {
-    final e = _emailDraft.trim();
-    if (e.isEmpty) return null;
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(e)) {
-      return 'Введите корректный email.';
-    }
-    return null;
-  }
-
   bool get _hasValidationErrors =>
-      firstNameError != null || lastNameError != null || emailError != null;
+      firstNameError != null || lastNameError != null;
 
   bool get hasChanges {
     if (_profile == null) return false;
     final p = _profile!;
     return _firstNameDraft.trim() != (p.firstName ?? '') ||
-        _lastNameDraft.trim() != (p.lastName ?? '') ||
-        _emailDraft.trim() != (p.email ?? '');
+        _lastNameDraft.trim() != (p.lastName ?? '');
   }
 
   bool get canSave =>
@@ -220,7 +210,8 @@ class ProfileController extends ChangeNotifier {
     final payload = ProfileUpdatePayload(
       firstName: _firstNameDraft.trim().isEmpty ? null : _firstNameDraft.trim(),
       lastName: _lastNameDraft.trim().isEmpty ? null : _lastNameDraft.trim(),
-      email: _emailDraft.trim().isEmpty ? null : _emailDraft.trim(),
+      // F-03: email comes from the verified Google/Apple identity and is
+      // read-only here; the server rejects changes.
     );
 
     final result = await _profileRepository.updateProfile(payload);
@@ -300,10 +291,6 @@ class ProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateEmail(String value) {
-    _emailDraft = value;
-    notifyListeners();
-  }
 
   Future<void> retry() async {
     await load();

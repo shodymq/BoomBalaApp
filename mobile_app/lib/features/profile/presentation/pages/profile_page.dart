@@ -238,7 +238,6 @@ class _ProfilePageState extends State<ProfilePage> {
     _emailTextController.text = profile?.email ?? '';
     _controller.updateFirstName(_firstNameTextController.text);
     _controller.updateLastName(_lastNameTextController.text);
-    _controller.updateEmail(_emailTextController.text);
     setState(() => _isEditingPersonalData = false);
   }
 
@@ -448,10 +447,10 @@ class _ProfilePageState extends State<ProfilePage> {
             StarKidsInputField(
               controller: _emailTextController,
               label: l.email,
-              errorText: _controller.emailError,
-              onChanged: _controller.updateEmail,
+              readOnly: true,
+              // Same wording as the server's 422; Kazakh pending native review.
+              helperText: 'Email меняется только в аккаунте Google или Apple.',
               keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: SKSpacing.x4),
             PrimaryButton(
