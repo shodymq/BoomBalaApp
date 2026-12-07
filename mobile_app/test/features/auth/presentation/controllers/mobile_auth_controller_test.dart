@@ -324,6 +324,41 @@ void main() {
       expect(controller.session, isNull);
     });
 
+    test('offline logout still signs out locally and explains why', () async {
+      final session = MobileAuthSession(
+        user: const MobileAuthUser(id: 'user-1', phone: '+77071234567'),
+        phone: '+77071234567',
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+        tokenType: 'bearer',
+        verifiedAt: DateTime(2026, 4, 8),
+      );
+      final repository = _FakeMobileAuthRepository(
+        restoredSession: session,
+        logoutResult: const Failure<void>(
+          'Не удалось завершить сеанс. Проверьте интернет и попробуйте снова.',
+        ),
+      );
+      final controller = MobileAuthController(repository: repository);
+      var pushCleanup = 0;
+      controller.configureLogoutHooks(
+        beforeLogout: (_) async => pushCleanup++,
+      );
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isAuthenticated, isTrue);
+
+      await controller.logout();
+
+      // Tokens never stay on a device whose owner asked to sign out.
+      expect(repository.wasCleared, isTrue);
+      expect(controller.session, isNull);
+      expect(controller.status, MobileAuthStatus.unauthenticated);
+      expect(controller.isLoggingOut, isFalse);
+      expect(controller.errorMessage, isNotNull);
+      expect(pushCleanup, 1);
+    });
+
     test('email login authenticates without otp challenge', () async {
       final emailSession = MobileAuthSession(
         user: const MobileAuthUser(

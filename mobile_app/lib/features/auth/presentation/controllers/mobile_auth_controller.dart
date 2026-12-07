@@ -45,7 +45,6 @@ class MobileAuthController extends ChangeNotifier {
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
-  void Function()? _onLogoutAborted;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
   OtpChallenge? _pendingChallenge;
@@ -86,10 +85,8 @@ class MobileAuthController extends ChangeNotifier {
   /// initialization cycle. This is called before auth bootstrap completes.
   void configureLogoutHooks({
     required Future<void> Function(MobileAuthSession session) beforeLogout,
-    required void Function() onLogoutAborted,
   }) {
     _beforeLogout = beforeLogout;
-    _onLogoutAborted = onLogoutAborted;
   }
 
   Future<void> registerWithEmail({
@@ -529,19 +526,23 @@ class MobileAuthController extends ChangeNotifier {
         ? const Success<void>(null)
         : await _repository.logout(session);
 
-    if (result is Failure<void>) {
-      _onLogoutAborted?.call();
-      _errorMessage = result.message;
-      _status = MobileAuthStatus.error;
-      _isLoggingOut = false;
-      notifyListeners();
-      return;
-    }
+    // Offline or server error: the user asked to sign out, so local tokens
+    // are dropped anyway. The server session then simply expires; the
+    // message tells the user what happened.
+    final serverError = result is Failure<void>
+        ? 'Вы вышли на этом устройстве, но сервер не подтвердил выход. '
+            'Сеанс завершится автоматически.'
+        : null;
 
-    await _repository.clearSession();
+    try {
+      await _repository.clearSession();
+    } catch (_) {
+      // Storage failure must not keep the user signed in on screen.
+    }
+    _authOperationGeneration++;
     _session = null;
     _pendingChallenge = null;
-    _errorMessage = null;
+    _errorMessage = serverError;
     _status = MobileAuthStatus.unauthenticated;
     _isRefreshingProfile = false;
     _isLoggingOut = false;

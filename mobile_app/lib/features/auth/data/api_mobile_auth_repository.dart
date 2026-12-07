@@ -20,6 +20,12 @@ class ApiMobileAuthRepository
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
 
+  /// Called after [syncSession] proved the current refresh token revoked and
+  /// cleared storage. Feature repositories (profile, children, onboarding,
+  /// request history, customer QR) reach this path on a 401, so the UI must
+  /// be told to leave the signed-in shell.
+  void Function(MobileAuthSession revoked)? onSessionRevoked;
+
   @override
   Future<Result<MobileAuthSession>> registerWithEmail({
     required String email,
@@ -297,6 +303,7 @@ class ApiMobileAuthRepository
               return const Failure<MobileAuthSession?>(_supersededMessage);
             }
             await _sessionStorage.clearSession();
+            onSessionRevoked?.call(session);
             return const Success<MobileAuthSession?>(null);
           case _RefreshKind.superseded:
             return const Failure<MobileAuthSession?>(_supersededMessage);

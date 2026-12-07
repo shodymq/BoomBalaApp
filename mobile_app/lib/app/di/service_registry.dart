@@ -250,9 +250,12 @@ abstract final class ServiceRegistry {
         mobileAuthController.onSessionRevoked(session);
       }
     };
+    final authRepository = mobileAuthRepository;
+    if (authRepository is ApiMobileAuthRepository) {
+      authRepository.onSessionRevoked = mobileAuthController.onSessionRevoked;
+    }
     mobileAuthController.configureLogoutHooks(
       beforeLogout: pushTokenController.prepareForLogout,
-      onLogoutAborted: pushTokenController.cancelPendingLogout,
     );
     await _runStartupStep(
       '[BOOT] app settings load',
