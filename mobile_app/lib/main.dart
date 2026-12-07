@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
+import 'app/bootstrap/configuration_error_app.dart';
 import 'app/bootstrap/star_kids_bootstrap_app.dart';
 import 'app/config/app_environment.dart';
 import 'app/di/service_registry.dart';
@@ -25,13 +26,22 @@ Future<void> main() async {
 
   // Production/release builds must carry an approved, externally hosted
   // privacy policy instead of the development-only pending-legal marker.
-  AppEnvironment.validateReleaseConfiguration();
+  // An invalid configuration shows an error screen instead of throwing
+  // before the first frame (which held the native splash forever).
+  final root = resolveRootApp(
+    validate: AppEnvironment.validateReleaseConfiguration,
+    app: () => const StarKidsBootstrapApp(initialize: ServiceRegistry.bootstrap),
+  );
+  if (root is ConfigurationErrorApp) {
+    runApp(root);
+    return;
+  }
 
   NotificationNavigationCoordinator.instance.configureCampaignOpenTracker(
     ServiceRegistry.campaignOpenTracker.track,
   );
 
-  runApp(const StarKidsBootstrapApp(initialize: ServiceRegistry.bootstrap));
+  runApp(root);
 
   // Firebase and its notification listeners are non-critical for the first
   // frame. Start them after Flutter has mounted so a broken/unreachable
