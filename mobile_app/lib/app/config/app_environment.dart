@@ -49,6 +49,16 @@ abstract final class AppEnvironment {
     _requestFormsTestOverride = value;
   }
 
+  /// Sign in with Apple button. On by default (production behaviour). The
+  /// Personal Team "dev" flavor build has no Sign in with Apple entitlement
+  /// (a free team cannot sign it), so its build passes
+  /// `--dart-define=MOBILE_APPLE_SIGN_IN_ENABLED=false` to hide a button that
+  /// could only fail.
+  static const appleSignInEnabled = bool.fromEnvironment(
+    'MOBILE_APPLE_SIGN_IN_ENABLED',
+    defaultValue: true,
+  );
+
   /// Explicit opt-in for the local development login. Never enough on its own:
   /// see [isDevLoginAvailable].
   static const devLoginRequested = bool.fromEnvironment(

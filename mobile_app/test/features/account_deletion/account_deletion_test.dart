@@ -349,6 +349,23 @@ void main() {
       expect(find.byKey(const ValueKey('deletion-apple')), findsOneWidget);
     });
   });
+  test('Apple re-auth is offered only on iOS with Apple sign-in enabled', () {
+    expect(
+      appleReauthAvailable(
+          platform: TargetPlatform.iOS, appleSignInEnabled: false),
+      isFalse,
+    );
+    expect(
+      appleReauthAvailable(
+          platform: TargetPlatform.android, appleSignInEnabled: true),
+      isFalse,
+    );
+    expect(
+      appleReauthAvailable(
+          platform: TargetPlatform.iOS, appleSignInEnabled: true),
+      isTrue,
+    );
+  });
 }
 
 class _FakeRepo implements AccountDeletionRepository {

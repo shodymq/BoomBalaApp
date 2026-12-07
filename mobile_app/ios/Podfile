@@ -8,6 +8,10 @@ project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
   'Release' => :release,
+  # Dev flavor: Personal Team device builds (see ios/Flutter/*-dev.xcconfig).
+  'Debug-dev' => :debug,
+  'Profile-dev' => :release,
+  'Release-dev' => :release,
 }
 
 def flutter_root

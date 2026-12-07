@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../../../app/config/app_environment.dart';
 import '../../../app/di/service_registry.dart';
 import '../../../app/router/nested_navigation.dart';
 import '../../../core/design_system/sk_design_tokens.dart';
@@ -20,6 +21,15 @@ typedef SessionTokenRequest = Future<String> Function(BuildContext context);
 /// In-app account deletion. Steps: read what happens, tick the confirmation,
 /// then re-confirm identity with a NEW sign-in at the provider. Only that
 /// fresh sign-in makes the server erase anything.
+/// Apple re-authentication (and with it Apple token revocation) is offered
+/// only on iOS builds where Sign in with Apple is enabled. Test builds keep it
+/// off, so the revocation flow stays closed until it is cleared for use.
+bool appleReauthAvailable({
+  required TargetPlatform platform,
+  required bool appleSignInEnabled,
+}) =>
+    appleSignInEnabled && platform == TargetPlatform.iOS;
+
 class AccountDeletionPage extends StatefulWidget {
   const AccountDeletionPage({
     super.key,
@@ -60,7 +70,11 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
       widget.repository ?? ServiceRegistry.accountDeletionRepository;
 
   bool get _showApple =>
-      widget.appleAvailable ?? defaultTargetPlatform == TargetPlatform.iOS;
+      widget.appleAvailable ??
+      appleReauthAvailable(
+        platform: defaultTargetPlatform,
+        appleSignInEnabled: AppEnvironment.appleSignInEnabled,
+      );
 
   Future<void> _run(
     SessionTokenRequest request, {
@@ -121,16 +135,24 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   String _blockerText(AppL10n l, AccountDeletionBlocker b) => switch (b) {
         AccountDeletionBlocker.validTicket => l.t(
             'Есть действующий билет. Используйте его или обратитесь в центр.',
-            'Жарамды билет бар. Оны пайдаланыңыз немесе орталыққа хабарласыңыз.'),
-        AccountDeletionBlocker.activePass =>
-          l.t('Есть действующий абонемент.', 'Жарамды абонемент бар.'),
-        AccountDeletionBlocker.paymentInProgress =>
-          l.t('Есть незавершённый платёж.', 'Аяқталмаған төлем бар.'),
-        AccountDeletionBlocker.visitInProgress =>
-          l.t('Сейчас идёт посещение.', 'Қазір қонақ болу жүріп жатыр.'),
+            'Жарамды билет бар. Оны пайдаланыңыз немесе орталыққа хабарласыңыз.',
+          ),
+        AccountDeletionBlocker.activePass => l.t(
+            'Есть действующий абонемент.',
+            'Жарамды абонемент бар.',
+          ),
+        AccountDeletionBlocker.paymentInProgress => l.t(
+            'Есть незавершённый платёж.',
+            'Аяқталмаған төлем бар.',
+          ),
+        AccountDeletionBlocker.visitInProgress => l.t(
+            'Сейчас идёт посещение.',
+            'Қазір қонақ болу жүріп жатыр.',
+          ),
         AccountDeletionBlocker.confirmedBirthday => l.t(
             'Есть подтверждённый день рождения. Обратитесь к менеджеру.',
-            'Расталған туған күн бар. Менеджерге хабарласыңыз.'),
+            'Расталған туған күн бар. Менеджерге хабарласыңыз.',
+          ),
       };
 
   @override
@@ -140,8 +162,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     return Scaffold(
       appBar: GlassAppBar(
         leading: const NestedBackButton(),
-        title: Text(l.t('Удаление аккаунта', 'Аккаунтты жою'),
-            style: text.titleLarge),
+        title: Text(
+          l.t('Удаление аккаунта', 'Аккаунтты жою'),
+          style: text.titleLarge,
+        ),
       ),
       body: SafeArea(
         child: _phase == _Phase.done ? _done(l, text) : _form(l, text),
@@ -156,17 +180,19 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              _scheduled
-                  ? l.t('Удаление запланировано', 'Жою жоспарланды')
-                  : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
-              key: const ValueKey('deletion-done'),
-              style: text.headlineMedium),
+            _scheduled
+                ? l.t('Удаление запланировано', 'Жою жоспарланды')
+                : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
+            key: const ValueKey('deletion-done'),
+            style: text.headlineMedium,
+          ),
           const SizedBox(height: SKSpacing.x3),
           Text(
             _scheduled
                 ? l.t(
                     'Мы приняли запрос. Пока есть незавершённые обязательства, аккаунт остаётся доступным, чтобы вы могли ими воспользоваться; новые заявки и покупки не принимаются. Аккаунт будет удалён автоматически, когда они закончатся. Лишние данные (push-токены) уже удалены.',
-                    'Сұраныс қабылданды. Аяқталмаған міндеттемелер болғанша аккаунт қолжетімді болады; жаңа өтінімдер мен сатып алулар қабылданбайды. Олар аяқталғанда аккаунт автоматты түрде жойылады. Артық деректер (push-токендер) жойылды.')
+                    'Сұраныс қабылданды. Аяқталмаған міндеттемелер болғанша аккаунт қолжетімді болады; жаңа өтінімдер мен сатып алулар қабылданбайды. Олар аяқталғанда аккаунт автоматты түрде жойылады. Артық деректер (push-токендер) жойылды.',
+                  )
                 : l.t(
                     'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без вашего имени и контактов.',
                     'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер атыңызсыз және байланыс деректеріңізсіз сақталады.',
@@ -221,8 +247,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
       padding: const EdgeInsets.all(SKSpacing.x5),
       children: [
         Text(
-          l.t('Это действие нельзя отменить.',
-              'Бұл әрекетті қайтару мүмкін емес.'),
+          l.t(
+            'Это действие нельзя отменить.',
+            'Бұл әрекетті қайтару мүмкін емес.',
+          ),
           style: text.titleLarge,
         ),
         const SizedBox(height: SKSpacing.x4),
@@ -241,9 +269,12 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               ),
               const SizedBox(height: SKSpacing.x3),
               Text(
-                  l.t('Сохраняется без вашего имени и контактов',
-                      'Атыңызсыз және байланыс деректеріңізсіз сақталады'),
-                  style: text.titleMedium),
+                l.t(
+                  'Сохраняется без вашего имени и контактов',
+                  'Атыңызсыз және байланыс деректеріңізсіз сақталады',
+                ),
+                style: text.titleMedium,
+              ),
               const SizedBox(height: SKSpacing.x2),
               Text(
                 l.t(
@@ -264,22 +295,28 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
           onChanged:
               working ? null : (v) => setState(() => _understood = v ?? false),
           title: Text(
-            l.t('Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
-                'Аккаунт пен деректер қайтарымсыз жойылатынын түсінемін.'),
+            l.t(
+              'Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
+              'Аккаунт пен деректер қайтарымсыз жойылатынын түсінемін.',
+            ),
             style: text.bodyMedium,
           ),
         ),
         const SizedBox(height: SKSpacing.x2),
         Text(
-          l.t('Чтобы подтвердить, что это вы, войдите ещё раз тем же способом.',
-              'Бұл сіз екеніңізді растау үшін сол әдіспен қайта кіріңіз.'),
+          l.t(
+            'Чтобы подтвердить, что это вы, войдите ещё раз тем же способом.',
+            'Бұл сіз екеніңізді растау үшін сол әдіспен қайта кіріңіз.',
+          ),
           style: text.bodyMedium,
         ),
         const SizedBox(height: SKSpacing.x3),
         if (_error != null) ...[
-          Text(_error!,
-              key: const ValueKey('deletion-error'),
-              style: text.bodyMedium?.copyWith(color: danger)),
+          Text(
+            _error!,
+            key: const ValueKey('deletion-error'),
+            style: text.bodyMedium?.copyWith(color: danger),
+          ),
           for (final b in _blockers)
             Padding(
               padding: const EdgeInsets.only(top: SKSpacing.x1),
@@ -292,7 +329,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
           label: l.t('Подтвердить через Google', 'Google арқылы растау'),
           onPressed: (_understood && !working)
               ? () => _run(
-                  widget.requestGoogleToken ?? (ctx) => _google.request(ctx))
+                    widget.requestGoogleToken ?? (ctx) => _google.request(ctx),
+                  )
               : null,
         ),
         if (_showApple) ...[

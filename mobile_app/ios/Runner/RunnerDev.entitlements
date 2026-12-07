@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	Dev flavor only. A free Personal Team cannot sign Push Notifications or
+	Sign in with Apple, so this file is intentionally empty. Production
+	entitlements stay in Runner.entitlements and are not used by -dev configs.
+	-->
+</dict>
+</plist>

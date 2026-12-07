@@ -170,8 +170,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   onPressed: loading ? null : _signInWithGoogle,
                                   icon: Icons.account_circle_outlined,
                                 ),
-                                if (Theme.of(context).platform ==
-                                    TargetPlatform.iOS) ...[
+                                if (AppEnvironment.appleSignInEnabled &&
+                                    Theme.of(context).platform ==
+                                        TargetPlatform.iOS) ...[
                                   const SizedBox(height: SK.s3),
                                   // Apple-styled button (HIG): real Apple
                                   // logo, same size and weight as Google.
