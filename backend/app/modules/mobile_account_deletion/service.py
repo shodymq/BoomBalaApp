@@ -89,6 +89,7 @@ class AccountDeletionService:
         user: MobileUser,
         clerk_session_token: str,
         confirmation: str,
+        apple_authorization_code: str | None = None,
     ) -> DeletionOutcome:
         user = self._own(user)
         if confirmation.strip() != CONFIRMATION_WORD:
@@ -98,6 +99,14 @@ class AccountDeletionService:
                 status_code=422,
             )
         self._reauthenticate(user, clerk_session_token)
+        if apple_authorization_code and user.apple_revoked_at is None:
+            # The code expires in minutes, so revoke now, also for a deletion
+            # that is only scheduled. Failure is reported, never blocking:
+            # Apple's guidance is to complete the deletion anyway.
+            if self._clerk.revoke_with_authorization_code(apple_authorization_code) == 'revoked':
+                user.apple_revoked_at = datetime.now(UTC)
+                self._db.add(user)
+                self._db.commit()
         return self.request_deletion(user, channel='app')
 
     def request_deletion(self, user: MobileUser, *, channel: str) -> DeletionOutcome:
@@ -216,7 +225,12 @@ class AccountDeletionService:
         self._db.add(user)
         self._db.commit()
         self._remove_avatar(user)
-        return DeletionOutcome(status='scheduled', identity_deletion='not_applicable', blockers=tuple(reasons))
+        return DeletionOutcome(
+            status='scheduled',
+            identity_deletion='not_applicable',
+            apple_revocation='revoked' if user.apple_revoked_at is not None else 'not_applicable',
+            blockers=tuple(reasons),
+        )
 
     def _erase_locked(self, user: MobileUser) -> DeletionOutcome:
         """Erase. The caller holds the user row lock and has re-checked blockers."""
@@ -234,7 +248,10 @@ class AccountDeletionService:
         identity = 'completed'
         apple = 'not_applicable'
         if user.clerk_user_id:
-            result = self._clerk.delete(user.clerk_user_id)
+            if user.apple_revoked_at is not None:
+                result = self._clerk.delete(user.clerk_user_id, apple_already_revoked=True)
+            else:
+                result = self._clerk.delete(user.clerk_user_id)
             apple = result.apple
             if result.deleted:
                 user.clerk_user_id = None

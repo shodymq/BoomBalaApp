@@ -63,10 +63,19 @@ class FakeDeleter:
         self.ok = True
         self.apple = 'not_applicable'
         self.calls: list[str] = []
+        self.codes: list[str] = []
+        self.revoke_result = 'revoked'
+        self.already_revoked: list[bool] = []
 
-    def delete(self, clerk_user_id: str) -> IdentityDeletionResult:
+    def revoke_with_authorization_code(self, code: str) -> str:
+        self.codes.append(code)
+        return self.revoke_result
+
+    def delete(self, clerk_user_id: str, *, apple_already_revoked: bool = False) -> IdentityDeletionResult:
         self.calls.append(clerk_user_id)
-        return IdentityDeletionResult(deleted=self.ok, apple=self.apple)
+        self.already_revoked.append(apple_already_revoked)
+        apple = 'revoked' if apple_already_revoked else self.apple
+        return IdentityDeletionResult(deleted=self.ok, apple=apple)
 
 
 class AccountDeletionTests(unittest.TestCase):
@@ -129,6 +138,9 @@ class AccountDeletionTests(unittest.TestCase):
         self.deleter.ok = True
         self.deleter.apple = 'not_applicable'
         self.deleter.calls.clear()
+        self.deleter.codes.clear()
+        self.deleter.already_revoked.clear()
+        self.deleter.revoke_result = 'revoked'
         with self.SessionLocal() as s:
             s.query(AccountDeletionRequest).delete()
             for model in (Visit, MobilePayment, BirthdayRequest, ContactLead,
@@ -177,6 +189,44 @@ class AccountDeletionTests(unittest.TestCase):
         )
 
     # --- tests -----------------------------------------------------------
+    def test_apple_code_from_reauthentication_is_revoked_server_side(self) -> None:
+        auth = self._signup('a90@example.com', 'c90')
+        r = self.client.post(
+            '/api/v1/mobile/me/account-deletion', headers=self._h(auth),
+            json={'clerkSessionToken': 'tok-c90', 'confirmation': 'DELETE',
+                  'appleAuthorizationCode': 'apple-code-1'},
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['appleRevocation'], 'revoked')
+        self.assertEqual(self.deleter.codes, ['apple-code-1'])
+        self.assertEqual(self.deleter.already_revoked, [True])
+        with self.SessionLocal() as s:
+            self.assertIsNotNone(s.get(MobileUser, auth['user']['id']).apple_revoked_at)
+
+    def test_apple_code_is_not_used_before_reauthentication_passes(self) -> None:
+        auth = self._signup('a91@example.com', 'c91')
+        r = self.client.post(
+            '/api/v1/mobile/me/account-deletion', headers=self._h(auth),
+            json={'clerkSessionToken': 'stale', 'confirmation': 'DELETE',
+                  'appleAuthorizationCode': 'apple-code-2'},
+        )
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.deleter.codes, [])
+
+    def test_failed_apple_revocation_never_blocks_deletion(self) -> None:
+        self.deleter.revoke_result = 'failed'
+        self.deleter.apple = 'not_confirmed'
+        auth = self._signup('a92@example.com', 'c92')
+        r = self.client.post(
+            '/api/v1/mobile/me/account-deletion', headers=self._h(auth),
+            json={'clerkSessionToken': 'tok-c92', 'confirmation': 'DELETE',
+                  'appleAuthorizationCode': 'apple-code-3'},
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['status'], 'deleted')
+        self.assertEqual(r.json()['appleRevocation'], 'not_confirmed')
+        self.assertEqual(self.deleter.already_revoked, [False])
+
     def test_requires_authentication(self) -> None:
         r = self.client.post('/api/v1/mobile/me/account-deletion',
                              json={'clerkSessionToken': 'tok-c1', 'confirmation': 'DELETE'})

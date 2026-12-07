@@ -168,3 +168,52 @@ class IdentityDeletionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AppleAuthorizationCodeRevocationTests(unittest.TestCase):
+    configured = dict(app_env='test', clerk_secret_key='sk_test', apple_team_id='T',
+                      apple_key_id='K', apple_private_key='x', apple_client_id='kz.boombala.app')
+
+    def _run(self, responses):
+        d = ClerkIdentityDeleter(Settings(**self.configured))
+        calls = []
+
+        def post(url, fields):
+            calls.append((url, dict(fields)))
+            return responses.pop(0)
+
+        with mock.patch.object(ClerkIdentityDeleter, '_apple_client_secret', return_value='jwt'), \
+                mock.patch.object(ClerkIdentityDeleter, '_apple_post', side_effect=post):
+            return d.revoke_with_authorization_code('code-1'), calls
+
+    def test_code_is_exchanged_and_its_refresh_token_revoked(self) -> None:
+        result, calls = self._run([(200, {'refresh_token': 'r1', 'access_token': 'a1'}), (200, None)])
+        self.assertEqual(result, 'revoked')
+        self.assertEqual(calls[0][0], 'https://appleid.apple.com/auth/token')
+        self.assertEqual(calls[0][1]['grant_type'], 'authorization_code')
+        self.assertEqual(calls[0][1]['code'], 'code-1')
+        self.assertEqual(calls[0][1]['client_id'], 'kz.boombala.app')
+        self.assertEqual(calls[1][0], 'https://appleid.apple.com/auth/revoke')
+        self.assertEqual(calls[1][1]['token'], 'r1')
+        self.assertEqual(calls[1][1]['token_type_hint'], 'refresh_token')
+
+    def test_exchange_or_revoke_failure_is_never_reported_as_revoked(self) -> None:
+        self.assertEqual(self._run([(400, None)])[0], 'failed')
+        self.assertEqual(self._run([(200, {})])[0], 'failed')
+        self.assertEqual(self._run([(200, {'refresh_token': 'r1'}), (500, None)])[0], 'failed')
+
+    def test_unconfigured_apple_is_unavailable_and_makes_no_call(self) -> None:
+        d = ClerkIdentityDeleter(Settings(app_env='test', clerk_secret_key='sk_test'))
+        with mock.patch.object(ClerkIdentityDeleter, '_apple_post') as post:
+            self.assertEqual(d.revoke_with_authorization_code('code-1'), 'unavailable')
+        post.assert_not_called()
+
+    def test_already_revoked_apple_user_skips_clerk_token_lookup(self) -> None:
+        clerk = FakeClerk({
+            ('GET', '/users/u1'): (200, {'external_accounts': [{'provider': 'oauth_apple'}]}),
+            ('DELETE', '/users/u1'): (200, {}),
+        })
+        r = _deleter(Settings(**self.configured), clerk).delete('u1', apple_already_revoked=True)
+        self.assertEqual((r.deleted, r.apple), (True, 'revoked'))
+        self.assertNotIn(('GET', '/users/u1/oauth_access_tokens/oauth_apple'), clerk.calls)
+

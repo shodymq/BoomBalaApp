@@ -13,6 +13,12 @@ class AccountDeletionRequest(BaseModel):
     # verified within the last few minutes (not just a fresh token `iat`).
     clerk_session_token: str = Field(alias='clerkSessionToken', min_length=1)
     confirmation: str = Field(min_length=1)
+    # Apple users only: the one-time authorization code from the same fresh
+    # Sign in with Apple. Exchanged at Apple and revoked server-side, because
+    # Clerk holds no Apple token for native ID-token sign-ins.
+    apple_authorization_code: str | None = Field(
+        default=None, alias='appleAuthorizationCode', min_length=1, max_length=2048
+    )
 
 
 class AccountDeletionResponse(BaseModel):

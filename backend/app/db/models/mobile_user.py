@@ -73,3 +73,9 @@ class MobileUser(Base):
         nullable=True,
     )
     deletion_channel: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Sign in with Apple grant revoked at Apple (authorization code from the
+    # deletion re-authentication). Not personal data; kept for the audit.
+    apple_revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

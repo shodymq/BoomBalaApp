@@ -50,7 +50,12 @@ class AccountDeletionOutcome {
 abstract interface class AccountDeletionRepository {
   /// Erases the signed-in account. [clerkSessionToken] must come from a NEW
   /// sign-in performed for this request (re-confirmation of identity).
-  Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken);
+  /// [appleAuthorizationCode]: from the same fresh Sign in with Apple, so the
+  /// server can revoke the Apple grant.
+  Future<AccountDeletionOutcome> deleteAccount(
+    String clerkSessionToken, {
+    String? appleAuthorizationCode,
+  });
 
   /// Drops the (already server-revoked) local sign-in. Called only when the
   /// user leaves the confirmation screen: clearing it earlier would flip the

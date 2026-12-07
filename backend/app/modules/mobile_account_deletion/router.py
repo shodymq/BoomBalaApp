@@ -43,6 +43,7 @@ def delete_account(
         user=user,
         clerk_session_token=payload.clerk_session_token,
         confirmation=payload.confirmation,
+        apple_authorization_code=payload.apple_authorization_code,
     )
     return AccountDeletionResponse(
         status=outcome.status,

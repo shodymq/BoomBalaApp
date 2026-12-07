@@ -26,12 +26,16 @@ class AccountDeletionPage extends StatefulWidget {
     this.repository,
     this.requestGoogleToken,
     this.requestAppleToken,
+    this.takeAppleAuthorizationCode,
     this.appleAvailable,
   });
 
   final AccountDeletionRepository? repository;
   final SessionTokenRequest? requestGoogleToken;
   final SessionTokenRequest? requestAppleToken;
+
+  /// Tests only; defaults to the native Apple requester's code.
+  final String? Function()? takeAppleAuthorizationCode;
   final bool? appleAvailable;
 
   @override
@@ -58,7 +62,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   bool get _showApple =>
       widget.appleAvailable ?? defaultTargetPlatform == TargetPlatform.iOS;
 
-  Future<void> _run(SessionTokenRequest request) async {
+  Future<void> _run(
+    SessionTokenRequest request, {
+    String? Function()? takeAppleCode,
+  }) async {
     if (!_understood || _phase == _Phase.working) return;
     setState(() {
       _phase = _Phase.working;
@@ -73,7 +80,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
           reauthenticationFailed: true,
         );
       }
-      final outcome = await _repo.deleteAccount(token);
+      final outcome = await _repo.deleteAccount(
+        token,
+        appleAuthorizationCode: takeAppleCode?.call(),
+      );
       if (!mounted) return;
       setState(() {
         _phase = _Phase.done;
@@ -293,7 +303,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             fullWidth: true,
             onPressed: (_understood && !working)
                 ? () => _run(
-                    widget.requestAppleToken ?? (ctx) => _apple.request(ctx))
+                      widget.requestAppleToken ?? (ctx) => _apple.request(ctx),
+                      takeAppleCode: widget.takeAppleAuthorizationCode ??
+                          _apple.takeAuthorizationCode,
+                    )
                 : null,
           ),
         ],

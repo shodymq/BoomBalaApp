@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 _CLERK = 'https://api.clerk.com/v1'
 _APPLE_REVOKE = 'https://appleid.apple.com/auth/revoke'
+_APPLE_TOKEN = 'https://appleid.apple.com/auth/token'
 _APPLE_AUDIENCE = 'https://appleid.apple.com'
 
 
@@ -44,7 +45,49 @@ class ClerkIdentityDeleter:
 
     # ---- public -----------------------------------------------------------
 
-    def delete(self, clerk_user_id: str) -> IdentityDeletionResult:
+    def revoke_with_authorization_code(self, code: str) -> str:
+        """Exchange a fresh Sign in with Apple authorization code for its
+        refresh token and revoke it (Apple TN3194). 'revoked' only on Apple
+        200 for both calls; 'unavailable' when Apple is not configured;
+        otherwise 'failed'. Never raises, never logs the code or tokens."""
+        if not self._apple_configured() or not code.strip():
+            return 'unavailable'
+        try:
+            secret = self._apple_client_secret()
+            status, body = self._apple_post(
+                _APPLE_TOKEN,
+                {
+                    'client_id': self._settings.apple_client_id,
+                    'client_secret': secret,
+                    'code': code.strip(),
+                    'grant_type': 'authorization_code',
+                },
+            )
+            if status != 200 or not isinstance(body, dict):
+                logger.warning('Apple code exchange failed: HTTP %s', status)
+                return 'failed'
+            token = body.get('refresh_token') or body.get('access_token')
+            hint = 'refresh_token' if body.get('refresh_token') else 'access_token'
+            if not token:
+                return 'failed'
+            status, _ = self._apple_post(
+                _APPLE_REVOKE,
+                {
+                    'client_id': self._settings.apple_client_id,
+                    'client_secret': secret,
+                    'token': token,
+                    'token_type_hint': hint,
+                },
+            )
+            if status != 200:
+                logger.warning('Apple revocation failed: HTTP %s', status)
+                return 'failed'
+            return 'revoked'
+        except Exception:
+            logger.warning('Apple revocation failed unexpectedly')
+            return 'failed'
+
+    def delete(self, clerk_user_id: str, *, apple_already_revoked: bool = False) -> IdentityDeletionResult:
         if not self._secret_key:
             logger.warning('Clerk secret key not configured; identity deletion pending')
             return IdentityDeletionResult(deleted=False)
@@ -54,7 +97,9 @@ class ClerkIdentityDeleter:
         if payload == {}:  # already gone
             return IdentityDeletionResult(deleted=True)
         apple = 'not_applicable'
-        if self._has_apple(payload):
+        if self._has_apple(payload) and apple_already_revoked:
+            apple = 'revoked'
+        elif self._has_apple(payload):
             try:
                 result = self._revoke_apple(clerk_user_id)
             except Exception:
@@ -129,6 +174,23 @@ class ClerkIdentityDeleter:
             algorithm='ES256',
             headers={'kid': s.apple_key_id},
         )
+
+    @staticmethod
+    def _apple_post(url: str, fields: dict) -> tuple[int, dict | None]:
+        request = Request(
+            url,
+            data=urlencode(fields).encode(),
+            headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json'},
+            method='POST',
+        )
+        try:
+            with urlopen(request, timeout=10) as response:
+                raw = response.read().decode('utf-8')
+                return response.status, (json.loads(raw) if raw else None)
+        except HTTPError as exc:
+            return exc.code, None
+        except Exception:
+            return 0, None
 
     def _revoke_apple(self, clerk_user_id: str) -> str:
         """Revoke the Apple grant using the provider token Clerk holds.

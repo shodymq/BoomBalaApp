@@ -101,6 +101,20 @@ void main() {
       final body = jsonDecode(req.body) as Map;
       expect(body['clerkSessionToken'], 'clerk-token');
       expect(body['confirmation'], 'DELETE');
+      expect(body.containsKey('appleAuthorizationCode'), isFalse);
+    });
+
+    test('Apple authorization code is sent for server-side revocation',
+        () async {
+      final r = await _rig((_) => _json(200, {
+            'status': 'deleted',
+            'identityDeletion': 'completed',
+            'appleRevocation': 'revoked',
+          }));
+      await r.repo
+          .deleteAccount('clerk-token', appleAuthorizationCode: 'apple-code');
+      final body = jsonDecode(r.sent.single.body) as Map;
+      expect(body['appleAuthorizationCode'], 'apple-code');
     });
 
     test('identity pending is reported', () async {
@@ -204,7 +218,8 @@ void main() {
   group('AccountDeletionPage', () {
     Future<void> pump(WidgetTester tester, AccountDeletionRepository repo,
         {Future<String> Function(BuildContext)? google,
-        bool apple = false}) async {
+        bool apple = false,
+        String? Function()? appleCode}) async {
       tester.view.physicalSize = const Size(390, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -213,6 +228,7 @@ void main() {
           repository: repo,
           requestGoogleToken: google ?? (_) async => 'tok',
           requestAppleToken: (_) async => 'tok-apple',
+          takeAppleAuthorizationCode: appleCode,
           appleAvailable: apple,
         ),
       ));
@@ -238,6 +254,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.calls, ['fresh-clerk-token']);
       expect(find.byKey(const ValueKey('deletion-done')), findsOneWidget);
+    });
+
+    testWidgets('Apple re-confirmation sends its authorization code',
+        (tester) async {
+      final repo = _FakeRepo();
+      await pump(tester, repo, apple: true, appleCode: () => 'apple-code');
+      await tester.tap(find.byKey(const ValueKey('deletion-understood')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('deletion-apple')));
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['tok-apple']);
+      expect(repo.appleCodes, ['apple-code']);
+    });
+
+    testWidgets('Google re-confirmation sends no Apple code', (tester) async {
+      final repo = _FakeRepo();
+      await pump(tester, repo, apple: true, appleCode: () => 'stale-code');
+      await tester.tap(find.byKey(const ValueKey('deletion-understood')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('deletion-google')));
+      await tester.pumpAndSettle();
+      expect(repo.appleCodes, [null]);
     });
 
     testWidgets('cancelled sign-in sends nothing', (tester) async {
@@ -318,12 +356,17 @@ class _FakeRepo implements AccountDeletionRepository {
   final AccountDeletionException? error;
   final AccountDeletionOutcome? outcome;
   final calls = <String>[];
+  final appleCodes = <String?>[];
   var cleanups = 0;
   @override
   Future<void> completeLocalCleanup() async => cleanups++;
   @override
-  Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) async {
+  Future<AccountDeletionOutcome> deleteAccount(
+    String clerkSessionToken, {
+    String? appleAuthorizationCode,
+  }) async {
     calls.add(clerkSessionToken);
+    appleCodes.add(appleAuthorizationCode);
     if (error != null) throw error!;
     return outcome ??
         const AccountDeletionOutcome(identityDeletionPending: false);

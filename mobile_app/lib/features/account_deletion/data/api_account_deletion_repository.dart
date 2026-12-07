@@ -19,7 +19,10 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
   final Future<void> Function() _onDeleted;
 
   @override
-  Future<AccountDeletionOutcome> deleteAccount(String clerkSessionToken) async {
+  Future<AccountDeletionOutcome> deleteAccount(
+    String clerkSessionToken, {
+    String? appleAuthorizationCode,
+  }) async {
     final session = await _sessionStorage.readFreshSession();
     if (session == null) {
       throw const AccountDeletionException('Войдите в аккаунт и повторите.');
@@ -33,6 +36,9 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
           // The real confirmation is the fresh provider sign-in; the typed
           // word exists for API clients and is supplied by the app.
           'confirmation': 'DELETE',
+          if (appleAuthorizationCode != null &&
+              appleAuthorizationCode.isNotEmpty)
+            'appleAuthorizationCode': appleAuthorizationCode,
         },
         headers: buildMobileAuthAuthorizationHeader(session),
       );
