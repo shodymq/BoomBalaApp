@@ -88,6 +88,12 @@ class Settings(BaseSettings):
     freedompay_request_timeout_seconds: int = 15
     payment_provider: Literal['freedompay', 'kaspi'] = 'freedompay'
     online_payments_enabled: bool = False
+    # Mobile-app birthday/contact request intake. Unset means on in development
+    # and test, OFF in staging and production: a lead must not be stored where no
+    # manager is told about it, so deployed environments accept mobile requests
+    # only after MOBILE_LEAD_INTAKE_ENABLED=true is set explicitly (after the CRM
+    # receiver is accepted). Independent of the app's MOBILE_REQUEST_FORMS_ENABLED.
+    mobile_lead_intake_enabled: bool | None = None
     kaspi_service_name: str | None = None
     kaspi_service_id: str | None = None
     kaspi_account_parameter_id: str = 'account'
@@ -139,6 +145,12 @@ class Settings(BaseSettings):
         env_file_encoding='utf-8',
         extra='ignore',
     )
+
+    @property
+    def mobile_lead_intake_is_enabled(self) -> bool:
+        if self.mobile_lead_intake_enabled is not None:
+            return self.mobile_lead_intake_enabled
+        return not (self.is_staging or self.is_production)
 
     @property
     def fcm_is_configured(self) -> bool:

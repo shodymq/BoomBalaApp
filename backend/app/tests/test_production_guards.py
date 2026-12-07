@@ -225,6 +225,22 @@ class ProductionGuardTests(unittest.TestCase):
                 )
             )
 
+    def test_payments_disabled_release_starts_without_provider_credentials(self) -> None:
+        unset = dict(freedompay_merchant_id=None, freedompay_secret_key=None, freedompay_result_url=None,
+                     freedompay_success_url=None, freedompay_failure_url=None)
+        status = validate_runtime_configuration(production_settings(online_payments_enabled=False, **unset))
+        self.assertEqual(status.environment, 'production')
+        # enabling payments without credentials is still refused
+        with self.assertRaises(ProductionConfigurationError):
+            validate_runtime_configuration(production_settings(online_payments_enabled=True, **unset))
+        # whatever is set is still checked while disabled: no placeholders, no mock mode
+        with self.assertRaises(ProductionConfigurationError):
+            validate_runtime_configuration(production_settings(
+                online_payments_enabled=False, **{**unset, 'freedompay_secret_key': 'CHANGE_ME'}))
+        with self.assertRaises(ProductionConfigurationError):
+            validate_runtime_configuration(production_settings(
+                online_payments_enabled=False, freedompay_mock_mode=True, **unset))
+
     def test_production_rejects_freedompay_testing_mode(self) -> None:
         with self.assertRaises(ProductionConfigurationError):
             validate_runtime_configuration(

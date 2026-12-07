@@ -3,6 +3,7 @@ import '../../../../core/design_system/motion/bb_celebration.dart';
 import '../../../../core/design_system/motion/bb_motion.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
@@ -95,6 +96,9 @@ class _RequestPageState extends State<RequestPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AppEnvironment.requestFormsEnabled) {
+      return const _RequestFormsUnavailable();
+    }
     return AnimatedBuilder(
       animation: Listenable.merge([
         _birthdayController,
@@ -1288,6 +1292,37 @@ class _SuccessRow extends StatelessWidget {
         const SizedBox(height: SKSpacing.x1),
         Text(value, style: textTheme.bodyLarge),
       ],
+    );
+  }
+}
+
+/// Shown instead of the forms while request delivery to the CRM is not
+/// accepted (see [AppEnvironment.requestFormsEnabled]). Russian copy is used
+/// for both locales until a native Kazakh review approves a translation.
+class _RequestFormsUnavailable extends StatelessWidget {
+  const _RequestFormsUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: GlassAppBar(
+        leading: const NestedBackButton(),
+        title: Text(
+          'Заявка',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Онлайн-заявки скоро появятся. Пока свяжитесь с нами по телефону '
+            'или загляните в Boom Bala.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
+      ),
     );
   }
 }
