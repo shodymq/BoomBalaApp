@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 
+from ...core.config.settings import get_settings
+from ...core.network.client_ip import service_source_ip
 from ...core.exceptions.schemas import ErrorResponse
 from ..auth_security.dependencies import AuthRequestContext, get_auth_request_context
 from .dependencies import (
@@ -94,7 +96,8 @@ def issue_staff_access_token(
         payload.email,
         presented_service_token=x_crm_service_token,
         staff_assertion=x_crm_staff_assertion,
-        source_ip=request.client.host if request.client else None,
+        # F-05: resolve through the trusted proxy chain; fail closed.
+        source_ip=service_source_ip(request, get_settings()),
         # The signed assertion is bound to the body requestId. X-Request-ID is
         # a transport correlation header and must not replace that binding.
         request_id=payload.requestId,

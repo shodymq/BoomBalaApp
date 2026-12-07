@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ...core.database.session import get_db_session
+from ...core.network.client_ip import client_ip
 from ...db.repositories.news_event_repository import NewsEventRepository
 from ...db.repositories.news_repository import NewsRepository
 from ..mobile_auth.dependencies import get_optional_authenticated_mobile_user
@@ -53,6 +54,6 @@ def record_news_event(
         news_id,
         event_type=payload.event_type,
         actor_id=current_user.id if current_user is not None else '',
-        client_ip=request.client.host if request.client is not None else '',
+        client_ip=client_ip(request),
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
