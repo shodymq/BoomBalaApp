@@ -6,6 +6,7 @@ import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import '../avatar_pick_flow.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -172,35 +173,51 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _pickAndUploadAvatar() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked == null) return;
-
-    final cropper = ImageCropper();
-    final cropped = await cropper.cropImage(
-      sourcePath: picked.path,
-      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: 'Обрезать фото',
-          cropStyle: CropStyle.circle,
-          lockAspectRatio: true,
-        ),
-        IOSUiSettings(title: 'Обрезать фото', aspectRatioLockEnabled: true),
-      ],
+    final result = await pickAndCropAvatar(
+      pickImagePath: () async {
+        final picked =
+            await ImagePicker().pickImage(source: ImageSource.gallery);
+        return picked?.path;
+      },
+      cropImagePath: (sourcePath) async {
+        final cropped = await ImageCropper().cropImage(
+          sourcePath: sourcePath,
+          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: 'Обрезать фото',
+              cropStyle: CropStyle.circle,
+              lockAspectRatio: true,
+            ),
+            IOSUiSettings(
+              title: 'Обрезать фото',
+              aspectRatioLockEnabled: true,
+            ),
+          ],
+        );
+        return cropped?.path;
+      },
+      readBytes: (path) => XFile(path).readAsBytes(),
     );
-    if (cropped == null) return;
+    if (!mounted) return;
 
-    final bytes = await cropped.readAsBytes();
-    final fileName = cropped.path.split('/').last;
-    final ext = fileName.split('.').last.toLowerCase();
-    final contentType = ext == 'jpg' || ext == 'jpeg'
-        ? 'image/jpeg'
-        : ext == 'png'
-            ? 'image/png'
-            : 'image/jpeg';
-
-    await _controller.uploadAvatar(bytes, fileName, contentType);
+    switch (result.outcome) {
+      case AvatarPickOutcome.cancelled:
+        return;
+      case AvatarPickOutcome.failed:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось открыть фото. Попробуйте ещё раз.'),
+          ),
+        );
+        return;
+      case AvatarPickOutcome.selected:
+        await _controller.uploadAvatar(
+          result.bytes!,
+          result.fileName!,
+          result.contentType!,
+        );
+    }
   }
 
   Future<void> _handleDeleteAvatar() async {
