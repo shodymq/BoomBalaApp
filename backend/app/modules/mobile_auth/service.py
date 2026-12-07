@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from ...core.config.settings import Settings, get_settings
 from ...core.config.validation import (
     ProductionConfigurationError,
+    stage_synthetic_login_configuration_error,
     validate_runtime_configuration,
 )
 from ...core.exceptions.http import DomainHTTPException
@@ -67,6 +68,9 @@ from ..loyalty.service import LoyaltyService
 
 MOBILE_AUTH_ROLE = 'mobile_user'
 DEV_LOGIN_PURPOSE = 'dev_login'
+# Separate purpose: a dev_login credential can never be redeemed on the
+# staging path and vice versa (challenge lookup and hash both bind to it).
+STAGE_SYNTHETIC_LOGIN_PURPOSE = 'stage_synthetic_login'
 PHONE_PATTERN = re.compile(r'^\+7\d{10}$')
 logger = logging.getLogger(__name__)
 
@@ -267,6 +271,79 @@ class MobileAuthService:
 
         user = self.user_repository.get_by_id(challenge.mobile_user_id or '')
         if user is None or not user.is_active or user.phone != phone:
+            challenge.consumed_at = now
+            self.otp_challenge_repository.db.commit()
+            raise self.invalid_dev_login_exception()
+
+        challenge.consumed_at = now
+        self.otp_challenge_repository.db.commit()
+        self.user_repository.record_successful_login(user)
+        return self._build_auth_response(user, self._create_session_for_user(user))
+
+    def stage_synthetic_login(
+        self,
+        payload: DevLoginRequest,
+        *,
+        context: AuthRequestContext | None = None,
+    ) -> MobileAuthResponse:
+        """Closed synthetic-device staging exchange of a one-time credential.
+
+        Same shape as ``dev_login`` but gated by a separate staging-only
+        runtime: pinned synthetic account, exact enrolled peer, short-lived
+        hashed single-use credential issued out of band by the CLI. It never
+        creates or links users and never reads DEV_LOGIN_ENABLED.
+        """
+        self._ensure_stage_synthetic_login_available(
+            context or AuthRequestContext(ip_address='unknown')
+        )
+        phone = self.normalize_phone(payload.phone)
+        if phone != self.settings.stage_synthetic_login_phone.strip():
+            raise self.invalid_dev_login_exception()
+        now = datetime.now(UTC)
+        challenge = self.otp_challenge_repository.get_for_update(
+            payload.verification_id,
+            phone=phone,
+            purpose=STAGE_SYNTHETIC_LOGIN_PURPOSE,
+        )
+        if (
+            challenge is None
+            or challenge.consumed_at is not None
+            or self._normalize_datetime(challenge.expires_at) <= now
+            or challenge.attempt_count >= challenge.max_attempts
+            or challenge.max_attempts != 1
+        ):
+            raise self.invalid_dev_login_exception()
+        # Server-side bound on credential lifetime, independent of the issuer.
+        lifetime = self._normalize_datetime(challenge.expires_at) - self._normalize_datetime(
+            challenge.created_at
+        )
+        # 10s slack covers app/database clock skew between issuer and row.
+        if lifetime > timedelta(
+            seconds=self.settings.stage_synthetic_login_credential_ttl_seconds + 10
+        ):
+            challenge.consumed_at = now
+            self.otp_challenge_repository.db.commit()
+            raise self.invalid_dev_login_exception()
+        if not verify_secret_value(
+            payload.credential,
+            challenge.code_hash,
+            secret_key=self.settings.jwt_secret_key,
+            purpose=STAGE_SYNTHETIC_LOGIN_PURPOSE,
+        ):
+            challenge.attempt_count += 1
+            challenge.consumed_at = now
+            self.otp_challenge_repository.db.commit()
+            raise self.invalid_dev_login_exception()
+
+        user_id = self.settings.stage_synthetic_login_user_id
+        user = self.user_repository.get_by_id(user_id)
+        if (
+            challenge.mobile_user_id != user_id
+            or user is None or not user.is_active or user.phone != phone
+            or user.clerk_user_id is not None or user.email is not None
+            or user.password_hash is not None or user.deleted_at is not None
+            or user.deletion_requested_at is not None
+        ):
             challenge.consumed_at = now
             self.otp_challenge_repository.db.commit()
             raise self.invalid_dev_login_exception()
@@ -575,7 +652,7 @@ class MobileAuthService:
             )
 
     def _ensure_dev_login_available(self, context: AuthRequestContext) -> None:
-        if not self.settings.dev_login_environment_allowed:
+        if not (self.settings.is_development or self.settings.is_test):
             raise self.dev_login_unavailable_exception()
         if not self.settings.dev_login_enabled:
             raise self.dev_login_unavailable_exception()
@@ -589,6 +666,30 @@ class MobileAuthService:
                 message='Development login is not configured safely.',
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             ) from exc
+
+    def _ensure_stage_synthetic_login_available(self, context: AuthRequestContext) -> None:
+        settings = self.settings
+        # Unavailable (404) outside the explicit staging-only runtime.
+        if not (settings.is_staging and settings.stage_synthetic_login_enabled):
+            raise self.dev_login_unavailable_exception()
+        if settings.dev_login_enabled:
+            raise self.dev_login_unavailable_exception()
+        if stage_synthetic_login_configuration_error(settings) is not None:
+            raise DomainHTTPException(
+                code='dev_login_configuration_error',
+                message='Development login is not configured safely.',
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        try:
+            client_ip = ip_address(context.ip_address)
+        except ValueError:
+            raise self.dev_login_unavailable_exception() from None
+        # The resolved address must be the single enrolled peer and must have
+        # been derived through the trusted ingress, never the ingress itself.
+        if any(client_ip in network for network in settings.trusted_proxy_networks):
+            raise self.dev_login_unavailable_exception()
+        if not any(client_ip in network for network in settings.stage_synthetic_login_networks):
+            raise self.dev_login_unavailable_exception()
 
     @staticmethod
     def normalize_phone(phone: str) -> str:

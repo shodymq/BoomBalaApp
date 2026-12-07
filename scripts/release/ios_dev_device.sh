@@ -18,9 +18,8 @@
 # Optional: DEVICE_ID (CoreDevice identifier; default: the only paired iPhone)
 # Optional: DEV_LOGIN=1 builds the synthetic-account dev login instead of
 #   Google/Clerk: then MOBILE_CLERK_PUBLISHABLE_KEY and both Google client IDs
-#   are not needed. The staging backend must run DEV_LOGIN_ENABLED=true with
-#   DEV_LOGIN_ALLOWED_CIDRS set to the iPhone's VPN peer address (/32);
-#   credentials come from backend/scripts/issue_dev_login.py on the server.
+#   are not needed. Backend uses STAGE_SYNTHETIC_LOGIN_ENABLED and one pinned
+#   account UUID, peer, and short-lived credential. No generic dev login.
 # Usage: scripts/release/ios_dev_device.sh [--build-only]
 set -euo pipefail
 set +x
@@ -30,6 +29,10 @@ build_only="${1:-}"
 
 missing=0
 dev_login="${DEV_LOGIN:-0}"
+if [[ "$dev_login" == "1" && "${MOBILE_API_BASE_URL:-}" != 'https://mobile-staging.boombala.kz:18443/api/v1/mobile' ]]; then
+  echo "Closed iPhone staging requires its exact private HTTPS API URL" >&2
+  exit 2
+fi
 required="DEVELOPMENT_TEAM MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION"
 [[ "$dev_login" == "1" ]] || required="$required MOBILE_CLERK_PUBLISHABLE_KEY MOBILE_GOOGLE_SERVER_CLIENT_ID MOBILE_GOOGLE_IOS_CLIENT_ID"
 for v in $required; do
@@ -84,6 +87,7 @@ dev_login=os.environ.get("DEV_LOGIN")=="1"
 # dev login only with DEV_LOGIN=1, no Sign in with Apple (Personal Team cannot sign it), no WhatsApp OTP.
 d.update({"MOBILE_APP_ENV":"staging","MOBILE_ONLINE_PAYMENTS_ENABLED":"false",
           "MOBILE_REQUEST_FORMS_ENABLED":"false","MOBILE_FIREBASE_ENABLED":"false",
+          "MOBILE_CLOSED_IPHONE_STAGING":"true" if dev_login else "false",
           "MOBILE_DEV_LOGIN_ENABLED":"true" if dev_login else "false","MOBILE_APPLE_SIGN_IN_ENABLED":"false",
           "MOBILE_WHATSAPP_OTP_ENABLED":"false","MOBILE_USE_MOCK_BIRTHDAY_REQUESTS":"false"})
 json.dump(d,open(sys.argv[1],"w"))

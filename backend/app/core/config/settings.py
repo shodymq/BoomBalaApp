@@ -48,6 +48,16 @@ class Settings(BaseSettings):
     dev_login_enabled: bool = False
     dev_login_allowed_cidrs: str = '127.0.0.1/32,::1/128'
     dev_login_credential_ttl_seconds: int = Field(default=300, gt=0, le=900)
+    # Closed synthetic-device staging login. Deliberately separate from
+    # DEV_LOGIN_ENABLED (which stays development/test only) and from every
+    # ordinary staging control. Off by default; only valid with APP_ENV=staging,
+    # exactly one enrolled peer address (/32 or /128) and exactly one pinned
+    # synthetic existing account. Never valid in production.
+    stage_synthetic_login_enabled: bool = False
+    stage_synthetic_login_peer_cidr: str = ''
+    stage_synthetic_login_phone: str = ''
+    stage_synthetic_login_user_id: str = ''
+    stage_synthetic_login_credential_ttl_seconds: int = Field(default=120, gt=0, le=300)
     jwt_access_token_ttl_minutes: int = 30
     # Shared secret between the Next.js CRM server and FastAPI. Unset or shorter than 32 characters disables the staff
     # token bridge (fail closed). Never logged, never returned.
@@ -221,10 +231,8 @@ class Settings(BaseSettings):
         return parse_trusted_proxy_cidrs(self.dev_login_allowed_cidrs)
 
     @property
-    def dev_login_environment_allowed(self) -> bool:
-        # Staging is allowed only for synthetic test accounts behind a single
-        # VPN peer address (see validation); production never.
-        return self.is_development or self.is_test or self.is_staging
+    def stage_synthetic_login_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        return parse_trusted_proxy_cidrs(self.stage_synthetic_login_peer_cidr)
 
     @property
     def is_development(self) -> bool:

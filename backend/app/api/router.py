@@ -23,6 +23,7 @@ from ..modules.home.router import router as home_router
 from ..modules.leads.router import router as leads_router
 from ..modules.mobile_auth.router import dev_router as mobile_dev_auth_router
 from ..modules.mobile_auth.router import router as mobile_auth_router
+from ..modules.mobile_auth.router import stage_router as mobile_stage_auth_router
 from ..modules.mobile_account_deletion.router import router as mobile_account_deletion_router
 from ..modules.mobile_account_deletion.router import public_router as account_deletion_public_router
 from ..modules.mobile_children.router import router as mobile_children_router
@@ -46,15 +47,17 @@ api_router = APIRouter()
 
 api_router.include_router(health_router)
 api_router.include_router(mobile_auth_router, prefix='/mobile/auth', tags=['mobile-auth'])
-if (
-    get_settings().is_development
-    or get_settings().is_test
-    or (get_settings().is_staging and get_settings().dev_login_enabled)
-):
+if get_settings().is_development or get_settings().is_test:
     api_router.include_router(
         mobile_dev_auth_router,
         prefix='/mobile/auth',
         tags=['mobile-auth-development'],
+    )
+if get_settings().is_staging and get_settings().stage_synthetic_login_enabled:
+    api_router.include_router(
+        mobile_stage_auth_router,
+        prefix='/mobile/auth',
+        tags=['mobile-auth-stage-synthetic'],
     )
 api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile-profile'])
 api_router.include_router(mobile_onboarding_router, prefix='/mobile/onboarding', tags=['mobile-onboarding'])

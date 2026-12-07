@@ -75,6 +75,9 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     dev_login_error = _dev_login_configuration_error(settings)
     if dev_login_error:
         raise ProductionConfigurationError(dev_login_error)
+    stage_login_error = stage_synthetic_login_configuration_error(settings)
+    if stage_login_error:
+        raise ProductionConfigurationError(stage_login_error)
 
     # Settings validates the allowlist at construction time.  Keep the
     # explicit branches here as a defense in depth for callers that mutate a
@@ -193,9 +196,13 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     )
     if trusted_proxy_error:
         errors.append(trusted_proxy_error)
-    clerk_error = _clerk_configuration_error(settings)
-    if clerk_error:
-        errors.append(clerk_error)
+    identity_error = (
+        _closed_iphone_staging_runtime_error(settings)
+        if settings.is_staging and settings.stage_synthetic_login_enabled
+        else _clerk_configuration_error(settings)
+    )
+    if identity_error:
+        errors.append(identity_error)
 
     if errors:
         raise ProductionConfigurationError('; '.join(errors))
@@ -253,8 +260,8 @@ def _trusted_proxy_configuration_error(
 def _dev_login_configuration_error(settings: Settings) -> str | None:
     if not settings.dev_login_enabled:
         return None
-    if not settings.dev_login_environment_allowed:
-        return 'DEV_LOGIN_ENABLED is allowed only in development, test and staging'
+    if not (settings.is_development or settings.is_test):
+        return 'DEV_LOGIN_ENABLED is allowed only in development and test'
     raw = (settings.dev_login_allowed_cidrs or '').strip()
     if not raw:
         return 'DEV_LOGIN_ALLOWED_CIDRS is required when DEV_LOGIN_ENABLED=true'
@@ -264,11 +271,98 @@ def _dev_login_configuration_error(settings: Settings) -> str | None:
         return 'DEV_LOGIN_ALLOWED_CIDRS must contain valid IP networks'
     if any(network.prefixlen == 0 for network in networks):
         return 'DEV_LOGIN_ALLOWED_CIDRS must not contain catch-all networks'
-    if settings.is_staging and any(
-        network.prefixlen != network.max_prefixlen for network in networks
-    ):
-        return 'DEV_LOGIN_ALLOWED_CIDRS in staging must list single VPN peer addresses (/32 or /128)'
     return None
+
+
+_SYNTHETIC_PHONE_PATTERN = re.compile(r'^\+7000\d{7}$')
+
+
+def is_synthetic_stage_phone(value: str) -> bool:
+    """Reserved synthetic range ``+7000xxxxxxx``; never a real subscriber number."""
+    return bool(_SYNTHETIC_PHONE_PATTERN.fullmatch(value or ''))
+
+
+def stage_synthetic_login_configuration_error(settings: Settings) -> str | None:
+    """Fail-closed validation of the closed synthetic-device staging login.
+
+    The mode is valid only with APP_ENV=staging, a single enrolled peer
+    address, a single pinned synthetic account, and DEV_LOGIN_ENABLED=false.
+    Any stage-login setting in another environment is a startup error.
+    """
+    configured = (
+        settings.stage_synthetic_login_enabled
+        or bool((settings.stage_synthetic_login_peer_cidr or '').strip())
+        or bool((settings.stage_synthetic_login_phone or '').strip())
+        or bool((settings.stage_synthetic_login_user_id or '').strip())
+    )
+    if not configured:
+        return None
+    if not settings.is_staging:
+        return 'STAGE_SYNTHETIC_LOGIN_* settings are allowed only when APP_ENV=staging'
+    if not settings.stage_synthetic_login_enabled:
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR/PHONE/USER_ID require STAGE_SYNTHETIC_LOGIN_ENABLED=true'
+    if settings.dev_login_enabled:
+        return 'STAGE_SYNTHETIC_LOGIN_ENABLED must not be combined with DEV_LOGIN_ENABLED'
+    if not (settings.trusted_proxy_cidrs or '').strip():
+        return 'STAGE_SYNTHETIC_LOGIN_ENABLED requires explicit TRUSTED_PROXY_CIDRS'
+    try:
+        peers = settings.stage_synthetic_login_networks
+        proxies = settings.trusted_proxy_networks
+    except ValueError:
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR must be a valid single IP network'
+    if len(peers) != 1:
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR must contain exactly one peer address'
+    peer = peers[0]
+    if peer.prefixlen != peer.max_prefixlen or '/' not in settings.stage_synthetic_login_peer_cidr:
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR must be an exact /32 (IPv4) or /128 (IPv6)'
+    address = peer.network_address
+    if (
+        address.is_loopback
+        or address.is_unspecified
+        or address.is_multicast
+        or address.is_link_local
+        or address.is_reserved
+    ):
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR must be an enrolled peer address'
+    if any(address in network or proxy_overlaps(peer, network) for network in proxies):
+        return 'STAGE_SYNTHETIC_LOGIN_PEER_CIDR must not be a trusted proxy address'
+    phone = (settings.stage_synthetic_login_phone or '').strip()
+    if not is_synthetic_stage_phone(phone):
+        return 'STAGE_SYNTHETIC_LOGIN_PHONE must be a normalized synthetic +7000xxxxxxx number'
+    if not re.fullmatch(r'[0-9a-f]{32}', settings.stage_synthetic_login_user_id):
+        return 'STAGE_SYNTHETIC_LOGIN_USER_ID must identify the seeded account'
+    return None
+
+
+def _closed_iphone_staging_runtime_error(settings: Settings) -> str | None:
+    if any((v or '').strip() for v in (settings.clerk_secret_key, settings.clerk_issuer,
+                                        settings.clerk_jwks_url, settings.clerk_authorized_parties)):
+        return 'Clerk configuration must be absent in closed iPhone staging'
+    if (settings.online_payments_enabled or settings.push_notifications_enabled
+            or settings.mobile_lead_intake_enabled is not False
+            or settings.otp_mock_mode or settings.freedompay_mock_mode
+            or settings.freedompay_testing_mode or settings.admin_seed_email
+            or settings.admin_seed_password):
+        return 'Payments, push, live intake, mocks and admin seed must be off in closed iPhone staging'
+    expected_db = (
+        'postgresql+psycopg://bb-mobile-iphone-stg@bb-stage-unix.invalid/'
+        'bb_mobile_iphone_stg?host=/run/bb-mobile-iphone-stg-pg'
+    )
+    if settings.database_url != expected_db:
+        return 'Closed iPhone staging requires the dedicated PostgreSQL Unix socket'
+    try:
+        cache = urlparse(settings.redis_url or '')
+        if (cache.scheme, cache.hostname, cache.port) != ('redis', '127.0.0.1', 56387) or not cache.password:
+            return 'Closed iPhone staging requires the dedicated authenticated Redis instance'
+    except ValueError:
+        return 'Closed iPhone staging requires the dedicated authenticated Redis instance'
+    if settings.trusted_proxy_cidrs.strip() != '127.0.0.1/32':
+        return 'Closed iPhone staging accepts forwarded peer identity from loopback ingress only'
+    return None
+
+
+def proxy_overlaps(peer, network) -> bool:
+    return peer.version == network.version and peer.overlaps(network)
 
 
 def _kaspi_configuration_error(settings: Settings) -> str | None:

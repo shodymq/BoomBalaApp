@@ -30,6 +30,8 @@ from .service import MobileAuthService
 
 router = APIRouter()
 dev_router = APIRouter()
+# Mounted only when APP_ENV=staging and STAGE_SYNTHETIC_LOGIN_ENABLED=true.
+stage_router = APIRouter()
 
 
 def enforce_clerk_exchange_rate_limit(request: Request) -> None:
@@ -70,6 +72,25 @@ def dev_login(
     service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> MobileAuthResponse:
     return service.dev_login(payload, context=context)
+
+
+@stage_router.post(
+    '/dev-login',
+    response_model=MobileAuthResponse,
+    response_model_exclude_none=True,
+    responses={
+        401: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def stage_synthetic_login(
+    payload: DevLoginRequest,
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+) -> MobileAuthResponse:
+    return service.stage_synthetic_login(payload, context=context)
 
 
 @router.post(

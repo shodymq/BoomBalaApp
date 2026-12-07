@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show appFlavor;
 
 abstract final class AppEnvironment {
   static const appEnv = String.fromEnvironment(
@@ -66,42 +67,50 @@ abstract final class AppEnvironment {
     defaultValue: false,
   );
 
-  /// Dev login never exists in a release build and needs the explicit flag.
-  /// Then either `development` against a loopback http host, or `staging`
-  /// against a non-production https host (the iPhone dev build over the
-  /// staging VPN). The server enforces its own guard (APP_ENV +
-  /// DEV_LOGIN_ENABLED + single VPN peer address in staging).
+  static const closedIphoneStaging = bool.fromEnvironment(
+    'MOBILE_CLOSED_IPHONE_STAGING',
+    defaultValue: false,
+  );
+  static const closedIphoneApi =
+      'https://mobile-staging.boombala.kz:18443/api/v1/mobile';
+
+  /// The closed staging login requires the exact private origin and an
+  /// explicitly opted-in iOS Profile-dev build. Local dev login is unchanged.
   static bool get isDevLoginAvailable => evaluateDevLoginAvailability(
-        releaseMode: kReleaseMode,
-        requested: devLoginRequested,
-        environment: appEnv,
-        apiBaseUrl: _configuredApiBaseUrl.isEmpty
-            ? 'http://localhost:8000/api/v1/mobile'
-            : _configuredApiBaseUrl,
-      );
+    releaseMode: kReleaseMode,
+    requested: devLoginRequested,
+    environment: appEnv,
+    apiBaseUrl: _configuredApiBaseUrl.isEmpty
+        ? 'http://localhost:8000/api/v1/mobile'
+        : _configuredApiBaseUrl,
+    closedIphoneRequested: closedIphoneStaging,
+    iphoneProfileDev:
+        kProfileMode &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        appFlavor == 'dev',
+  );
 
   static bool evaluateDevLoginAvailability({
     required bool releaseMode,
     required bool requested,
     required String environment,
     required String apiBaseUrl,
+    bool closedIphoneRequested = false,
+    bool iphoneProfileDev = false,
   }) {
     if (releaseMode || !requested) return false;
     final env = environment.trim().toLowerCase();
     final uri = Uri.tryParse(apiBaseUrl.trim());
     if (uri == null) return false;
-    final host = uri.host.toLowerCase();
     if (env == 'development') {
       const loopback = {'localhost', '127.0.0.1', '10.0.2.2'};
-      return uri.scheme == 'http' && loopback.contains(host);
+      return uri.scheme == 'http' && loopback.contains(uri.host.toLowerCase());
     }
-    if (env == 'staging') {
-      const production = {'api.boombala.kz', 'boombala.kz', 'www.boombala.kz'};
-      return uri.scheme == 'https' &&
-          host.isNotEmpty &&
-          !production.contains(host);
-    }
-    return false;
+    return env == 'staging' &&
+        closedIphoneRequested &&
+        iphoneProfileDev &&
+        apiBaseUrl.trim() == closedIphoneApi;
   }
 
   static const _configuredApiBaseUrl = String.fromEnvironment(
@@ -178,11 +187,11 @@ abstract final class AppEnvironment {
   );
 
   static bool get hasGoogleSignInConfig => isGoogleSignInConfigured(
-        platform: defaultTargetPlatform,
-        serverClientId: googleServerClientId,
-        iosClientId: googleIosClientId,
-        iosReversedClientId: googleIosReversedClientId,
-      );
+    platform: defaultTargetPlatform,
+    serverClientId: googleServerClientId,
+    iosClientId: googleIosClientId,
+    iosReversedClientId: googleIosReversedClientId,
+  );
 
   static bool isGoogleSignInConfigured({
     required TargetPlatform platform,
@@ -284,7 +293,8 @@ abstract final class AppEnvironment {
     if (!releaseMode && normalizedEnvironment != 'production') return;
 
     final uri = Uri.tryParse(configuredUrl.trim());
-    final invalidHost = uri == null ||
+    final invalidHost =
+        uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
         uri.host == 'localhost' ||

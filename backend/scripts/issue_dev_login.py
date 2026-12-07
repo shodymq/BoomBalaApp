@@ -18,18 +18,12 @@ from app.modules.mobile_auth.service import DEV_LOGIN_PURPOSE, MobileAuthService
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--phone', required=True, help='Existing MobileUser phone number')
-    parser.add_argument(
-        '--create-synthetic',
-        action='store_true',
-        help='Create an active synthetic test user for this phone if none exists '
-        '(development, test and staging only; never production).',
-    )
     args = parser.parse_args()
 
     settings = get_settings()
     validate_runtime_configuration(settings)
-    if not settings.dev_login_environment_allowed or not settings.dev_login_enabled:
-        print('DEV_LOGIN_ENABLED must be true in development, test or staging.', file=sys.stderr)
+    if not (settings.is_development or settings.is_test) or not settings.dev_login_enabled:
+        print('DEV_LOGIN_ENABLED must be true in development or test.', file=sys.stderr)
         return 2
 
     from app.core.database.session import SessionLocal
@@ -42,14 +36,6 @@ def main() -> int:
     with SessionLocal() as session:
         user_repository = MobileUserRepository(session)
         user = user_repository.find_by_phone(phone)
-        if user is None and args.create_synthetic:
-            user = user_repository.create(
-                phone=phone,
-                first_name='Synthetic',
-                last_name='Tester',
-                commit=False,
-            )
-            session.flush()
         if user is None or not user.is_active:
             print('No active MobileUser exists for this phone.', file=sys.stderr)
             return 1

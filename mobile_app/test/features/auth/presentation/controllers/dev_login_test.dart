@@ -8,13 +8,13 @@ import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_a
 import 'package:star_kids_mobile/features/auth/presentation/widgets/dev_login_sheet.dart';
 
 MobileAuthSession _session() => MobileAuthSession(
-      user: null,
-      phone: '+77000000001',
-      accessToken: 'a',
-      refreshToken: 'r',
-      tokenType: 'bearer',
-      verifiedAt: DateTime(2026, 1, 1),
-    );
+  user: null,
+  phone: '+77000000001',
+  accessToken: 'a',
+  refreshToken: 'r',
+  tokenType: 'bearer',
+  verifiedAt: DateTime(2026, 1, 1),
+);
 
 class _DevRepo extends Fake
     implements MobileAuthRepository, DevLoginRepository {
@@ -44,13 +44,12 @@ void main() {
       bool requested = true,
       String env = 'development',
       String url = 'http://localhost:8000/api/v1/mobile',
-    }) =>
-        AppEnvironment.evaluateDevLoginAvailability(
-          releaseMode: release,
-          requested: requested,
-          environment: env,
-          apiBaseUrl: url,
-        );
+    }) => AppEnvironment.evaluateDevLoginAvailability(
+      releaseMode: release,
+      requested: requested,
+      environment: env,
+      apiBaseUrl: url,
+    );
 
     test('available only for explicit debug + development + loopback http', () {
       expect(ok(), isTrue);
@@ -65,19 +64,33 @@ void main() {
       expect(ok(env: 'staging'), isFalse); // staging needs https
     });
 
-    test('staging: only https, never the production API host', () {
-      const staging = 'https://api-staging.boombala.kz/api/v1/mobile';
-      expect(ok(env: 'staging', url: staging), isTrue);
-      expect(ok(env: 'staging', url: staging, release: true), isFalse);
-      expect(ok(env: 'staging', url: staging, requested: false), isFalse);
+    test('staging dev login is pinned to iOS Profile-dev and private URL', () {
+      const staging = AppEnvironment.closedIphoneApi;
+      bool can({
+        String url = staging,
+        bool release = false,
+        bool allowed = true,
+        bool device = true,
+        String environment = 'staging',
+      }) => AppEnvironment.evaluateDevLoginAvailability(
+        releaseMode: release,
+        requested: true,
+        environment: environment,
+        apiBaseUrl: url,
+        closedIphoneRequested: allowed,
+        iphoneProfileDev: device,
+      );
+      expect(can(), isTrue);
+      expect(can(release: true), isFalse);
+      expect(can(allowed: false), isFalse);
+      expect(can(device: false), isFalse);
+      expect(can(environment: 'production'), isFalse);
+      expect(can(url: 'https://api.boombala.kz/api/v1/mobile'), isFalse);
       expect(
-        ok(env: 'staging', url: 'https://api.boombala.kz/api/v1/mobile'),
+        can(url: 'https://mobile-staging.boombala.kz/api/v1/mobile'),
         isFalse,
       );
-      expect(
-        ok(env: 'production', url: staging),
-        isFalse,
-      );
+      expect(can(url: '$staging?redirect=1'), isFalse);
     });
 
     test('refused for non-loopback or https hosts (production API)', () {
@@ -88,20 +101,22 @@ void main() {
     });
   });
 
-  test('social auth config is waived only for non-release staging dev login',
-      () {
-    bool req(String env, {bool release = false, bool dev = true}) =>
-        AppEnvironment.requiresSocialAuthConfiguration(
-          environment: env,
-          releaseMode: release,
-          devLoginAvailable: dev,
-        );
-    expect(req('staging'), isFalse);
-    expect(req('staging', dev: false), isTrue);
-    expect(req('staging', release: true), isTrue);
-    expect(req('production'), isTrue);
-    expect(req('production', release: false, dev: true), isTrue);
-  });
+  test(
+    'social auth config is waived only for non-release staging dev login',
+    () {
+      bool req(String env, {bool release = false, bool dev = true}) =>
+          AppEnvironment.requiresSocialAuthConfiguration(
+            environment: env,
+            releaseMode: release,
+            devLoginAvailable: dev,
+          );
+      expect(req('staging'), isFalse);
+      expect(req('staging', dev: false), isTrue);
+      expect(req('staging', release: true), isTrue);
+      expect(req('production'), isTrue);
+      expect(req('production', release: false, dev: true), isTrue);
+    },
+  );
 
   group('parseDevLoginOutput', () {
     test('reads the CLI output in any order', () {
