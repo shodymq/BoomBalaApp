@@ -8,7 +8,7 @@ Status 2026-12-07. Nothing here deploys, submits or merges. Secrets never go thr
 | 1 | Merge **#56** (`claude/mobile-rc-integration` -> `main`) with a **merge commit** (not squash, not rebase). | #53 and #55 heads are already ancestors of #56, so they close as merged. A squash would orphan the stacked branches. |
 | 2 | Retarget **#57** (store kit) to `main` and merge, merge commit. | Stacked on #56; its diff is only the kit. |
 | 3 | After Antigravity's findings are fixed, retarget `claude/whatsapp-otp` to `main`, open its PR and review. Not needed for the December release. | Flag defaults off; deploying it also needs `PRIVACY_CONSENT_ACCEPTED_VERSIONS` (section 6). |
-Do not merge #53 or #55 separately. Expect a small textual conflict between #57 and the OTP branch in `app_environment.dart` (both add one flag); resolve at step 3.
+Do not merge #53 or #55 separately. A trial merge of this branch with the OTP branch (`4ca1bdb`) completes without conflicts (both add one flag to `app_environment.dart`).
 
 ## 2. What the internal-testing AAB is
 Built by `scripts/release/build_android_release.sh staging` (a release-mode AAB against a **staging** API):
