@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -182,16 +183,36 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     return status
 
 
+_GRAPH_VERSION = re.compile(r'v\d{1,3}\.\d{1,2}')
+_GRAPH_NUMBER_ID = re.compile(r'\d{6,20}')
+_TEMPLATE_NAME = re.compile(r'[a-z0-9_]{1,512}')
 _PLACEHOLDER_VERSION_MARKERS = ('pending', 'placeholder', 'todo', 'changeme', 'change_me', 'example')
 
 
 def _consent_configuration_errors(settings: Settings) -> list[str]:
+    """An unset consent version does not stop the API: existing accounts keep
+    working and onboarding answers 503 consent_not_configured until Legal's
+    version is configured. A configured but placeholder-looking value is an
+    error, because it would be accepted as real consent."""
     versions = settings.privacy_consent_versions_list
     if not versions:
-        return ['PRIVACY_CONSENT_ACCEPTED_VERSIONS must list the legally approved policy version(s)']
+        return []
     if any(any(m in v.lower() for m in _PLACEHOLDER_VERSION_MARKERS) for v in versions):
         return ['PRIVACY_CONSENT_ACCEPTED_VERSIONS must not contain placeholder versions']
     return []
+
+
+def runtime_configuration_warnings(settings: Settings) -> list[str]:
+    """Settings that do not stop the API but leave a feature failing closed."""
+    warnings: list[str] = []
+    if not settings.privacy_consent_versions_list:
+        warnings.append(
+            'PRIVACY_CONSENT_ACCEPTED_VERSIONS is empty: onboarding answers 503 consent_not_configured '
+            'until the legally approved version is set'
+        )
+    if settings.whatsapp_otp_enabled and not settings.whatsapp_otp_registration_enabled:
+        warnings.append('WhatsApp OTP: existing verified-phone accounts only; new phone-only registration is off')
+    return warnings
 
 
 def whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
@@ -216,6 +237,22 @@ def whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
                 errors.append(f'{name.upper()} is required when WHATSAPP_OTP_ENABLED=true')
         if not settings.whatsapp_cloud_api_base.startswith('https://'):
             errors.append('WHATSAPP_CLOUD_API_BASE must be https')
+        version = (settings.whatsapp_cloud_api_version or '').strip()
+        if version and not _GRAPH_VERSION.fullmatch(version):
+            errors.append('WHATSAPP_CLOUD_API_VERSION must look like v23.0')
+        number_id = (settings.whatsapp_cloud_phone_number_id or '').strip()
+        if number_id and not _GRAPH_NUMBER_ID.fullmatch(number_id):
+            errors.append('WHATSAPP_CLOUD_PHONE_NUMBER_ID must be the numeric phone-number ID')
+        template = (settings.whatsapp_otp_template_name or '').strip()
+        if template and not _TEMPLATE_NAME.fullmatch(template):
+            errors.append('WHATSAPP_OTP_TEMPLATE_NAME must be lowercase letters, digits and underscores')
+    if settings.whatsapp_otp_registration_enabled and prod_like:
+        acceptance = (settings.whatsapp_otp_phone_only_risk_acceptance or '').strip().lower()
+        if not acceptance or any(m in acceptance for m in _PLACEHOLDER_VERSION_MARKERS):
+            errors.append(
+                'WHATSAPP_OTP_REGISTRATION_ENABLED=true requires WHATSAPP_OTP_PHONE_ONLY_RISK_ACCEPTANCE '
+                '(recorded acceptance of the recycled-number risk)'
+            )
     key = settings.whatsapp_otp_hmac_key or ''
     if len(key) < 32 or key == settings.jwt_secret_key:
         errors.append('WHATSAPP_OTP_HMAC_KEY must be a dedicated value of at least 32 characters')

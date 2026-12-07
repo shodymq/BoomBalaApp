@@ -43,6 +43,14 @@ BASE = '/api/v1/mobile/auth/phone'
 KEY = 'k' * 40
 
 
+def issue_test_session(db: Session, user: MobileUser) -> str:
+    """Access token for a non-phone test account (stands in for Clerk sign-in)."""
+    service = MobileAuthService(
+        user_repository=MobileUserRepository(db), session_repository=MobileSessionRepository(db),
+        settings=Settings(app_env='test'))
+    return service._create_session_for_user(user).access_token
+
+
 def wa_settings(**over) -> Settings:
     values = dict(
         app_env='test',
@@ -190,7 +198,12 @@ class SenderTests(unittest.TestCase):
 
     def test_failure_classification(self):
         cases = [
-            (HttpResult(400, {'error': {'code': 131026}}), 'not_on_whatsapp'),
+            (HttpResult(400, {'error': {'code': 131026}}), 'undeliverable'),
+            (HttpResult(400, {'error': {'code': 131021}}), 'rejected'),  # sender == recipient, not "no WhatsApp"
+            (HttpResult(400, {'error': {'code': 131056}}), 'unavailable'),  # pair rate limit: retry later
+            (HttpResult(400, {'error': {'code': 130429}}), 'unavailable'),
+            (HttpResult(500, {'error': {'code': 131000}}), 'unavailable'),
+            (HttpResult(400, {'error': {'code': 133010}}), 'rejected'),  # our number not registered
             (HttpResult(400, {'error': {'code': 132001}}), 'rejected'),
             (HttpResult(401, {'error': {'code': 190}}), 'rejected'),
             (HttpResult(429, None), 'unavailable'),
@@ -258,7 +271,7 @@ class PhoneAuthEndpointTests(unittest.TestCase):
         self.settings = wa_settings(
             whatsapp_otp_global_cap_hour=1000, whatsapp_otp_global_cap_day=1000,
             whatsapp_otp_limit_per_phone_hour=50, whatsapp_otp_limit_per_ip_hour=500,
-            whatsapp_otp_resend_cooldown_seconds=1,
+            whatsapp_otp_resend_cooldown_seconds=1, whatsapp_otp_registration_enabled=True,
         )
         app.dependency_overrides[get_settings] = lambda: self.settings
         patcher = mock.patch('app.modules.mobile_phone_auth.dependencies.WhatsAppOtpSender', FakeSender)
@@ -294,17 +307,14 @@ class PhoneAuthEndpointTests(unittest.TestCase):
             user = MobileUser(email=email, clerk_user_id='user_clerk_1')
             s.add(user)
             s.commit()
-            service = MobileAuthService(
-                user_repository=MobileUserRepository(s), session_repository=MobileSessionRepository(s),
-                settings=Settings(app_env='test'))
-            auth = service.open_session_for_verified_user(user)
-            return user.id, {'Authorization': f'Bearer {auth.access_token}'}
+            return user.id, {'Authorization': f'Bearer {issue_test_session(s, user)}'}
 
     # -- feature flag -----------------------------------------------------
     def test_disabled_by_default_everywhere(self):
         self.settings = wa_settings(whatsapp_otp_enabled=False)
         app.dependency_overrides[get_settings] = lambda: self.settings
-        self.assertEqual(self.client.get(BASE + '/config').json(), {'enabled': False, 'locales': ['ru', 'kk']})
+        self.assertEqual(self.client.get(BASE + '/config').json(),
+                         {'enabled': False, 'registrationEnabled': False, 'locales': ['ru', 'kk']})
         r = self.request()
         self.assertEqual((r.status_code, r.json()['error']['code'] if 'error' in r.json() else r.json().get('code')), (503, 'phone_auth_disabled'))
         self.assertEqual(FakeSender.sent, [])
@@ -364,24 +374,29 @@ class PhoneAuthEndpointTests(unittest.TestCase):
             self.assertEqual(s.query(MobileUser).count(), 2)
 
     def test_delivery_failure_invalidates_code_and_reports_whatsapp_missing(self):
-        FakeSender.fail_with = 'not_on_whatsapp'
+        FakeSender.fail_with = 'undeliverable'
         r = self.request()
         self.assertEqual(r.status_code, 422)
+        self.assertEqual(r.json()['error']['code'] if 'error' in r.json() else r.json()['code'], 'otp_undeliverable')
         FakeSender.fail_with = 'unavailable'
         import time; time.sleep(1.1)
         self.assertEqual(self.request().status_code, 503)
 
     # -- linking ----------------------------------------------------------
-    def test_explicit_link_marks_phone_verified_and_enables_phone_signin_to_same_account(self):
+    def test_explicit_link_verifies_phone_but_phone_alone_never_opens_google_account(self):
         uid, headers = self.google_style_user()
         r = self.request('+77051234567', path='/link/request', headers=headers)
         self.assertEqual(r.status_code, 200, r.text)
         v = self.client.post(BASE + '/link/verify', json={
             'phone': '+77051234567', 'verificationId': r.json()['verificationId'], 'code': self.last_code()}, headers=headers)
         self.assertEqual(v.status_code, 200, v.text)
+        with self.SessionLocal() as s:
+            self.assertIsNotNone(s.get(MobileUser, uid).phone_verified_at)
         import time; time.sleep(1.1)
-        again = self.sign_in('+77051234567')
-        self.assertEqual(again.json()['user']['id'], uid)
+        again = self.sign_in('+77051234567')  # e.g. the number was later reassigned
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertEqual(again.json()['error']['code'] if 'error' in again.json() else again.json()['code'], 'use_linked_sign_in')
+        self.assertNotIn('access_token', again.json())
 
     def test_link_requires_authentication(self):
         self.assertEqual(self.request(path='/link/request').status_code, 401)
@@ -389,8 +404,13 @@ class PhoneAuthEndpointTests(unittest.TestCase):
     def test_link_to_phone_owned_by_another_account_is_refused(self):
         other = self.sign_in('+77011234567').json()['user']['id']
         _, headers = self.google_style_user()
+        # The request does not reveal ownership (no enumeration); verification does,
+        # and only to whoever holds the phone.
         r = self.request('+77011234567', path='/link/request', headers=headers)
-        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.status_code, 200, r.text)
+        v = self.client.post(BASE + '/link/verify', json={
+            'phone': '+77011234567', 'verificationId': r.json()['verificationId'], 'code': self.last_code()}, headers=headers)
+        self.assertEqual(v.status_code, 409)
         with self.SessionLocal() as s:
             self.assertEqual(s.get(MobileUser, other).phone, '+77011234567')
 
@@ -531,12 +551,11 @@ class ConsentVersionTests(unittest.TestCase):
             user = MobileUser(email='c@boombala.kz')
             s.add(user)
             s.commit()
-            auth = MobileAuthService(user_repository=MobileUserRepository(s), session_repository=MobileSessionRepository(s),
-                                     settings=Settings(app_env='test')).open_session_for_verified_user(user)
+            token = issue_test_session(s, user)
         settings = Settings(app_env=env, privacy_consent_accepted_versions=accepted)
         app.dependency_overrides[get_settings] = lambda: settings
         self.addCleanup(app.dependency_overrides.pop, get_settings, None)
-        return self.client.post('/api/v1/mobile/onboarding/complete', headers={'Authorization': f'Bearer {auth.access_token}'}, json={
+        return self.client.post('/api/v1/mobile/onboarding/complete', headers={'Authorization': f'Bearer {token}'}, json={
             'firstName': 'Айдана', 'privacyConsentAccepted': True, 'privacyConsentVersion': version, 'children': []})
 
     def test_unapproved_version_is_rejected_and_nothing_recorded(self):
@@ -591,7 +610,7 @@ class ConfigurationValidationTests(unittest.TestCase):
             validate_runtime_configuration(self.prod(whatsapp_otp_enabled=True))
 
     def test_complete_configuration_passes(self):
-        s = self.prod(whatsapp_otp_enabled=True, whatsapp_cloud_api_version='v99.0', whatsapp_cloud_phone_number_id='1',
+        s = self.prod(whatsapp_otp_enabled=True, whatsapp_cloud_api_version='v99.0', whatsapp_cloud_phone_number_id='109876543210987',
                       whatsapp_cloud_access_token='t', whatsapp_otp_template_name='n', whatsapp_otp_hmac_key='h' * 40)
         self.assertEqual(whatsapp_otp_configuration_errors(s), [])
         validate_runtime_configuration(s)
@@ -605,8 +624,9 @@ class ConfigurationValidationTests(unittest.TestCase):
         s = self.prod(whatsapp_otp_enabled=True, whatsapp_otp_provider='console', whatsapp_otp_hmac_key='h' * 40)
         self.assertTrue(any('console' in e for e in whatsapp_otp_configuration_errors(s)))
 
-    def test_consent_versions_are_required_and_placeholders_refused(self):
-        for value in ('', 'v1-pending-legal', 'PLACEHOLDER-1'):
+    def test_unset_consent_version_does_not_stop_the_api_but_placeholders_do(self):
+        validate_runtime_configuration(self.prod(privacy_consent_accepted_versions=''))
+        for value in ('v1-pending-legal', 'PLACEHOLDER-1'):
             with self.assertRaises(ProductionConfigurationError, msg=value):
                 validate_runtime_configuration(self.prod(privacy_consent_accepted_versions=value))
 

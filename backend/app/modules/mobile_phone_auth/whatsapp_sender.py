@@ -23,7 +23,13 @@ logger = logging.getLogger(__name__)
 
 
 class SendFailed(Exception):
-    """Delivery failed. ``reason``: 'not_on_whatsapp', 'rejected', 'unavailable'."""
+    """Delivery failed. ``reason``:
+    'undeliverable' - Meta 131026: this recipient cannot receive it now (not a
+                      WhatsApp number, new terms not accepted, or an outdated app;
+                      Meta's list is not exhaustive, so it never proves "no WhatsApp");
+    'unavailable'   - transient: network, 5xx, rate/throughput limits, unknown error;
+    'rejected'      - our configuration or account (token, template, number
+                      registration, billing, policy): an operator must act."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -67,8 +73,10 @@ def _json(raw: bytes) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-# Meta error codes: 131026 = message undeliverable (number not on WhatsApp).
-_NOT_ON_WHATSAPP = {131026, 131021}
+# Official semantics: https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes
+_UNDELIVERABLE = {131026}
+# Pair rate limit, throughput, app and WABA rate limits, unknown error: retry later.
+_TRANSIENT = {131056, 130429, 4, 80007, 131000}
 
 
 class WhatsAppOtpSender:
@@ -114,12 +122,15 @@ class WhatsAppOtpSender:
             return
         error = (result.body or {}).get('error') if result.body else None
         error_code = error.get('code') if isinstance(error, dict) else None
-        logger.warning(
-            'WhatsApp OTP delivery failed to=%s http=%s meta_code=%s',
-            mask_phone(phone), result.status, error_code,
+        if error_code in _UNDELIVERABLE:
+            reason = 'undeliverable'
+        elif error_code in _TRANSIENT or result.status in (0, 429) or result.status >= 500:
+            reason = 'unavailable'
+        else:
+            reason = 'rejected'
+        log = logger.error if reason == 'rejected' else logger.warning
+        log(
+            'WhatsApp OTP delivery failed to=%s http=%s meta_code=%s reason=%s',
+            mask_phone(phone), result.status, error_code, reason,
         )
-        if error_code in _NOT_ON_WHATSAPP:
-            raise SendFailed('not_on_whatsapp')
-        if result.status in (0, 429) or result.status >= 500:
-            raise SendFailed('unavailable')
-        raise SendFailed('rejected')
+        raise SendFailed(reason)

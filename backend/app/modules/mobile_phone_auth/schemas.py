@@ -9,6 +9,8 @@ class _Camel(BaseModel):
 
 class PhoneAuthConfigResponse(_Camel):
     enabled: bool
+    # False: phone sign-in only opens existing verified-phone accounts.
+    registration_enabled: bool = Field(default=False, alias='registrationEnabled')
     locales: list[str] = ['ru', 'kk']
 
 

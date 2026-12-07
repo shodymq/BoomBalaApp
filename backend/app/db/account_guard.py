@@ -102,6 +102,9 @@ def _check_new_rows(session: Session, flush_context, instances) -> None:  # noqa
             wanted[owner] = wanted.get(owner, False) or spec[1]
     if not wanted:
         return
+    # A login session is never created for a deactivated account (defense in
+    # depth behind each sign-in path's own check).
+    session_owners = {getattr(o, 'mobile_user_id', None) for o in session.new if isinstance(o, MobileSession)}
     with session.no_autoflush:
         for owner, blocks_when_scheduled in wanted.items():
             row = session.execute(
@@ -111,8 +114,8 @@ def _check_new_rows(session: Session, flush_context, instances) -> None:  # noqa
             ).first()
             if row is None:
                 continue  # let the foreign key report a missing owner
-            _active, deleted_at, requested_at = row
-            if deleted_at is not None:
+            active, deleted_at, requested_at = row
+            if deleted_at is not None or (not active and owner in session_owners):
                 raise DomainHTTPException(
                     code='account_unavailable',
                     message='This account is no longer available.',

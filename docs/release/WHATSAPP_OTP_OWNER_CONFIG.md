@@ -40,3 +40,14 @@ It must equal what the app is built with (`MOBILE_PRIVACY_CONSENT_VERSION`). Sta
 2. Physical-device test: sign in, kill app, session restore, link phone to a Google account, delete.
 3. Production flag on for a small allowlist or a single build; monitor Meta spend and 429/503 rates.
 4. Review the Kazakhstan prefix list in `backend/app/modules/mobile_phone_auth/kz_phone.py` against the operators' numbering plan.
+
+## Added after the security review (4ca1bdb -> this branch)
+| Variable | Default | Notes |
+|---|---|---|
+| `PRIVACY_CONSENT_ACCEPTED_VERSIONS` | empty | No longer required to start. Empty = onboarding 503 `consent_not_configured`. Set only Legal's exact version; placeholders refuse startup. |
+| `WHATSAPP_OTP_REGISTRATION_ENABLED` | false | New phone-only accounts. Keep false in production until the risk is accepted. |
+| `WHATSAPP_OTP_PHONE_ONLY_RISK_ACCEPTANCE` | empty | Required in staging/production when registration is true: the id of the owner's written risk acceptance. |
+| `WHATSAPP_OTP_DORMANT_DAYS` | 90 | Phone-only accounts idle longer need staff recovery. |
+| `WHATSAPP_OTP_VERIFY_LIMIT_PER_IP_10MIN` / `..._PER_USER_10MIN` | 30 / 10 | Verification throttles. |
+| `WHATSAPP_OTP_LINK_REQUEST_LIMIT_PER_USER_HOUR` | 5 | Link requests per signed-in user. |
+`WHATSAPP_CLOUD_API_VERSION` must look like `v23.0`; `WHATSAPP_CLOUD_PHONE_NUMBER_ID` is the numeric ID from WhatsApp Manager. Run `python -m scripts.check_runtime_config` with the target environment before every restart.

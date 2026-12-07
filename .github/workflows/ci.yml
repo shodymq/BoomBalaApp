@@ -91,6 +91,15 @@ jobs:
         run: |
           python -m alembic upgrade head
           DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/pass_proof python -m alembic upgrade head
+      - name: Create and upgrade WhatsApp OTP proof database
+        working-directory: backend
+        env:
+          APP_ENV: test
+          PGPASSWORD: postgres
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/wa_otp_proof
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE wa_otp_proof"
+          python -m alembic upgrade head
       - name: Run backend tests
         working-directory: backend
         env:
@@ -112,6 +121,8 @@ jobs:
           ACCOUNT_DELETION_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/account_deletion_proof
           BIRTHDAY_INTERVAL_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/birthday_interval_proof
           RATE_LIMIT_REDIS_TEST_URL: redis://localhost:6379/15
+          WA_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/wa_otp_proof
+          REDIS_TEST_URL: redis://localhost:6379/14
         run: python -m unittest discover -s app/tests -p 'test_*.py'
 
   admin:

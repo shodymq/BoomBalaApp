@@ -21,9 +21,24 @@ String phoneAuthMessage(AppL10n l, PhoneAuthException e) {
       return l.t(
           'Введите казахстанский мобильный номер, например +7 701 123 45 67.',
           'Қазақстандық ұялы нөмірді енгізіңіз, мысалы +7 701 123 45 67.');
-    case 'whatsapp_unavailable':
-      return l.t('На этом номере не найден WhatsApp.',
-          'Бұл нөмірде WhatsApp табылмады.');
+    // New messages below are Russian in both locales until a native Kazakh
+    // review provides approved translations.
+    case 'otp_undeliverable':
+      const undeliverable = 'Не удалось доставить код в WhatsApp. Проверьте номер, '
+          'обновите WhatsApp или войдите через Google.';
+      return l.t(undeliverable, undeliverable);
+    case 'use_linked_sign_in':
+      const linked = 'Этот номер привязан к аккаунту с входом через Google или '
+          'Apple. Войдите тем же способом.';
+      return l.t(linked, linked);
+    case 'phone_recovery_review_required':
+      const dormant = 'Аккаунтом с этим номером давно не пользовались. Для '
+          'безопасности восстановите доступ через поддержку.';
+      return l.t(dormant, dormant);
+    case 'phone_registration_closed':
+      const closed = 'Регистрация по номеру телефона пока недоступна. Войдите '
+          'через Google или Apple.';
+      return l.t(closed, closed);
     case 'invalid_otp':
       return l.t(
           'Неверный или просроченный код.', 'Код қате немесе мерзімі өткен.');

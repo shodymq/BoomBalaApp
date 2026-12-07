@@ -84,6 +84,20 @@ class Settings(BaseSettings):
     whatsapp_otp_global_cap_hour: int = Field(default=60, gt=0, le=100_000)
     whatsapp_otp_global_cap_day: int = Field(default=300, gt=0, le=1_000_000)
     whatsapp_otp_send_timeout_seconds: int = Field(default=8, gt=0, le=30)
+    # Verification and lookup throttles (independent of delivery limits).
+    whatsapp_otp_verify_limit_per_ip_10min: int = Field(default=30, gt=0, le=1000)
+    whatsapp_otp_verify_limit_per_user_10min: int = Field(default=10, gt=0, le=100)
+    whatsapp_otp_link_request_limit_per_user_hour: int = Field(default=5, gt=0, le=50)
+    # New phone-only accounts are a separate switch from the OTP feature itself:
+    # with registration off, phone sign-in still opens existing verified-phone
+    # accounts (recovery) and phone re-authentication still allows deletion.
+    whatsapp_otp_registration_enabled: bool = False
+    # Staging/production refuse registration_enabled=true without a recorded
+    # acceptance of the recycled-number risk (e.g. the review/decision id).
+    whatsapp_otp_phone_only_risk_acceptance: str | None = None
+    # A phone-only account unused for this many days is not opened by an OTP
+    # alone: the number may have been reassigned to someone else.
+    whatsapp_otp_dormant_days: int = Field(default=90, gt=0, le=3650)
     # Privacy-policy versions the server accepts as consent (comma separated),
     # set from the legally approved document. Never invented by engineering.
     privacy_consent_accepted_versions: str = ''

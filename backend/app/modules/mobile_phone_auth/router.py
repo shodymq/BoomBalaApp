@@ -23,7 +23,10 @@ _ERR = {422: {'model': ErrorResponse}, 429: {'model': ErrorResponse}, 503: {'mod
 
 @router.get('/config', response_model=PhoneAuthConfigResponse)
 def phone_auth_config(settings: Settings = Depends(get_settings)) -> PhoneAuthConfigResponse:
-    return PhoneAuthConfigResponse(enabled=settings.whatsapp_otp_enabled)
+    return PhoneAuthConfigResponse(
+        enabled=settings.whatsapp_otp_enabled,
+        registrationEnabled=settings.whatsapp_otp_enabled and settings.whatsapp_otp_registration_enabled,
+    )
 
 
 @router.post('/otp/request', response_model=PhoneOtpRequestResponse, responses=_ERR)
@@ -43,9 +46,10 @@ def request_sign_in_code(
 )
 def verify_sign_in_code(
     payload: PhoneOtpVerifyRequest,
+    context: AuthRequestContext = Depends(get_auth_request_context),
     service: PhoneAuthService = Depends(get_phone_auth_service),
 ) -> MobileAuthResponse:
-    return service.sign_in(payload.phone, payload.verification_id, payload.code)
+    return service.sign_in(payload.phone, payload.verification_id, payload.code, context)
 
 
 @router.post('/link/request', response_model=PhoneOtpRequestResponse, responses={409: {'model': ErrorResponse}, **_ERR})
@@ -62,9 +66,10 @@ def request_link_code(
 def verify_link_code(
     payload: PhoneOtpVerifyRequest,
     user: MobileUser = Depends(get_authenticated_mobile_user),
+    context: AuthRequestContext = Depends(get_auth_request_context),
     service: PhoneAuthService = Depends(get_phone_auth_service),
 ) -> PhoneLinkResponse:
-    linked = service.link(user, payload.phone, payload.verification_id, payload.code)
+    linked = service.link(user, payload.phone, payload.verification_id, payload.code, context)
     return PhoneLinkResponse(phone=linked.phone or '')
 
 
