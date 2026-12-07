@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/design_system/sk_color_scheme.dart';
@@ -94,15 +95,17 @@ class PromotionDetailPage extends StatelessWidget {
               Text(offer.description,
                   style: SKTextStyles.bodyL.copyWith(
                       color: SKTheme.of(context).colors.textSecondary)),
-              const SizedBox(height: SKSpacing.x5),
-              PrimaryButton(
-                label: offer.ctaLabel,
-                onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.requests,
-                  arguments: const RequestPageArgs(
-                      initialType: RequestType.birthdayRequest),
+              if (AppEnvironment.requestFormsEnabled) ...[
+                const SizedBox(height: SKSpacing.x5),
+                PrimaryButton(
+                  label: offer.ctaLabel,
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.requests,
+                    arguments: const RequestPageArgs(
+                        initialType: RequestType.birthdayRequest),
+                  ),
                 ),
-              ),
+              ],
             ],
           );
         },
