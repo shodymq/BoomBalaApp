@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import threading
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -15,6 +16,58 @@ from ...core.config.settings import Settings, get_settings
 
 class ClerkConfigurationError(RuntimeError):
     pass
+
+
+# F-06: one JWKS client per URL for the whole process. PyJWKClient caches the
+# key set for `_JWKS_LIFESPAN_SECONDS`; a token with an unknown `kid` may force
+# at most one refetch per `_JWKS_MIN_REFRESH_SECONDS`, so a flood of forged
+# tokens cannot turn into one outbound request to Clerk each.
+_JWKS_LIFESPAN_SECONDS = 300
+_JWKS_MIN_REFRESH_SECONDS = 60
+_JWKS_TIMEOUT_SECONDS = 5
+_jwks_lock = threading.Lock()
+_jwks_clients: dict[str, 'PyJWKClient'] = {}
+_jwks_last_forced_refresh: dict[str, float] = {}
+
+
+def _jwks_client(jwks_url: str) -> PyJWKClient:
+    with _jwks_lock:
+        client = _jwks_clients.get(jwks_url)
+        if client is None:
+            client = PyJWKClient(
+                jwks_url,
+                cache_jwk_set=True,
+                lifespan=_JWKS_LIFESPAN_SECONDS,
+                timeout=_JWKS_TIMEOUT_SECONDS,
+            )
+            _jwks_clients[jwks_url] = client
+        return client
+
+
+def _signing_key_for(jwks_url: str, token: str):
+    kid = jwt.get_unverified_header(token).get('kid')
+    if not isinstance(kid, str) or not kid:
+        raise ClerkTokenVerificationError('Clerk session token has no key id.')
+    client = _jwks_client(jwks_url)
+    for key in client.get_signing_keys():
+        if key.key_id == kid:
+            return key
+    with _jwks_lock:
+        now = time.monotonic()
+        last = _jwks_last_forced_refresh.get(jwks_url)
+        if last is not None and now - last < _JWKS_MIN_REFRESH_SECONDS:
+            raise ClerkTokenVerificationError('Unknown Clerk signing key.')
+        _jwks_last_forced_refresh[jwks_url] = now
+    for key in client.get_signing_keys(refresh=True):
+        if key.key_id == kid:
+            return key
+    raise ClerkTokenVerificationError('Unknown Clerk signing key.')
+
+
+def _reset_jwks_cache_for_tests() -> None:
+    with _jwks_lock:
+        _jwks_clients.clear()
+        _jwks_last_forced_refresh.clear()
 
 
 class ClerkTokenVerificationError(ValueError):
@@ -78,7 +131,7 @@ class ClerkSessionVerifier:
             raise ClerkConfigurationError('Clerk JWKS URL or issuer is not configured.')
 
         try:
-            signing_key = PyJWKClient(jwks_url).get_signing_key_from_jwt(session_token)
+            signing_key = _signing_key_for(jwks_url, session_token)
             claims = jwt.decode(
                 session_token,
                 signing_key.key,

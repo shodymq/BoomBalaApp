@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -163,6 +164,9 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
         errors.append(database_error)
     if any(_is_local_url(origin) for origin in settings.cors_origins_list):
         errors.append('BACKEND_CORS_ORIGINS must not contain localhost in production')
+    cors_error = _cors_origins_configuration_error(settings.cors_origins_list)
+    if cors_error:
+        errors.append(cors_error)
     if settings.payment_provider == 'freedompay' and any(
         _is_local_url(url) or _is_placeholder_url(url)
         for url in (
@@ -190,6 +194,27 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     if errors:
         raise ProductionConfigurationError('; '.join(errors))
     return status
+
+
+_EXPLICIT_HTTPS_ORIGIN = re.compile(
+    r'^https://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?$'
+)
+
+
+def _cors_origins_configuration_error(origins: list[str]) -> str | None:
+    """F-07: credentialed CORS needs an exact list of HTTPS origins.
+
+    Starlette echoes the request Origin for ``*`` when credentials are
+    allowed, so a wildcard (or ``null``/plain HTTP/path-bearing entries) would
+    let any site make authenticated calls.
+    """
+    for origin in origins:
+        if not _EXPLICIT_HTTPS_ORIGIN.fullmatch(origin.lower()):
+            return (
+                'BACKEND_CORS_ORIGINS must list explicit https:// origins '
+                '(no wildcard, null, path or plain http)'
+            )
+    return None
 
 
 def _trusted_proxy_configuration_error(

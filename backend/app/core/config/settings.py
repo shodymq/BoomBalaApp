@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     redis_key_prefix: str = 'star_kids'
     news_event_rate_limit_per_minute: int = 20
+    # F-06: unauthenticated Clerk exchange, per client IP, before any call to
+    # Clerk (JWKS/users API) is made.
+    clerk_exchange_rate_limit_per_minute: int = Field(default=20, gt=0, le=600)
     news_event_rate_limit_window_seconds: int = 60
     admin_seed_email: str | None = None
     admin_seed_password: str | None = None
