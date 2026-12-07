@@ -262,11 +262,19 @@ abstract final class AppEnvironment {
       );
     }
 
+    // Same markers as the backend's is_placeholder_consent_version, so a
+    // build that passes here is not rejected at onboarding (422).
+    const placeholderMarkers = [
+      'pending',
+      'placeholder',
+      'todo',
+      'draft',
+      'example',
+      'tbd',
+    ];
     final normalizedVersion = consentVersion.trim().toLowerCase();
     if (normalizedVersion.isEmpty ||
-        normalizedVersion.contains('pending') ||
-        normalizedVersion.contains('placeholder') ||
-        normalizedVersion.startsWith('v1-pending-legal')) {
+        placeholderMarkers.any(normalizedVersion.contains)) {
       throw StateError(
         'MOBILE_PRIVACY_CONSENT_VERSION must be an approved version in production.',
       );
