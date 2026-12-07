@@ -116,16 +116,28 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
         ):
             errors.append('ADMIN_SEED credentials use a known development default')
 
+    # Provider credentials are required only when online payments can run. With
+    # ONLINE_PAYMENTS_ENABLED=false (release V1) the API starts without them:
+    # every new payment fails closed in mobile_payments/gate.py and a provider
+    # callback without a configured secret is rejected. Anything that *is* set
+    # is still checked (no mock mode, no placeholders, no local URLs).
+    freedompay_values = (
+        settings.freedompay_merchant_id, settings.freedompay_secret_key,
+    )
+    freedompay_partially_set = any(v and v.strip() for v in freedompay_values)
     if settings.payment_provider == 'freedompay':
         if settings.freedompay_mock_mode:
             errors.append('FREEDOMPAY_MOCK_MODE must be false')
-        if settings.is_production and settings.freedompay_testing_mode:
+        if settings.is_production and settings.freedompay_testing_mode and (
+            settings.online_payments_enabled or freedompay_partially_set
+        ):
             errors.append('FREEDOMPAY_TESTING_MODE must be false')
-        if not settings.is_freedompay_configured:
+        payments_possible = settings.online_payments_enabled or freedompay_partially_set
+        if payments_possible and not settings.is_freedompay_configured:
             errors.append(
                 'FreedomPay merchant, secret, base, result, success and failure settings are required'
             )
-        elif any(
+        elif payments_possible and any(
             _is_placeholder_credential(value)
             for value in (
                 settings.freedompay_merchant_id,
@@ -133,7 +145,10 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
             )
         ):
             errors.append('FreedomPay merchant and secret must not use placeholder values')
-    elif settings.payment_provider == 'kaspi':
+    elif settings.payment_provider == 'kaspi' and (
+        settings.online_payments_enabled
+        or any(v and str(v).strip() for v in (settings.kaspi_service_name, settings.kaspi_service_id))
+    ):
         kaspi_error = _kaspi_configuration_error(settings)
         if kaspi_error:
             errors.append(kaspi_error)

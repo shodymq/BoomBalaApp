@@ -28,6 +28,17 @@ from .service import LeadService
 router = APIRouter()
 
 
+def _ensure_mobile_intake_enabled() -> None:
+    """Server-side switch for mobile-app requests (see Settings.mobile_lead_intake_enabled).
+    The app flag only hides the form; this is the control that matters."""
+    if not get_settings().mobile_lead_intake_is_enabled:
+        raise DomainHTTPException(
+            code='lead_intake_disabled',
+            message='Online requests are not accepted yet. Please call or visit Boom Bala.',
+            status_code=503,
+        )
+
+
 def _enforce_lead_rate_limit(
     request: Request,
     mobile_user: MobileUser | None,
@@ -77,6 +88,7 @@ def create_contact_lead(
     session: Session = Depends(get_db_session),
     mobile_user: MobileUser | None = Depends(get_optional_authenticated_mobile_user),
 ) -> LeadCreatedResponse:
+    _ensure_mobile_intake_enabled()
     _enforce_lead_rate_limit(request, mobile_user)
     contact_lead_service = LeadService(
         repository=LeadRepository(session),
@@ -103,6 +115,8 @@ def create_birthday_lead(
     session: Session = Depends(get_db_session),
     mobile_user: MobileUser | None = Depends(get_optional_authenticated_mobile_user),
 ) -> BirthdayLeadSubmittedResponse:
+    if payload.source == 'mobile_app':
+        _ensure_mobile_intake_enabled()
     replay = bool(payload.idempotencyKey) and (
         LeadRepository(session).get_birthday_lead_by_idempotency_key(
             mobile_user_id=mobile_user.id if mobile_user is not None else None,

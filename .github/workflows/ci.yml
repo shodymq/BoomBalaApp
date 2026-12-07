@@ -1,10 +1,16 @@
 name: CI
 
 on:
+  # Validation only: no deploy step and no secrets in this workflow. The RC
+  # integration branch is listed so stacked PRs onto it (e.g. #57) get checks.
   pull_request:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'claude/mobile-rc-integration']
+  workflow_dispatch:
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   backend:
