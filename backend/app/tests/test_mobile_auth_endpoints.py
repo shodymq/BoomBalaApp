@@ -646,7 +646,9 @@ class MobileAuthEndpointTests(unittest.TestCase):
         self.assertEqual(current_user_response.status_code, 200)
         self.assertEqual(current_user_response.json()['email'], 'parent@example.com')
 
-    def test_clerk_exchange_links_existing_verified_email_without_overwriting_profile(self) -> None:
+    def test_clerk_exchange_never_links_account_with_unverified_email(self) -> None:
+        # F-03: a legacy row whose email was never proven must not absorb the
+        # verified Clerk identity; its unproven claim is released instead.
         with self.SessionLocal() as session:
             session.add(
                 MobileUser(
@@ -680,13 +682,16 @@ class MobileAuthEndpointTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body['user']['id'], 'existing-user')
+        self.assertNotEqual(body['user']['id'], 'existing-user')
         with self.SessionLocal() as session:
-            saved_user = session.query(MobileUser).filter_by(id='existing-user').one()
-            self.assertEqual(saved_user.clerk_user_id, 'user_clerk_link')
-            self.assertEqual(saved_user.first_name, 'Local')
-            self.assertEqual(saved_user.last_name, 'Profile')
-            self.assertEqual(saved_user.avatar_url, 'https://local.example/avatar.png')
+            legacy = session.query(MobileUser).filter_by(id='existing-user').one()
+            self.assertIsNone(legacy.clerk_user_id)
+            self.assertIsNone(legacy.email)
+            self.assertEqual(legacy.first_name, 'Local')
+            created = session.query(MobileUser).filter_by(id=body['user']['id']).one()
+            self.assertEqual(created.clerk_user_id, 'user_clerk_link')
+            self.assertEqual(created.email, 'parent@example.com')
+            self.assertIsNotNone(created.email_verified_at)
 
     def test_clerk_exchange_rejects_email_already_linked_to_different_clerk_user(self) -> None:
         with self.SessionLocal() as session:
@@ -695,6 +700,7 @@ class MobileAuthEndpointTests(unittest.TestCase):
                     id='existing-user',
                     email='parent@example.com',
                     clerk_user_id='user_clerk_existing',
+                    email_verified_at=datetime.now(UTC),
                     is_active=True,
                 )
             )

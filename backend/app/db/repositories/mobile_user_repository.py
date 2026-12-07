@@ -20,6 +20,13 @@ class MobileUserRepository(Repository):
             select(MobileUser).where(MobileUser.email == email.lower().strip())
         )
 
+    def find_by_email_for_update(self, email: str) -> MobileUser | None:
+        return self.db.scalar(
+            select(MobileUser)
+            .where(MobileUser.email == email.lower().strip())
+            .with_for_update()
+        )
+
     def find_by_clerk_user_id(self, clerk_user_id: str) -> MobileUser | None:
         return self.db.scalar(
             select(MobileUser).where(MobileUser.clerk_user_id == clerk_user_id.strip())
@@ -39,6 +46,8 @@ class MobileUserRepository(Repository):
         first_name: str | None = None,
         last_name: str | None = None,
         avatar_url: str | None = None,
+        email_verified_at: datetime | None = None,
+        commit: bool = True,
     ) -> MobileUser:
         normalized_phone = phone.strip() if phone is not None else None
         normalized_email = email.lower().strip() if email is not None else None
@@ -54,8 +63,12 @@ class MobileUserRepository(Repository):
             first_name=first_name,
             last_name=last_name,
             avatar_url=avatar_url,
+            email_verified_at=email_verified_at,
         )
         self.db.add(user)
+        if not commit:
+            self.db.flush()
+            return user
         self.db.commit()
         self.db.refresh(user)
         return user
@@ -69,6 +82,7 @@ class MobileUserRepository(Repository):
         email: Any = _SENTINEL,
         clerk_user_id: Any = _SENTINEL,
         avatar_url: Any = _SENTINEL,
+        email_verified_at: Any = _SENTINEL,
     ) -> MobileUser:
         if first_name is not _SENTINEL:
             user.first_name = first_name
@@ -82,6 +96,8 @@ class MobileUserRepository(Repository):
             )
         if avatar_url is not _SENTINEL:
             user.avatar_url = avatar_url
+        if email_verified_at is not _SENTINEL:
+            user.email_verified_at = email_verified_at
         self.db.commit()
         self.db.refresh(user)
         return user

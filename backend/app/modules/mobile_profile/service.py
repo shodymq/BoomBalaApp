@@ -92,17 +92,23 @@ class MobileProfileService:
         if 'lastName' in fields_set:
             kwargs['last_name'] = payload.lastName
         if 'email' in fields_set:
+            # F-03: the account email comes only from the identity provider
+            # (Clerk proves it). A profile edit must never attach an unproven
+            # address, because identity linking and account recovery key on
+            # email. Older clients resend the current value: accept that no-op.
             new_email = str(payload.email).lower().strip() if payload.email is not None else None
-            if new_email is not None and new_email != (user.email or ''):
-                existing = self._user_repository.find_by_email(new_email)
-                if existing is not None and existing.id != user.id:
-                    raise DomainHTTPException(
-                        code='email_already_in_use',
-                        message='Email is already used by another account.',
-                        status_code=status.HTTP_409_CONFLICT,
-                        details=[{'field': 'email', 'message': 'Этот email уже используется.'}],
-                    )
-            kwargs['email'] = new_email
+            if new_email != (user.email or None):
+                raise DomainHTTPException(
+                    code='email_change_not_allowed',
+                    message='Email is managed by the sign-in provider.',
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    details=[
+                        {
+                            'field': 'email',
+                            'message': 'Email меняется только в аккаунте Google или Apple.',
+                        }
+                    ],
+                )
         if kwargs:
             user = self._user_repository.update(user, **kwargs)
 

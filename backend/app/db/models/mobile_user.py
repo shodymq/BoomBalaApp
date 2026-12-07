@@ -20,6 +20,12 @@ class MobileUser(Base):
         index=True,
         nullable=True,
     )
+    # Set only when an identity provider (Clerk: Google/Apple) proved the
+    # address. An unverified email never anchors identity linking.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
