@@ -66,9 +66,11 @@ abstract final class AppEnvironment {
     defaultValue: false,
   );
 
-  /// Dev login exists only in a debug build, with the explicit flag, in the
-  /// `development` app environment, against a loopback API host. The server
-  /// enforces its own guard (APP_ENV + DEV_LOGIN_ENABLED + allowed CIDR).
+  /// Dev login never exists in a release build and needs the explicit flag.
+  /// Then either `development` against a loopback http host, or `staging`
+  /// against a non-production https host (the iPhone dev build over the
+  /// staging VPN). The server enforces its own guard (APP_ENV +
+  /// DEV_LOGIN_ENABLED + single VPN peer address in staging).
   static bool get isDevLoginAvailable => evaluateDevLoginAvailability(
         releaseMode: kReleaseMode,
         requested: devLoginRequested,
@@ -85,11 +87,21 @@ abstract final class AppEnvironment {
     required String apiBaseUrl,
   }) {
     if (releaseMode || !requested) return false;
-    if (environment.trim().toLowerCase() != 'development') return false;
+    final env = environment.trim().toLowerCase();
     final uri = Uri.tryParse(apiBaseUrl.trim());
-    if (uri == null || uri.scheme != 'http') return false;
-    const loopback = {'localhost', '127.0.0.1', '10.0.2.2'};
-    return loopback.contains(uri.host.toLowerCase());
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    if (env == 'development') {
+      const loopback = {'localhost', '127.0.0.1', '10.0.2.2'};
+      return uri.scheme == 'http' && loopback.contains(host);
+    }
+    if (env == 'staging') {
+      const production = {'api.boombala.kz', 'boombala.kz', 'www.boombala.kz'};
+      return uri.scheme == 'https' &&
+          host.isNotEmpty &&
+          !production.contains(host);
+    }
+    return false;
   }
 
   static const _configuredApiBaseUrl = String.fromEnvironment(
@@ -230,7 +242,11 @@ abstract final class AppEnvironment {
       configuredUrl: privacyPolicyUrl,
       consentVersion: privacyConsentVersion,
     );
-    if (isProduction || appEnv.trim().toLowerCase() == 'staging') {
+    if (requiresSocialAuthConfiguration(
+      environment: appEnv,
+      releaseMode: kReleaseMode,
+      devLoginAvailable: isDevLoginAvailable,
+    )) {
       if (!hasClerkPublishableKey) {
         throw StateError(
           'MOBILE_CLERK_PUBLISHABLE_KEY is required in production.',
@@ -242,6 +258,20 @@ abstract final class AppEnvironment {
         );
       }
     }
+  }
+
+  /// Production and staging need Clerk and Google configured. The one
+  /// exception is a non-release staging build that signs in with the
+  /// synthetic dev login (iPhone dev build over the staging VPN).
+  static bool requiresSocialAuthConfiguration({
+    required String environment,
+    required bool releaseMode,
+    required bool devLoginAvailable,
+  }) {
+    final env = environment.trim().toLowerCase();
+    if (env == 'production') return true;
+    if (env != 'staging') return false;
+    return releaseMode || !devLoginAvailable;
   }
 
   static void validatePrivacyConfiguration({

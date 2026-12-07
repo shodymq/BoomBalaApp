@@ -16,7 +16,8 @@ MobileAuthSession _session() => MobileAuthSession(
       verifiedAt: DateTime(2026, 1, 1),
     );
 
-class _DevRepo extends Fake implements MobileAuthRepository, DevLoginRepository {
+class _DevRepo extends Fake
+    implements MobileAuthRepository, DevLoginRepository {
   _DevRepo(this.result);
   final Result<MobileAuthSession> result;
   int calls = 0;
@@ -61,7 +62,22 @@ void main() {
       expect(ok(release: true), isFalse);
       expect(ok(requested: false), isFalse);
       expect(ok(env: 'production'), isFalse);
-      expect(ok(env: 'staging'), isFalse);
+      expect(ok(env: 'staging'), isFalse); // staging needs https
+    });
+
+    test('staging: only https, never the production API host', () {
+      const staging = 'https://api-staging.boombala.kz/api/v1/mobile';
+      expect(ok(env: 'staging', url: staging), isTrue);
+      expect(ok(env: 'staging', url: staging, release: true), isFalse);
+      expect(ok(env: 'staging', url: staging, requested: false), isFalse);
+      expect(
+        ok(env: 'staging', url: 'https://api.boombala.kz/api/v1/mobile'),
+        isFalse,
+      );
+      expect(
+        ok(env: 'production', url: staging),
+        isFalse,
+      );
     });
 
     test('refused for non-loopback or https hosts (production API)', () {
@@ -70,6 +86,21 @@ void main() {
       expect(ok(url: 'http://example.com/api/v1/mobile'), isFalse);
       expect(ok(url: 'not a url'), isFalse);
     });
+  });
+
+  test('social auth config is waived only for non-release staging dev login',
+      () {
+    bool req(String env, {bool release = false, bool dev = true}) =>
+        AppEnvironment.requiresSocialAuthConfiguration(
+          environment: env,
+          releaseMode: release,
+          devLoginAvailable: dev,
+        );
+    expect(req('staging'), isFalse);
+    expect(req('staging', dev: false), isTrue);
+    expect(req('staging', release: true), isTrue);
+    expect(req('production'), isTrue);
+    expect(req('production', release: false, dev: true), isTrue);
   });
 
   group('parseDevLoginOutput', () {

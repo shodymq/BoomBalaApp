@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +194,7 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 ],
                                 // Debug builds only (tree-shaken in release) and only
                                 // with an explicit local-dev client configuration.
-                                if (kDebugMode && _auth.canDevLogin) ...[
+                                if (!kReleaseMode && _auth.canDevLogin) ...[
                                   const SizedBox(height: SK.s2),
                                   Center(
                                     child: TextButton(

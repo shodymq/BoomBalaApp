@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:star_kids_mobile/app/app.dart' show AuthGateView, authGateViewFor;
+import 'package:star_kids_mobile/app/app.dart'
+    show AuthGateView, authGateViewFor;
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_repository.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';

@@ -575,7 +575,7 @@ class MobileAuthService:
             )
 
     def _ensure_dev_login_available(self, context: AuthRequestContext) -> None:
-        if not (self.settings.is_development or self.settings.is_test):
+        if not self.settings.dev_login_environment_allowed:
             raise self.dev_login_unavailable_exception()
         if not self.settings.dev_login_enabled:
             raise self.dev_login_unavailable_exception()

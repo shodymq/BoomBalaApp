@@ -46,7 +46,11 @@ api_router = APIRouter()
 
 api_router.include_router(health_router)
 api_router.include_router(mobile_auth_router, prefix='/mobile/auth', tags=['mobile-auth'])
-if get_settings().is_development or get_settings().is_test:
+if (
+    get_settings().is_development
+    or get_settings().is_test
+    or (get_settings().is_staging and get_settings().dev_login_enabled)
+):
     api_router.include_router(
         mobile_dev_auth_router,
         prefix='/mobile/auth',

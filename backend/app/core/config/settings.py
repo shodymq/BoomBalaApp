@@ -221,6 +221,12 @@ class Settings(BaseSettings):
         return parse_trusted_proxy_cidrs(self.dev_login_allowed_cidrs)
 
     @property
+    def dev_login_environment_allowed(self) -> bool:
+        # Staging is allowed only for synthetic test accounts behind a single
+        # VPN peer address (see validation); production never.
+        return self.is_development or self.is_test or self.is_staging
+
+    @property
     def is_development(self) -> bool:
         return self.normalized_app_env == 'development'
 

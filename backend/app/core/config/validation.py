@@ -253,8 +253,8 @@ def _trusted_proxy_configuration_error(
 def _dev_login_configuration_error(settings: Settings) -> str | None:
     if not settings.dev_login_enabled:
         return None
-    if not (settings.is_development or settings.is_test):
-        return 'DEV_LOGIN_ENABLED is allowed only in development and test'
+    if not settings.dev_login_environment_allowed:
+        return 'DEV_LOGIN_ENABLED is allowed only in development, test and staging'
     raw = (settings.dev_login_allowed_cidrs or '').strip()
     if not raw:
         return 'DEV_LOGIN_ALLOWED_CIDRS is required when DEV_LOGIN_ENABLED=true'
@@ -264,6 +264,10 @@ def _dev_login_configuration_error(settings: Settings) -> str | None:
         return 'DEV_LOGIN_ALLOWED_CIDRS must contain valid IP networks'
     if any(network.prefixlen == 0 for network in networks):
         return 'DEV_LOGIN_ALLOWED_CIDRS must not contain catch-all networks'
+    if settings.is_staging and any(
+        network.prefixlen != network.max_prefixlen for network in networks
+    ):
+        return 'DEV_LOGIN_ALLOWED_CIDRS in staging must list single VPN peer addresses (/32 or /128)'
     return None
 
 

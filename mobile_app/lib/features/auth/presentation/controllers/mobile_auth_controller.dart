@@ -77,8 +77,7 @@ class MobileAuthController extends ChangeNotifier {
   bool get isRestoringSession =>
       _isRestoringSession &&
       _session == null &&
-      (_status == MobileAuthStatus.idle ||
-          _status == MobileAuthStatus.loading);
+      (_status == MobileAuthStatus.idle || _status == MobileAuthStatus.loading);
 
   bool get isBusy =>
       _status == MobileAuthStatus.loading ||

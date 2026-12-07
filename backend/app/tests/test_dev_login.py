@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.config.settings import Settings
 from app.core.config.validation import ProductionConfigurationError, validate_runtime_configuration
 from app.core.database.session import get_db_session
+from app.core.exceptions.http import DomainHTTPException
 from app.core.security.tokens import hash_secret_value
 from app.db.models import Base
 from app.db.models.mobile_otp_challenge import MobileOtpChallenge
@@ -159,16 +160,49 @@ class DevLoginTests(unittest.TestCase):
         with self.SessionLocal() as session:
             self.assertEqual(session.query(MobileUser).count(), 0)
 
-    def test_staging_and_production_reject_enabled_bypass_at_startup(self) -> None:
-        for app_env in ('staging', 'production'):
-            with self.subTest(app_env=app_env), self.assertRaisesRegex(
-                ProductionConfigurationError,
-                'DEV_LOGIN_ENABLED is allowed only in development and test',
-            ):
-                validate_runtime_configuration(
-                    Settings(
-                        app_env=app_env,
-                        dev_login_enabled=True,
-                        database_url='postgresql+psycopg://boom:secret@db.internal:5432/boom',
-                    )
+    def test_production_rejects_enabled_bypass_at_startup(self) -> None:
+        with self.assertRaisesRegex(
+            ProductionConfigurationError,
+            'DEV_LOGIN_ENABLED is allowed only in development, test and staging',
+        ):
+            validate_runtime_configuration(
+                Settings(
+                    app_env='production',
+                    dev_login_enabled=True,
+                    database_url='postgresql+psycopg://boom:secret@db.internal:5432/boom',
                 )
+            )
+
+    def test_staging_dev_login_requires_single_vpn_peer_addresses(self) -> None:
+        from app.core.config.validation import _dev_login_configuration_error
+
+        def error(cidrs: str) -> str | None:
+            return _dev_login_configuration_error(
+                Settings(app_env='staging', dev_login_enabled=True, dev_login_allowed_cidrs=cidrs)
+            )
+
+        self.assertIsNone(error('10.8.0.6/32'))
+        self.assertIsNone(error('fd00::6/128'))
+        for cidrs in ('', '10.8.0.0/24', '0.0.0.0/0', '10.8.0.6/32,10.8.0.0/16'):
+            with self.subTest(cidrs=cidrs):
+                self.assertIsNotNone(error(cidrs))
+        self.assertIsNone(
+            _dev_login_configuration_error(Settings(app_env='staging', dev_login_enabled=False))
+        )
+
+    def test_staging_service_guard_allows_only_the_vpn_peer(self) -> None:
+        settings = Settings(
+            app_env='staging', dev_login_enabled=True, dev_login_allowed_cidrs='10.8.0.6/32'
+        )
+        service = MobileAuthService.__new__(MobileAuthService)
+        service.settings = settings
+        service._ensure_dev_login_available(AuthRequestContext(ip_address='10.8.0.6'))
+        with self.assertRaises(DomainHTTPException) as ctx:
+            service._ensure_dev_login_available(AuthRequestContext(ip_address='10.8.0.7'))
+        self.assertEqual(ctx.exception.status_code, 404)
+        production = Settings(
+            app_env='production', dev_login_enabled=True, dev_login_allowed_cidrs='10.8.0.6/32'
+        )
+        service.settings = production
+        with self.assertRaises(DomainHTTPException):
+            service._ensure_dev_login_available(AuthRequestContext(ip_address='10.8.0.6'))
