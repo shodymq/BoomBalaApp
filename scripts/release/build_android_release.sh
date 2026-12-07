@@ -9,6 +9,9 @@
 #   MOBILE_CLERK_PUBLISHABLE_KEY   pk_live_... (production) or pk_test_... (staging)
 #   MOBILE_GOOGLE_SERVER_CLIENT_ID Google OAuth *Web* client ID (ends .apps.googleusercontent.com)
 #   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   ANDROID_UPLOAD_CERT_SHA256    the upload certificate SHA-256 the owner recorded when the key was
+#                                 created (AA:BB:... or plain hex). The built bundle must be signed by exactly it.
+# Optional: MOBILE_REQUEST_FORMS_ENABLED=true (default false in this script, until the CRM receiver is accepted)
 # Optional: MOBILE_FIREBASE_ENABLED=true (only with the approved production Firebase/FCM setup; default off)
 set -euo pipefail
 set +x
@@ -19,7 +22,8 @@ cd "$root/mobile_app"
 
 missing=0
 for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CLERK_PUBLISHABLE_KEY \
-         MOBILE_GOOGLE_SERVER_CLIENT_ID ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+         MOBILE_GOOGLE_SERVER_CLIENT_ID ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
+         ANDROID_UPLOAD_CERT_SHA256; do
   [[ -n "${!v:-}" ]] || { echo "missing environment variable: $v" >&2; missing=1; }
 done
 [[ $missing -eq 0 ]] || exit 2
@@ -29,10 +33,31 @@ for u in "$MOBILE_API_BASE_URL" "$MOBILE_PRIVACY_POLICY_URL"; do
   case "$u" in *example*|*localhost*|*127.0.0.1*|*invalid*|*PLACEHOLDER*) echo "placeholder or local URL refused" >&2; exit 2;; esac
 done
 [[ "$MOBILE_GOOGLE_SERVER_CLIENT_ID" == *.apps.googleusercontent.com ]] || { echo "Google server client ID must be the Web client ID" >&2; exit 2; }
+# Boolean flags must be exactly true/false (a typo like "True" or "1" would silently mean off or on).
+check_bool() { local n="$1" v="${!1:-false}"; [[ "$v" == "true" || "$v" == "false" ]] || { echo "$n must be exactly true or false" >&2; exit 2; }; }
+check_bool MOBILE_FIREBASE_ENABLED
+# Flags that must stay off in this release candidate (payments, WhatsApp OTP). The live request forms are
+# forced off below until the CRM receiver is accepted; set MOBILE_REQUEST_FORMS_ENABLED=true only after that.
+check_bool MOBILE_REQUEST_FORMS_ENABLED
+for off in MOBILE_ONLINE_PAYMENTS_ENABLED MOBILE_WHATSAPP_OTP_ENABLED; do
+  check_bool "$off"
+  [[ "${!off:-false}" == "false" ]] || { echo "$off must not be enabled in this release candidate" >&2; exit 2; }
+done
+# Placeholders are refused for the consent version, the Google client ID and the Clerk key.
+case "$(echo "$MOBILE_PRIVACY_CONSENT_VERSION" | tr 'A-Z' 'a-z')" in
+  *pending*|*placeholder*|*todo*|*changeme*|*change_me*|*example*) echo "consent version looks like a placeholder" >&2; exit 2;;
+esac
+case "$MOBILE_GOOGLE_SERVER_CLIENT_ID$MOBILE_CLERK_PUBLISHABLE_KEY" in *PLACEHOLDER*|*placeholder*|*xxxx*) echo "placeholder credential refused" >&2; exit 2;; esac
+# Clerk key: pk_live_ for production, pk_test_ for staging; its encoded frontend host must match that kind.
 if [[ "$mode" == "production" ]]; then
   [[ "$MOBILE_CLERK_PUBLISHABLE_KEY" == pk_live_* ]] || { echo "production requires a pk_live_ Clerk key" >&2; exit 2; }
-  [[ "${MOBILE_FIREBASE_ENABLED:-false}" == "true" || "${MOBILE_FIREBASE_ENABLED:-false}" == "false" ]] || exit 2
+else
+  [[ "$MOBILE_CLERK_PUBLISHABLE_KEY" == pk_test_* ]] || { echo "staging requires a pk_test_ Clerk key (the Clerk development instance)" >&2; exit 2; }
 fi
+clerk_host="$(printf '%s' "${MOBILE_CLERK_PUBLISHABLE_KEY#pk_*_}" | python3 -c 'import sys,base64; s=sys.stdin.read().strip(); s+="="*(-len(s)%4); print(base64.b64decode(s).decode().rstrip("$"))' 2>/dev/null || true)"
+[[ -n "$clerk_host" && "$clerk_host" == *.* ]] || { echo "Clerk publishable key is malformed" >&2; exit 2; }
+if [[ "$mode" == "production" && "$clerk_host" == *.accounts.dev ]]; then echo "production Clerk key points at a development instance" >&2; exit 2; fi
+if [[ "$mode" == "staging" && "$clerk_host" != *.accounts.dev ]]; then echo "staging Clerk key must belong to the development instance" >&2; exit 2; fi
 if [[ "$(git -C "$root" status --porcelain | wc -l | tr -d ' ')" != "0" ]]; then echo "warning: working tree has uncommitted changes; the evidence file records the dirty state" >&2; fi
 
 flutter pub get >/dev/null
@@ -46,7 +71,10 @@ flutter build appbundle --release \
   --dart-define=MOBILE_PRIVACY_CONSENT_VERSION="$MOBILE_PRIVACY_CONSENT_VERSION" \
   --dart-define=MOBILE_CLERK_PUBLISHABLE_KEY="$MOBILE_CLERK_PUBLISHABLE_KEY" \
   --dart-define=MOBILE_GOOGLE_SERVER_CLIENT_ID="$MOBILE_GOOGLE_SERVER_CLIENT_ID" \
-  --dart-define=MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}" >/dev/null
+  --dart-define=MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}" \
+  --dart-define=MOBILE_ONLINE_PAYMENTS_ENABLED=false \
+  --dart-define=MOBILE_WHATSAPP_OTP_ENABLED=false \
+  --dart-define=MOBILE_REQUEST_FORMS_ENABLED="${MOBILE_REQUEST_FORMS_ENABLED:-false}" >/dev/null
 
 aab="build/app/outputs/bundle/release/app-release.aab"
 [[ -f "$aab" ]] || { echo "bundle not produced" >&2; exit 1; }
@@ -61,9 +89,20 @@ pick_tool() { # prefer a working JDK tool; the macOS /usr/bin stubs exist even w
 keytool_bin="$(pick_tool keytool)"; jarsigner_bin="$(pick_tool jarsigner)"
 [[ -n "$keytool_bin" && -n "$jarsigner_bin" ]] || { echo "JDK keytool/jarsigner not found (install Android Studio or set JAVA_HOME)" >&2; exit 1; }
 
-# 1. The bundle is signed and the signer is the upload key we expect.
+# 1. The bundle is signed, and the certificate that actually signed it is the intended upload key.
 "$jarsigner_bin" -verify "$aab" | grep -q "jar verified" || { echo "bundle signature did not verify" >&2; exit 1; }
+norm() { tr -d ': \n' | tr 'a-f' 'A-F'; }
 upload_fp="$("$keytool_bin" -list -v -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD 2>/dev/null | grep -E "SHA1:|SHA256:" | sed 's/^ *//')"
+ks_sha256="$(printf '%s\n' "$upload_fp" | grep SHA256: | sed 's/.*SHA256: *//' | norm)"
+aab_cert="$("$keytool_bin" -printcert -jarfile "$aab" 2>/dev/null || true)"
+aab_sha256="$(printf '%s\n' "$aab_cert" | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | norm)"
+want_sha256="$(printf '%s' "$ANDROID_UPLOAD_CERT_SHA256" | norm)"
+[[ ${#want_sha256} -eq 64 ]] || { echo "ANDROID_UPLOAD_CERT_SHA256 must be a 64-hex-digit SHA-256 fingerprint" >&2; exit 2; }
+[[ -n "$aab_sha256" ]] || { echo "could not read the signing certificate from the bundle" >&2; exit 1; }
+if printf '%s' "$aab_cert" | grep -qi 'CN=Android Debug'; then echo "bundle is signed with a debug certificate" >&2; exit 1; fi
+[[ "$aab_sha256" == "$want_sha256" ]] || { echo "bundle signing certificate does not match ANDROID_UPLOAD_CERT_SHA256" >&2; exit 1; }
+[[ "$aab_sha256" == "$ks_sha256" ]] || { echo "bundle signing certificate does not match the keystore alias" >&2; exit 1; }
+cert_check="MATCH (bundle signer == keystore alias == expected upload certificate)"
 
 # 2. No dev-login endpoint or payment-provider strings in the compiled app
 #    (class/file names such as dev_login_repository.dart are interface symbols, not endpoints).
@@ -82,9 +121,13 @@ out="$root/mobile_app/build/release-evidence-android-$mode.txt"
   echo "version: $(grep '^version:' pubspec.yaml | awk '{print $2}')"
   echo "aab_sha256: $(shasum -a 256 "$aab" | awk '{print $1}')"
   echo "aab_size_bytes: $(stat -f%z "$aab" 2>/dev/null || stat -c%s "$aab")"
+  echo "signing_certificate_check: $cert_check"
   echo "upload_key_fingerprints (register SHA-1 in Google Cloud for sideloaded builds):"
   echo "$upload_fp"
   echo "api_host: $(echo "$MOBILE_API_BASE_URL" | sed -E 's#https://([^/]+).*#\1#')"
   echo "firebase_enabled: ${MOBILE_FIREBASE_ENABLED:-false}"
+  echo "online_payments_enabled: false"
+  echo "whatsapp_otp_enabled: false"
+  echo "request_forms_enabled: ${MOBILE_REQUEST_FORMS_ENABLED:-false}"
 } | tee "$out"
 echo "bundle: $root/mobile_app/$aab"

@@ -28,6 +28,27 @@ abstract final class AppEnvironment {
     _onlinePaymentsTestOverride = value;
   }
 
+  /// Birthday and contact request forms. On by default (the behaviour accepted
+  /// in the release candidate); the internal-testing build switches it off with
+  /// `--dart-define=MOBILE_REQUEST_FORMS_ENABLED=false` until the CRM receiver
+  /// is accepted, so no lead can be stored that nobody is told about.
+  static const _requestFormsRequested = bool.fromEnvironment(
+    'MOBILE_REQUEST_FORMS_ENABLED',
+    defaultValue: true,
+  );
+
+  static bool? _requestFormsTestOverride;
+
+  static bool get requestFormsEnabled =>
+      _requestFormsTestOverride ?? _requestFormsRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set requestFormsTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _requestFormsTestOverride = value;
+  }
+
   /// Explicit opt-in for the local development login. Never enough on its own:
   /// see [isDevLoginAvailable].
   static const devLoginRequested = bool.fromEnvironment(

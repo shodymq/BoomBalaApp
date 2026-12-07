@@ -19,7 +19,7 @@ Run once, keep the file and passwords in your password manager and an offline ba
 keytool -genkeypair -v -keystore ~/boombala-upload.jks -alias upload \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
-Then tell the engineer only: keystore path and alias (not passwords). The build script reads `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` from your shell.
+Record the certificate fingerprints (`keytool -list -v -keystore ~/boombala-upload.jks -alias upload`): the **SHA-256** becomes `ANDROID_UPLOAD_CERT_SHA256` for the build, the **SHA-1** goes to Google Cloud. Tell the engineer only: keystore path, alias and the SHA-256 (not passwords). The build script reads `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` from your shell.
 
 ## 2. Play Console: create the app
 1. Play Console -> Create app: name "Boom Bala", default language Russian, App (not game), Free, accept declarations.
@@ -54,10 +54,12 @@ export MOBILE_PRIVACY_CONSENT_VERSION=...  # approved by Legal, not "pending"
 export MOBILE_CLERK_PUBLISHABLE_KEY=pk_live_...
 export MOBILE_GOOGLE_SERVER_CLIENT_ID=...apps.googleusercontent.com
 export ANDROID_KEYSTORE_PATH=~/boombala-upload.jks ANDROID_KEY_ALIAS=upload
+export ANDROID_UPLOAD_CERT_SHA256=...      # from step 1; the build fails if the AAB is signed by anything else
 read -s ANDROID_KEYSTORE_PASSWORD; read -s ANDROID_KEY_PASSWORD; export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD
 scripts/release/build_android_release.sh production
 ```
-The script refuses http/placeholder hosts and a non-`pk_live_` key, runs analyze and tests, verifies the AAB signature, scans for dev-login/payment strings and writes `mobile_app/build/release-evidence-android-production.txt` (git SHA, AAB sha256, public upload-key fingerprints, no secrets). Bump `version:` in `mobile_app/pubspec.yaml` for every upload (versionCode must increase).
+The script refuses http/placeholder hosts, a non-`pk_live_` key (staging requires `pk_test_`), non-boolean or enabled payment/OTP flags and a bundle whose signing certificate differs from `ANDROID_UPLOAD_CERT_SHA256`, runs analyze and tests, verifies the AAB signature, scans for dev-login/payment strings and writes `mobile_app/build/release-evidence-android-production.txt` (git SHA, AAB sha256, public upload-key fingerprints, no secrets). Bump `version:` in `mobile_app/pubspec.yaml` for every upload (versionCode must increase).
+Request forms stay off in the built app until `MOBILE_REQUEST_FORMS_ENABLED=true` is set after CRM receiver acceptance. See `ANDROID_INTERNAL_TESTING_PACKAGE.md` for the internal-testing split (now vs after first upload).
 Staging build: copy `docs/release/staging.defines.example`, use `staging` as the first argument and a `pk_test_` key and staging API.
 
 ## 6. Play Console: Internal testing

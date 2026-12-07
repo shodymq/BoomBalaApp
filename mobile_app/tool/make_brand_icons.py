@@ -15,7 +15,16 @@ GRAPE_LIGHT = (122, 63, 224)  # grape500 #7A3FE0
 SUN = (255, 196, 0)
 
 wave = Image.open('assets/brand/wave.webp').convert('RGBA')
-HEAD = wave.crop((425, 0, 800, 500))
+# Head + a little neck, clear of the raised hand (x < 420), with the bottom edge
+# faded out so the crop never shows a hard horizontal cut.
+HEAD = wave.crop((418, 0, 815, 520))
+_fade = Image.new('L', HEAD.size, 255)
+_px = _fade.load()
+for _y in range(450, HEAD.height):
+    _v = int(255 * (HEAD.height - 1 - _y) / (HEAD.height - 451))
+    for _x in range(HEAD.width):
+        _px[_x, _y] = _v
+HEAD.putalpha(Image.composite(HEAD.split()[3], Image.new('L', HEAD.size, 0), _fade))
 logo = Image.open('assets/brand/logo.webp').convert('RGBA')
 celebrate = Image.open('assets/brand/boom_celebrate.webp').convert('RGBA')
 

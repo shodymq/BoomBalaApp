@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/features/requests/domain/request_type.dart';
 import 'package:star_kids_mobile/features/requests/presentation/models/request_page_args.dart';
 import 'package:star_kids_mobile/features/requests/presentation/pages/request_page.dart';
@@ -12,6 +13,25 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('shows an unavailable notice and no form when request forms are off',
+      (WidgetTester tester) async {
+    AppEnvironment.requestFormsTestOverride = false;
+    addTearDown(() => AppEnvironment.requestFormsTestOverride = null);
+
+    for (final type in [RequestType.birthdayRequest, RequestType.contact]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          child: RequestPage(args: RequestPageArgs(initialType: type)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Онлайн-заявки скоро появятся'), findsOneWidget);
+      expect(find.text('Отправить заявку'), findsNothing);
+      expect(find.text('Отправить запрос'), findsNothing);
+    }
   });
 
   testWidgets('renders contact request form when contact type is selected',
