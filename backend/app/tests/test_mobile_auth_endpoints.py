@@ -1176,6 +1176,7 @@ class MobileAuthEndpointTests(unittest.TestCase):
             clerk_issuer='https://clerk.example.test',
             clerk_jwks_url='https://clerk.example.test/.well-known/jwks.json',
             clerk_authorized_parties='boombala-mobile',
+            privacy_consent_accepted_versions='test-consent-version',
         )
         holder: dict[str, Mock] = {}
 
