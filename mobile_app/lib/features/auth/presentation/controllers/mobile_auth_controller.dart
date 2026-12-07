@@ -52,6 +52,11 @@ class MobileAuthController extends ChangeNotifier {
   String? _errorMessage;
   bool _isRefreshingProfile = false;
   bool _isLoggingOut = false;
+  // F-01: the splash is shown only while the stored session is being
+  // restored at startup. The controller is born restoring (the app always
+  // runs bootstrap) and the flag is cleared when bootstrap finishes, whatever
+  // the outcome. Sign-in progress never re-enters the splash.
+  bool _isRestoringSession = true;
   int _authOperationGeneration = 0;
 
   MobileAuthStatus get status => _status;
@@ -67,6 +72,9 @@ class MobileAuthController extends ChangeNotifier {
   bool get isRefreshingProfile => _isRefreshingProfile;
 
   bool get isLoggingOut => _isLoggingOut;
+
+  /// True only while the startup session restore runs (see F-01).
+  bool get isRestoringSession => _isRestoringSession;
 
   bool get isBusy =>
       _status == MobileAuthStatus.loading ||
@@ -127,6 +135,7 @@ class MobileAuthController extends ChangeNotifier {
     _errorMessage = null;
     _pendingChallenge = null;
     _status = MobileAuthStatus.loading;
+    _isRestoringSession = false;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
     notifyListeners();
@@ -158,9 +167,10 @@ class MobileAuthController extends ChangeNotifier {
       _status = MobileAuthStatus.error;
       notifyListeners();
     } on MobileAuthCancelledException {
+      // F-01: a dismissed Google/Apple sheet returns to the sign-in screen.
       _session = null;
       _errorMessage = null;
-      _status = MobileAuthStatus.idle;
+      _status = MobileAuthStatus.unauthenticated;
       notifyListeners();
     } on MobileAuthFlowException catch (error) {
       _session = null;
@@ -178,6 +188,7 @@ class MobileAuthController extends ChangeNotifier {
   Future<void> bootstrap() async {
     final operationGeneration = ++_authOperationGeneration;
     debugPrint('[AUTH] bootstrap started');
+    _isRestoringSession = true;
     _status = MobileAuthStatus.loading;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
@@ -232,14 +243,17 @@ class MobileAuthController extends ChangeNotifier {
       _status = MobileAuthStatus.unauthenticated;
       debugPrint('[AUTH] state -> unauthenticated');
     } finally {
+      // Restore is over in every outcome; leaving this set would hold the
+      // splash forever (F-01).
+      _isRestoringSession = false;
       if (operationGeneration == _authOperationGeneration) {
         _isRefreshingProfile = false;
         _isLoggingOut = false;
         debugPrint('[AUTH] bootstrap finished');
-        notifyListeners();
       } else {
         debugPrint('[AUTH] bootstrap finish ignored: auth state superseded');
       }
+      notifyListeners();
     }
   }
 
@@ -539,6 +553,7 @@ class MobileAuthController extends ChangeNotifier {
   ) async {
     _errorMessage = null;
     _pendingChallenge = null;
+    _isRestoringSession = false;
     _status = MobileAuthStatus.loading;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
