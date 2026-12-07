@@ -72,8 +72,13 @@ class MobileAuthController extends ChangeNotifier {
 
   bool get isLoggingOut => _isLoggingOut;
 
-  /// True only while the startup session restore runs (see F-01).
-  bool get isRestoringSession => _isRestoringSession;
+  /// F-01: true only while the startup restore can still produce a session. Any
+  /// settled outcome (signed out, error) ends it, whatever path set it.
+  bool get isRestoringSession =>
+      _isRestoringSession &&
+      _session == null &&
+      (_status == MobileAuthStatus.idle ||
+          _status == MobileAuthStatus.loading);
 
   bool get isBusy =>
       _status == MobileAuthStatus.loading ||
@@ -451,6 +456,7 @@ class MobileAuthController extends ChangeNotifier {
       return;
     }
     _authOperationGeneration++;
+    _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
     _status = MobileAuthStatus.unauthenticated;
@@ -462,6 +468,7 @@ class MobileAuthController extends ChangeNotifier {
   Future<void> onAccountDeleted() async {
     _authOperationGeneration++;
     await _repository.clearSession();
+    _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
     _errorMessage = null;
@@ -540,6 +547,8 @@ class MobileAuthController extends ChangeNotifier {
       // Storage failure must not keep the user signed in on screen.
     }
     _authOperationGeneration++;
+    // A definite signed-out state: a bootstrap still in flight is superseded.
+    _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
     _errorMessage = serverError;

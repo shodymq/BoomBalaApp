@@ -468,6 +468,16 @@ void main() {
       expect(authGateViewFor(controller), AuthGateView.signIn);
     });
 
+    test('F-01: logout before bootstrap shows sign-in, not the splash',
+        () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(),
+      );
+      expect(authGateViewFor(controller), AuthGateView.restoring);
+      await controller.logout();
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
     test('F-01: gate leaves the splash when bootstrap throws', () async {
       final controller = MobileAuthController(
         repository: _FakeMobileAuthRepository(
