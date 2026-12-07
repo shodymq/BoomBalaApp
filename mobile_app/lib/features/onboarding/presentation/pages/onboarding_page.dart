@@ -20,9 +20,12 @@ import '../controllers/onboarding_controller.dart';
 /// Short, parent-focused family setup shown after authentication for accounts
 /// that have not completed onboarding yet.
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key, this.controller});
+  const OnboardingPage({super.key, this.controller, this.onSignOut});
 
   final OnboardingController? controller;
+
+  /// Leaves onboarding by signing out. Defaults to the app auth controller.
+  final Future<void> Function()? onSignOut;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -61,6 +64,35 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   void _onControllerChanged() {
     if (mounted) setState(() {});
+  }
+
+  // The user may not want to finish setup on this account (wrong account,
+  // shared device). Without this the only way out was killing the app.
+  Future<void> _signOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final c = SKTheme.of(dialogContext).colors;
+        return AlertDialog(
+          title: const Text('Выйти из аккаунта?'),
+          content: const Text('На этом устройстве понадобится снова войти.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('Выйти', style: TextStyle(color: c.danger)),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    final signOut =
+        widget.onSignOut ?? ServiceRegistry.mobileAuthController.logout;
+    await signOut();
   }
 
   void _back() {
@@ -267,6 +299,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     PrimaryButton(
                       label: AppL10n.of(context).t('Продолжить', 'Жалғастыру'),
                       onPressed: isSubmitting ? null : _next,
+                    ),
+                    const SizedBox(height: SKSpacing.x2),
+                    Center(
+                      child: TextButton(
+                        onPressed: isSubmitting ? null : _signOut,
+                        // Same Russian copy as the profile logout; Kazakh
+                        // text pending native review.
+                        child: const Text('Выйти из аккаунта'),
+                      ),
                     ),
                   ],
                 ),
