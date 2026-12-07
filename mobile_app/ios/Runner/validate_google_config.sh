@@ -20,3 +20,26 @@ if { [ "$CONFIGURATION" = "Release" ] || [ "$CONFIGURATION" = "Profile" ]; } &&
   echo "error: Set GOOGLE_IOS_REVERSED_CLIENT_ID for signed/archive Google Sign-In builds." >&2
   exit 1
 fi
+
+# Dev flavor (Debug-dev / Profile-dev / Release-dev): Personal Team device
+# builds only. Must never carry the production bundle id or entitlements, and
+# a signed dev build still needs the reversed client id for Google's return URL.
+case "$CONFIGURATION" in
+  *-dev)
+    if [ "${PRODUCT_BUNDLE_IDENTIFIER:-}" = "kz.boombala.app" ]; then
+      echo "error: -dev configurations must not use the production bundle id." >&2
+      exit 1
+    fi
+    case "${CODE_SIGN_ENTITLEMENTS:-}" in
+      Runner/RunnerDev.entitlements) ;;
+      *)
+        echo "error: -dev configurations must sign with Runner/RunnerDev.entitlements." >&2
+        exit 1
+        ;;
+    esac
+    if [ "$CODE_SIGNING_ALLOWED" = "YES" ] && [ -z "${GOOGLE_IOS_REVERSED_CLIENT_ID:-}" ]; then
+      echo "error: Set GOOGLE_IOS_REVERSED_CLIENT_ID (dev iOS OAuth client) for signed dev builds." >&2
+      exit 1
+    fi
+    ;;
+esac
