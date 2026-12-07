@@ -167,6 +167,12 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     cors_error = _cors_origins_configuration_error(settings.cors_origins_list)
     if cors_error:
         errors.append(cors_error)
+    if settings.is_production:
+        consent_versions = settings.privacy_consent_accepted_versions_list
+        if not consent_versions:
+            errors.append('PRIVACY_CONSENT_ACCEPTED_VERSIONS is required in production')
+        elif any(is_placeholder_consent_version(v) for v in consent_versions):
+            errors.append('PRIVACY_CONSENT_ACCEPTED_VERSIONS must not contain placeholder versions')
     if settings.payment_provider == 'freedompay' and any(
         _is_local_url(url) or _is_placeholder_url(url)
         for url in (
@@ -194,6 +200,14 @@ def validate_runtime_configuration(settings: Settings) -> RuntimeConfigurationSt
     if errors:
         raise ProductionConfigurationError('; '.join(errors))
     return status
+
+
+_PLACEHOLDER_CONSENT_MARKERS = ('pending', 'placeholder', 'todo', 'draft', 'example', 'tbd')
+
+
+def is_placeholder_consent_version(value: str) -> bool:
+    lowered = value.strip().lower()
+    return not lowered or any(marker in lowered for marker in _PLACEHOLDER_CONSENT_MARKERS)
 
 
 _EXPLICIT_HTTPS_ORIGIN = re.compile(

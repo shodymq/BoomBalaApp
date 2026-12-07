@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     news_event_rate_limit_per_minute: int = 20
     # F-06: unauthenticated Clerk exchange, per client IP, before any call to
     # Clerk (JWKS/users API) is made.
+    # Privacy-consent versions approved by legal, comma separated. Owner
+    # provided; required in production. Empty elsewhere keeps local flows.
+    privacy_consent_accepted_versions: str = ''
     clerk_exchange_rate_limit_per_minute: int = Field(default=20, gt=0, le=600)
     news_event_rate_limit_window_seconds: int = 60
     admin_seed_email: str | None = None
@@ -195,6 +198,14 @@ class Settings(BaseSettings):
             origin.strip()
             for origin in self.backend_cors_origins.split(',')
             if origin.strip()
+        ]
+
+    @property
+    def privacy_consent_accepted_versions_list(self) -> list[str]:
+        return [
+            value.strip()
+            for value in self.privacy_consent_accepted_versions.split(',')
+            if value.strip()
         ]
 
     @property

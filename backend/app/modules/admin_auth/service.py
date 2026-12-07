@@ -17,6 +17,7 @@ from ...core.config.validation import (
     ProductionConfigurationError,
     validate_runtime_configuration,
 )
+from ...core.logging.privacy import log_ref
 from ...core.exceptions.http import DomainHTTPException
 from ...core.security.passwords import (
     hash_password,
@@ -88,7 +89,7 @@ class AdminAuthService:
             logger.warning(
                 'Admin login failed: ip=%s identifier=%s reason=user_not_found',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='admin_email',
@@ -106,7 +107,7 @@ class AdminAuthService:
             logger.warning(
                 'Admin login failed: ip=%s identifier=%s reason=invalid_role',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             raise self.invalid_credentials_exception()
 
@@ -118,7 +119,7 @@ class AdminAuthService:
             logger.warning(
                 'Admin login failed: ip=%s identifier=%s reason=invalid_password',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='admin_email',
@@ -144,7 +145,7 @@ class AdminAuthService:
         logger.info(
             'Admin login succeeded: ip=%s identifier=%s role=%s',
             context.ip_address,
-            email,
+            log_ref(email),
             user.role,
         )
         return self._build_auth_response(user, token_pair)

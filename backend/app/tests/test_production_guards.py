@@ -48,6 +48,8 @@ def production_settings(**overrides: object) -> Settings:
         'clerk_issuer': 'https://clerk.example.test',
         'clerk_jwks_url': 'https://clerk.example.test/.well-known/jwks.json',
         'clerk_authorized_parties': 'boombala-mobile',
+        # Test-only marker, not a real legal document version.
+        'privacy_consent_accepted_versions': 'test-consent-version',
     }
     values.update(overrides)
     return Settings(**values)
