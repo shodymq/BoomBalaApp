@@ -42,6 +42,8 @@ class SkStepper extends StatelessWidget {
                 ? null
                 : ValueKey('ticket-decrease-$keyPrefix'),
             icon: Icons.remove,
+            // Russian only until the Kazakh copy gets native review.
+            tooltip: 'Уменьшить',
             enabled: value > min,
             border: border,
             ink: ink,
@@ -71,6 +73,7 @@ class SkStepper extends StatelessWidget {
                 ? null
                 : ValueKey('ticket-increase-$keyPrefix'),
             icon: Icons.add,
+            tooltip: 'Увеличить',
             enabled: value < max,
             border: border,
             ink: ink,
@@ -89,6 +92,7 @@ class _RoundStepButton extends StatelessWidget {
   const _RoundStepButton({
     super.key,
     required this.icon,
+    required this.tooltip,
     required this.enabled,
     required this.border,
     required this.ink,
@@ -96,6 +100,7 @@ class _RoundStepButton extends StatelessWidget {
   });
 
   final IconData icon;
+  final String tooltip;
   final bool enabled;
   final Color border;
   final Color ink;
@@ -122,6 +127,7 @@ class _RoundStepButton extends StatelessWidget {
           child: IconButton(
             padding: EdgeInsets.zero,
             splashRadius: 18,
+            tooltip: tooltip,
             onPressed: enabled ? onTap : null,
             icon: Icon(icon, size: 18, color: ink),
           ),

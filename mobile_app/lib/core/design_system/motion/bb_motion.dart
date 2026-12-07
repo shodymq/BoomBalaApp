@@ -75,3 +75,14 @@ abstract final class BBHaptics {
   static void success() => HapticFeedback.mediumImpact();
   static void error() => HapticFeedback.heavyImpact();
 }
+
+/// Runs a decorative looping [controller] only when Reduce Motion is off;
+/// with Reduce Motion on it stops on a fixed frame.
+void syncLoopWithReduceMotion(AnimationController controller, bool reduced) {
+  if (reduced) {
+    if (controller.isAnimating) controller.stop();
+    controller.value = 0.5;
+  } else if (!controller.isAnimating) {
+    controller.repeat();
+  }
+}

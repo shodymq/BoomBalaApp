@@ -258,11 +258,13 @@ class _HomePageState extends State<HomePage> {
           appBar: GlassAppBar(
             leading: GlassIconButton(
               icon: Icons.menu_rounded,
+              tooltip: AppL10n.of(context).t('Меню', 'Мәзір'),
               onPressed: () => _scaffoldKey.currentState?.openDrawer(),
             ),
             title: const Center(child: BBLogo(height: 34)),
             trailing: GlassIconButton(
               icon: Icons.notifications_none_rounded,
+              tooltip: AppL10n.of(context).t('Уведомления', 'Хабарландырулар'),
               onPressed: () =>
                   Navigator.of(context).pushNamed(AppRoutes.notifications),
             ),

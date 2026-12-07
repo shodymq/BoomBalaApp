@@ -8,8 +8,8 @@ class SceneDelegate: FlutterSceneDelegate {
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
-    if let url = connectionOptions.urlContexts.first?.url {
-      (UIApplication.shared.delegate as? AppDelegate)?.handlePaymentURL(url)
+    for context in connectionOptions.urlContexts {
+      AppDelegate.forwardPaymentReturn(context.url)
     }
   }
 
@@ -17,8 +17,11 @@ class SceneDelegate: FlutterSceneDelegate {
     _ scene: UIScene,
     openURLContexts URLContexts: Set<UIOpenURLContext>
   ) {
-    guard let url = URLContexts.first?.url else { return }
-    (UIApplication.shared.delegate as? AppDelegate)?.handlePaymentURL(url)
+    // Plugins (Google Sign-In, Clerk) must see their own callback URLs;
+    // before, this override swallowed every URL.
+    super.scene(scene, openURLContexts: URLContexts)
+    for context in URLContexts {
+      AppDelegate.forwardPaymentReturn(context.url)
+    }
   }
-
 }

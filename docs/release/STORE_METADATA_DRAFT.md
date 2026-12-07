@@ -30,7 +30,7 @@ Support URL and email, privacy policy URL, terms URL: owner provides. Review con
 Первая версия: профиль, дети, филиалы, цены, пакеты дней рождения, акции и новости.
 
 ## Screenshot list (use synthetic accounts, RU first)
-iPhone 6.9" (1320x2868) and 6.5" sets, plus iPad only if iPad is supported (it declares iPad orientations; decide), Android phone 1080x1920+ and a 7" tablet if supported.
+iPhone 6.9" (1320x2868) and 6.5" sets, no iPad set: V1 is iPhone-only (TARGETED_DEVICE_FAMILY = 1, iPad orientations removed), Android phone 1080x1920+ and a 7" tablet if supported.
 1. Home with a ticket and "Цены и касса".
 2. Prices and box office sheet.
 3. Tickets list.

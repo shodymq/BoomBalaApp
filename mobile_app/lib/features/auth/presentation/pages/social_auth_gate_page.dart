@@ -173,11 +173,20 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 if (Theme.of(context).platform ==
                                     TargetPlatform.iOS) ...[
                                   const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    label: AppL10n.of(context)
-                                        .t('Войти с Apple', 'Apple-мен кіру'),
-                                    icon: Icons.apple,
-                                    variant: BBButtonVariant.outline,
+                                  // Apple-styled button (HIG): real Apple
+                                  // logo, same size and weight as Google.
+                                  SignInWithAppleButton(
+                                    key: const ValueKey('sign-in-apple'),
+                                    text: AppL10n.of(context).t(
+                                        'Продолжить с Apple', 'Apple-мен кіру'),
+                                    height: SKSpacing.tapTarget,
+                                    style: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? SignInWithAppleButtonStyle.white
+                                        : SignInWithAppleButtonStyle.black,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(SKRadius.pill),
+                                    ),
                                     onPressed:
                                         loading ? null : _signInWithApple,
                                   ),
