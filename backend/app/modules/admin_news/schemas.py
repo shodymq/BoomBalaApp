@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from urllib.parse import urlparse
 
 from pydantic import (
@@ -19,11 +20,22 @@ def _normalize_timestamp(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=timezone.utc)
 
 
+_NEWS_MEDIA_PATH = re.compile(r'^/media/news/[0-9a-f]{32}\.(?:jpg|png|webp)$')
+
+
 def _is_allowed_image_url(value: str) -> bool:
-    if value.startswith('/media/'):
-        return True
+    # F-04: a URL that points into our media tree must be exactly an uploaded
+    # news image; it is later turned into a storage key for deletion.
     parsed = urlparse(value)
-    return parsed.scheme in {'http', 'https'} and bool(parsed.netloc)
+    if not parsed.scheme and not parsed.netloc:
+        return bool(_NEWS_MEDIA_PATH.fullmatch(value))
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
+        return False
+    if '..' in parsed.path or '\\' in value or '%' in parsed.path:
+        return False
+    if parsed.path.startswith('/media/'):
+        return bool(_NEWS_MEDIA_PATH.fullmatch(parsed.path)) and not parsed.query
+    return True
 
 
 class AdminNewsResponse(BaseModel):

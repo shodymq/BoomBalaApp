@@ -443,7 +443,10 @@ class AccountDeletionTests(unittest.TestCase):
         auth = self._signup('a10@example.com', 'c10')
         uid = auth['user']['id']
         with self.SessionLocal() as s:
-            s.get(MobileUser, uid).avatar_url = 'http://testserver/media/avatars/x.png'
+            # Real server-generated shape: avatars/<user_id>/<hex32>.<ext> (F-04).
+            s.get(MobileUser, uid).avatar_url = (
+                f'http://testserver/media/avatars/{uid}/{"a" * 32}.png'
+            )
             s.commit()
         with mock.patch.object(LocalStorageBackend, 'delete', side_effect=OSError('disk')):
             self.assertEqual(self._delete(auth, 'tok-c10').json()['status'], 'deleted')

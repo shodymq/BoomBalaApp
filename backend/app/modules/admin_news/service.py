@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import logging
 
 from pathlib import Path
 from uuid import uuid4
@@ -10,6 +11,11 @@ from fastapi import UploadFile
 from ...core.config.settings import Settings, get_settings
 from ...core.exceptions.http import DomainHTTPException, NotFoundException
 from ...core.storage.backend import StorageBackend
+from ...core.storage.keys import (
+    UnsafeStorageKeyError,
+    is_news_image_key,
+    key_from_media_url,
+)
 from ...db.models.news import News
 from ...db.repositories.mobile_notification_repository import (
     MobileNotificationRepository,
@@ -29,6 +35,7 @@ from .schemas import (
     AdminNewsUpdateRequest,
 )
 
+logger = logging.getLogger(__name__)
 NEWS_ADMIN_ALLOWED_ROLES = ('super_admin', 'content_manager')
 _ALLOWED_IMAGE_TYPES = {
     'image/jpeg': 'jpg',
@@ -109,7 +116,10 @@ class AdminNewsService:
         self.repository.delete(item)
         self.notification_repository.delete_by_news_id(news_id)
         if storage_key is not None:
-            self._require_storage().delete(storage_key)
+            try:
+                self._require_storage().delete(storage_key)
+            except UnsafeStorageKeyError:
+                logger.warning('News image key rejected by storage boundary: news_id=%s', news_id)
 
     def get_news_stats(self, news_id: str) -> AdminNewsStatsResponse:
         self._get_news_or_404(news_id)
@@ -271,26 +281,19 @@ class AdminNewsService:
             return normalized
         return f'{public_base_url.rstrip("/")}{normalized}'
 
-    def _extract_storage_key(self, url: str) -> str | None:
-        normalized = url.strip()
-        if not normalized:
-            return None
+    def _extract_storage_key(self, url: str | None) -> str | None:
+        """Storage key of an image this service uploaded, else ``None`` (F-04).
 
-        media_prefix = self.settings.normalized_media_url_prefix + '/'
-        if normalized.startswith(media_prefix):
-            return normalized[len(media_prefix):]
-
-        public_base_url = (self.settings.public_base_url or '').rstrip('/')
-        if public_base_url:
-            full_prefix = f'{public_base_url}{media_prefix}'
-            if normalized.startswith(full_prefix):
-                return normalized[len(full_prefix):]
-
-        path = Path(normalized).as_posix()
-        marker = f'{media_prefix}'
-        if marker in path:
-            return path.split(marker, maxsplit=1)[1]
-        return None
+        Only ``<media prefix>/news/<hex32>.<ext>`` (relative or on our own
+        public base URL) qualifies; foreign hosts, traversal and other
+        namespaces (avatars) never reach ``StorageBackend.delete``.
+        """
+        key = key_from_media_url(
+            url,
+            media_url_prefix=self.settings.normalized_media_url_prefix,
+            public_base_url=self.settings.public_base_url,
+        )
+        return key if is_news_image_key(key) else None
 
     def _require_storage(self) -> StorageBackend:
         if self.storage is None:
