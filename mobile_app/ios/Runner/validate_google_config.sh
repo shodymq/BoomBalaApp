@@ -37,7 +37,11 @@ case "$CONFIGURATION" in
         exit 1
         ;;
     esac
-    if [ "$CODE_SIGNING_ALLOWED" = "YES" ] && [ -z "${GOOGLE_IOS_REVERSED_CLIENT_ID:-}" ]; then
+    # BB_DEV_LOGIN_BUILD=YES (set only by scripts/release/ios_dev_device.sh
+    # with DEV_LOGIN=1): synthetic-login build without Google, so no
+    # reversed client id is needed.
+    if [ "$CODE_SIGNING_ALLOWED" = "YES" ] && [ "${BB_DEV_LOGIN_BUILD:-NO}" != "YES" ] &&
+      [ -z "${GOOGLE_IOS_REVERSED_CLIENT_ID:-}" ]; then
       echo "error: Set GOOGLE_IOS_REVERSED_CLIENT_ID (dev iOS OAuth client) for signed dev builds." >&2
       exit 1
     fi

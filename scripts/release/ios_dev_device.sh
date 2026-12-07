@@ -100,7 +100,8 @@ echo "== xcodebuild (Profile-dev, Personal Team)"
 (cd ios && xcodebuild -workspace Runner.xcworkspace -scheme dev -configuration Profile-dev \
   -destination generic/platform=iOS -derivedDataPath "$dd" -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic \
-  GOOGLE_IOS_REVERSED_CLIENT_ID="$reversed" build -quiet)
+  GOOGLE_IOS_REVERSED_CLIENT_ID="$reversed" BB_DEV_LOGIN_BUILD="$([[ "$dev_login" == "1" ]] && echo YES || echo NO)" \
+  -allowProvisioningDeviceRegistration build -quiet)
 app="$dd/Build/Products/Profile-dev-iphoneos/Runner.app"
 
 echo "== verify bundle, URL scheme and entitlements"
