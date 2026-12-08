@@ -62,7 +62,9 @@ Future<void> _initFirebaseSafely() async {
       debugPrint(
         '[BOOT] Firebase disabled (MOBILE_FIREBASE_ENABLED is not true)',
       );
-      ServiceRegistry.pushTokenController.onPushProviderReady();
+      // No push provider: leave the controller in its unavailable state.
+      // Marking it ready made it ask for OS notification permission right
+      // after sign-in although no token can ever be registered.
       return;
     }
     final options = DefaultFirebaseOptions.currentPlatform;
@@ -70,9 +72,6 @@ Future<void> _initFirebaseSafely() async {
       debugPrint(
         '[BOOT] Firebase init skipped: no configuration for this target',
       );
-      // Resolve the handshake even on unsupported/unconfigured targets so the
-      // controller can settle on its safe unavailable state.
-      ServiceRegistry.pushTokenController.onPushProviderReady();
       return;
     }
 
