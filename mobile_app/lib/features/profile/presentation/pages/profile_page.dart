@@ -585,10 +585,14 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _NotificationToggleRow(
-            notificationsController: _notificationsController,
-          ),
-          const Divider(height: SKSpacing.x4),
+          // Without push delivery the toggle would only ask for OS permission
+          // and then send nothing, so it stays hidden while push is off.
+          if (AppEnvironment.firebaseEnabled) ...[
+            _NotificationToggleRow(
+              notificationsController: _notificationsController,
+            ),
+            const Divider(height: SKSpacing.x4),
+          ],
           _SettingsSelectionRow(
             title: l.language,
             value: _settingsController.locale == 'ru' ? l.langRu : l.langKk,
