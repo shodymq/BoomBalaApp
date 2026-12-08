@@ -43,6 +43,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Ucrop.CropTheme"/>
+        <!-- No FCM registration token at launch: a token is requested only by
+             PushTokenController (getToken) when push is enabled and the user
+             allowed notifications. Keeps "push off" builds from registering. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
