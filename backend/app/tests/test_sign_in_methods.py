@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.config.settings import Settings
 from app.core.exceptions.http import DomainHTTPException
-from app.db.models import Base, MobileUser, MobileUserIdentity
+from app.db.models import Base, MobileSession, MobileUser, MobileUserIdentity
 from app.db.repositories.mobile_user_repository import MobileUserRepository
 from app.modules.mobile_account_deletion.clerk_deleter import IdentityDeletionResult
 from app.modules.mobile_auth.clerk_verifier import ClerkTokenVerificationError, VerifiedClerkIdentity
@@ -143,6 +143,57 @@ class SignInMethodsTests(unittest.TestCase):
         self.assertTrue(svc.list(user).phone_sign_in)
         svc.unlink(user, ident.id, clerk_session_token='c_google:google')
         self.assertEqual(self._rows(user), [])
+
+
+class SessionsAndPhoneChangeTests(SignInMethodsTests):
+    def _sessions(self, user, n=3):
+        ids = []
+        for i in range(n):
+            sess = MobileSession(mobile_user_id=user.id, refresh_token_hash=f'h{i}-{user.id}',
+                                 expires_at=datetime(2030, 1, 1, tzinfo=UTC))
+            self.db.add(sess)
+            self.db.flush()
+            ids.append(sess.id)
+        self.db.commit()
+        return ids
+
+    def _live(self, user):
+        return sorted(self.db.scalars(select(MobileSession.id).where(
+            MobileSession.mobile_user_id == user.id, MobileSession.revoked_at.is_(None))).all())
+
+    def test_unlink_signs_out_every_other_device(self) -> None:
+        user = self._user()
+        current, *others = self._sessions(user)
+        methods = self._svc().link_clerk(user, 'c_apple:apple')
+        apple = next(i for i in methods.identities if i.method == 'apple')
+        self._svc().unlink(user, apple.id, clerk_session_token='c_google:google', current_session_id=current)
+        self.assertEqual(self._live(user), [current])
+
+    def test_phone_change_needs_fresh_identity_proof_and_signs_out_others(self) -> None:
+        class FakePhone:
+            calls = []
+
+            def link(self, user, phone, vid, code, context=None, *, allow_replace=False):
+                self.calls.append((phone, allow_replace))
+                user.phone, user.phone_verified_at = phone, datetime.now(UTC)
+                return user
+
+        user = self._user(phone='+77011234567', phone_verified_at=datetime.now(UTC))
+        current, *_ = self._sessions(user)
+        phone = FakePhone()
+        svc = SignInMethodsService(session=self.db, settings=self.settings, verifier=self.verifier,
+                                   clerk_deleter=self.deleter, phone_service=phone)
+        self._user('c_stranger')
+        for token in ('stale:x', 'c_stranger:google'):
+            with self.assertRaises(DomainHTTPException):
+                svc.change_phone(user, phone='+77029998877', verification_id='v', code='123456',
+                                 clerk_session_token=token, current_session_id=current)
+        self.assertEqual(phone.calls, [])  # no proof, no code consumed
+        result = svc.change_phone(user, phone='+77029998877', verification_id='v', code='123456',
+                                  clerk_session_token='c_google:google', current_session_id=current)
+        self.assertEqual(phone.calls, [('+77029998877', True)])
+        self.assertEqual(result.phone, '+77029998877')
+        self.assertEqual(self._live(user), [current])
 
 
 if __name__ == '__main__':

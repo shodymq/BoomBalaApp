@@ -63,6 +63,19 @@ class SignInMethodsController extends ChangeNotifier {
     return _run(() => _repository.unlink(identityId, proof));
   }
 
+  Future<bool> changePhone({
+    required String phone,
+    required String verificationId,
+    required String code,
+    required String freshClerkSessionToken,
+  }) =>
+      _run(() => _repository.changePhone(
+            phone: phone,
+            verificationId: verificationId,
+            code: code,
+            freshClerkSessionToken: freshClerkSessionToken,
+          ));
+
   void clearError() {
     if (_errorCode == null) return;
     _errorCode = null;

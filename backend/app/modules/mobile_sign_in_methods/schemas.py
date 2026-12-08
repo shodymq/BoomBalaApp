@@ -37,3 +37,13 @@ class SignInMethodsResponse(BaseModel):
     identities: list[SignInIdentityOut]
     phone: str | None = None
     phone_sign_in: bool = Field(serialization_alias='phoneSignIn')
+
+
+class ChangePhoneRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    phone: str = Field(min_length=8, max_length=24)
+    # From POST /mobile/auth/phone/link/request sent to the NEW number.
+    verification_id: str = Field(alias='verificationId', min_length=1, max_length=64)
+    code: str = Field(pattern=r'^\d{6}$')
+    # Fresh Google/Apple sign-in of this account.
+    clerk_session_token: str = Field(alias='clerkSessionToken', min_length=1)

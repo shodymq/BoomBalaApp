@@ -25,6 +25,7 @@ from ...core.config.settings import Settings
 from ...core.exceptions.http import DomainHTTPException
 from ...db.models.mobile_user import MobileUser
 from ...db.models.mobile_user_identity import MobileUserIdentity
+from ...db.repositories.mobile_session_repository import MobileSessionRepository
 from ...db.repositories.mobile_user_repository import MobileUserRepository
 from ..mobile_account_deletion.clerk_deleter import ClerkIdentityDeleter
 from ..mobile_auth.clerk_verifier import ClerkSessionVerifier, ClerkTokenVerificationError
@@ -62,7 +63,9 @@ class SignInMethodsService:
         verifier: ClerkSessionVerifier,
         clerk_deleter: ClerkIdentityDeleter,
         phone_reauth=None,
+        phone_service=None,
     ) -> None:
+        self._phone = phone_service
         self._db = session
         self._s = settings
         self._verifier = verifier
@@ -115,6 +118,7 @@ class SignInMethodsService:
         clerk_session_token: str | None = None,
         phone_verification_id: str | None = None,
         phone_code: str | None = None,
+        current_session_id: str | None = None,
     ) -> SignInMethods:
         self._reauthenticate(user, clerk_session_token, phone_verification_id, phone_code)
         locked = self._lock(user)
@@ -147,9 +151,38 @@ class SignInMethodsService:
         if locked.clerk_user_id == subject:
             others = [r.subject for r in rows if r.id != identity_id]
             locked.clerk_user_id = others[0] if others else None
+        # Devices signed in through the removed method must not stay signed in.
+        MobileSessionRepository(self._db).revoke_others(locked.id, current_session_id)
         self._db.commit()
         logger.info('Sign-in identity unlinked user_id=%s apple=%s', locked.id, result.apple)
         return self.list(locked)
+
+    # ---- phone change ---------------------------------------------------------
+
+    def change_phone(
+        self,
+        user: MobileUser,
+        *,
+        phone: str,
+        verification_id: str,
+        code: str,
+        clerk_session_token: str,
+        current_session_id: str | None,
+        context=None,
+    ) -> SignInMethods:
+        """Replace the verified phone (new SIM, number recycled by the
+        operator). The account is re-authenticated with a fresh Google/Apple
+        sign-in; the new number is proven by its WhatsApp link code. Accounts
+        without Google/Apple go through support: a code to the old number is no
+        proof when that number may already belong to someone else."""
+        if self._phone is None:
+            raise _err('phone_auth_disabled', 'Вход по номеру недоступен.', 503)
+        self._reauthenticate(user, clerk_session_token, None, None)
+        changed = self._phone.link(user, phone, verification_id, code, context, allow_replace=True)
+        MobileSessionRepository(self._db).revoke_others(changed.id, current_session_id)
+        self._db.commit()
+        logger.info('Account phone changed user_id=%s', changed.id)
+        return self.list(changed)
 
     # ---- helpers ------------------------------------------------------------
 

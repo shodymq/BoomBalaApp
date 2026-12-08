@@ -48,6 +48,26 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
         )));
   }
 
+  @override
+  Future<SignInMethods> changePhone({
+    required String phone,
+    required String verificationId,
+    required String code,
+    required String freshClerkSessionToken,
+  }) async {
+    final headers = await _headers();
+    return _parse(await _call(() => _apiClient.postJson(
+          '$_base/phone/change',
+          body: {
+            'phone': phone,
+            'verificationId': verificationId,
+            'code': code,
+            'clerkSessionToken': freshClerkSessionToken,
+          },
+          headers: headers,
+        )));
+  }
+
   Future<ApiClientResponse> _call(Future<ApiClientResponse> Function() send) async {
     final ApiClientResponse response;
     try {

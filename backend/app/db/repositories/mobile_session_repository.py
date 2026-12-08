@@ -71,6 +71,20 @@ class MobileSessionRepository(Repository):
         self.db.add(session)
         return session
 
+    def revoke_others(self, mobile_user_id: str, keep_session_id: str | None) -> int:
+        """Revoke every live session of the account except ``keep_session_id``
+        (no commit). Used after a sign-in method is removed or the phone
+        changes, so a device signed in through the old method is logged out."""
+        from sqlalchemy import update
+
+        stmt = update(MobileSession).where(
+            MobileSession.mobile_user_id == mobile_user_id,
+            MobileSession.revoked_at.is_(None),
+        )
+        if keep_session_id:
+            stmt = stmt.where(MobileSession.id != keep_session_id)
+        return self.db.execute(stmt.values(revoked_at=datetime.now(UTC))).rowcount or 0
+
     def revoke(self, session: MobileSession) -> MobileSession:
         session.revoked_at = datetime.now(UTC)
         session.last_used_at = datetime.now(UTC)

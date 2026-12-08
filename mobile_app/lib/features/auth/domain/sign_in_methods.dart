@@ -79,4 +79,14 @@ abstract interface class SignInMethodsRepository {
   Future<SignInMethods> linkClerk(String freshClerkSessionToken);
 
   Future<SignInMethods> unlink(String identityId, SignInProof proof);
+
+  /// Replaces the verified phone. [verificationId]/[code] come from a link
+  /// code sent to the NEW number; [freshClerkSessionToken] is a new Google or
+  /// Apple sign-in of this account. Other devices are signed out.
+  Future<SignInMethods> changePhone({
+    required String phone,
+    required String verificationId,
+    required String code,
+    required String freshClerkSessionToken,
+  });
 }

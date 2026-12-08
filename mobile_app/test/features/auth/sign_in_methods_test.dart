@@ -39,6 +39,15 @@ class _FakeRepo implements SignInMethodsRepository {
   }
 
   @override
+  Future<SignInMethods> changePhone({
+    required String phone,
+    required String verificationId,
+    required String code,
+    required String freshClerkSessionToken,
+  }) async =>
+      current = SignInMethods(identities: current.identities, phone: phone);
+
+  @override
   Future<SignInMethods> unlink(String id, SignInProof proof) async {
     unlinkCalls++;
     return current = SignInMethods(
@@ -80,6 +89,17 @@ void main() {
     expect(c.methods!.has('apple'), isTrue);
     expect(await c.unlink('i1', const SignInProof.clerk('t')), isTrue);
     expect(c.methods!.identities.map((i) => i.id), ['i2']);
+
+    expect(
+      await c.changePhone(
+        phone: '+77029998877',
+        verificationId: 'v',
+        code: '123456',
+        freshClerkSessionToken: 'fresh',
+      ),
+      isTrue,
+    );
+    expect(c.methods!.phone, '+77029998877');
 
     repo.failWith = 'identity_belongs_to_other_account';
     expect(await c.link('fresh'), isFalse);

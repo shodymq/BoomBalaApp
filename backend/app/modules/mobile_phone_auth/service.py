@@ -231,8 +231,11 @@ class PhoneAuthService:
 
     def link(
         self, user: MobileUser, raw_phone: str, verification_id: str, code: str,
-        context: AuthRequestContext | None = None,
+        context: AuthRequestContext | None = None, *, allow_replace: bool = False,
     ) -> MobileUser:
+        """Link a verified phone. ``allow_replace`` (phone change) is passed only
+        by a caller that has already re-authenticated the account with a fresh
+        independent proof; the new number is proven by this code."""
         self._require_enabled()
         self._throttle_verify(context, user.id)
         phone = self.normalize(raw_phone)
@@ -245,7 +248,7 @@ class PhoneAuthService:
             raise self._auth.authentication_required_exception()
         if locked.phone == phone and locked.phone_verified_at is not None:
             return locked
-        if locked.phone and locked.phone_verified_at is not None:
+        if locked.phone and locked.phone_verified_at is not None and not allow_replace:
             raise _err('phone_already_linked', 'К аккаунту уже привязан другой номер.', 409)
         owner = self._owner_of(phone)
         if owner is not None and owner.id != locked.id:
