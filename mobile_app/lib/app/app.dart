@@ -42,6 +42,10 @@ class _StarKidsAppState extends State<StarKidsApp> {
   StreamSubscription<PaymentReturnEvent>? _paymentReturnSubscription;
   late final AccountStateCoordinator _accountStateCoordinator;
   final _unauthenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  // Onboarding needs its own navigator too: with the shared key, a home
+  // route rendered while /me was loading survived the switch to the
+  // onboarding app and new users never saw onboarding (or consent).
+  final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -149,9 +153,11 @@ class _StarKidsAppState extends State<StarKidsApp> {
           // unauthenticated shell (or vice versa). MaterialApp rebuilds when
           // auth changes, but a shared navigator key can preserve the old
           // auth/loading route and leave it visible after a successful OTP.
-          navigatorKey: isAuthenticated
-              ? StarKidsApp.navigatorKey
-              : _unauthenticatedNavigatorKey,
+          navigatorKey: !isAuthenticated
+              ? _unauthenticatedNavigatorKey
+              : onboarding.isRequired
+                  ? _onboardingNavigatorKey
+                  : StarKidsApp.navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
