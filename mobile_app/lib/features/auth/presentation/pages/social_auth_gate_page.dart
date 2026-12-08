@@ -195,6 +195,19 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 // Debug builds only (tree-shaken in release) and only
                                 // with an explicit local-dev client configuration.
                                 if (!kReleaseMode && _auth.canDevLogin) ...[
+                                  const SizedBox(height: SK.s4),
+                                  SizedBox(
+                                    height: SKSpacing.tapTarget,
+                                    child: FilledButton(
+                                      key: const ValueKey('tester-login'),
+                                      onPressed: loading
+                                          ? null
+                                          : _auth.loginAsTester,
+                                      child: const Text(
+                                        'Войти как тестировщик',
+                                      ),
+                                    ),
+                                  ),
                                   const SizedBox(height: SK.s2),
                                   Center(
                                     child: TextButton(
@@ -205,7 +218,7 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                 context,
                                                 _auth,
                                               ),
-                                      child: const Text('Dev-вход (локально)'),
+                                      child: const Text('Вход по одноразовому коду'),
                                     ),
                                   ),
                                 ],

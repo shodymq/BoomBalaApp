@@ -395,6 +395,38 @@ class MobileAuthController extends ChangeNotifier {
   bool get canDevLogin =>
       _devLoginAllowed() && _repository is DevLoginRepository;
 
+  /// Closed iPhone staging: one tap, the enrolled device's Keychain key is
+  /// exchanged for a standard session (restore/refresh/logout unchanged).
+  Future<void> loginAsTester() async {
+    final repository = _repository;
+    if (!canDevLogin || repository is! DevLoginRepository) {
+      _errorMessage = 'Тестовый вход недоступен в этой сборке.';
+      _status = MobileAuthStatus.error;
+      notifyListeners();
+      return;
+    }
+    if (isBusy) return;
+    _errorMessage = null;
+    _pendingChallenge = null;
+    final generation = ++_authOperationGeneration;
+    _status = MobileAuthStatus.verifying;
+    _isRefreshingProfile = false;
+    _isLoggingOut = false;
+    notifyListeners();
+
+    final result = await (repository as DevLoginRepository).testerLogin();
+    if (generation != _authOperationGeneration) return;
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+    _errorMessage = (result as Failure<MobileAuthSession>).message;
+    _status = MobileAuthStatus.error;
+    notifyListeners();
+  }
+
   /// Local-development login with a one-time credential. Produces the same
   /// session as normal auth, so refresh, logout and restore are unchanged.
   Future<void> loginWithDevCredential({

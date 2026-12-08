@@ -33,6 +33,14 @@ class _DevRepo extends Fake
     lastCredential = credential;
     return result;
   }
+
+  int testerCalls = 0;
+
+  @override
+  Future<Result<MobileAuthSession>> testerLogin() async {
+    testerCalls++;
+    return result;
+  }
 }
 
 class _PlainRepo extends Fake implements MobileAuthRepository {}
@@ -186,6 +194,39 @@ void main() {
       );
       expect(controller.isAuthenticated, isFalse);
       expect(controller.errorMessage, 'expired');
+    });
+  });
+
+  group('MobileAuthController.loginAsTester', () {
+    test('gate closed: refuses and never calls the repository', () async {
+      final repo = _DevRepo(Success(_session()));
+      final controller = MobileAuthController(repository: repo);
+      await controller.loginAsTester();
+      expect(repo.testerCalls, 0);
+      expect(controller.isAuthenticated, isFalse);
+    });
+
+    test('enrolled device: one tap gives the normal session', () async {
+      final repo = _DevRepo(Success(_session()));
+      final controller = MobileAuthController(
+        repository: repo,
+        devLoginAllowed: () => true,
+      );
+      await controller.loginAsTester();
+      expect(repo.testerCalls, 1);
+      expect(controller.isAuthenticated, isTrue);
+      expect(controller.status, MobileAuthStatus.authenticated);
+    });
+
+    test('revoked or unenrolled device stays signed out with a reason', () async {
+      final repo = _DevRepo(const Failure<MobileAuthSession>('revoked'));
+      final controller = MobileAuthController(
+        repository: repo,
+        devLoginAllowed: () => true,
+      );
+      await controller.loginAsTester();
+      expect(controller.isAuthenticated, isFalse);
+      expect(controller.errorMessage, 'revoked');
     });
   });
 }

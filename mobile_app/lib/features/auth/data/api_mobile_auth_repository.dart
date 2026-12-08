@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
 import '../domain/dev_login_repository.dart';
@@ -8,17 +10,21 @@ import '../domain/otp_challenge.dart';
 import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
+import 'stage_tester_device_key.dart';
 
 class ApiMobileAuthRepository
     implements MobileAuthRepository, DevLoginRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
+    StageTesterDeviceKey? testerDeviceKey,
   })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+        _sessionStorage = sessionStorage,
+        _testerDeviceKey = testerDeviceKey ?? StageTesterDeviceKey();
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
+  final StageTesterDeviceKey _testerDeviceKey;
 
   /// Called after [syncSession] proved the current refresh token revoked and
   /// cleared storage. Feature repositories (profile, children, onboarding,
@@ -239,6 +245,66 @@ class ApiMobileAuthRepository
     }
   }
 
+  /// Closed staging builds only: make sure the device key exists and log its
+  /// public fingerprint (never the key) for the one-time server enrollment.
+  Future<void> prepareTesterDevice() async {
+    try {
+      final key = await _testerDeviceKey.readOrCreate();
+      debugPrint('[TESTER] device fingerprint sha256='
+          '${StageTesterDeviceKey.fingerprintOf(key)}');
+    } catch (_) {
+      debugPrint('[TESTER] device key unavailable (Keychain)');
+    }
+  }
+
+  @override
+  Future<Result<MobileAuthSession>> testerLogin() async {
+    final String deviceKey;
+    try {
+      deviceKey = await _testerDeviceKey.readOrCreate();
+    } catch (_) {
+      return const Failure<MobileAuthSession>(
+        'Не удалось подготовить ключ устройства в Keychain. Попробуйте снова.',
+      );
+    }
+    try {
+      final response = await _apiClient.postJson(
+        '/auth/stage-tester-login',
+        body: {'device_key': deviceKey},
+      );
+      if (response.isSuccess) {
+        final session = await _storeTokenResponse(response.jsonBody);
+        if (session != null) return Success<MobileAuthSession>(session);
+        return const Failure<MobileAuthSession>(
+          'Сервер вернул неполную сессию.',
+        );
+      }
+      if (response.statusCode == 401) {
+        return const Failure<MobileAuthSession>(
+          'Это устройство не привязано к тестовому аккаунту или доступ отозван.',
+        );
+      }
+      if (response.statusCode == 404) {
+        return const Failure<MobileAuthSession>(
+          'Тестовый вход недоступен: проверьте, что WireGuard включён, '
+          'или устройство ещё не привязано.',
+        );
+      }
+      return Failure<MobileAuthSession>(
+        'Тестовый сервер ответил ошибкой (${response.statusCode}). '
+        'Попробуйте позже.',
+      );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
+    } catch (_) {
+      return const Failure<MobileAuthSession>(
+        'Нет связи с тестовым сервером. Проверьте интернет и WireGuard.',
+      );
+    }
+  }
+
   @override
   Future<MobileAuthSession?> restoreSession() {
     return _sessionStorage.readSession();
@@ -302,6 +368,7 @@ class ApiMobileAuthRepository
                 _sessionStorage.epoch != epoch) {
               return const Failure<MobileAuthSession?>(_supersededMessage);
             }
+            debugPrint('[AUTH] refresh returned 401 -> local session cleared');
             await _sessionStorage.clearSession();
             onSessionRevoked?.call(session);
             return const Success<MobileAuthSession?>(null);
@@ -362,6 +429,7 @@ class ApiMobileAuthRepository
               _sessionStorage.epoch != epoch) {
             return const Failure<MobileAuthSession>(_supersededMessage);
           }
+          debugPrint('[AUTH] refresh returned 401 -> local session cleared');
           await _sessionStorage.clearSession();
           return const Failure<MobileAuthSession>(
             'Сессия больше не действительна. Войдите снова.',

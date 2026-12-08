@@ -294,6 +294,7 @@ def stage_synthetic_login_configuration_error(settings: Settings) -> str | None:
         or bool((settings.stage_synthetic_login_peer_cidr or '').strip())
         or bool((settings.stage_synthetic_login_phone or '').strip())
         or bool((settings.stage_synthetic_login_user_id or '').strip())
+        or bool((settings.stage_synthetic_login_device_key_sha256 or '').strip())
     )
     if not configured:
         return None
@@ -331,6 +332,9 @@ def stage_synthetic_login_configuration_error(settings: Settings) -> str | None:
         return 'STAGE_SYNTHETIC_LOGIN_PHONE must be a normalized synthetic +7000xxxxxxx number'
     if not re.fullmatch(r'[0-9a-f]{32}', settings.stage_synthetic_login_user_id):
         return 'STAGE_SYNTHETIC_LOGIN_USER_ID must identify the seeded account'
+    device_key_hash = settings.stage_synthetic_login_device_key_sha256 or ''
+    if device_key_hash and not re.fullmatch(r'[0-9a-f]{64}', device_key_hash):
+        return 'STAGE_SYNTHETIC_LOGIN_DEVICE_KEY_SHA256 must be a lowercase hex SHA-256'
     return None
 
 

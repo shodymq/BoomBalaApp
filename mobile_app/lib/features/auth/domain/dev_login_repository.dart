@@ -12,4 +12,8 @@ abstract interface class DevLoginRepository {
     required String verificationId,
     required String credential,
   });
+
+  /// Closed iPhone staging: sign in the enrolled device with its Keychain key
+  /// (see StageTesterDeviceKey). Same standard session as every other login.
+  Future<Result<MobileAuthSession>> testerLogin();
 }

@@ -253,6 +253,9 @@ abstract final class ServiceRegistry {
     final authRepository = mobileAuthRepository;
     if (authRepository is ApiMobileAuthRepository) {
       authRepository.onSessionRevoked = mobileAuthController.onSessionRevoked;
+      if (AppEnvironment.isDevLoginAvailable) {
+        unawaited(authRepository.prepareTesterDevice());
+      }
     }
     mobileAuthController.configureLogoutHooks(
       beforeLogout: pushTokenController.prepareForLogout,

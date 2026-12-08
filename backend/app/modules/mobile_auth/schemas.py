@@ -23,6 +23,11 @@ class DevLoginRequest(BaseModel):
     credential: str = Field(min_length=32, max_length=128)
 
 
+class StageTesterLoginRequest(BaseModel):
+    # 32 random bytes, base64url without padding (43 chars), from the Keychain.
+    device_key: str = Field(min_length=43, max_length=128)
+
+
 class MobileEmailRegistrationRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)

@@ -363,3 +363,106 @@ class StageSyntheticLoginExchangeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+DEVICE_KEY = 'k' * 43
+DEVICE_KEY_SHA256 = __import__('hashlib').sha256(DEVICE_KEY.encode()).hexdigest()
+
+
+class StageTesterDeviceLoginTests(StageSyntheticLoginExchangeTests):
+    """"Sign in as tester": enrolled device key on the same staging-only gate."""
+
+    def _device(self, *, key: str = DEVICE_KEY, ip: str = PEER, settings: Settings | None = None):
+        from app.modules.mobile_auth.schemas import StageTesterLoginRequest
+
+        with self.SessionLocal() as session:
+            service = MobileAuthService(
+                settings=settings or make_settings(
+                    stage_synthetic_login_device_key_sha256=DEVICE_KEY_SHA256
+                ),
+                user_repository=MobileUserRepository(session),
+                session_repository=MobileSessionRepository(session),
+                otp_challenge_repository=MobileOtpChallengeRepository(session),
+            )
+            return service.stage_tester_device_login(
+                StageTesterLoginRequest(device_key=key),
+                context=AuthRequestContext(ip_address=ip),
+            ), service
+
+    def _device_denied(self, status_code: int, code: str, **kwargs) -> None:
+        with self.assertRaises(DomainHTTPException) as ctx:
+            self._device(**kwargs)
+        self.assertEqual(ctx.exception.status_code, status_code)
+        self.assertEqual(ctx.exception.code, code)
+
+    def _seed_user(self, active: bool = True) -> None:
+        with self.SessionLocal() as session:
+            user = MobileUser(phone=PHONE, id=USER_ID)
+            session.add(user)
+            session.flush()
+            user.is_active = active
+            session.commit()
+
+    def test_enrolled_key_yields_standard_refreshable_session_repeatedly(self) -> None:
+        from app.modules.mobile_auth.schemas import MobileRefreshRequest
+
+        self._seed_user()
+        for expected in (1, 2):
+            response, service = self._device()
+            self.assertEqual(response.user.id, USER_ID)
+            self.assertEqual(self._session_count(), expected)
+        with self.SessionLocal() as session:
+            full_profile = make_settings(
+                stage_synthetic_login_device_key_sha256=DEVICE_KEY_SHA256,
+                database_url='postgresql+psycopg://bb-mobile-iphone-stg@bb-stage-unix.invalid/'
+                             'bb_mobile_iphone_stg?host=/run/bb-mobile-iphone-stg-pg',
+                redis_url='redis://:test-only-value@127.0.0.1:56387/0',
+                backend_cors_origins='https://mobile-staging.boombala.kz:18443',
+                ticket_qr_secret='q' * 48, push_notifications_enabled=False,
+                otp_mock_mode=False, mobile_lead_intake_enabled=False,
+            )
+            service = MobileAuthService(
+                settings=full_profile,
+                user_repository=MobileUserRepository(session),
+                session_repository=MobileSessionRepository(session),
+                otp_challenge_repository=MobileOtpChallengeRepository(session),
+            )
+            refreshed = service.refresh(MobileRefreshRequest(refresh_token=response.refresh_token))
+            self.assertEqual(refreshed.user.id, USER_ID)
+
+    def test_wrong_key_denied(self) -> None:
+        self._seed_user()
+        self._device_denied(401, 'dev_login_invalid', key='x' * 43)
+        self.assertEqual(self._session_count(), 0)
+
+    def test_not_enrolled_or_revoked_hash_is_unavailable(self) -> None:
+        self._seed_user()
+        self._device_denied(404, 'dev_login_unavailable', settings=make_settings())
+
+    def test_wrong_peer_and_non_staging_denied(self) -> None:
+        self._seed_user()
+        self._device_denied(404, 'dev_login_unavailable', ip='192.0.2.11')
+        for env in ('production', 'development', 'test'):
+            with self.subTest(env=env):
+                self._device_denied(404, 'dev_login_unavailable', settings=make_settings(
+                    app_env=env, stage_synthetic_login_device_key_sha256=DEVICE_KEY_SHA256))
+        self.assertEqual(self._session_count(), 0)
+
+    def test_inactive_or_missing_synthetic_user_denied(self) -> None:
+        self._device_denied(401, 'dev_login_invalid')
+        self._seed_user(active=False)
+        self._device_denied(401, 'dev_login_invalid')
+        self.assertEqual(self._session_count(), 0)
+
+    def test_hash_must_be_lowercase_hex_sha256(self) -> None:
+        from app.core.config.validation import stage_synthetic_login_configuration_error
+
+        for bad in ('abc', DEVICE_KEY_SHA256.upper(), DEVICE_KEY_SHA256 + '0'):
+            with self.subTest(bad=bad):
+                self.assertIn('DEVICE_KEY_SHA256', stage_synthetic_login_configuration_error(
+                    make_settings(stage_synthetic_login_device_key_sha256=bad)) or '')
+        self.assertIn('only when APP_ENV=staging', stage_synthetic_login_configuration_error(
+            make_settings(app_env='production', stage_synthetic_login_enabled=False,
+                          stage_synthetic_login_peer_cidr='', stage_synthetic_login_phone='',
+                          stage_synthetic_login_user_id='',
+                          stage_synthetic_login_device_key_sha256=DEVICE_KEY_SHA256)) or '')

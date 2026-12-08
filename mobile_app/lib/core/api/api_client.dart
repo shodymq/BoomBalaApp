@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -8,7 +9,9 @@ class ApiClient {
   ApiClient({
     required this.baseUrl,
     http.Client? httpClient,
-  }) : _httpClient = httpClient ?? http.Client();
+  }) : _httpClient = kReleaseMode
+            ? (httpClient ?? http.Client())
+            : DiagnosticHttpClient(httpClient ?? http.Client());
 
   final String baseUrl;
   final http.Client _httpClient;
@@ -213,4 +216,34 @@ class ApiClientResponse {
 
     return null;
   }
+}
+
+
+/// Non-release only: one line per request with method, path (no query),
+/// status, latency and whether an Authorization header was sent. Never logs
+/// header values, tokens or bodies. Read on device via the unified log.
+class DiagnosticHttpClient extends http.BaseClient {
+  DiagnosticHttpClient(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final started = DateTime.now();
+    final line = '${request.method} ${request.url.path} '
+        'auth=${request.headers.containsKey('Authorization')}';
+    try {
+      final response = await _inner.send(request);
+      debugPrint('[HTTP] $line -> ${response.statusCode} '
+          '(${DateTime.now().difference(started).inMilliseconds} ms)');
+      return response;
+    } catch (error) {
+      debugPrint('[HTTP] $line -> ${error.runtimeType} '
+          '(${DateTime.now().difference(started).inMilliseconds} ms)');
+      rethrow;
+    }
+  }
+
+  @override
+  void close() => _inner.close();
 }

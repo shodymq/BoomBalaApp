@@ -25,6 +25,7 @@ from .schemas import (
     OTPRequestResponse,
     OTPVerifyRequest,
     DevLoginRequest,
+    StageTesterLoginRequest,
 )
 from .service import MobileAuthService
 
@@ -91,6 +92,25 @@ def stage_synthetic_login(
     service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> MobileAuthResponse:
     return service.stage_synthetic_login(payload, context=context)
+
+
+@stage_router.post(
+    '/stage-tester-login',
+    response_model=MobileAuthResponse,
+    response_model_exclude_none=True,
+    responses={
+        401: {'model': ErrorResponse},
+        404: {'model': ErrorResponse},
+        422: {'model': ErrorResponse},
+        503: {'model': ErrorResponse},
+    },
+)
+def stage_tester_device_login(
+    payload: StageTesterLoginRequest,
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+) -> MobileAuthResponse:
+    return service.stage_tester_device_login(payload, context=context)
 
 
 @router.post(

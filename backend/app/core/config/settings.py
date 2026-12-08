@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     stage_synthetic_login_phone: str = ''
     stage_synthetic_login_user_id: str = ''
     stage_synthetic_login_credential_ttl_seconds: int = Field(default=120, gt=0, le=300)
+    # SHA-256 (lowercase hex) of the device key generated inside the enrolled
+    # iPhone's Keychain. Only the hash lives on the server; clearing or
+    # changing it revokes the "tester" button for that device.
+    stage_synthetic_login_device_key_sha256: str = ''
     jwt_access_token_ttl_minutes: int = 30
     # Shared secret between the Next.js CRM server and FastAPI. Unset or shorter than 32 characters disables the staff
     # token bridge (fail closed). Never logged, never returned.

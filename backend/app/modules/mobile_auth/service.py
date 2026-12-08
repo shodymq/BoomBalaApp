@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from datetime import timedelta
 from ipaddress import ip_address
+import hashlib
+import hmac
 import logging
 import re
 import secrets
@@ -53,6 +55,7 @@ from .clerk_verifier import (
     VerifiedClerkIdentity,
 )
 from .schemas import (
+    StageTesterLoginRequest,
     MobileClerkExchangeRequest,
     MobileAuthResponse,
     MobileCurrentUserResponse,
@@ -335,15 +338,8 @@ class MobileAuthService:
             self.otp_challenge_repository.db.commit()
             raise self.invalid_dev_login_exception()
 
-        user_id = self.settings.stage_synthetic_login_user_id
-        user = self.user_repository.get_by_id(user_id)
-        if (
-            challenge.mobile_user_id != user_id
-            or user is None or not user.is_active or user.phone != phone
-            or user.clerk_user_id is not None or user.email is not None
-            or user.password_hash is not None or user.deleted_at is not None
-            or user.deletion_requested_at is not None
-        ):
+        user = self._pinned_stage_synthetic_user(phone)
+        if challenge.mobile_user_id != self.settings.stage_synthetic_login_user_id or user is None:
             challenge.consumed_at = now
             self.otp_challenge_repository.db.commit()
             raise self.invalid_dev_login_exception()
@@ -352,6 +348,49 @@ class MobileAuthService:
         self.otp_challenge_repository.db.commit()
         self.user_repository.record_successful_login(user)
         return self._build_auth_response(user, self._create_session_for_user(user))
+
+    def stage_tester_device_login(
+        self,
+        payload: StageTesterLoginRequest,
+        *,
+        context: AuthRequestContext | None = None,
+    ) -> MobileAuthResponse:
+        """"Sign in as tester": the enrolled device presents its Keychain key.
+
+        Same staging-only gate as ``stage_synthetic_login`` (APP_ENV=staging,
+        exact enrolled WireGuard peer, pinned synthetic account) plus one more
+        factor: SHA-256 of the device key must equal the single enrolled hash.
+        The server stores only the hash; clearing or rotating it revokes the
+        device. Issues the same standard session/refresh pair as every login.
+        """
+        self._ensure_stage_synthetic_login_available(
+            context or AuthRequestContext(ip_address='unknown')
+        )
+        enrolled = (self.settings.stage_synthetic_login_device_key_sha256 or '').strip()
+        if not enrolled:
+            raise self.dev_login_unavailable_exception()
+        presented = hashlib.sha256(payload.device_key.encode('utf-8')).hexdigest()
+        if not hmac.compare_digest(presented, enrolled):
+            raise self.invalid_dev_login_exception()
+        user = self._pinned_stage_synthetic_user(
+            self.settings.stage_synthetic_login_phone.strip()
+        )
+        if user is None:
+            raise self.invalid_dev_login_exception()
+        self.user_repository.record_successful_login(user)
+        return self._build_auth_response(user, self._create_session_for_user(user))
+
+    def _pinned_stage_synthetic_user(self, phone: str) -> MobileUser | None:
+        """The pinned seeded account, only while it is still purely synthetic."""
+        user = self.user_repository.get_by_id(self.settings.stage_synthetic_login_user_id)
+        if (
+            user is None or not user.is_active or user.phone != phone
+            or user.clerk_user_id is not None or user.email is not None
+            or user.password_hash is not None or user.deleted_at is not None
+            or user.deletion_requested_at is not None
+        ):
+            return None
+        return user
 
     def register_with_email(
         self,
