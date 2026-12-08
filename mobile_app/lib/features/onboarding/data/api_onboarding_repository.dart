@@ -31,7 +31,16 @@ class ApiOnboardingRepository implements OnboardingRepository {
         '/me',
         headers: buildMobileAuthAuthorizationHeader(session),
       ),
-      map: (json) => UserProfileDto.fromJson(json).toDomain(),
+      map: (json) {
+        // A 2xx without a real profile (captive portal, proxy, empty body)
+        // must not read as "onboarding not completed": the DTO defaults that
+        // flag to false and the gate would send a registered user back to
+        // onboarding. Treat it as a failed load instead.
+        if (json['onboardingCompleted'] is! bool) {
+          throw const FormatException('profile without onboarding state');
+        }
+        return UserProfileDto.fromJson(json).toDomain();
+      },
       fallback: 'Не удалось загрузить профиль. Попробуйте снова.',
     );
   }

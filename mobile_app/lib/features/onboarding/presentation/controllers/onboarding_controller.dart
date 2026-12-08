@@ -30,6 +30,7 @@ class OnboardingController extends ChangeNotifier {
   OnboardingCompletion? _completion;
   bool _requestInFlight = false;
   String? _loadedAccountId;
+  String? _completedAccountId;
   int _operationGeneration = 0;
 
   OnboardingStatus get status => _status;
@@ -59,9 +60,17 @@ class OnboardingController extends ChangeNotifier {
       if (result is Success<UserProfile>) {
         final profile = result.data;
         _loadedAccountId = requestedAccountId;
-        _status = profile.onboardingCompleted
+        // Onboarding never becomes incomplete again for the same account, so
+        // a later contradicting response must not push a known-registered
+        // user back to onboarding.
+        final knownComplete = _completedAccountId != null &&
+            _completedAccountId == requestedAccountId;
+        _status = profile.onboardingCompleted || knownComplete
             ? OnboardingStatus.complete
             : OnboardingStatus.required;
+        if (_status == OnboardingStatus.complete) {
+          _completedAccountId = requestedAccountId;
+        }
       } else {
         _status = OnboardingStatus.error;
         _errorMessage = (result as Failure<UserProfile>).message;
@@ -102,6 +111,7 @@ class OnboardingController extends ChangeNotifier {
       if (result is Success<OnboardingCompletion>) {
         _completion = result.data;
         _loadedAccountId = _accountId;
+        _completedAccountId = _accountId;
         _status = OnboardingStatus.complete;
         return true;
       }
@@ -136,6 +146,7 @@ class OnboardingController extends ChangeNotifier {
       _requestInFlight = false;
       _completion = null;
       _loadedAccountId = null;
+      _completedAccountId = null;
       _errorMessage = null;
       _status = OnboardingStatus.idle;
       notifyListeners();
