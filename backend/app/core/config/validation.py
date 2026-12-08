@@ -308,7 +308,17 @@ def whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
 
 
 def _whatsapp_otp_configuration_errors(settings: Settings) -> list[str]:
-    return whatsapp_otp_configuration_errors(settings)
+    errors = whatsapp_otp_configuration_errors(settings)
+    # U-02 (fail closed): a WhatsApp code must never open an account that also
+    # has Google/Apple/e-mail in production until a recycled-number defence is
+    # implemented and accepted. Account activity alone proves nothing about
+    # who holds the number today. Checked even while OTP itself is off.
+    if settings.is_production and settings.whatsapp_otp_linked_account_sign_in:
+        errors.append(
+            'WHATSAPP_OTP_LINKED_ACCOUNT_SIGN_IN must be false in production until a '
+            'recycled-number defence is implemented and accepted'
+        )
+    return errors
 
 
 def _trusted_proxy_configuration_error(

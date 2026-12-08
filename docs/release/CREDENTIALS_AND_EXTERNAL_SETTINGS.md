@@ -17,7 +17,9 @@ Legend: **[owner]** owner's account action; **[secret]** server secret (VPS env)
 | App Store Connect app record; App Privacy answers; review **demo account**; Privacy Policy URL and account-deletion URL (hosted, public) | [owner] | review |
 | Sign in with Apple in **Clerk**: Apple native/ID-token sign-in configured with the same Team ID / Key / bundle id | [owner] Clerk dashboard → SSO → Apple | `idTokenSignIn(provider: apple)` |
 
-Already done in code: `ITSAppUsesNonExemptEncryption=false`, `PERMISSION_NOTIFICATIONS=1` (H-02), `aps-environment=production` for Release, Release refuses any bundle id other than `kz.boombala.app`.
+Already done in code: `PERMISSION_NOTIFICATIONS=1` (H-02), `aps-environment=production` for Release, Release refuses any bundle id other than `kz.boombala.app`.
+
+**Open decision (owner): export compliance.** `ITSAppUsesNonExemptEncryption` is deliberately NOT set; App Store Connect asks on each upload until it is decided. Facts for the decision: the app's own code adds no cryptography beyond OS/SDK facilities (HTTPS via the OS and Dart `HttpClient`, Keychain/Secure Enclave via OS APIs, Firebase and Clerk SDKs over TLS; the Secure Enclave tester key exists only in the dev flavor). Whether that qualifies as exempt, and whether any filing (e.g. US self-classification, France) applies, is the owner's/legal determination; set the key only after it is made.
 
 ## 2. Google
 

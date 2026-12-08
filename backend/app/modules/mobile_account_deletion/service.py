@@ -64,6 +64,15 @@ class MaintenanceReport:
     apple_unconfirmed_user_ids: tuple[str, ...] = ()
 
 
+def aggregate_apple(results: list[str]) -> str:
+    """One outcome for all identities: any unconfirmed grant wins."""
+    if 'not_confirmed' in results:
+        return 'not_confirmed'
+    if 'revoked' in results:
+        return 'revoked'
+    return 'not_applicable'
+
+
 class AccountDeletionService:
     def __init__(
         self,
@@ -273,34 +282,65 @@ class AccountDeletionService:
 
     def _finish(self, user: MobileUser) -> DeletionOutcome:
         """Complete the external, retryable steps of an erased account:
-        avatar file, then the Clerk identity (with Apple revocation).
+        avatar file, then EVERY linked Clerk identity (with Apple revocation).
 
         Re-takes the user row lock (held across the external calls) so two
-        concurrent deletions cannot both talk to Clerk."""
+        concurrent deletions cannot both talk to Clerk.
+
+        U-01: the Apple outcome aggregates all identities; one unconfirmed
+        Apple grant makes the whole result 'not_confirmed'. A revocation done
+        earlier with the deletion's authorization code is credited only to the
+        account's single Apple identity, never to several."""
         user = self._lock(user)
         self._remove_avatar(user)
+        rows = self._db.scalars(
+            select(MobileUserIdentity).where(MobileUserIdentity.mobile_user_id == user.id)
+        ).all()
+        subjects: list[str] = []
+        for subject in [user.clerk_user_id, *(r.subject for r in rows)]:
+            if subject and subject not in subjects:
+                subjects.append(subject)
+        revoked_by_code = user.apple_revoked_at is not None
+        apple_subjects = self._apple_subjects(subjects) if revoked_by_code else None
         identity = 'completed'
-        apple = 'not_applicable'
-        if user.clerk_user_id:
-            if user.apple_revoked_at is not None:
-                result = self._clerk.delete(user.clerk_user_id, apple_already_revoked=True)
+        results: list[str] = []
+        for subject in subjects:
+            if apple_subjects is not None:
+                credited = apple_subjects == [subject]
+            else:  # unknown: previous behaviour, primary only
+                credited = revoked_by_code and subject == user.clerk_user_id
+            if credited:
+                result = self._clerk.delete(subject, apple_already_revoked=True)
             else:
-                result = self._clerk.delete(user.clerk_user_id)
-            apple = result.apple
+                result = self._clerk.delete(subject)
+            results.append(result.apple)
             if result.deleted:
-                primary = user.clerk_user_id
-                user.clerk_user_id = None
                 self._db.execute(delete(MobileUserIdentity).where(
-                    MobileUserIdentity.mobile_user_id == user.id, MobileUserIdentity.subject == primary))
-                self._db.add(user)
+                    MobileUserIdentity.mobile_user_id == user.id, MobileUserIdentity.subject == subject))
+                if user.clerk_user_id == subject:
+                    # The id stays on the (inactive) row until deleted, so
+                    # sign-in with it keeps being refused and a retry finishes.
+                    user.clerk_user_id = None
+                    self._db.add(user)
             else:
-                # The id stays on the (inactive) row so sign-in with that
-                # Clerk identity keeps being refused and a retry can finish.
                 identity = 'pending'
-        if not self._finish_linked_identities(user):
-            identity = 'pending'
         self._db.commit()
-        return DeletionOutcome(status='deleted', identity_deletion=identity, apple_revocation=apple)
+        return DeletionOutcome(status='deleted', identity_deletion=identity,
+                               apple_revocation=aggregate_apple(results))
+
+    def _apple_subjects(self, subjects: list[str]) -> list[str] | None:
+        """Subjects Clerk reports as Apple identities; None when unknown."""
+        is_apple = getattr(self._clerk, 'is_apple', None)
+        if is_apple is None:
+            return None
+        found = []
+        for subject in subjects:
+            answer = is_apple(subject)
+            if answer is None:
+                return None
+            if answer:
+                found.append(subject)
+        return found
 
     # ---- checks -----------------------------------------------------------
 
@@ -416,22 +456,6 @@ class AccountDeletionService:
                 MobileUserIdentity.subject == subject,
             )
         ) > 0
-
-    def _finish_linked_identities(self, user: MobileUser) -> bool:
-        """Delete every additional linked Clerk identity of an erased account.
-        True when none remains (each row goes only after Clerk confirmed)."""
-        rows = self._db.scalars(
-            select(MobileUserIdentity).where(MobileUserIdentity.mobile_user_id == user.id)
-        ).all()
-        done = True
-        for row in rows:
-            if row.subject == user.clerk_user_id:
-                continue  # the primary is handled with Apple revocation above
-            if self._clerk.delete(row.subject).deleted:
-                self._db.delete(row)
-            else:
-                done = False
-        return done
 
     # ---- erasure ----------------------------------------------------------
 

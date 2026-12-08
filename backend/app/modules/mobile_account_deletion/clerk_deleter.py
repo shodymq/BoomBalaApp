@@ -106,6 +106,15 @@ class ClerkIdentityDeleter:
             logger.warning('Apple revocation failed unexpectedly')
             return 'failed'
 
+    def is_apple(self, clerk_user_id: str) -> bool | None:
+        """Whether the Clerk user signs in with Apple; None when unknown."""
+        if not self._secret_key:
+            return None
+        payload = self._get_user(clerk_user_id)
+        if payload is None:
+            return None
+        return bool(payload) and self._has_apple(payload)
+
     def delete(self, clerk_user_id: str, *, apple_already_revoked: bool = False) -> IdentityDeletionResult:
         if not self._secret_key:
             logger.warning('Clerk secret key not configured; identity deletion pending')
