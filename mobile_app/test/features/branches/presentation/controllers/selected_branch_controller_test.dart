@@ -97,6 +97,35 @@ void main() {
       expect(preferences.getString('preferred_branch_id'), 'branch-main');
     },
   );
+
+  test('offline load never overwrites the saved branch choice', () async {
+    SharedPreferences.setMockInitialValues({
+      'preferred_branch_id': 'branch-from-backend',
+    });
+    final controller = SelectedBranchController(
+      localStorage: LocalStorage(),
+      branchRepository: _OfflineBranchRepository(),
+    );
+
+    try {
+      await controller.load();
+    } catch (_) {
+      // Production builds surface unavailable branch data as an error.
+    }
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('preferred_branch_id'), 'branch-from-backend');
+  });
+}
+
+class _OfflineBranchRepository implements BranchRepository {
+  @override
+  Future<BranchOption> getBranch(String branchIdOrSlug) =>
+      Future.error(Exception('offline'));
+
+  @override
+  Future<List<BranchOption>> listBranches() =>
+      Future.error(Exception('offline'));
 }
 
 class _FakeBranchRepository implements BranchRepository {

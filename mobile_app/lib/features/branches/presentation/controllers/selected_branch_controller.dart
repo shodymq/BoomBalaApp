@@ -53,7 +53,9 @@ class SelectedBranchController extends ChangeNotifier {
       );
       _selectedBranch = resolvedBranch;
 
-      if (storedBranchId != _selectedBranch.id) {
+      // The branch list is unavailable (offline): a fallback must never
+      // overwrite the user's saved choice, only fill an empty one.
+      if (storedBranchId == null) {
         await _localStorage.savePreferredBranch(_selectedBranch.id);
       }
     }
