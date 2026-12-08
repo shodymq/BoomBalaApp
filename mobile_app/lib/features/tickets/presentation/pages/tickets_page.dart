@@ -589,9 +589,8 @@ class _IssuedTicketCard extends StatelessWidget {
         delay: revealDelay,
         child: _Stub(
           title: ticket.title,
-          status: ticket.isIssued
-              ? AppL10n.of(context).t('Действует', 'Жарамды')
-              : ticket.status,
+          status: AppL10n.of(context)
+              .t(ticket.statusLabels.$1, ticket.statusLabels.$2),
           positive: ticket.isIssued,
           number: ticket.ticketNumber,
           rows: [
