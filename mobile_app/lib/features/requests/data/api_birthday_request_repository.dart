@@ -7,6 +7,7 @@ import '../domain/birthday_request_repository.dart';
 import '../domain/birthday_request_submission.dart';
 import 'birthday_request_api_contract.dart';
 import 'birthday_request_api_models.dart';
+import 'lead_error_message.dart';
 
 class ApiBirthdayRequestRepository implements BirthdayRequestRepository {
   ApiBirthdayRequestRepository({
@@ -37,6 +38,11 @@ class ApiBirthdayRequestRepository implements BirthdayRequestRepository {
           response.jsonBody!,
         ).toDomain();
         return Success<BirthdayRequestSubmission>(submission);
+      }
+
+      final blocked = leadErrorMessage(response.statusCode, response.jsonBody);
+      if (blocked != null) {
+        return Failure<BirthdayRequestSubmission>(blocked);
       }
 
       final error = BirthdayRequestApiError.fromJson(response.jsonBody);

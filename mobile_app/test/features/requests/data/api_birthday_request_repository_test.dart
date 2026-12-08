@@ -144,5 +144,40 @@ void main() {
         expect(authorizationHeader, isNull);
       },
     );
+
+    test('server-side intake switch off tells the parent to call, not retry',
+        () async {
+      final repository = ApiBirthdayRequestRepository(
+        apiClient: ApiClient(
+          baseUrl: 'http://example.com',
+          httpClient: MockClient((request) async => http.Response(
+                jsonEncode({
+                  'error': {
+                    'code': 'lead_intake_disabled',
+                    'message': 'Online requests are not accepted yet.',
+                    'details': [],
+                  },
+                }),
+                503,
+                headers: const {'content-type': 'application/json'},
+              )),
+        ),
+        sessionStorage: MobileAuthSessionStorage(),
+      );
+
+      final result = await repository.submitBirthdayRequest(
+        const BirthdayRequestPayload(
+          name: 'Dana',
+          phone: '+77070000002',
+          branchId: 'branch-main',
+          guestCount: 8,
+        ),
+      );
+
+      expect(result, isA<Failure<BirthdayRequestSubmission>>());
+      final message = (result as Failure<BirthdayRequestSubmission>).message;
+      expect(message, contains('Позвоните'));
+      expect(message, isNot(contains('Попробуйте еще раз')));
+    });
   });
 }

@@ -11,7 +11,7 @@
 #   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   ANDROID_UPLOAD_CERT_SHA256    the upload certificate SHA-256 the owner recorded when the key was
 #                                 created (AA:BB:... or plain hex). The built bundle must be signed by exactly it.
-# Optional: MOBILE_REQUEST_FORMS_ENABLED=true (default false in this script, until the CRM receiver is accepted)
+# Optional: MOBILE_REQUEST_FORMS_ENABLED=true (default false; needs LEAD_INTAKE_ACCEPTANCE_REF, see docs/release/REQUEST_FORMS_ENABLEMENT.md)
 # Optional: MOBILE_FIREBASE_ENABLED=true (only with the approved production Firebase/FCM setup; default off)
 set -euo pipefail
 set +x
@@ -39,6 +39,12 @@ check_bool MOBILE_FIREBASE_ENABLED
 # Flags that must stay off in this release candidate (payments, WhatsApp OTP). The live request forms are
 # forced off below until the CRM receiver is accepted; set MOBILE_REQUEST_FORMS_ENABLED=true only after that.
 check_bool MOBILE_REQUEST_FORMS_ENABLED
+# Request forms send leads that only reach a manager once the backend intake
+# (MOBILE_LEAD_INTAKE_ENABLED) and the CRM receiver are accepted. Enabling them
+# needs a recorded acceptance reference (ticket, date or PR), kept in the evidence.
+if [[ "${MOBILE_REQUEST_FORMS_ENABLED:-false}" == "true" && -z "${LEAD_INTAKE_ACCEPTANCE_REF:-}" ]]; then
+  echo "MOBILE_REQUEST_FORMS_ENABLED=true requires LEAD_INTAKE_ACCEPTANCE_REF (backend intake + CRM receiver acceptance)" >&2; exit 2
+fi
 for off in MOBILE_ONLINE_PAYMENTS_ENABLED MOBILE_WHATSAPP_OTP_ENABLED; do
   check_bool "$off"
   [[ "${!off:-false}" == "false" ]] || { echo "$off must not be enabled in this release candidate" >&2; exit 2; }
@@ -133,6 +139,7 @@ out="$root/mobile_app/build/release-evidence-android-$mode.txt"
   echo "online_payments_enabled: false"
   echo "whatsapp_otp_enabled: false"
   echo "request_forms_enabled: ${MOBILE_REQUEST_FORMS_ENABLED:-false}"
+  echo "lead_intake_acceptance_ref: ${LEAD_INTAKE_ACCEPTANCE_REF:-none}"
   echo "verify: $(tail -1 "$verify_out")"
 } | tee "$out"
 echo "bundle: $root/mobile_app/$aab"

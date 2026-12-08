@@ -7,6 +7,7 @@ import '../domain/contact_request_repository.dart';
 import '../domain/contact_request_submission.dart';
 import 'contact_request_api_contract.dart';
 import 'contact_request_api_models.dart';
+import 'lead_error_message.dart';
 
 class ApiContactRequestRepository implements ContactRequestRepository {
   ApiContactRequestRepository({
@@ -37,6 +38,11 @@ class ApiContactRequestRepository implements ContactRequestRepository {
           response.jsonBody!,
         ).toDomain();
         return Success<ContactRequestSubmission>(submission);
+      }
+
+      final blocked = leadErrorMessage(response.statusCode, response.jsonBody);
+      if (blocked != null) {
+        return Failure<ContactRequestSubmission>(blocked);
       }
 
       return const Failure<ContactRequestSubmission>(
