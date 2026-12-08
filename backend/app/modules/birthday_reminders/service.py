@@ -346,6 +346,7 @@ class BirthdayReminderService:
             .where(
                 MobileNotificationDevice.mobile_user_id == user_id,
                 MobileNotificationDevice.notifications_enabled.is_(True),
+                MobileNotificationDevice.marketing_enabled.is_(True),
                 MobileNotificationDevice.permission_status.not_in(
                     ['denied', 'unavailable']
                 ),

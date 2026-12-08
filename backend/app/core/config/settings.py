@@ -26,7 +26,23 @@ class Settings(BaseSettings):
     otp_resend_cooldown_seconds: int = Field(default=60, gt=0, le=3600)
     otp_request_limit_per_phone: int = Field(default=5, gt=0, le=100)
     otp_request_limit_per_ip: int = Field(default=20, gt=0, le=500)
+    # Delivery of mobile leads to the employee CRM (signed webhook, outbox + retry).
+    # Unset URL or a secret shorter than 32 characters keeps rows pending; nothing is sent.
+    crm_lead_webhook_url: str | None = None
+    crm_lead_webhook_secret: str | None = None
+    crm_lead_webhook_timeout_seconds: int = Field(default=10, gt=0, le=60)
+    # Alert threshold only: transient failures (408/429/5xx/network) never drop a lead; a row
+    # with this many attempts is reported as `stuck` by the health check.
+    crm_lead_delivery_max_attempts: int = Field(default=12, gt=0, le=100)
+    lead_replay_limit_per_actor: int = Field(default=120, gt=0, le=5000)
+    lead_submit_limit_per_actor: int = Field(default=20, gt=0, le=1000)
+    lead_submit_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_request_window_seconds: int = Field(default=3600, gt=0, le=86400)
+    account_deletion_journal_path: str = ''
+    account_deletion_public_limit_per_ip: int = Field(default=10, gt=0, le=500)
+    account_deletion_public_limit_per_contact: int = Field(default=3, gt=0, le=100)
+    account_deletion_public_limit_global: int = Field(default=100, gt=0, le=10000)
+    account_deletion_public_window_seconds: int = Field(default=3600, gt=0, le=86400)
     otp_verify_limit_per_ip_phone: int = Field(default=10, gt=0, le=100)
     otp_verify_window_seconds: int = Field(default=600, gt=0, le=86400)
     dev_login_enabled: bool = False
@@ -47,6 +63,45 @@ class Settings(BaseSettings):
     whatsapp_service_token: str | None = None
     whatsapp_allowed_ips: str = '127.0.0.1,::1'
     whatsapp_rate_limit_per_minute: int = Field(default=30, gt=0, le=600)
+    # Own WhatsApp OTP through the official Meta Cloud API. OFF by default; the
+    # app hides the option and every /auth/phone endpoint refuses while off.
+    whatsapp_otp_enabled: bool = False
+    whatsapp_otp_provider: str = 'meta'  # 'console' only in development/test
+    whatsapp_cloud_api_base: str = 'https://graph.facebook.com'
+    whatsapp_cloud_api_version: str | None = None  # e.g. v23.0, chosen by the owner
+    whatsapp_cloud_phone_number_id: str | None = None
+    whatsapp_cloud_access_token: str | None = None
+    whatsapp_otp_template_name: str | None = None  # approved AUTHENTICATION template
+    whatsapp_otp_template_lang_ru: str = 'ru'
+    whatsapp_otp_template_lang_kk: str = 'kk'
+    whatsapp_otp_hmac_key: str | None = None  # dedicated key, never JWT_SECRET_KEY
+    whatsapp_otp_ttl_seconds: int = Field(default=300, gt=0, le=900)
+    whatsapp_otp_max_attempts: int = Field(default=5, gt=0, le=10)
+    whatsapp_otp_resend_cooldown_seconds: int = Field(default=60, gt=0, le=600)
+    whatsapp_otp_limit_per_phone_hour: int = Field(default=3, gt=0, le=50)
+    whatsapp_otp_limit_per_ip_hour: int = Field(default=10, gt=0, le=500)
+    # Global spending guards: total WhatsApp OTP messages the system may send.
+    whatsapp_otp_global_cap_hour: int = Field(default=60, gt=0, le=100_000)
+    whatsapp_otp_global_cap_day: int = Field(default=300, gt=0, le=1_000_000)
+    whatsapp_otp_send_timeout_seconds: int = Field(default=8, gt=0, le=30)
+    # Verification and lookup throttles (independent of delivery limits).
+    whatsapp_otp_verify_limit_per_ip_10min: int = Field(default=30, gt=0, le=1000)
+    whatsapp_otp_verify_limit_per_user_10min: int = Field(default=10, gt=0, le=100)
+    whatsapp_otp_link_request_limit_per_user_hour: int = Field(default=5, gt=0, le=50)
+    # New phone-only accounts are a separate switch from the OTP feature itself:
+    # with registration off, phone sign-in still opens existing verified-phone
+    # accounts (recovery) and phone re-authentication still allows deletion.
+    whatsapp_otp_registration_enabled: bool = False
+    # Owner decision D1(b): a WhatsApp code may open an account that also has
+    # Google/Apple/e-mail, only if its phone was verified on that account and
+    # the account is not dormant. Off until the owner accepts it.
+    whatsapp_otp_linked_account_sign_in: bool = False
+    # Staging/production refuse registration_enabled=true without a recorded
+    # acceptance of the recycled-number risk (e.g. the review/decision id).
+    whatsapp_otp_phone_only_risk_acceptance: str | None = None
+    # A phone-only account unused for this many days is not opened by an OTP
+    # alone: the number may have been reassigned to someone else.
+    whatsapp_otp_dormant_days: int = Field(default=90, gt=0, le=3650)
     jwt_refresh_token_ttl_days: int = 14
     auth_password_min_length: int = 10
     auth_login_max_failures: int = 5
@@ -56,6 +111,12 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     redis_key_prefix: str = 'star_kids'
     news_event_rate_limit_per_minute: int = 20
+    # F-06: unauthenticated Clerk exchange, per client IP, before any call to
+    # Clerk (JWKS/users API) is made.
+    # Privacy-consent versions approved by legal, comma separated. Owner
+    # provided; required in production. Empty elsewhere keeps local flows.
+    privacy_consent_accepted_versions: str = ''
+    clerk_exchange_rate_limit_per_minute: int = Field(default=20, gt=0, le=600)
     news_event_rate_limit_window_seconds: int = 60
     admin_seed_email: str | None = None
     admin_seed_password: str | None = None
@@ -72,6 +133,12 @@ class Settings(BaseSettings):
     freedompay_request_timeout_seconds: int = 15
     payment_provider: Literal['freedompay', 'kaspi'] = 'freedompay'
     online_payments_enabled: bool = False
+    # Mobile-app birthday/contact request intake. Unset means on in development
+    # and test, OFF in staging and production: a lead must not be stored where no
+    # manager is told about it, so deployed environments accept mobile requests
+    # only after MOBILE_LEAD_INTAKE_ENABLED=true is set explicitly (after the CRM
+    # receiver is accepted). Independent of the app's MOBILE_REQUEST_FORMS_ENABLED.
+    mobile_lead_intake_enabled: bool | None = None
     kaspi_service_name: str | None = None
     kaspi_service_id: str | None = None
     kaspi_account_parameter_id: str = 'account'
@@ -98,6 +165,13 @@ class Settings(BaseSettings):
     clerk_issuer: str | None = None
     clerk_jwks_url: str | None = None
     clerk_authorized_parties: str | None = None
+    # Sign in with Apple token revocation (optional; see docs/account-deletion).
+    apple_team_id: str | None = None
+    apple_key_id: str | None = None
+    apple_private_key: str | None = None
+    apple_client_id: str | None = None
+    # Scheduled account deletions older than this are escalated to staff.
+    account_deletion_escalation_days: int = Field(default=14, gt=0, le=365)
 
     storage_backend: str = 'local'
     media_root: str = './media'
@@ -116,6 +190,12 @@ class Settings(BaseSettings):
         env_file_encoding='utf-8',
         extra='ignore',
     )
+
+    @property
+    def mobile_lead_intake_is_enabled(self) -> bool:
+        if self.mobile_lead_intake_enabled is not None:
+            return self.mobile_lead_intake_enabled
+        return not (self.is_staging or self.is_production)
 
     @property
     def fcm_is_configured(self) -> bool:
@@ -160,6 +240,14 @@ class Settings(BaseSettings):
         ]
 
     @property
+    def privacy_consent_accepted_versions_list(self) -> list[str]:
+        return [
+            value.strip()
+            for value in self.privacy_consent_accepted_versions.split(',')
+            if value.strip()
+        ]
+
+    @property
     def normalized_app_env(self) -> str:
         return self.app_env
 
@@ -170,6 +258,11 @@ class Settings(BaseSettings):
     @property
     def dev_login_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
         return parse_trusted_proxy_cidrs(self.dev_login_allowed_cidrs)
+
+    @property
+    def privacy_consent_versions_list(self) -> list[str]:
+        # Alias used by the WhatsApp OTP module; same parsing as above.
+        return self.privacy_consent_accepted_versions_list
 
     @property
     def is_development(self) -> bool:

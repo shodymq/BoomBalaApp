@@ -1,0 +1,24 @@
+[Unit]
+Description=Boom Bala lead outbox dispatcher (mobile leads to the employee CRM)
+After=network-online.target
+Wants=network-online.target
+# Disabled state: without this file the unit is skipped, not failed.
+ConditionPathExists=/etc/boom-bala/staging.env
+
+[Service]
+Type=oneshot
+User=boom-bala
+Group=boom-bala
+WorkingDirectory=/opt/boom-bala/backend
+EnvironmentFile=/etc/boom-bala/staging.env
+# Exits 0 and logs the reason while CRM_LEAD_WEBHOOK_URL/SECRET are unset.
+ExecStart=/opt/boom-bala/backend/.venv/bin/python -m scripts.dispatch_lead_outbox --once
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=

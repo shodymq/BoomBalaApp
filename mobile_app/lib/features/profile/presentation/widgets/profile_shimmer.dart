@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/design_system/motion/bb_motion.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
 import '../../../../core/design_system/sk_theme.dart';
 
@@ -30,8 +31,15 @@ class _ProfileShimmerBlockState extends State<ProfileShimmerBlock>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat();
+    );
     _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+  }
+
+  // Reduce Motion: a static placeholder instead of a looping shimmer.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncLoopWithReduceMotion(_controller, BBMotion.reduced(context));
   }
 
   @override

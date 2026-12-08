@@ -9,6 +9,7 @@ import secrets
 from uuid import uuid4
 
 from fastapi import status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ...core.config.settings import Settings, get_settings
@@ -17,6 +18,7 @@ from ...core.config.validation import (
     validate_runtime_configuration,
 )
 from ...core.exceptions.http import DomainHTTPException
+from ...core.logging.privacy import log_ref
 from ...core.security.passwords import (
     PasswordPolicyError,
     hash_password,
@@ -285,7 +287,7 @@ class MobileAuthService:
         self._validate_password_strength(payload.password)
 
         if self.user_repository.find_by_email(email) is not None:
-            logger.info('Mobile registration rejected for duplicate email=%s', email)
+            logger.info('Mobile registration rejected for duplicate email')
             raise self.account_already_exists_exception()
 
         try:
@@ -296,8 +298,8 @@ class MobileAuthService:
         except IntegrityError as exc:
             self.user_repository.db.rollback()
             logger.warning(
-                'Mobile registration hit email uniqueness conflict for email=%s',
-                email,
+                'Mobile registration hit email uniqueness conflict for identifier=%s',
+                log_ref(email),
             )
             raise self.account_already_exists_exception() from exc
 
@@ -330,7 +332,7 @@ class MobileAuthService:
             logger.warning(
                 'Mobile login failed: ip=%s identifier=%s reason=user_not_found',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='mobile_email',
@@ -347,7 +349,7 @@ class MobileAuthService:
             logger.warning(
                 'Mobile login failed: ip=%s identifier=%s reason=invalid_password',
                 context.ip_address,
-                email,
+                log_ref(email),
             )
             self._auth_protection_service.register_failed_login(
                 auth_scope='mobile_email',
@@ -373,7 +375,7 @@ class MobileAuthService:
         logger.info(
             'Mobile login succeeded: ip=%s identifier=%s',
             context.ip_address,
-            email,
+            log_ref(email),
         )
         return self._build_auth_response(user, token_pair)
 
@@ -388,6 +390,57 @@ class MobileAuthService:
         user = self._get_or_create_user_from_clerk_identity(identity)
         self.user_repository.record_successful_login(user)
         token_pair = self._create_session_for_user(user)
+        return self._build_auth_response(user, token_pair)
+
+    def open_session_for_phone_owner(self, user_id: str, phone: str) -> MobileAuthResponse:
+        """Issue a session for the account that owns ``phone`` as a verified phone.
+
+        This is the only place a phone proof turns into tokens, and the account
+        invariant is enforced here, transactionally: the account row is locked
+        (SELECT ... FOR UPDATE, fresh from the database) and must be active, not
+        erased and still own ``phone`` with ``phone_verified_at`` set. The login
+        stamp and the session row are written in the same transaction while the
+        lock is held, so a concurrent deactivation or erasure (which takes the
+        same lock, see db/account_guard.py) either commits first and is seen
+        here, or runs afterwards and revokes the new session. Tokens are only
+        returned after that commit.
+        """
+        self._ensure_runtime_configuration()
+        db = self.user_repository.db
+        try:
+            user = db.execute(
+                select(MobileUser)
+                .where(MobileUser.id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
+            if user is None or not user.is_active or user.deleted_at is not None:
+                raise self.authentication_required_exception()
+            if user.phone != phone or user.phone_verified_at is None:
+                raise DomainHTTPException(
+                    code='phone_not_verified_owner',
+                    message='Этот номер нельзя использовать для входа. Обратитесь в поддержку.',
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            user.last_login_at = datetime.now(UTC)
+            session_id = uuid4().hex
+            token_pair = self._generate_token_pair(user=user, session_id=session_id)
+            db.add(
+                MobileSession(
+                    id=session_id,
+                    mobile_user_id=user.id,
+                    refresh_token_hash=hash_token_value(
+                        token_pair.refresh_token, secret_key=self.settings.jwt_secret_key
+                    ),
+                    expires_at=token_pair.refresh_expires_at,
+                    last_used_at=datetime.now(UTC),
+                )
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        db.refresh(user)
         return self._build_auth_response(user, token_pair)
 
     def refresh(self, payload: MobileRefreshRequest) -> MobileAuthResponse:
@@ -674,51 +727,87 @@ class MobileAuthService:
         self,
         identity: VerifiedClerkIdentity,
     ) -> MobileUser:
-        if not identity.email or not identity.email_verified:
-            raise self.unverified_clerk_email_exception()
+        """Resolve a Clerk identity to exactly one mobile account (F-03).
+
+        Rules:
+        * the Clerk user id is the identity anchor; a known id signs in as is;
+        * an email is linked only when it was proven by Clerk; an account whose
+          email was never proven (legacy profile edit/registration) is never
+          linked automatically. Its unproven claim is released instead, so the
+          verified owner is neither hijacked nor locked out;
+        * a proven email held by another Clerk user is a genuine conflict;
+        * email is never the identity: a known Clerk user signs in without
+          one (Apple returns name/email only on the first authorization, and
+          Hide My Email relays may later be turned off). A proven email is
+          required only to create a new account.
+        """
+        proven = bool(identity.email and identity.email_verified)
+        email = self._normalize_email(identity.email) if proven else None
 
         user = self.user_repository.find_by_clerk_user_id(identity.clerk_user_id)
         if user is not None:
             if not user.is_active:
                 raise self.authentication_required_exception()
+            if email is not None and user.email == email and user.email_verified_at is None:
+                user = self.user_repository.update(
+                    user,
+                    email_verified_at=datetime.now(UTC),
+                )
             return user
 
-        email = self._normalize_email(identity.email)
-        existing_user = self.user_repository.find_by_email(email)
-        if existing_user is not None:
-            if not existing_user.is_active:
-                raise self.authentication_required_exception()
-            if existing_user.clerk_user_id == identity.clerk_user_id:
-                return existing_user
-            if existing_user.clerk_user_id is not None:
-                raise self.account_already_linked_exception()
-            try:
-                return self.user_repository.update(
-                    existing_user,
-                    clerk_user_id=identity.clerk_user_id,
-                )
-            except IntegrityError as exc:
-                self.user_repository.db.rollback()
-                raise self.account_already_linked_exception() from exc
+        if email is None:
+            raise self.unverified_clerk_email_exception()
 
+        db = self.user_repository.db
         try:
+            holder = self.user_repository.find_by_email_for_update(email)
+            if holder is not None:
+                if holder.email_verified_at is not None:
+                    db.rollback()
+                    if not holder.is_active:
+                        raise self.authentication_required_exception()
+                    raise self.account_already_linked_exception()
+                logger.warning(
+                    'Clerk exchange released unverified email claim: holder_user_id=%s '
+                    'identifier=%s',
+                    holder.id,
+                    log_ref(email),
+                )
+                holder.email = None
+                db.flush()
+
             user = self.user_repository.create(
                 email=email,
                 clerk_user_id=identity.clerk_user_id,
                 first_name=identity.first_name,
                 last_name=identity.last_name,
                 avatar_url=identity.avatar_url,
+                email_verified_at=datetime.now(UTC),
+                commit=False,
             )
-            self._apply_registration_reward(user)
-            return user
+            # UNIQUE(provider, subject) also guards concurrent registration.
+            self.user_repository.add_identity(user, subject=identity.clerk_user_id, method=identity.method)
+            db.commit()
+            db.refresh(user)
         except IntegrityError as exc:
-            self.user_repository.db.rollback()
+            db.rollback()
+            # A concurrent exchange for the same Clerk user won the unique
+            # index: sign in as that account instead of failing the race.
+            winner = self.user_repository.find_by_clerk_user_id(identity.clerk_user_id)
+            if winner is not None and winner.is_active:
+                return winner
             logger.warning(
-                'Clerk mobile auth exchange hit uniqueness conflict: clerk_user_id=%s email=%s',
+                'Clerk mobile auth exchange hit uniqueness conflict: clerk_user_id=%s identifier=%s',
                 identity.clerk_user_id,
-                email,
+                log_ref(email),
             )
             raise self.account_already_linked_exception() from exc
+        except Exception:
+            db.rollback()
+            raise
+
+        self._apply_registration_reward(user)
+        return user
 
     def _apply_registration_reward(self, user: MobileUser) -> None:
         if self.loyalty_service is None:

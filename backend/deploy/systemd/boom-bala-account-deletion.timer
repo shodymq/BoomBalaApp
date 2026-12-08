@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Boom Bala account deletion maintenance hourly
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+Persistent=true
+Unit=boom-bala-account-deletion.service
+
+[Install]
+WantedBy=timers.target

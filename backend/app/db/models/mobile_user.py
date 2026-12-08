@@ -13,11 +13,23 @@ class MobileUser(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     phone: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
+    # Set only when the phone was proven by a one-time code sent to it. A phone
+    # without this stamp is never used to sign in or to link accounts.
+    phone_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
     clerk_user_id: Mapped[str | None] = mapped_column(
         String(255),
         unique=True,
         index=True,
+        nullable=True,
+    )
+    # Set only when an identity provider (Clerk: Google/Apple) proved the
+    # address. An unverified email never anchors identity linking.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
         nullable=True,
     )
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -51,5 +63,25 @@ class MobileUser(Base):
     )
     privacy_consent_version: Mapped[str | None] = mapped_column(
         String(64),
+        nullable=True,
+    )
+    # Set when the account was erased (personal data removed, row kept because
+    # financial and visit records reference it).
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    # Deletion requested while obligations (valid ticket/pass, ...) are still
+    # open: the account stays usable for those, accepts no new obligations,
+    # and is erased automatically once they are gone.
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    deletion_channel: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Sign in with Apple grant revoked at Apple (authorization code from the
+    # deletion re-authentication). Not personal data; kept for the audit.
+    apple_revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
         nullable=True,
     )

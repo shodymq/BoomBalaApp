@@ -20,10 +20,38 @@ class MobileUserRepository(Repository):
             select(MobileUser).where(MobileUser.email == email.lower().strip())
         )
 
-    def find_by_clerk_user_id(self, clerk_user_id: str) -> MobileUser | None:
+    def find_by_email_for_update(self, email: str) -> MobileUser | None:
         return self.db.scalar(
-            select(MobileUser).where(MobileUser.clerk_user_id == clerk_user_id.strip())
+            select(MobileUser)
+            .where(MobileUser.email == email.lower().strip())
+            .with_for_update()
         )
+
+    def find_by_clerk_user_id(self, clerk_user_id: str) -> MobileUser | None:
+        """The account a Clerk identity belongs to: linked identities first,
+        then the primary column (rows created before identities existed)."""
+        from ..models.mobile_user_identity import MobileUserIdentity
+
+        subject = clerk_user_id.strip()
+        linked = self.db.scalar(
+            select(MobileUser)
+            .join(MobileUserIdentity, MobileUserIdentity.mobile_user_id == MobileUser.id)
+            .where(MobileUserIdentity.provider == 'clerk', MobileUserIdentity.subject == subject)
+        )
+        if linked is not None:
+            return linked
+        return self.db.scalar(select(MobileUser).where(MobileUser.clerk_user_id == subject))
+
+    def add_identity(self, user: MobileUser, *, subject: str, method: str | None) -> None:
+        """Stage a linked Clerk identity (flushed; caller commits). Raises
+        IntegrityError when the identity already belongs to an account."""
+        from ..models.mobile_user_identity import MobileUserIdentity
+
+        self.db.flush()  # assigns user.id for a new account
+        self.db.add(MobileUserIdentity(
+            mobile_user_id=user.id, provider='clerk', subject=subject.strip(), method=(method or 'unknown')[:16],
+        ))
+        self.db.flush()
 
     def get_by_id(self, user_id: str) -> MobileUser | None:
         return self.db.scalar(select(MobileUser).where(MobileUser.id == user_id))
@@ -39,6 +67,8 @@ class MobileUserRepository(Repository):
         first_name: str | None = None,
         last_name: str | None = None,
         avatar_url: str | None = None,
+        email_verified_at: datetime | None = None,
+        commit: bool = True,
     ) -> MobileUser:
         normalized_phone = phone.strip() if phone is not None else None
         normalized_email = email.lower().strip() if email is not None else None
@@ -54,8 +84,12 @@ class MobileUserRepository(Repository):
             first_name=first_name,
             last_name=last_name,
             avatar_url=avatar_url,
+            email_verified_at=email_verified_at,
         )
         self.db.add(user)
+        if not commit:
+            self.db.flush()
+            return user
         self.db.commit()
         self.db.refresh(user)
         return user
@@ -69,6 +103,7 @@ class MobileUserRepository(Repository):
         email: Any = _SENTINEL,
         clerk_user_id: Any = _SENTINEL,
         avatar_url: Any = _SENTINEL,
+        email_verified_at: Any = _SENTINEL,
     ) -> MobileUser:
         if first_name is not _SENTINEL:
             user.first_name = first_name
@@ -82,6 +117,8 @@ class MobileUserRepository(Repository):
             )
         if avatar_url is not _SENTINEL:
             user.avatar_url = avatar_url
+        if email_verified_at is not _SENTINEL:
+            user.email_verified_at = email_verified_at
         self.db.commit()
         self.db.refresh(user)
         return user

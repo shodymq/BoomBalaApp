@@ -9,6 +9,7 @@ from fastapi import status
 
 from ...core.config.settings import Settings, get_settings
 from ...core.exceptions.http import DomainHTTPException
+from ...core.logging.privacy import log_ref
 from ...core.rate_limit.service import RateLimitService, get_rate_limit_service
 from ...core.security.tokens import hash_secret_value, verify_secret_value
 from ...db.models.auth_throttle_state import AuthThrottleState
@@ -543,12 +544,8 @@ class AuthProtectionService:
 
     @staticmethod
     def _mask_identifier(identifier: str | None) -> str:
-        if not identifier:
-            return 'unknown'
-        if '@' not in identifier:
-            return f'{identifier[:3]}***'
-        local_part, _, domain = identifier.partition('@')
-        return f'{local_part[:2]}***@{domain}'
+        # No part of an e-mail or phone reaches the logs (see core.logging.privacy).
+        return log_ref(identifier)
 
 
 def _normalize_datetime(value: datetime | None) -> datetime:

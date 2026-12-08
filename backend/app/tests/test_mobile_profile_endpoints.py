@@ -186,18 +186,24 @@ class MobileProfileEndpointTests(unittest.TestCase):
         self.assertIsNone(cleared['firstName'])
         self.assertIsNone(cleared['lastName'])
 
-    def test_patch_mobile_me_rejects_duplicate_email(self) -> None:
+    def test_patch_mobile_me_rejects_email_change_without_enumeration(self) -> None:
+        # F-03: email is provider-managed; a taken and a free address get the
+        # same answer, so the endpoint cannot be used to enumerate customers.
         self._authenticate_email('other@example.com')
         auth = self._authenticate_email('first@example.com')
         headers = self._auth_headers(auth)
 
-        response = self.client.patch(
-            '/api/v1/mobile/me',
-            headers=headers,
-            json={'email': 'other@example.com'},
-        )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()['error']['code'], 'email_already_in_use')
+        for target in ('other@example.com', 'free-address@example.com'):
+            response = self.client.patch(
+                '/api/v1/mobile/me',
+                headers=headers,
+                json={'email': target},
+            )
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(response.json()['error']['code'], 'email_change_not_allowed')
+
+        me = self.client.get('/api/v1/mobile/me', headers=headers)
+        self.assertEqual(me.json()['email'], 'first@example.com')
 
     def test_patch_mobile_me_ignores_legacy_child_birth_date_field(self) -> None:
         auth = self._authenticate_email()

@@ -28,6 +28,33 @@ abstract final class AppEnvironment {
     _onlinePaymentsTestOverride = value;
   }
 
+  /// Birthday and contact request forms. On by default (the behaviour accepted
+  /// in the release candidate); the internal-testing build switches it off with
+  /// `--dart-define=MOBILE_REQUEST_FORMS_ENABLED=false` until the CRM receiver
+  /// is accepted, so no lead can be stored that nobody is told about.
+  static const _requestFormsRequested = bool.fromEnvironment(
+    'MOBILE_REQUEST_FORMS_ENABLED',
+    defaultValue: true,
+  );
+
+  static bool? _requestFormsTestOverride;
+
+  static bool get requestFormsEnabled =>
+      _requestFormsTestOverride ?? _requestFormsRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set requestFormsTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _requestFormsTestOverride = value;
+  }
+
+  /// Sign in with Apple is enabled by default in supported iOS builds.
+  static const appleSignInEnabled = bool.fromEnvironment(
+    'MOBILE_APPLE_SIGN_IN_ENABLED',
+    defaultValue: true,
+  );
+
   /// Explicit opt-in for the local development login. Never enough on its own:
   /// see [isDevLoginAvailable].
   static const devLoginRequested = bool.fromEnvironment(
@@ -157,6 +184,26 @@ abstract final class AppEnvironment {
     return true;
   }
 
+  /// WhatsApp one-time-code sign-in. OFF unless a build opts in with
+  /// `--dart-define=MOBILE_WHATSAPP_OTP_ENABLED=true`; the server has its own
+  /// switch (WHATSAPP_OTP_ENABLED) and refuses requests while it is off.
+  static const _whatsappOtpRequested = bool.fromEnvironment(
+    'MOBILE_WHATSAPP_OTP_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _whatsappOtpTestOverride;
+
+  static bool get whatsappOtpEnabled =>
+      _whatsappOtpTestOverride ?? _whatsappOtpRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set whatsappOtpTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _whatsappOtpTestOverride = value;
+  }
+
   static const _useMockBirthdayRequests = bool.fromEnvironment(
     'MOBILE_USE_MOCK_BIRTHDAY_REQUESTS',
     defaultValue: false,
@@ -241,18 +288,37 @@ abstract final class AppEnvironment {
       );
     }
 
+    // Same markers as the backend's is_placeholder_consent_version, so a
+    // build that passes here is not rejected at onboarding (422).
+    const placeholderMarkers = [
+      'pending',
+      'placeholder',
+      'todo',
+      'draft',
+      'example',
+      'tbd',
+    ];
     final normalizedVersion = consentVersion.trim().toLowerCase();
     if (normalizedVersion.isEmpty ||
-        normalizedVersion.contains('pending') ||
-        normalizedVersion.contains('placeholder') ||
-        normalizedVersion.startsWith('v1-pending-legal')) {
+        placeholderMarkers.any(normalizedVersion.contains)) {
       throw StateError(
         'MOBILE_PRIVACY_CONSENT_VERSION must be an approved version in production.',
       );
     }
   }
 
-  static bool get allowsDevelopmentFixtures => isDevelopment || isTest;
+  static bool? _fixturesTestOverride;
+
+  /// Tests only (ignored in release builds): lets a test behave like a store
+  /// build, where seed data and mock repositories must never be used.
+  @visibleForTesting
+  static set fixturesTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _fixturesTestOverride = value;
+  }
+
+  static bool get allowsDevelopmentFixtures =>
+      _fixturesTestOverride ?? (isDevelopment || isTest);
 
   static bool get useMockBirthdayRequests =>
       allowsDevelopmentFixtures && _useMockBirthdayRequests;

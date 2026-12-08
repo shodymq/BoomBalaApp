@@ -7,6 +7,7 @@ import '../../domain/dev_login_repository.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
+import '../../domain/phone_auth.dart';
 
 enum MobileAuthStatus {
   idle,
@@ -34,24 +35,31 @@ class MobileAuthController extends ChangeNotifier {
     Duration restoreTimeout = const Duration(seconds: 2),
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
+    bool Function()? phoneSignInAllowed,
   })  : _devLoginAllowed = devLoginAllowed ?? _never,
+        _phoneSignInAllowed = phoneSignInAllowed ?? _never,
         _repository = repository,
         _restoreTimeout = restoreTimeout,
         _syncTimeout = syncTimeout;
 
   final MobileAuthRepository _repository;
   final bool Function() _devLoginAllowed;
+  final bool Function() _phoneSignInAllowed;
   static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
-  void Function()? _onLogoutAborted;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
   OtpChallenge? _pendingChallenge;
   String? _errorMessage;
   bool _isRefreshingProfile = false;
   bool _isLoggingOut = false;
+  // F-01: the splash is shown only while the stored session is being
+  // restored at startup. The controller is born restoring (the app always
+  // runs bootstrap) and the flag is cleared when bootstrap finishes, whatever
+  // the outcome. Sign-in progress never re-enters the splash.
+  bool _isRestoringSession = true;
   int _authOperationGeneration = 0;
 
   MobileAuthStatus get status => _status;
@@ -68,6 +76,14 @@ class MobileAuthController extends ChangeNotifier {
 
   bool get isLoggingOut => _isLoggingOut;
 
+  /// F-01: true only while the startup restore can still produce a session. Any
+  /// settled outcome (signed out, error) ends it, whatever path set it.
+  bool get isRestoringSession =>
+      _isRestoringSession &&
+      _session == null &&
+      (_status == MobileAuthStatus.idle ||
+          _status == MobileAuthStatus.loading);
+
   bool get isBusy =>
       _status == MobileAuthStatus.loading ||
       _status == MobileAuthStatus.verifying ||
@@ -78,10 +94,8 @@ class MobileAuthController extends ChangeNotifier {
   /// initialization cycle. This is called before auth bootstrap completes.
   void configureLogoutHooks({
     required Future<void> Function(MobileAuthSession session) beforeLogout,
-    required void Function() onLogoutAborted,
   }) {
     _beforeLogout = beforeLogout;
-    _onLogoutAborted = onLogoutAborted;
   }
 
   Future<void> registerWithEmail({
@@ -127,6 +141,7 @@ class MobileAuthController extends ChangeNotifier {
     _errorMessage = null;
     _pendingChallenge = null;
     _status = MobileAuthStatus.loading;
+    _isRestoringSession = false;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
     notifyListeners();
@@ -158,9 +173,10 @@ class MobileAuthController extends ChangeNotifier {
       _status = MobileAuthStatus.error;
       notifyListeners();
     } on MobileAuthCancelledException {
+      // F-01: a dismissed Google/Apple sheet returns to the sign-in screen.
       _session = null;
       _errorMessage = null;
-      _status = MobileAuthStatus.idle;
+      _status = MobileAuthStatus.unauthenticated;
       notifyListeners();
     } on MobileAuthFlowException catch (error) {
       _session = null;
@@ -178,6 +194,7 @@ class MobileAuthController extends ChangeNotifier {
   Future<void> bootstrap() async {
     final operationGeneration = ++_authOperationGeneration;
     debugPrint('[AUTH] bootstrap started');
+    _isRestoringSession = true;
     _status = MobileAuthStatus.loading;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
@@ -232,14 +249,17 @@ class MobileAuthController extends ChangeNotifier {
       _status = MobileAuthStatus.unauthenticated;
       debugPrint('[AUTH] state -> unauthenticated');
     } finally {
+      // Restore is over in every outcome; leaving this set would hold the
+      // splash forever (F-01).
+      _isRestoringSession = false;
       if (operationGeneration == _authOperationGeneration) {
         _isRefreshingProfile = false;
         _isLoggingOut = false;
         debugPrint('[AUTH] bootstrap finished');
-        notifyListeners();
       } else {
         debugPrint('[AUTH] bootstrap finish ignored: auth state superseded');
       }
+      notifyListeners();
     }
   }
 
@@ -420,6 +440,51 @@ class MobileAuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// WhatsApp-code sign-in is offered only when the build enables it and the
+  /// repository supports it. Google/Apple stay available independently.
+  bool get canPhoneSignIn =>
+      _phoneSignInAllowed() && _repository is PhoneSignInRepository;
+
+  Future<OtpChallenge> requestPhoneSignInCode({
+    required String phone,
+    required String locale,
+  }) {
+    final repository = _repository;
+    if (!canPhoneSignIn || repository is! PhoneSignInRepository) {
+      throw const PhoneAuthException('phone_auth_disabled');
+    }
+    return (repository as PhoneSignInRepository)
+        .requestPhoneSignInCode(phone: phone, locale: locale);
+  }
+
+  /// Throws [PhoneAuthException] on a rejected or failed step so the sheet can
+  /// show a localised message; on success the session is adopted like any
+  /// other sign-in.
+  Future<void> verifyPhoneSignIn({
+    required String phone,
+    required String verificationId,
+    required String code,
+  }) async {
+    final repository = _repository;
+    if (!canPhoneSignIn || repository is! PhoneSignInRepository) {
+      throw const PhoneAuthException('phone_auth_disabled');
+    }
+    final generation = ++_authOperationGeneration;
+    final result = await (repository as PhoneSignInRepository)
+        .verifyPhoneSignIn(
+            phone: phone, verificationId: verificationId, code: code);
+    if (generation != _authOperationGeneration) return;
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _pendingChallenge = null;
+      _errorMessage = null;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+    throw const PhoneAuthException('bad_response');
+  }
+
   Future<void> resendOtp() async {
     final challenge = _pendingChallenge;
     if (challenge == null) {
@@ -440,8 +505,23 @@ class MobileAuthController extends ChangeNotifier {
       return;
     }
     _authOperationGeneration++;
+    _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
+  }
+
+  /// The server erased this account and revoked every session. Drop all local
+  /// authentication state without a logout call (the session no longer exists).
+  Future<void> onAccountDeleted() async {
+    _authOperationGeneration++;
+    await _repository.clearSession();
+    _isRestoringSession = false;
+    _session = null;
+    _pendingChallenge = null;
+    _errorMessage = null;
+    _isLoggingOut = false;
     _status = MobileAuthStatus.unauthenticated;
     notifyListeners();
   }
@@ -502,19 +582,25 @@ class MobileAuthController extends ChangeNotifier {
         ? const Success<void>(null)
         : await _repository.logout(session);
 
-    if (result is Failure<void>) {
-      _onLogoutAborted?.call();
-      _errorMessage = result.message;
-      _status = MobileAuthStatus.error;
-      _isLoggingOut = false;
-      notifyListeners();
-      return;
-    }
+    // Offline or server error: the user asked to sign out, so local tokens
+    // are dropped anyway. The server session then simply expires; the
+    // message tells the user what happened.
+    final serverError = result is Failure<void>
+        ? 'Вы вышли на этом устройстве, но сервер не подтвердил выход. '
+            'Сеанс завершится автоматически.'
+        : null;
 
-    await _repository.clearSession();
+    try {
+      await _repository.clearSession();
+    } catch (_) {
+      // Storage failure must not keep the user signed in on screen.
+    }
+    _authOperationGeneration++;
+    // A definite signed-out state: a bootstrap still in flight is superseded.
+    _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
-    _errorMessage = null;
+    _errorMessage = serverError;
     _status = MobileAuthStatus.unauthenticated;
     _isRefreshingProfile = false;
     _isLoggingOut = false;
@@ -526,6 +612,7 @@ class MobileAuthController extends ChangeNotifier {
   ) async {
     _errorMessage = null;
     _pendingChallenge = null;
+    _isRestoringSession = false;
     _status = MobileAuthStatus.loading;
     _isRefreshingProfile = false;
     _isLoggingOut = false;

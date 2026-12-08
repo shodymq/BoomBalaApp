@@ -6,7 +6,10 @@ import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import '../avatar_pick_flow.dart';
 
+import '../../../../app/config/app_environment.dart';
+import '../../../auth/presentation/widgets/phone_otp_panel.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
@@ -29,6 +32,7 @@ import '../../../notifications/presentation/controllers/mobile_notifications_con
 import '../../../request_history/domain/request_history_item.dart';
 import '../../../loyalty/presentation/controllers/loyalty_controller.dart';
 import '../../../loyalty/presentation/pages/loyalty_page.dart';
+import '../../../account_deletion/presentation/account_deletion_page.dart';
 import '../../domain/user_profile.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/profile_section_card.dart';
@@ -171,35 +175,51 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _pickAndUploadAvatar() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked == null) return;
-
-    final cropper = ImageCropper();
-    final cropped = await cropper.cropImage(
-      sourcePath: picked.path,
-      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: 'Обрезать фото',
-          cropStyle: CropStyle.circle,
-          lockAspectRatio: true,
-        ),
-        IOSUiSettings(title: 'Обрезать фото', aspectRatioLockEnabled: true),
-      ],
+    final result = await pickAndCropAvatar(
+      pickImagePath: () async {
+        final picked =
+            await ImagePicker().pickImage(source: ImageSource.gallery);
+        return picked?.path;
+      },
+      cropImagePath: (sourcePath) async {
+        final cropped = await ImageCropper().cropImage(
+          sourcePath: sourcePath,
+          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: 'Обрезать фото',
+              cropStyle: CropStyle.circle,
+              lockAspectRatio: true,
+            ),
+            IOSUiSettings(
+              title: 'Обрезать фото',
+              aspectRatioLockEnabled: true,
+            ),
+          ],
+        );
+        return cropped?.path;
+      },
+      readBytes: (path) => XFile(path).readAsBytes(),
     );
-    if (cropped == null) return;
+    if (!mounted) return;
 
-    final bytes = await cropped.readAsBytes();
-    final fileName = cropped.path.split('/').last;
-    final ext = fileName.split('.').last.toLowerCase();
-    final contentType = ext == 'jpg' || ext == 'jpeg'
-        ? 'image/jpeg'
-        : ext == 'png'
-            ? 'image/png'
-            : 'image/jpeg';
-
-    await _controller.uploadAvatar(bytes, fileName, contentType);
+    switch (result.outcome) {
+      case AvatarPickOutcome.cancelled:
+        return;
+      case AvatarPickOutcome.failed:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось открыть фото. Попробуйте ещё раз.'),
+          ),
+        );
+        return;
+      case AvatarPickOutcome.selected:
+        await _controller.uploadAvatar(
+          result.bytes!,
+          result.fileName!,
+          result.contentType!,
+        );
+    }
   }
 
   Future<void> _handleDeleteAvatar() async {
@@ -220,7 +240,6 @@ class _ProfilePageState extends State<ProfilePage> {
     _emailTextController.text = profile?.email ?? '';
     _controller.updateFirstName(_firstNameTextController.text);
     _controller.updateLastName(_lastNameTextController.text);
-    _controller.updateEmail(_emailTextController.text);
     setState(() => _isEditingPersonalData = false);
   }
 
@@ -408,6 +427,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ? _controller.profile!.email!
                   : AppL10n.of(context).t('Не указан', 'Көрсетілмеген'),
             ),
+            if (AppEnvironment.whatsappOtpEnabled) ...[
+              const SizedBox(height: SKSpacing.x3),
+              _buildWhatsappRow(context, l),
+            ],
           ] else ...[
             StarKidsInputField(
               controller: _firstNameTextController,
@@ -430,10 +453,10 @@ class _ProfilePageState extends State<ProfilePage> {
             StarKidsInputField(
               controller: _emailTextController,
               label: l.email,
-              errorText: _controller.emailError,
-              onChanged: _controller.updateEmail,
+              readOnly: true,
+              // Same wording as the server's 422; Kazakh pending native review.
+              helperText: 'Email меняется только в аккаунте Google или Apple.',
               keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: SKSpacing.x4),
             PrimaryButton(
@@ -646,6 +669,49 @@ class _ProfilePageState extends State<ProfilePage> {
     if (selected != null) await _settingsController.setThemeMode(selected);
   }
 
+  /// Verified-phone ownership is explicit: a phone is attached to this account
+  /// only after a code sent by WhatsApp to that number is confirmed here.
+  Widget _buildWhatsappRow(BuildContext context, AppL10n l) {
+    final phone = _controller.profile?.phone?.trim();
+    if (phone != null && phone.isNotEmpty) {
+      return _ReadOnlyProfileRow(label: 'WhatsApp', value: phone);
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: _ReadOnlyProfileRow(
+            label: 'WhatsApp',
+            value: l.t('Не привязан', 'Байланбаған'),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('profile-link-phone'),
+          onPressed: () async {
+            await showPhoneOtpSheet(
+              context,
+              title: l.t('Привязать номер', 'Нөмірді байлау'),
+              hint: l.t(
+                  'Мы отправим код в WhatsApp. После подтверждения номер будет привязан к этому аккаунту.',
+                  'Кодты WhatsApp-қа жібереміз. Растағаннан кейін нөмір осы аккаунтқа байланады.'),
+              requestCode: (phone, locale) => ServiceRegistry
+                  .phoneAccountRepository
+                  .requestLinkCode(phone: phone, locale: locale),
+              verifyCode: (challenge, code) async {
+                await ServiceRegistry.phoneAccountRepository.verifyLink(
+                  phone: challenge.phone,
+                  verificationId: challenge.verificationId,
+                  code: code,
+                );
+                await _controller.load();
+              },
+            );
+          },
+          child: Text(l.t('Привязать', 'Байлау')),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFooter(BuildContext context, AppL10n l) {
     final textTheme = Theme.of(context).textTheme;
     final version = widget.appVersionOverride ?? '';
@@ -659,6 +725,20 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Text(
               l.logout,
               style: TextStyle(color: SKTheme.of(context).colors.danger),
+            ),
+          ),
+        ),
+        Center(
+          child: TextButton(
+            key: const ValueKey('profile-delete-account'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AccountDeletionPage(),
+              ),
+            ),
+            child: Text(
+              l.t('Удалить аккаунт', 'Аккаунтты жою'),
+              style: textTheme.bodyMedium,
             ),
           ),
         ),

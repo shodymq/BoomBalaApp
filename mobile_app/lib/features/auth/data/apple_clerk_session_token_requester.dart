@@ -83,12 +83,26 @@ class NativeAppleClerkSessionTokenRequester {
 
   final ClerkAppleSignInOperations Function(BuildContext) _operationsFactory;
   final bool _isConfigured;
+  String? _authorizationCode;
+
+  /// The one-time authorization code from the last [request], once.
+  ///
+  /// Clerk's native ID-token sign-in keeps no Apple token, so account
+  /// deletion sends this code to the server, which exchanges it at Apple and
+  /// revokes the grant (App Store guideline 5.1.1(v)). The code expires in
+  /// minutes and is never stored.
+  String? takeAuthorizationCode() {
+    final code = _authorizationCode;
+    _authorizationCode = null;
+    return code;
+  }
 
   Future<String> request(BuildContext context) async {
     if (!_isConfigured || defaultTargetPlatform != TargetPlatform.iOS) {
       throw const AppleAuthConfigurationException();
     }
 
+    _authorizationCode = null;
     final operations = _operationsFactory(context);
     await operations.resetClient();
     final credential = await SignInWithApple.getAppleIDCredential(
@@ -102,6 +116,8 @@ class NativeAppleClerkSessionTokenRequester {
     if (token == null || token.isEmpty) {
       throw const AppleAuthTokenException();
     }
+    final code = credential.authorizationCode.trim();
+    _authorizationCode = code.isEmpty ? null : code;
 
     await operations.idTokenSignIn(token);
     final missingFields = operations.missingSignUpFields;

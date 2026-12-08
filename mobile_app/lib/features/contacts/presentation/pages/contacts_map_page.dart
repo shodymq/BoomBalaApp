@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
@@ -251,46 +252,48 @@ class ContactsMapPage extends StatelessWidget {
                                     ),
                                   ),
                         ),
-                        const SizedBox(height: SKSpacing.x5),
-                        Container(
-                          padding: const EdgeInsets.all(SKSpacing.x4),
-                          decoration: BoxDecoration(
-                            color: c.elevated,
-                            borderRadius: BorderRadius.circular(SKRadius.xl),
-                            border: Border.all(color: c.hairline, width: 0.5),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Оставить запрос менеджеру',
-                                style: textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: SKSpacing.x2),
-                              Text(
-                                'Опишите вопрос — перезвоним и поможем.',
-                                style: textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: SKSpacing.x4),
-                              SecondaryButton(
-                                label: 'Оставить запрос менеджеру',
-                                icon: Icons.support_agent_rounded,
-                                fullWidth: true,
-                                onPressed: () =>
-                                    Navigator.of(context).pushNamed(
-                                  AppRoutes.requests,
-                                  arguments: RequestPageArgs(
-                                    initialType: RequestType.contact,
-                                    initialContactContextLabel:
-                                        'Филиал: ${branchDetail.name}',
-                                    initialContactMessage:
-                                        'Интересует филиал ${branchDetail.name}. Нужна помощь по маршруту, формату визита или свободным датам.',
+                        if (AppEnvironment.requestFormsEnabled) ...[
+                          const SizedBox(height: SKSpacing.x5),
+                          Container(
+                            padding: const EdgeInsets.all(SKSpacing.x4),
+                            decoration: BoxDecoration(
+                              color: c.elevated,
+                              borderRadius: BorderRadius.circular(SKRadius.xl),
+                              border: Border.all(color: c.hairline, width: 0.5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Оставить запрос менеджеру',
+                                  style: textTheme.titleLarge,
+                                ),
+                                const SizedBox(height: SKSpacing.x2),
+                                Text(
+                                  'Опишите вопрос — перезвоним и поможем.',
+                                  style: textTheme.bodyMedium,
+                                ),
+                                const SizedBox(height: SKSpacing.x4),
+                                SecondaryButton(
+                                  label: 'Оставить запрос менеджеру',
+                                  icon: Icons.support_agent_rounded,
+                                  fullWidth: true,
+                                  onPressed: () =>
+                                      Navigator.of(context).pushNamed(
+                                    AppRoutes.requests,
+                                    arguments: RequestPageArgs(
+                                      initialType: RequestType.contact,
+                                      initialContactContextLabel:
+                                          'Филиал: ${branchDetail.name}',
+                                      initialContactMessage:
+                                          'Интересует филиал ${branchDetail.name}. Нужна помощь по маршруту, формату визита или свободным датам.',
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                         if (_hasValue(contact.routeLabel) ||
                             _hasValue(contact.parkingHint) ||
                             _hasValue(contact.arrivalHint)) ...[

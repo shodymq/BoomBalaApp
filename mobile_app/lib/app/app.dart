@@ -53,6 +53,8 @@ class _StarKidsAppState extends State<StarKidsApp> {
       ),
       profileController: ServiceRegistry.profileController,
       childrenController: ServiceRegistry.childrenController,
+      loyaltyController: ServiceRegistry.loyaltyController,
+      clearAccountStorage: ServiceRegistry.localStorage.clearAccountScopedData,
     );
     _paymentReturnSubscription =
         ServiceRegistry.paymentReturnCoordinator.events.listen(
@@ -128,10 +130,9 @@ class _StarKidsAppState extends State<StarKidsApp> {
         final authController = ServiceRegistry.mobileAuthController;
         final settings = ServiceRegistry.appSettingsController;
         final onboarding = ServiceRegistry.onboardingController;
-        final isBootstrapping = authController.session == null &&
-            (authController.status == MobileAuthStatus.idle ||
-                authController.status == MobileAuthStatus.loading);
-        final isAuthenticated = authController.isAuthenticated;
+        final gateView = authGateViewFor(authController);
+        final isBootstrapping = gateView == AuthGateView.restoring;
+        final isAuthenticated = gateView == AuthGateView.app;
         debugPrint(
           '[APP] rendering '
           '${isAuthenticated ? 'home' : isBootstrapping ? 'loading' : 'auth'}',
@@ -227,6 +228,22 @@ class _StarKidsAppState extends State<StarKidsApp> {
         ? requestedRoute
         : AppRoutes.home;
   }
+}
+
+/// What the root shows for a given auth state.
+enum AuthGateView { restoring, signIn, app }
+
+/// F-01: the splash covers only the startup session restore. A sign-in that is
+/// in progress, cancelled or failed keeps the sign-in screen (which shows its
+/// own progress and errors), so no auth outcome can strand the user on the
+/// splash.
+AuthGateView authGateViewFor(MobileAuthController controller) {
+  if (controller.isAuthenticated) {
+    return AuthGateView.app;
+  }
+  return controller.isRestoringSession
+      ? AuthGateView.restoring
+      : AuthGateView.signIn;
 }
 
 class _AuthGateLoadingPage extends StatelessWidget {

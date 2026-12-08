@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from .keys import UnsafeStorageKeyError, ensure_safe_storage_key
+
 if TYPE_CHECKING:
     from ..config.settings import Settings
 
@@ -40,15 +42,41 @@ class LocalStorageBackend:
         self._public_base_url = (public_base_url or '').rstrip('/')
         self._media_url_prefix = media_url_prefix.rstrip('/')
 
+    def _resolve_inside_root(self, storage_key: str) -> Path:
+        """Return the canonical path of ``storage_key`` or refuse (F-04).
+
+        The key must be a safe relative key, and its canonical location
+        (symlinks resolved) must stay strictly inside the canonical media
+        root, so neither ``..`` nor a planted symlink can reach other files.
+        """
+        ensure_safe_storage_key(storage_key)
+        root = self._media_root.resolve()
+        candidate = root / storage_key
+        resolved_parent = candidate.parent.resolve()
+        if resolved_parent != root and root not in resolved_parent.parents:
+            raise UnsafeStorageKeyError('Storage key escapes the media root.')
+        if candidate.is_symlink():
+            raise UnsafeStorageKeyError('Storage key is a symlink.')
+        return resolved_parent / candidate.name
+
     def save(self, content: bytes, storage_key: str, content_type: str) -> StoredFile:
-        dest = self._media_root / storage_key
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        self._media_root.mkdir(parents=True, exist_ok=True)
+        ensure_safe_storage_key(storage_key)
+        root = self._media_root.resolve()
+        # Create parents one segment at a time, refusing symlinked segments.
+        current = root
+        for segment in Path(storage_key).parts[:-1]:
+            current = current / segment
+            if current.is_symlink():
+                raise UnsafeStorageKeyError('Storage path contains a symlink.')
+            current.mkdir(exist_ok=True)
+        dest = self._resolve_inside_root(storage_key)
         dest.write_bytes(content)
         url = f'{self._public_base_url}{self._media_url_prefix}/{storage_key}'
         return StoredFile(url=url, storage_key=storage_key)
 
     def delete(self, storage_key: str) -> None:
-        dest = self._media_root / storage_key
+        dest = self._resolve_inside_root(storage_key)
         try:
             dest.unlink(missing_ok=True)
         except OSError:
@@ -90,6 +118,7 @@ class S3StorageBackend:
         return self._client
 
     def save(self, content: bytes, storage_key: str, content_type: str) -> StoredFile:
+        ensure_safe_storage_key(storage_key)
         client = self._get_client()
         client.put_object(
             Bucket=self._bucket,
@@ -104,6 +133,7 @@ class S3StorageBackend:
         return StoredFile(url=url, storage_key=storage_key)
 
     def delete(self, storage_key: str) -> None:
+        ensure_safe_storage_key(storage_key)
         client = self._get_client()
         try:
             client.delete_object(Bucket=self._bucket, Key=storage_key)

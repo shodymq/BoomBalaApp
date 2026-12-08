@@ -413,6 +413,7 @@ class PushCampaignService:
             .where(
                 MobileUser.is_active.is_(True),
                 MobileNotificationDevice.notifications_enabled.is_(True),
+                MobileNotificationDevice.marketing_enabled.is_(True),
                 MobileNotificationDevice.permission_status.not_in(
                     ['denied', 'unavailable']
                 ),

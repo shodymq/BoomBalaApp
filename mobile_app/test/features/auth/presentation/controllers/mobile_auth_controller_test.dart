@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:star_kids_mobile/app/app.dart' show AuthGateView, authGateViewFor;
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_repository.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
@@ -66,6 +67,28 @@ void main() {
       controller.onSessionRevoked(a);
       expect(controller.isAuthenticated, isFalse);
       expect(controller.status, MobileAuthStatus.unauthenticated);
+    });
+
+    test('onAccountDeleted clears storage and leaves the authenticated state',
+        () async {
+      final a = MobileAuthSession(
+        user: null,
+        phone: '+77071234567',
+        accessToken: 'A',
+        refreshToken: 'rA',
+        tokenType: 'bearer',
+        verifiedAt: DateTime(2026, 4, 8),
+      );
+      final repo = _FakeMobileAuthRepository(restoredSession: a);
+      final controller = MobileAuthController(repository: repo);
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isAuthenticated, isTrue);
+
+      await controller.onAccountDeleted();
+      expect(controller.isAuthenticated, isFalse);
+      expect(controller.status, MobileAuthStatus.unauthenticated);
+      expect(repo.wasCleared, isTrue);
     });
 
     test('bootstrap clears stale session when backend rejects it', () async {
@@ -301,6 +324,41 @@ void main() {
       expect(controller.session, isNull);
     });
 
+    test('offline logout still signs out locally and explains why', () async {
+      final session = MobileAuthSession(
+        user: const MobileAuthUser(id: 'user-1', phone: '+77071234567'),
+        phone: '+77071234567',
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+        tokenType: 'bearer',
+        verifiedAt: DateTime(2026, 4, 8),
+      );
+      final repository = _FakeMobileAuthRepository(
+        restoredSession: session,
+        logoutResult: const Failure<void>(
+          'Не удалось завершить сеанс. Проверьте интернет и попробуйте снова.',
+        ),
+      );
+      final controller = MobileAuthController(repository: repository);
+      var pushCleanup = 0;
+      controller.configureLogoutHooks(
+        beforeLogout: (_) async => pushCleanup++,
+      );
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isAuthenticated, isTrue);
+
+      await controller.logout();
+
+      // Tokens never stay on a device whose owner asked to sign out.
+      expect(repository.wasCleared, isTrue);
+      expect(controller.session, isNull);
+      expect(controller.status, MobileAuthStatus.unauthenticated);
+      expect(controller.isLoggingOut, isFalse);
+      expect(controller.errorMessage, isNotNull);
+      expect(pushCleanup, 1);
+    });
+
     test('email login authenticates without otp challenge', () async {
       final emailSession = MobileAuthSession(
         user: const MobileAuthUser(
@@ -376,8 +434,9 @@ void main() {
       expect(controller.errorMessage, 'Не удалось войти через Google.');
     });
 
-    test('google cancellation returns controller to idle without an error',
-        () async {
+    test(
+        'F-01: google cancellation returns to the sign-in screen, '
+        'not the splash', () async {
       final controller = MobileAuthController(
         repository: _FakeMobileAuthRepository(),
       );
@@ -389,8 +448,85 @@ void main() {
         },
       );
 
-      expect(controller.status, MobileAuthStatus.idle);
+      // `idle` was read by the root gate as "still bootstrapping" and held
+      // the splash forever.
+      expect(controller.status, MobileAuthStatus.unauthenticated);
       expect(controller.errorMessage, isNull);
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
+    test('F-01: gate shows the splash only while restoring a session',
+        () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(),
+      );
+      expect(controller.isRestoringSession, isTrue);
+      expect(authGateViewFor(controller), AuthGateView.restoring);
+
+      await controller.bootstrap();
+      expect(controller.isRestoringSession, isFalse);
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
+    test('F-01: logout before bootstrap shows sign-in, not the splash',
+        () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(),
+      );
+      expect(authGateViewFor(controller), AuthGateView.restoring);
+      await controller.logout();
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
+    test('F-01: gate leaves the splash when bootstrap throws', () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(
+          restoreSessionError: StateError('keychain unavailable'),
+        ),
+      );
+      await controller.bootstrap();
+      expect(controller.isRestoringSession, isFalse);
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
+    test('F-01: apple cancellation and provider errors stay on sign-in',
+        () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(),
+      );
+      await controller.bootstrap();
+
+      await controller.loginWithClerk(
+        providerName: 'Apple',
+        requestSessionToken: () async {
+          throw const MobileAuthCancelledException();
+        },
+      );
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+
+      await controller.loginWithClerk(
+        providerName: 'Apple',
+        requestSessionToken: () async => '',
+      );
+      expect(controller.status, MobileAuthStatus.error);
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+    });
+
+    test('F-01: an in-flight login keeps the sign-in screen, not the splash',
+        () async {
+      final controller = MobileAuthController(
+        repository: _FakeMobileAuthRepository(),
+      );
+      await controller.bootstrap();
+      final release = Completer<String>();
+      final pending = controller.loginWithGoogleClerk(
+        requestSessionToken: () => release.future,
+      );
+      expect(controller.status, MobileAuthStatus.loading);
+      expect(authGateViewFor(controller), AuthGateView.signIn);
+      release.completeError(const MobileAuthCancelledException());
+      await pending;
+      expect(authGateViewFor(controller), AuthGateView.signIn);
     });
 
     test('repeated Google taps do not start concurrent requests', () async {

@@ -18,6 +18,19 @@ from .core.exceptions.handlers import register_exception_handlers
 from .core.logging.setup import configure_logging
 from .core.middleware.request_id import request_id_middleware
 
+
+
+def fastapi_exposure_kwargs(settings) -> dict[str, str | None]:
+    """F-07: interactive docs and the OpenAPI schema only for local work.
+
+    Staging and production serve no /docs, /redoc or /openapi.json: the full
+    admin/partner/payment surface is not published to the internet.
+    """
+    if settings.is_development or settings.is_test:
+        return {'docs_url': '/docs', 'redoc_url': '/redoc', 'openapi_url': '/openapi.json'}
+    return {'docs_url': None, 'redoc_url': None, 'openapi_url': None}
+
+
 configure_logging()
 settings = get_settings()
 runtime_configuration = validate_runtime_configuration(settings)
@@ -26,8 +39,7 @@ log_runtime_configuration(runtime_configuration)
 app = FastAPI(
     title=settings.app_name,
     version='0.1.0',
-    docs_url='/docs',
-    redoc_url='/redoc',
+    **fastapi_exposure_kwargs(settings),
 )
 register_exception_handlers(app)
 app.middleware('http')(request_id_middleware)
