@@ -9,6 +9,8 @@ import '../../core/services/external_link_service.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/storage/local_storage.dart';
 import '../../features/auth/data/api_mobile_auth_repository.dart';
+import '../../features/auth/data/api_sign_in_methods_repository.dart';
+import '../../features/auth/domain/sign_in_methods.dart';
 import '../../features/auth/data/api_phone_account_repository.dart';
 import '../../features/auth/data/api_stage_device_login_repository.dart';
 import '../../features/auth/data/mobile_auth_session_storage.dart';
@@ -107,6 +109,11 @@ abstract final class ServiceRegistry {
   );
   static final PhoneAccountRepository phoneAccountRepository =
       ApiPhoneAccountRepository(
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
+  static final SignInMethodsRepository signInMethodsRepository =
+      ApiSignInMethodsRepository(
     apiClient: apiClient,
     sessionStorage: mobileAuthSessionStorage,
   );

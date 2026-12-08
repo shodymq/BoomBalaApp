@@ -17,6 +17,7 @@ class ApiPushTokenRepository implements PushTokenRepository {
     required String platform,
     required String permissionStatus,
     required String accessToken,
+    bool? marketingEnabled,
   }) async {
     try {
       final response = await _apiClient.putJson(
@@ -26,6 +27,7 @@ class ApiPushTokenRepository implements PushTokenRepository {
           'platform': platform,
           'permission_status': permissionStatus,
           'notifications_enabled': true,
+          if (marketingEnabled != null) 'marketing_enabled': marketingEnabled,
         },
         headers: {'Authorization': 'Bearer $accessToken'},
       );
