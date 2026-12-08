@@ -2,7 +2,7 @@ from typing import Literal
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class AccountDeletionRequest(BaseModel):
@@ -11,7 +11,11 @@ class AccountDeletionRequest(BaseModel):
     # Clerk session token minted by a NEW sign-in performed for this request.
     # The server requires Clerk's `fva` claim to show the first factor was
     # verified within the last few minutes (not just a fresh token `iat`).
-    clerk_session_token: str = Field(alias='clerkSessionToken', min_length=1)
+    clerk_session_token: str | None = Field(default=None, alias='clerkSessionToken', min_length=1)
+    # Alternative for phone-verified accounts: a fresh code issued by
+    # POST /mobile/auth/phone/reauth/request to the account's own number.
+    phone_verification_id: str | None = Field(default=None, alias='phoneVerificationId', min_length=1, max_length=64)
+    phone_code: str | None = Field(default=None, alias='phoneCode', pattern=r'^\d{6}$')
     confirmation: str = Field(min_length=1)
     # Apple users only: the one-time authorization code from the same fresh
     # Sign in with Apple. Exchanged at Apple and revoked server-side, because
@@ -19,6 +23,15 @@ class AccountDeletionRequest(BaseModel):
     apple_authorization_code: str | None = Field(
         default=None, alias='appleAuthorizationCode', min_length=1, max_length=2048
     )
+
+    @model_validator(mode='after')
+    def _exactly_one_proof(self) -> 'AccountDeletionRequest':
+        phone = (self.phone_verification_id is not None) or (self.phone_code is not None)
+        if phone and (self.phone_verification_id is None or self.phone_code is None):
+            raise ValueError('phoneVerificationId and phoneCode go together')
+        if phone == (self.clerk_session_token is not None):
+            raise ValueError('provide either clerkSessionToken or a phone verification')
+        return self
 
 
 class AccountDeletionResponse(BaseModel):

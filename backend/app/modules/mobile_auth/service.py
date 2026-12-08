@@ -9,6 +9,7 @@ import secrets
 from uuid import uuid4
 
 from fastapi import status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ...core.config.settings import Settings, get_settings
@@ -574,6 +575,57 @@ class MobileAuthService:
         user = self._get_or_create_user_from_clerk_identity(identity)
         self.user_repository.record_successful_login(user)
         token_pair = self._create_session_for_user(user)
+        return self._build_auth_response(user, token_pair)
+
+    def open_session_for_phone_owner(self, user_id: str, phone: str) -> MobileAuthResponse:
+        """Issue a session for the account that owns ``phone`` as a verified phone.
+
+        This is the only place a phone proof turns into tokens, and the account
+        invariant is enforced here, transactionally: the account row is locked
+        (SELECT ... FOR UPDATE, fresh from the database) and must be active, not
+        erased and still own ``phone`` with ``phone_verified_at`` set. The login
+        stamp and the session row are written in the same transaction while the
+        lock is held, so a concurrent deactivation or erasure (which takes the
+        same lock, see db/account_guard.py) either commits first and is seen
+        here, or runs afterwards and revokes the new session. Tokens are only
+        returned after that commit.
+        """
+        self._ensure_runtime_configuration()
+        db = self.user_repository.db
+        try:
+            user = db.execute(
+                select(MobileUser)
+                .where(MobileUser.id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
+            if user is None or not user.is_active or user.deleted_at is not None:
+                raise self.authentication_required_exception()
+            if user.phone != phone or user.phone_verified_at is None:
+                raise DomainHTTPException(
+                    code='phone_not_verified_owner',
+                    message='Этот номер нельзя использовать для входа. Обратитесь в поддержку.',
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            user.last_login_at = datetime.now(UTC)
+            session_id = uuid4().hex
+            token_pair = self._generate_token_pair(user=user, session_id=session_id)
+            db.add(
+                MobileSession(
+                    id=session_id,
+                    mobile_user_id=user.id,
+                    refresh_token_hash=hash_token_value(
+                        token_pair.refresh_token, secret_key=self.settings.jwt_secret_key
+                    ),
+                    expires_at=token_pair.refresh_expires_at,
+                    last_used_at=datetime.now(UTC),
+                )
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        db.refresh(user)
         return self._build_auth_response(user, token_pair)
 
     def refresh(self, payload: MobileRefreshRequest) -> MobileAuthResponse:

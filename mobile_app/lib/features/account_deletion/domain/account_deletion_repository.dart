@@ -57,6 +57,13 @@ abstract interface class AccountDeletionRepository {
     String? appleAuthorizationCode,
   });
 
+  /// Same erasure, re-confirmed with a fresh WhatsApp code that the server sent
+  /// to the account's own verified phone for this purpose.
+  Future<AccountDeletionOutcome> deleteAccountWithPhoneCode({
+    required String verificationId,
+    required String code,
+  });
+
   /// Drops the (already server-revoked) local sign-in. Called only when the
   /// user leaves the confirmation screen: clearing it earlier would flip the
   /// app to the login gate and tear the screen down before the user could read

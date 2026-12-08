@@ -13,6 +13,12 @@ class MobileUser(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     phone: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
+    # Set only when the phone was proven by a one-time code sent to it. A phone
+    # without this stamp is never used to sign in or to link accounts.
+    phone_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
     clerk_user_id: Mapped[str | None] = mapped_column(
         String(255),

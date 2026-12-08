@@ -9,9 +9,11 @@ import '../../core/services/external_link_service.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/storage/local_storage.dart';
 import '../../features/auth/data/api_mobile_auth_repository.dart';
+import '../../features/auth/data/api_phone_account_repository.dart';
 import '../../features/auth/data/api_stage_device_login_repository.dart';
 import '../../features/auth/data/mobile_auth_session_storage.dart';
 import '../../features/auth/data/stage_device_key_store.dart';
+import '../../features/auth/domain/phone_auth.dart';
 import '../../features/auth/domain/mobile_auth_repository.dart';
 import '../../features/auth/presentation/controllers/mobile_auth_controller.dart';
 import '../../features/birthdays/data/api_birthday_package_repository.dart';
@@ -101,6 +103,12 @@ abstract final class ServiceRegistry {
           )
         : null,
     stageDeviceLoginAllowed: () => AppEnvironment.isStageDeviceLoginAvailable,
+    phoneSignInAllowed: () => AppEnvironment.whatsappOtpEnabled,
+  );
+  static final PhoneAccountRepository phoneAccountRepository =
+      ApiPhoneAccountRepository(
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
   );
   static final AccountDeletionRepository accountDeletionRepository =
       ApiAccountDeletionRepository(

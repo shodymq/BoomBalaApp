@@ -12,6 +12,8 @@ import '../../../core/design_system/widgets/glass_card.dart';
 import '../../../core/design_system/widgets/primary_button.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../auth/data/apple_clerk_session_token_requester.dart';
+import '../../auth/domain/phone_auth.dart';
+import '../../auth/presentation/widgets/phone_otp_panel.dart';
 import '../../auth/data/google_clerk_session_token_requester.dart';
 import '../../auth/data/google_sign_in_gateway.dart';
 import '../domain/account_deletion_repository.dart';
@@ -38,6 +40,9 @@ class AccountDeletionPage extends StatefulWidget {
     this.requestAppleToken,
     this.takeAppleAuthorizationCode,
     this.appleAvailable,
+    this.phoneAccountRepository,
+    this.hasPhoneIdentity,
+    this.hasProviderIdentity,
   });
 
   final AccountDeletionRepository? repository;
@@ -47,6 +52,11 @@ class AccountDeletionPage extends StatefulWidget {
   /// Tests only; defaults to the native Apple requester's code.
   final String? Function()? takeAppleAuthorizationCode;
   final bool? appleAvailable;
+  final PhoneAccountRepository? phoneAccountRepository;
+
+  /// Test overrides; by default read from the signed-in session.
+  final bool? hasPhoneIdentity;
+  final bool? hasProviderIdentity;
 
   @override
   State<AccountDeletionPage> createState() => _AccountDeletionPageState();
@@ -68,6 +78,66 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
 
   AccountDeletionRepository get _repo =>
       widget.repository ?? ServiceRegistry.accountDeletionRepository;
+
+  PhoneAccountRepository get _phoneAccount =>
+      widget.phoneAccountRepository ?? ServiceRegistry.phoneAccountRepository;
+
+  bool get _hasPhone {
+    final override = widget.hasPhoneIdentity;
+    if (override != null) return override;
+    if (!AppEnvironment.whatsappOtpEnabled) return false;
+    final session = ServiceRegistry.mobileAuthController.session;
+    return (session?.phone ?? session?.user?.phone)?.isNotEmpty == true;
+  }
+
+  /// A Google/Apple identity can re-confirm. A phone-only account (no e-mail)
+  /// cannot, so it must use the WhatsApp code instead.
+  bool get _hasProvider {
+    final override = widget.hasProviderIdentity;
+    if (override != null) return override;
+    final session = ServiceRegistry.mobileAuthController.session;
+    final email = session?.email ?? session?.user?.email;
+    return email?.isNotEmpty == true || !_hasPhone;
+  }
+
+  Future<void> _runPhone() async {
+    if (!_understood || _phase == _Phase.working) return;
+    final l = AppL10n.of(context);
+    setState(() => _error = null);
+    await showPhoneOtpSheet(
+      context,
+      title: l.t('Подтверждение кодом', 'Кодпен растау'),
+      askPhone: false,
+      submitLabel: l.t('Удалить аккаунт', 'Аккаунтты жою'),
+      requestCode: (_, locale) =>
+          _phoneAccount.requestReauthCode(locale: locale),
+      verifyCode: (challenge, code) async {
+        try {
+          final outcome = await _repo.deleteAccountWithPhoneCode(
+            verificationId: challenge.verificationId,
+            code: code,
+          );
+          if (!mounted) return;
+          setState(() {
+            _phase = _Phase.done;
+            _identityPending = outcome.identityDeletionPending;
+            _scheduled = outcome.scheduled;
+            _scheduledFor = outcome.blockers;
+            _appleUnconfirmed = outcome.appleRevocationUnconfirmed;
+          });
+        } on AccountDeletionException catch (e) {
+          if (e.reauthenticationFailed) {
+            throw const PhoneAuthException('reauthentication_failed');
+          }
+          if (!mounted) return;
+          setState(() {
+            _error = e.message;
+            _blockers = e.blockers;
+          });
+        }
+      },
+    );
+  }
 
   bool get _showApple =>
       widget.appleAvailable ??
@@ -324,16 +394,25 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             ),
           const SizedBox(height: SKSpacing.x3),
         ],
-        PrimaryButton(
-          key: const ValueKey('deletion-google'),
-          label: l.t('Подтвердить через Google', 'Google арқылы растау'),
-          onPressed: (_understood && !working)
-              ? () => _run(
-                    widget.requestGoogleToken ?? (ctx) => _google.request(ctx),
-                  )
-              : null,
-        ),
-        if (_showApple) ...[
+        if (_hasPhone) ...[
+          PrimaryButton(
+            key: const ValueKey('deletion-phone'),
+            label: l.t(
+                'Подтвердить кодом WhatsApp', 'WhatsApp коды арқылы растау'),
+            onPressed: (_understood && !working) ? _runPhone : null,
+          ),
+          if (_hasProvider) const SizedBox(height: SKSpacing.x3),
+        ],
+        if (_hasProvider)
+          PrimaryButton(
+            key: const ValueKey('deletion-google'),
+            label: l.t('Подтвердить через Google', 'Google арқылы растау'),
+            onPressed: (_understood && !working)
+                ? () => _run(
+                    widget.requestGoogleToken ?? (ctx) => _google.request(ctx))
+                : null,
+          ),
+        if (_hasProvider && _showApple) ...[
           const SizedBox(height: SKSpacing.x3),
           SecondaryButton(
             key: const ValueKey('deletion-apple'),

@@ -67,7 +67,7 @@ class ReactivationServiceTests(unittest.TestCase):
         user = MobileUser(
             id=user_id or uuid4().hex,
             phone=f'+7{uuid4().int % 10**10:010d}',
-            is_active=active,
+            is_active=True,
             onboarding_completed_at=datetime(2026, 1, 1, tzinfo=UTC) if onboarded else None,
         )
         session.add(user)
@@ -90,6 +90,12 @@ class ReactivationServiceTests(unittest.TestCase):
                 permission_status='granted',
                 notifications_enabled=True,
             ))
+        if not active:
+            # deactivated after it signed in (a session row is never created for an
+            # inactive account, see db/account_guard.py)
+            session.flush()
+            user.is_active = False
+            session.flush()
         return user
 
     def _visit(self, session: Session, user: MobileUser, started_at: datetime, *, visit_id: str | None = None) -> Visit:

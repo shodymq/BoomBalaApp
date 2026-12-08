@@ -52,6 +52,42 @@ return {current_count, oldest_timestamp, now}
 """
 
 
+# All-or-nothing reservation over several sliding windows. KEYS = window keys;
+# ARGV = member, then (window_seconds, limit) per key. If any window is full,
+# nothing is recorded and the 1-based index of the first full window is
+# returned with its retry hint; otherwise every window records the member.
+_REDIS_RESERVE_ALL_SCRIPT = """
+local member = ARGV[1]
+local clock = redis.call('TIME')
+local now = tonumber(clock[1]) + tonumber(clock[2]) / 1000000
+for i, key in ipairs(KEYS) do
+    local window_seconds = tonumber(ARGV[2 * i])
+    local limit = tonumber(ARGV[2 * i + 1])
+    redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window_seconds)
+    if redis.call('ZCARD', key) >= limit then
+        local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+        local oldest_ts = now
+        if oldest[2] then oldest_ts = tonumber(oldest[2]) end
+        return {i, oldest_ts, now}
+    end
+end
+for i, key in ipairs(KEYS) do
+    local window_seconds = tonumber(ARGV[2 * i])
+    redis.call('ZADD', key, now, member)
+    redis.call('EXPIRE', key, math.ceil(window_seconds))
+end
+return {0, now, now}
+"""
+
+
+@dataclass(frozen=True)
+class ReservationResult:
+    allowed: bool
+    # Index into the rules passed to reserve_all of the first full window, or None.
+    failed_index: int | None
+    retry_after_seconds: int
+
+
 @dataclass(frozen=True)
 class RateLimitStatus:
     allowed: bool
@@ -113,6 +149,54 @@ class RateLimitService:
             consume=True,
             block_on_limit=block_on_limit,
         )
+
+    def reserve_all(self, rules: list[tuple[str, int, int]]) -> ReservationResult:
+        """Atomically reserve one slot in every (key, limit, window_seconds) rule.
+
+        Either every window records this request or none does, so a request
+        refused by a narrow rule (per IP, per phone) never consumes a broad
+        budget (the global delivery cap). Fails closed (503) in staging and
+        production when the distributed backend cannot decide.
+        """
+        if not rules:
+            return ReservationResult(True, None, 0)
+        keys = [self._normalize_key(key) for key, _limit, _window in rules]
+        if self._redis_client is not None:
+            try:
+                args: list[object] = [uuid4().hex]
+                for _key, limit, window in rules:
+                    args.extend([window, limit])
+                result = self._redis_client.eval(_REDIS_RESERVE_ALL_SCRIPT, len(keys), *keys, *args)
+                failed = int(result[0])
+                if failed == 0:
+                    return ReservationResult(True, None, 0)
+                window = rules[failed - 1][2]
+                retry = self._retry_after_seconds(
+                    oldest_timestamp=float(result[1]), now=float(result[2]), window_seconds=window
+                )
+                return ReservationResult(False, failed - 1, retry)
+            except RedisError:
+                if self._requires_distributed_backend:
+                    raise RateLimitUnavailableError from None
+        if self._requires_distributed_backend:
+            raise RateLimitUnavailableError
+        now = time()
+        with _MEMORY_LOCK:
+            buckets = []
+            for index, (key, (_raw, limit, window)) in enumerate(zip(keys, rules)):
+                bucket = _MEMORY_BUCKETS.setdefault(key, deque())
+                while bucket and (now - bucket[0]) >= window:
+                    bucket.popleft()
+                if len(bucket) >= limit:
+                    retry = self._retry_after_seconds(oldest_timestamp=bucket[0], now=now, window_seconds=window)
+                    for k in keys:
+                        if not _MEMORY_BUCKETS.get(k):
+                            _MEMORY_BUCKETS.pop(k, None)
+                    return ReservationResult(False, index, retry)
+                buckets.append(bucket)
+            for bucket in buckets:
+                bucket.append(now)
+        return ReservationResult(True, None, 0)
 
     def clear(self, key: str) -> None:
         normalized_key = self._normalize_key(key)

@@ -378,6 +378,17 @@ class _FakeRepo implements AccountDeletionRepository {
   @override
   Future<void> completeLocalCleanup() async => cleanups++;
   @override
+  Future<AccountDeletionOutcome> deleteAccountWithPhoneCode({
+    required String verificationId,
+    required String code,
+  }) async {
+    calls.add('phone:$verificationId:$code');
+    if (error != null) throw error!;
+    return outcome ??
+        const AccountDeletionOutcome(identityDeletionPending: false);
+  }
+
+  @override
   Future<AccountDeletionOutcome> deleteAccount(
     String clerkSessionToken, {
     String? appleAuthorizationCode,

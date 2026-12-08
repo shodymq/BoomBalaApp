@@ -7,6 +7,7 @@ import '../../domain/dev_login_repository.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
+import '../../domain/phone_auth.dart';
 import '../../domain/stage_device_login_repository.dart';
 
 enum MobileAuthStatus {
@@ -37,9 +38,11 @@ class MobileAuthController extends ChangeNotifier {
     bool Function()? devLoginAllowed,
     StageDeviceLoginRepository? stageDeviceLogin,
     bool Function()? stageDeviceLoginAllowed,
+    bool Function()? phoneSignInAllowed,
   })  : _devLoginAllowed = devLoginAllowed ?? _never,
         _stageDeviceLogin = stageDeviceLogin,
         _stageDeviceLoginAllowed = stageDeviceLoginAllowed ?? _never,
+        _phoneSignInAllowed = phoneSignInAllowed ?? _never,
         _repository = repository,
         _restoreTimeout = restoreTimeout,
         _syncTimeout = syncTimeout;
@@ -49,6 +52,7 @@ class MobileAuthController extends ChangeNotifier {
   final StageDeviceLoginRepository? _stageDeviceLogin;
   final bool Function() _stageDeviceLoginAllowed;
   StageDeviceLoginError? _stageDeviceLoginError;
+  final bool Function() _phoneSignInAllowed;
   static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
@@ -497,6 +501,51 @@ class MobileAuthController extends ChangeNotifier {
     _errorMessage = failure.message;
     _status = MobileAuthStatus.error;
     notifyListeners();
+  }
+
+  /// WhatsApp-code sign-in is offered only when the build enables it and the
+  /// repository supports it. Google/Apple stay available independently.
+  bool get canPhoneSignIn =>
+      _phoneSignInAllowed() && _repository is PhoneSignInRepository;
+
+  Future<OtpChallenge> requestPhoneSignInCode({
+    required String phone,
+    required String locale,
+  }) {
+    final repository = _repository;
+    if (!canPhoneSignIn || repository is! PhoneSignInRepository) {
+      throw const PhoneAuthException('phone_auth_disabled');
+    }
+    return (repository as PhoneSignInRepository)
+        .requestPhoneSignInCode(phone: phone, locale: locale);
+  }
+
+  /// Throws [PhoneAuthException] on a rejected or failed step so the sheet can
+  /// show a localised message; on success the session is adopted like any
+  /// other sign-in.
+  Future<void> verifyPhoneSignIn({
+    required String phone,
+    required String verificationId,
+    required String code,
+  }) async {
+    final repository = _repository;
+    if (!canPhoneSignIn || repository is! PhoneSignInRepository) {
+      throw const PhoneAuthException('phone_auth_disabled');
+    }
+    final generation = ++_authOperationGeneration;
+    final result = await (repository as PhoneSignInRepository)
+        .verifyPhoneSignIn(
+            phone: phone, verificationId: verificationId, code: code);
+    if (generation != _authOperationGeneration) return;
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _pendingChallenge = null;
+      _errorMessage = null;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+    throw const PhoneAuthException('bad_response');
   }
 
   Future<void> resendOtp() async {

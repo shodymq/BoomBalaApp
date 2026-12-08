@@ -7,6 +7,8 @@ from ..mobile_auth.clerk_verifier import ClerkSessionVerifier
 from ..mobile_auth.dependencies import get_clerk_session_verifier
 from ..mobile_profile.dependencies import get_mobile_profile_service
 from ..mobile_profile.service import MobileProfileService
+from ..mobile_phone_auth.dependencies import get_phone_auth_service
+from ..mobile_phone_auth.service import PhoneAuthService
 from .clerk_deleter import ClerkIdentityDeleter
 from .journal import DeletionJournal
 from .service import AccountDeletionService
@@ -26,6 +28,7 @@ def get_account_deletion_service(
     profile_service: MobileProfileService = Depends(get_mobile_profile_service),
     verifier: ClerkSessionVerifier = Depends(get_clerk_session_verifier),
     settings: Settings = Depends(get_settings),
+    phone_service: PhoneAuthService = Depends(get_phone_auth_service),
 ) -> AccountDeletionService:
     return AccountDeletionService(
         session=session,
@@ -34,4 +37,5 @@ def get_account_deletion_service(
         clerk_deleter=ClerkIdentityDeleter(settings),
         escalation_days=settings.account_deletion_escalation_days,
         journal=build_journal(settings),
+        phone_reauth=phone_service.verify_for_deletion,
     )

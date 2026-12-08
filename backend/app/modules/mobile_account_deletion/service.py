@@ -73,7 +73,9 @@ class AccountDeletionService:
         clerk_deleter: ClerkIdentityDeleter,
         escalation_days: int = 14,
         journal: DeletionJournal | None = None,
+        phone_reauth=None,
     ) -> None:
+        self._phone_reauth = phone_reauth  # (user, verification_id, code) -> None, raises on failure
         self._journal = journal or DeletionJournal(None, required=False)
         self._db = session
         self._profile = profile_service
@@ -87,9 +89,11 @@ class AccountDeletionService:
         self,
         *,
         user: MobileUser,
-        clerk_session_token: str,
+        clerk_session_token: str | None = None,
         confirmation: str,
         apple_authorization_code: str | None = None,
+        phone_verification_id: str | None = None,
+        phone_code: str | None = None,
     ) -> DeletionOutcome:
         user = self._own(user)
         if confirmation.strip() != CONFIRMATION_WORD:
@@ -98,7 +102,16 @@ class AccountDeletionService:
                 message='Type DELETE to confirm account deletion.',
                 status_code=422,
             )
-        self._reauthenticate(user, clerk_session_token)
+        if clerk_session_token is not None:
+            self._reauthenticate(user, clerk_session_token)
+        elif phone_verification_id and phone_code and self._phone_reauth is not None:
+            self._phone_reauth(user, phone_verification_id, phone_code)
+        else:
+            raise DomainHTTPException(
+                code='reauthentication_failed',
+                message='Identity confirmation failed. Sign in again and retry.',
+                status_code=403,
+            )
         if apple_authorization_code and user.apple_revoked_at is None:
             # The code expires in minutes, so revoke now, also for a deletion
             # that is only scheduled. Failure is reported, never blocking:
@@ -477,6 +490,7 @@ class AccountDeletionService:
         # The account row itself: kept only as an inactive, anonymous anchor
         # for payments, visits, passes and the loyalty ledger.
         user.phone = None
+        user.phone_verified_at = None
         user.email = None
         user.first_name = None
         user.last_name = None
