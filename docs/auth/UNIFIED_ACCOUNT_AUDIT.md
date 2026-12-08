@@ -79,3 +79,17 @@ Date: 2026-12-08. Branch `claude/unified-auth-account-linking` (base `5bbd7e0`, 
 | Dependencies | FastAPI 0.165.2 / Starlette 1.10.0, PyJWT 2.15.1, python-dotenv 1.2.2, explicit python-multipart; `pip-audit`: no known vulnerabilities |
 
 Not done: app screen "Способы входа" (contract above; built together with the redesign to avoid presentation conflicts), Clerk dashboard D4, real Apple/Google/Meta credentials and runtime acceptance.
+
+## 6. Recovery, phone change, sessions, recycled numbers (check 2026-12-08)
+
+| Scenario | Behaviour |
+|---|---|
+| Lost one method | sign in with another linked one |
+| New SIM / number recycled by operator | `POST /mobile/me/sign-in-methods/phone/change`: fresh Google/Apple sign-in + code to the NEW number; a code to the old number is never accepted |
+| Recycled number reaches a Google/Apple/e-mail account | refused (`use_linked_sign_in`) while `WHATSAPP_OTP_LINKED_ACCOUNT_SIGN_IN=false` (stays off until independent security acceptance) |
+| Recycled number reaches a dormant phone-only account | refused (`phone_recovery_review_required`, 90 days) |
+| New owner of a number still held by an old account | `409 phone_already_in_use`; support/staff path (D3) |
+| Method removed or phone changed | every other session of the account revoked |
+| Re-authentication | fresh Clerk session (`fva` ≤ 5 min, token ≤ 120 s) of a linked identity, or a purpose-bound WhatsApp code to the account's own number |
+| Lost all methods | public deletion form and staff process; no self-service takeover |
+| Phone-only accounts | cannot be created (`WHATSAPP_OTP_REGISTRATION_ENABLED=false`) |
