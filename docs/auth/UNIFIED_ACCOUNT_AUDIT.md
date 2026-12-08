@@ -64,3 +64,18 @@ Date: 2026-12-08. Branch `claude/unified-auth-account-linking` (base `5bbd7e0`, 
 2. Apple verifier + H-01 + H-03 + email not required for a known `clerk_user_id` (no decisions needed).
 3. After D1/D2: identity table `0068`, link/unlink, the last-method guard, app screens "Способы входа" (outside the designer's presentation layer: a separate profile screen, minimal widgets).
 4. Tests (unit, PostgreSQL concurrency), simulator, Antigravity review. Physical iPhone only for the RC.
+
+## 5. Implemented (branch `claude/unified-auth-account-linking`)
+
+| Item | State |
+|---|---|
+| Apple id_token verifier, H-01, H-03, sign-in without email for a known identity | done, tests |
+| `mobile_user_identities` + migration `0068` (additive, backfill, downgrade verified on PostgreSQL) | done |
+| `GET /mobile/me/sign-in-methods` | `{identities:[{id, method, createdAt}], phone, phoneSignIn}` |
+| `POST /mobile/me/sign-in-methods/clerk` `{clerkSessionToken}` | links a fresh Google/Apple Clerk session; `409 identity_belongs_to_other_account` (no merge, D2(a)); `403 reauthentication_failed` |
+| `POST /mobile/me/sign-in-methods/{id}/unlink` `{clerkSessionToken}` or `{phoneVerificationId, phoneCode}` | fresh re-auth by any linked method; `409 last_sign_in_method`; Clerk user deleted (Apple revoked) before the row goes, else `503 sign_in_method_removal_pending` |
+| Account deletion | re-auth by any linked identity; Apple code bound to the re-authenticated identity; every linked Clerk identity deleted at erasure |
+| D1(b) | `WHATSAPP_OTP_LINKED_ACCOUNT_SIGN_IN` (default false); the verified phone counts as a sign-in method only when it is on |
+| Dependencies | FastAPI 0.165.2 / Starlette 1.10.0, PyJWT 2.15.1, python-dotenv 1.2.2, explicit python-multipart; `pip-audit`: no known vulnerabilities |
+
+Not done: app screen "Способы входа" (contract above; built together with the redesign to avoid presentation conflicts), Clerk dashboard D4, real Apple/Google/Meta credentials and runtime acceptance.

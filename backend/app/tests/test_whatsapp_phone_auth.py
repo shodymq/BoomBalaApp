@@ -398,6 +398,20 @@ class PhoneAuthEndpointTests(unittest.TestCase):
         self.assertEqual(again.json()['error']['code'] if 'error' in again.json() else again.json()['code'], 'use_linked_sign_in')
         self.assertNotIn('access_token', again.json())
 
+    def test_d1_flag_lets_explicitly_linked_phone_open_the_same_account(self):
+        uid, headers = self.google_style_user()
+        r = self.request('+77051234568', path='/link/request', headers=headers)
+        v = self.client.post(BASE + '/link/verify', json={
+            'phone': '+77051234568', 'verificationId': r.json()['verificationId'], 'code': self.last_code()}, headers=headers)
+        self.assertEqual(v.status_code, 200, v.text)
+        self.settings.whatsapp_otp_linked_account_sign_in = True
+        import time; time.sleep(1.1)
+        again = self.sign_in('+77051234568')
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()['user']['id'], uid)  # same family account, no duplicate
+        with self.SessionLocal() as s:
+            self.assertEqual(s.query(MobileUser).filter(MobileUser.phone == '+77051234568').count(), 1)
+
     def test_link_requires_authentication(self):
         self.assertEqual(self.request(path='/link/request').status_code, 401)
 

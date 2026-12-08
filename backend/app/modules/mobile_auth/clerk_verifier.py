@@ -82,6 +82,8 @@ class VerifiedClerkIdentity:
     first_name: str | None = None
     last_name: str | None = None
     avatar_url: str | None = None
+    # 'google' | 'apple' | 'email' - how this Clerk user signs in (display only).
+    method: str | None = None
 
 
 class ClerkSessionVerifier:
@@ -215,7 +217,19 @@ class ClerkSessionVerifier:
             first_name=self._optional_string(payload.get('first_name')),
             last_name=self._optional_string(payload.get('last_name')),
             avatar_url=self._optional_string(payload.get('image_url')),
+            method=self._method(payload.get('external_accounts')),
         )
+
+    @staticmethod
+    def _method(accounts: object) -> str:
+        providers = ' '.join(
+            str(a.get('provider', '')) for a in accounts if isinstance(a, dict)
+        ).lower() if isinstance(accounts, list) else ''
+        if 'apple' in providers:
+            return 'apple'
+        if 'google' in providers:
+            return 'google'
+        return 'email'
 
     def _primary_email_payload(
         self,

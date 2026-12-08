@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     # with registration off, phone sign-in still opens existing verified-phone
     # accounts (recovery) and phone re-authentication still allows deletion.
     whatsapp_otp_registration_enabled: bool = False
+    # Owner decision D1(b): a WhatsApp code may open an account that also has
+    # Google/Apple/e-mail, only if its phone was verified on that account and
+    # the account is not dormant. Off until the owner accepts it.
+    whatsapp_otp_linked_account_sign_in: bool = False
     # Staging/production refuse registration_enabled=true without a recorded
     # acceptance of the recycled-number risk (e.g. the review/decision id).
     whatsapp_otp_phone_only_risk_acceptance: str | None = None

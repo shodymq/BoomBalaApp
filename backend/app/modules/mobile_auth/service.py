@@ -994,6 +994,8 @@ class MobileAuthService:
                 email_verified_at=datetime.now(UTC),
                 commit=False,
             )
+            # UNIQUE(provider, subject) also guards concurrent registration.
+            self.user_repository.add_identity(user, subject=identity.clerk_user_id, method=identity.method)
             db.commit()
             db.refresh(user)
         except IntegrityError as exc:

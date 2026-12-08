@@ -75,7 +75,12 @@ class JwksCacheTests(unittest.TestCase):
             test.fetches += 1
             return _Response(json.dumps(test.jwks).encode())
 
-        patcher = mock.patch('jwt.jwks_client.urllib.request.urlopen', fake_urlopen)
+        class _Opener:
+            def open(self, request, timeout=None):
+                return fake_urlopen(request, timeout)
+
+        # PyJWT >= 2.13 fetches through urllib.request.build_opener().open.
+        patcher = mock.patch('jwt.jwks_client.urllib.request.build_opener', lambda *handlers: _Opener())
         patcher.start()
         self.addCleanup(patcher.stop)
 

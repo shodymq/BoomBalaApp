@@ -38,6 +38,7 @@ from .loyalty_rule import LoyaltyRule
 from .loyalty_transaction import LoyaltyTransaction
 from .loyalty_settings import LoyaltySettings
 from .mobile_user import MobileUser
+from .mobile_user_identity import MobileUserIdentity
 from .mobile_child import MobileChild
 from .news import News
 from .news_event import NewsEvent
@@ -83,6 +84,7 @@ __all__ = [
     'FAQEntry',
     'ContentBlock',
     'MobileUser',
+    'MobileUserIdentity',
     'MobileChild',
     'MobileSession',
     'MobileOtpChallenge',

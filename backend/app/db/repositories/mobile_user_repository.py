@@ -28,9 +28,30 @@ class MobileUserRepository(Repository):
         )
 
     def find_by_clerk_user_id(self, clerk_user_id: str) -> MobileUser | None:
-        return self.db.scalar(
-            select(MobileUser).where(MobileUser.clerk_user_id == clerk_user_id.strip())
+        """The account a Clerk identity belongs to: linked identities first,
+        then the primary column (rows created before identities existed)."""
+        from ..models.mobile_user_identity import MobileUserIdentity
+
+        subject = clerk_user_id.strip()
+        linked = self.db.scalar(
+            select(MobileUser)
+            .join(MobileUserIdentity, MobileUserIdentity.mobile_user_id == MobileUser.id)
+            .where(MobileUserIdentity.provider == 'clerk', MobileUserIdentity.subject == subject)
         )
+        if linked is not None:
+            return linked
+        return self.db.scalar(select(MobileUser).where(MobileUser.clerk_user_id == subject))
+
+    def add_identity(self, user: MobileUser, *, subject: str, method: str | None) -> None:
+        """Stage a linked Clerk identity (flushed; caller commits). Raises
+        IntegrityError when the identity already belongs to an account."""
+        from ..models.mobile_user_identity import MobileUserIdentity
+
+        self.db.flush()  # assigns user.id for a new account
+        self.db.add(MobileUserIdentity(
+            mobile_user_id=user.id, provider='clerk', subject=subject.strip(), method=(method or 'unknown')[:16],
+        ))
+        self.db.flush()
 
     def get_by_id(self, user_id: str) -> MobileUser | None:
         return self.db.scalar(select(MobileUser).where(MobileUser.id == user_id))

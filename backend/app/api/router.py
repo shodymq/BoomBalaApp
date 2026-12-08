@@ -31,6 +31,7 @@ from ..modules.mobile_children.router import router as mobile_children_router
 from ..modules.mobile_payments.router import mobile_router as mobile_payments_router
 from ..modules.mobile_payments.router import public_router as public_payments_router
 from ..modules.mobile_profile.router import router as mobile_profile_router
+from ..modules.mobile_sign_in_methods.router import router as mobile_sign_in_methods_router
 from ..modules.mobile_onboarding.router import router as mobile_onboarding_router
 from ..modules.mobile_request_history.router import router as mobile_request_history_router
 from ..modules.mobile_bookings.router import router as mobile_bookings_router
@@ -62,6 +63,7 @@ if get_settings().is_staging and get_settings().stage_synthetic_login_enabled:
     )
 api_router.include_router(mobile_phone_auth_router, prefix='/mobile/auth/phone', tags=['mobile-phone-auth'])
 api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile-profile'])
+api_router.include_router(mobile_sign_in_methods_router, prefix='/mobile', tags=['mobile-sign-in-methods'])
 api_router.include_router(mobile_onboarding_router, prefix='/mobile/onboarding', tags=['mobile-onboarding'])
 api_router.include_router(mobile_children_router, prefix='/mobile', tags=['mobile-children'])
 api_router.include_router(mobile_account_deletion_router, prefix='/mobile', tags=['mobile-account-deletion'])

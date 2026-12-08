@@ -214,7 +214,8 @@ class PhoneAuthService:
             raise _err('phone_not_verified_owner', 'Этот номер нельзя использовать для входа. Обратитесь в поддержку.', 409)
         if not owner.is_active or owner.deleted_at is not None:
             raise self._auth.authentication_required_exception()
-        if owner.clerk_user_id or owner.email or owner.password_hash:
+        if (owner.clerk_user_id or owner.email or owner.password_hash) \
+                and not self._s.whatsapp_otp_linked_account_sign_in:
             # An account with an independent identity (Google/Apple/e-mail) is
             # never opened by a phone code alone: a reassigned number must not
             # reach that family's data.

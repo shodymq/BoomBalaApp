@@ -24,6 +24,7 @@ from ...db.models.push_campaign_delivery import PushCampaignDelivery
 from ...db.models.mobile_payment import MobilePayment
 from ...db.models.mobile_session import MobileSession
 from ...db.models.mobile_user import MobileUser
+from ...db.models.mobile_user_identity import MobileUserIdentity
 from ...db.models.visit import Visit
 from ..mobile_auth.clerk_verifier import (
     ClerkSessionVerifier,
@@ -102,8 +103,11 @@ class AccountDeletionService:
                 message='Type DELETE to confirm account deletion.',
                 status_code=422,
             )
+        reauth_subject = user.clerk_user_id
         if clerk_session_token is not None:
-            self._reauthenticate(user, clerk_session_token)
+            # The Apple code comes from the same fresh sign-in, so H-01 binds
+            # it to the identity that just re-authenticated.
+            reauth_subject = self._reauthenticate(user, clerk_session_token)
         elif phone_verification_id and phone_code and self._phone_reauth is not None:
             self._phone_reauth(user, phone_verification_id, phone_code)
         else:
@@ -118,7 +122,7 @@ class AccountDeletionService:
             # that is only scheduled. Failure is reported, never blocking:
             # Apple's guidance is to complete the deletion anyway.
             result = self._clerk.revoke_with_authorization_code(
-                apple_authorization_code, clerk_user_id=user.clerk_user_id
+                apple_authorization_code, clerk_user_id=reauth_subject
             )
             if result == 'revoked':
                 user.apple_revoked_at = datetime.now(UTC)
@@ -178,7 +182,8 @@ class AccountDeletionService:
         todo = self._db.scalars(
             select(MobileUser.id).where(
                 MobileUser.deleted_at.is_not(None),
-                (MobileUser.clerk_user_id.is_not(None)) | (MobileUser.avatar_url.is_not(None)),
+                (MobileUser.clerk_user_id.is_not(None)) | (MobileUser.avatar_url.is_not(None))
+                | MobileUser.id.in_(select(MobileUserIdentity.mobile_user_id)),
             )
         ).all()
         for uid in todo:
@@ -283,16 +288,18 @@ class AccountDeletionService:
                 result = self._clerk.delete(user.clerk_user_id)
             apple = result.apple
             if result.deleted:
+                primary = user.clerk_user_id
                 user.clerk_user_id = None
+                self._db.execute(delete(MobileUserIdentity).where(
+                    MobileUserIdentity.mobile_user_id == user.id, MobileUserIdentity.subject == primary))
                 self._db.add(user)
-                self._db.commit()
             else:
                 # The id stays on the (inactive) row so sign-in with that
                 # Clerk identity keeps being refused and a retry can finish.
                 identity = 'pending'
-                self._db.commit()
-        else:
-            self._db.commit()
+        if not self._finish_linked_identities(user):
+            identity = 'pending'
+        self._db.commit()
         return DeletionOutcome(status='deleted', identity_deletion=identity, apple_revocation=apple)
 
     # ---- checks -----------------------------------------------------------
@@ -374,7 +381,7 @@ class AccountDeletionService:
             reasons.append('confirmed_birthday')
         return reasons
 
-    def _reauthenticate(self, user: MobileUser, clerk_session_token: str) -> None:
+    def _reauthenticate(self, user: MobileUser, clerk_session_token: str) -> str:
         if not user.clerk_user_id:
             raise DomainHTTPException(
                 code='reauthentication_unavailable',
@@ -393,12 +400,38 @@ class AccountDeletionService:
                 message='Identity confirmation failed. Sign in again and retry.',
                 status_code=403,
             ) from exc
-        if identity.clerk_user_id != user.clerk_user_id:
+        if identity.clerk_user_id != user.clerk_user_id and not self._linked(user, identity.clerk_user_id):
             raise DomainHTTPException(
                 code='reauthentication_failed',
                 message='Identity confirmation does not match this account.',
                 status_code=403,
             )
+        return identity.clerk_user_id
+
+    def _linked(self, user: MobileUser, subject: str) -> bool:
+        return self._db.scalar(
+            select(func.count()).select_from(MobileUserIdentity).where(
+                MobileUserIdentity.mobile_user_id == user.id,
+                MobileUserIdentity.provider == 'clerk',
+                MobileUserIdentity.subject == subject,
+            )
+        ) > 0
+
+    def _finish_linked_identities(self, user: MobileUser) -> bool:
+        """Delete every additional linked Clerk identity of an erased account.
+        True when none remains (each row goes only after Clerk confirmed)."""
+        rows = self._db.scalars(
+            select(MobileUserIdentity).where(MobileUserIdentity.mobile_user_id == user.id)
+        ).all()
+        done = True
+        for row in rows:
+            if row.subject == user.clerk_user_id:
+                continue  # the primary is handled with Apple revocation above
+            if self._clerk.delete(row.subject).deleted:
+                self._db.delete(row)
+            else:
+                done = False
+        return done
 
     # ---- erasure ----------------------------------------------------------
 
