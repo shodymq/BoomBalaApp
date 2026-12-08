@@ -70,7 +70,7 @@ class FirstSecondVisitTests(unittest.TestCase):
             session.flush()
             session.add(MobileNotificationDevice(
                 id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=mobile_session.id,
-                platform='ios', push_token=f'token-{user.id}', permission_status='granted', notifications_enabled=True,
+                platform='ios', push_token=f'token-{user.id}', permission_status='granted', notifications_enabled=True, marketing_enabled=True,
             ))
         return user
 

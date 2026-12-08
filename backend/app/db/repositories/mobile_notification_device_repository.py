@@ -62,6 +62,7 @@ class MobileNotificationDeviceRepository(Repository):
         push_token: str,
         permission_status: str,
         notifications_enabled: bool,
+        marketing_enabled: bool | None = None,
     ) -> MobileNotificationDevice:
         try:
             return self._upsert_once(
@@ -71,6 +72,7 @@ class MobileNotificationDeviceRepository(Repository):
                 push_token=push_token,
                 permission_status=permission_status,
                 notifications_enabled=notifications_enabled,
+                marketing_enabled=marketing_enabled,
             )
         except IntegrityError:
             # The unique push_token constraint is authoritative when two
@@ -85,6 +87,7 @@ class MobileNotificationDeviceRepository(Repository):
                 push_token=push_token,
                 permission_status=permission_status,
                 notifications_enabled=notifications_enabled,
+                marketing_enabled=marketing_enabled,
             )
 
     def _upsert_once(
@@ -96,6 +99,7 @@ class MobileNotificationDeviceRepository(Repository):
         push_token: str,
         permission_status: str,
         notifications_enabled: bool,
+        marketing_enabled: bool | None = None,
     ) -> MobileNotificationDevice:
         matches = self.db.scalars(
             select(MobileNotificationDevice).where(
@@ -142,10 +146,18 @@ class MobileNotificationDeviceRepository(Repository):
                 push_token=push_token,
                 permission_status=permission_status,
                 notifications_enabled=notifications_enabled,
+                # Marketing push is opt-in: never on without an explicit choice.
+                marketing_enabled=bool(marketing_enabled),
                 created_at=now,
                 updated_at=now,
             )
         else:
+            if device.mobile_user_id != mobile_user_id:
+                # A token moving to another account never carries the previous
+                # account's marketing consent.
+                device.marketing_enabled = False
+            if marketing_enabled is not None:
+                device.marketing_enabled = marketing_enabled
             device.mobile_user_id = mobile_user_id
             device.mobile_session_id = mobile_session_id
             device.platform = platform

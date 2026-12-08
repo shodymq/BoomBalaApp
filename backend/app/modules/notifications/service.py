@@ -90,6 +90,7 @@ class NotificationService:
             push_token=payload.push_token,
             permission_status=payload.permission_status,
             notifications_enabled=payload.notifications_enabled,
+            marketing_enabled=payload.marketing_enabled,
         )
         return MobileNotificationDeviceResponse(
             id=device.id,
@@ -97,6 +98,7 @@ class NotificationService:
             push_token=device.push_token,
             permission_status=device.permission_status,
             notifications_enabled=device.notifications_enabled,
+            marketing_enabled=device.marketing_enabled,
             created_at=device.created_at,
             updated_at=device.updated_at,
         )

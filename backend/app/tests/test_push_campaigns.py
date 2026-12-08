@@ -69,7 +69,7 @@ class PushCampaignServiceTests(unittest.TestCase):
         session.add(user); session.flush()
         mobile_session = MobileSession(id=uuid4().hex, mobile_user_id=user.id, refresh_token_hash='hash', expires_at=datetime(2030, 1, 1, tzinfo=UTC))
         session.add(mobile_session); session.flush()
-        session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=mobile_session.id, platform='ios', push_token=f'token-{user.id}', permission_status='granted', notifications_enabled=True))
+        session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=mobile_session.id, platform='ios', push_token=f'token-{user.id}', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
         if birthday:
             session.add(MobileChild(id=uuid4().hex, user_id=user.id, name='Алина', birth_date=birthday, gender='unspecified'))
         session.flush()
@@ -130,7 +130,7 @@ class PushCampaignServiceTests(unittest.TestCase):
                     platform='android',
                     push_token='second-device',
                     permission_status='granted',
-                    notifications_enabled=True,
+                    notifications_enabled=True, marketing_enabled=True,
                 )
             )
             session.commit()
@@ -509,7 +509,7 @@ class PushCampaignServiceTests(unittest.TestCase):
             )
             session.add(second_session)
             session.flush()
-            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=second_session.id, platform='android', push_token='second-device', permission_status='granted', notifications_enabled=True))
+            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=second_session.id, platform='android', push_token='second-device', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
             session.commit()
             service = PushCampaignService(session, FakeDelivery())
             preview = service.preview(PushCampaignAudience(type='all_users'))
@@ -520,6 +520,15 @@ class PushCampaignServiceTests(unittest.TestCase):
             empty = service.preview(PushCampaignAudience(type='birthday_in_days', days_before_birthday=7))
             self.assertEqual((empty.targeted_users, empty.targeted_devices), (0, 0))
 
+    def test_marketing_campaign_skips_devices_without_marketing_opt_in(self) -> None:
+        with self.SessionLocal() as session:
+            user = self._user(session)
+            device = session.query(MobileNotificationDevice).filter_by(mobile_user_id=user.id).one()
+            device.marketing_enabled = False  # system notifications still on
+            session.commit()
+            preview = PushCampaignService(session, FakeDelivery()).preview(PushCampaignAudience(type='all_users'))
+            self.assertEqual((preview.targeted_users, preview.targeted_devices), (0, 0))
+
     def test_one_invalid_device_does_not_fail_successful_devices(self) -> None:
         results = [PushDeliveryResult.ok('ignored'), PushDeliveryResult.failed('ignored', 'unregistered', 'gone'), PushDeliveryResult.ok('ignored')]
         delivery = FakeDelivery(results)
@@ -529,8 +538,8 @@ class PushCampaignServiceTests(unittest.TestCase):
             third_session = MobileSession(id=uuid4().hex, mobile_user_id=user.id, refresh_token_hash='hash-third', expires_at=datetime(2030, 1, 1, tzinfo=UTC))
             session.add_all([second_session, third_session])
             session.flush()
-            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=second_session.id, platform='android', push_token='second-device', permission_status='granted', notifications_enabled=True))
-            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=third_session.id, platform='ios', push_token='third-device', permission_status='granted', notifications_enabled=True))
+            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=second_session.id, platform='android', push_token='second-device', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
+            session.add(MobileNotificationDevice(id=uuid4().hex, mobile_user_id=user.id, mobile_session_id=third_session.id, platform='ios', push_token='third-device', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
             session.commit()
             service = PushCampaignService(session, delivery)
             with patch.object(PushCampaignService, 'provider_configured', new_callable=PropertyMock, return_value=True):

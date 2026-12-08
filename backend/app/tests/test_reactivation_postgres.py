@@ -66,7 +66,7 @@ class ReactivationPostgresConcurrencyTests(unittest.TestCase):
             db.flush()
             db.add(MobileSession(id=session_id, mobile_user_id=user_id, refresh_token_hash='hash', expires_at=now + timedelta(days=1)))
             db.flush()
-            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=f'reactivation-pg-token-{suffix}', permission_status='granted', notifications_enabled=True))
+            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=f'reactivation-pg-token-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
             db.add_all([
                 Visit(id=anchor_id, mobile_user_id=user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=70)),
                 Visit(id=last_id, mobile_user_id=user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=60)),
@@ -113,8 +113,8 @@ class ReactivationPostgresConcurrencyTests(unittest.TestCase):
             ])
             db.flush()
             db.add_all([
-                MobileNotificationDevice(id=a_device_id, mobile_user_id=a_user_id, mobile_session_id=a_session_id, platform='ios', push_token=f'batch-a-{suffix}', permission_status='granted', notifications_enabled=True),
-                MobileNotificationDevice(id=b_device_id, mobile_user_id=b_user_id, mobile_session_id=b_session_id, platform='ios', push_token=f'batch-b-{suffix}', permission_status='granted', notifications_enabled=True),
+                MobileNotificationDevice(id=a_device_id, mobile_user_id=a_user_id, mobile_session_id=a_session_id, platform='ios', push_token=f'batch-a-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True),
+                MobileNotificationDevice(id=b_device_id, mobile_user_id=b_user_id, mobile_session_id=b_session_id, platform='ios', push_token=f'batch-b-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True),
                 Visit(id=a_anchor_id, mobile_user_id=a_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=70)),
                 Visit(id=a_last_id, mobile_user_id=a_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=60)),
                 Visit(id=a_new_id, mobile_user_id=a_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=5)),

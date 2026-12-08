@@ -62,7 +62,7 @@ class PushCampaignPostgresConcurrencyTests(unittest.TestCase):
             db.flush()
             db.add(MobileSession(id=session_id, mobile_user_id=user_id, refresh_token_hash='hash', expires_at=datetime.now(UTC) + timedelta(days=1)))
             db.flush()
-            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=token, permission_status='granted', notifications_enabled=True))
+            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=token, permission_status='granted', notifications_enabled=True, marketing_enabled=True))
             db.add(PushCampaign(id=campaign_id, internal_name='pg-concurrent', title='t', body='b', audience_type='all_users', audience_config={}, destination='home', destination_payload={}, status='scheduled', scheduled_at=datetime.now(UTC) - timedelta(minutes=1), created_by_admin_id=admin_id))
             db.commit()
 

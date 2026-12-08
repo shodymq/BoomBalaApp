@@ -88,7 +88,7 @@ class ReactivationServiceTests(unittest.TestCase):
                 platform='ios',
                 push_token=f'token-{user.id}',
                 permission_status='granted',
-                notifications_enabled=True,
+                notifications_enabled=True, marketing_enabled=True,
             ))
         if not active:
             # deactivated after it signed in (a session row is never created for an
