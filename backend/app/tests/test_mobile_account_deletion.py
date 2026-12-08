@@ -67,7 +67,7 @@ class FakeDeleter:
         self.revoke_result = 'revoked'
         self.already_revoked: list[bool] = []
 
-    def revoke_with_authorization_code(self, code: str) -> str:
+    def revoke_with_authorization_code(self, code: str, *, clerk_user_id: str | None = None) -> str:
         self.codes.append(code)
         return self.revoke_result
 
@@ -226,6 +226,35 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(r.json()['status'], 'deleted')
         self.assertEqual(r.json()['appleRevocation'], 'not_confirmed')
         self.assertEqual(self.deleter.already_revoked, [False])
+
+    def test_h03_scheduled_deletion_reports_unrevoked_apple_code(self) -> None:
+        self.deleter.revoke_result = 'failed'
+        auth = self._signup('a93@example.com', 'c93')
+        uid = auth['user']['id']
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            s.add(MobilePayment(mobile_user_id=uid, branch_id=b.id, payable_entity_type='t',
+                                payable_entity_id='x', local_order_id='o93', idempotency_key='k93',
+                                amount_tenge=1000, quantity=1, status='pending'))
+            s.commit()
+        r = self.client.post(
+            '/api/v1/mobile/me/account-deletion', headers=self._h(auth),
+            json={'clerkSessionToken': 'tok-c93', 'confirmation': 'DELETE',
+                  'appleAuthorizationCode': 'apple-code-93'},
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['status'], 'scheduled')
+        self.assertEqual(r.json()['appleRevocation'], 'not_confirmed')
+
+    def test_h03_scheduled_deletion_without_apple_code_is_not_applicable(self) -> None:
+        auth2 = self._signup('a94@example.com', 'c94')
+        with self.SessionLocal() as s:
+            b = self._branch(s)
+            s.add(MobilePayment(mobile_user_id=auth2['user']['id'], branch_id=b.id, payable_entity_type='t',
+                                payable_entity_id='x', local_order_id='o94', idempotency_key='k94',
+                                amount_tenge=1000, quantity=1, status='pending'))
+            s.commit()
+        self.assertEqual(self._delete(auth2, 'tok-c94').json()['appleRevocation'], 'not_applicable')
 
     def test_requires_authentication(self) -> None:
         r = self.client.post('/api/v1/mobile/me/account-deletion',

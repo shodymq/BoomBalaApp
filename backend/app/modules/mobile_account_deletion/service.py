@@ -112,17 +112,25 @@ class AccountDeletionService:
                 message='Identity confirmation failed. Sign in again and retry.',
                 status_code=403,
             )
+        apple_unconfirmed = False
         if apple_authorization_code and user.apple_revoked_at is None:
             # The code expires in minutes, so revoke now, also for a deletion
             # that is only scheduled. Failure is reported, never blocking:
             # Apple's guidance is to complete the deletion anyway.
-            if self._clerk.revoke_with_authorization_code(apple_authorization_code) == 'revoked':
+            result = self._clerk.revoke_with_authorization_code(
+                apple_authorization_code, clerk_user_id=user.clerk_user_id
+            )
+            if result == 'revoked':
                 user.apple_revoked_at = datetime.now(UTC)
                 self._db.add(user)
                 self._db.commit()
-        return self.request_deletion(user, channel='app')
+            else:
+                apple_unconfirmed = True
+        return self.request_deletion(user, channel='app', apple_unconfirmed=apple_unconfirmed)
 
-    def request_deletion(self, user: MobileUser, *, channel: str) -> DeletionOutcome:
+    def request_deletion(
+        self, user: MobileUser, *, channel: str, apple_unconfirmed: bool = False
+    ) -> DeletionOutcome:
         """Erase now, or - while obligations (a valid ticket or pass, ...) are
         open - schedule the erasure so the account never blocks forever and the
         customer keeps what they paid for. Idempotent and safe to retry."""
@@ -133,7 +141,7 @@ class AccountDeletionService:
             user.deletion_channel = channel[:64]  # who asked, kept for audit
         reasons = self.blocking_reasons(user)
         if reasons:
-            return self._schedule(user, channel, reasons)
+            return self._schedule(user, channel, reasons, apple_unconfirmed=apple_unconfirmed)
         return self._erase_locked(user)
 
     def finalize_scheduled(self) -> int:
@@ -227,7 +235,9 @@ class AccountDeletionService:
 
     # ---- states -----------------------------------------------------------
 
-    def _schedule(self, user: MobileUser, channel: str, reasons: list[str]) -> DeletionOutcome:
+    def _schedule(
+        self, user: MobileUser, channel: str, reasons: list[str], *, apple_unconfirmed: bool = False
+    ) -> DeletionOutcome:
         if user.deletion_requested_at is None:
             user.deletion_requested_at = datetime.now(UTC)
             user.deletion_channel = channel[:64]
@@ -241,7 +251,13 @@ class AccountDeletionService:
         return DeletionOutcome(
             status='scheduled',
             identity_deletion='not_applicable',
-            apple_revocation='revoked' if user.apple_revoked_at is not None else 'not_applicable',
+            # H-03: a submitted Apple code that could not be revoked must be
+            # reported as such, never as 'not_applicable'.
+            apple_revocation=(
+                'revoked'
+                if user.apple_revoked_at is not None
+                else 'not_confirmed' if apple_unconfirmed else 'not_applicable'
+            ),
             blockers=tuple(reasons),
         )
 

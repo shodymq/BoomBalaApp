@@ -235,6 +235,30 @@ class IdentityLinkingPostgresTests(unittest.TestCase):
             self._exchange(self._identity(_email(), _clerk_id(), verified=False))
         self.assertEqual(ctx.exception.code, 'clerk_email_not_verified')
 
+    def test_known_clerk_user_signs_in_without_email(self) -> None:
+        # Apple returns name/email only on the first authorization; email is
+        # never the identity, so a returning user is found by the Clerk id.
+        email = _email()
+        clerk_id = _clerk_id()
+        user_id = self._exchange(self._identity(email, clerk_id))
+        no_email = VerifiedClerkIdentity(clerk_user_id=clerk_id, email=None, email_verified=False)
+        self.assertEqual(self._exchange(no_email), user_id)
+        self.assertEqual(self._load(user_id).email, email)  # contact kept
+
+    def test_known_clerk_user_with_unproven_email_is_not_verified_by_it(self) -> None:
+        email = _email()
+        clerk_id = _clerk_id()
+        user_id = self._insert_unverified_holder(email, clerk_user_id=clerk_id)
+        self.assertEqual(self._exchange(self._identity(email, clerk_id, verified=False)), user_id)
+        self.assertIsNone(self._load(user_id).email_verified_at)
+
+    def test_new_clerk_user_without_email_creates_nothing(self) -> None:
+        identity = VerifiedClerkIdentity(clerk_user_id=_clerk_id(), email=None, email_verified=False)
+        self._created_clerk_ids.append(identity.clerk_user_id)
+        with self.assertRaises(DomainHTTPException) as ctx:
+            self._exchange(identity)
+        self.assertEqual(ctx.exception.code, 'clerk_email_not_verified')
+
     def test_attacker_sessions_are_not_attached_to_victim(self) -> None:
         victim_email = _email()
         attacker_id = self._insert_unverified_holder(victim_email, clerk_user_id=None)

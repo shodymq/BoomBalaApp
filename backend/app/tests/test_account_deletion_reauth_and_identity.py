@@ -174,20 +174,29 @@ class AppleAuthorizationCodeRevocationTests(unittest.TestCase):
     configured = dict(app_env='test', clerk_secret_key='sk_test', apple_team_id='T',
                       apple_key_id='K', apple_private_key='x', apple_client_id='kz.boombala.app')
 
-    def _run(self, responses):
-        d = ClerkIdentityDeleter(Settings(**self.configured))
+    def _run(self, responses, subject='apple-sub-1'):
+        class _Verifier:
+            def verify(self, token, expected_nonce=None):
+                from app.core.security.apple_identity import AppleIdentity, AppleTokenInvalid
+                if token != 'idt':
+                    raise AppleTokenInvalid('bad')
+                return AppleIdentity(subject, None, False, False)
+
+        d = ClerkIdentityDeleter(Settings(**self.configured), apple_verifier=_Verifier())
         calls = []
 
         def post(url, fields):
             calls.append((url, dict(fields)))
             return responses.pop(0)
 
+        user = {'external_accounts': [{'provider': 'oauth_apple', 'provider_user_id': 'apple-sub-1'}]}
         with mock.patch.object(ClerkIdentityDeleter, '_apple_client_secret', return_value='jwt'), \
+                mock.patch.object(ClerkIdentityDeleter, '_get_user', return_value=user), \
                 mock.patch.object(ClerkIdentityDeleter, '_apple_post', side_effect=post):
-            return d.revoke_with_authorization_code('code-1'), calls
+            return d.revoke_with_authorization_code('code-1', clerk_user_id='u1'), calls
 
     def test_code_is_exchanged_and_its_refresh_token_revoked(self) -> None:
-        result, calls = self._run([(200, {'refresh_token': 'r1', 'access_token': 'a1'}), (200, None)])
+        result, calls = self._run([(200, {'refresh_token': 'r1', 'access_token': 'a1', 'id_token': 'idt'}), (200, None)])
         self.assertEqual(result, 'revoked')
         self.assertEqual(calls[0][0], 'https://appleid.apple.com/auth/token')
         self.assertEqual(calls[0][1]['grant_type'], 'authorization_code')
@@ -200,12 +209,31 @@ class AppleAuthorizationCodeRevocationTests(unittest.TestCase):
     def test_exchange_or_revoke_failure_is_never_reported_as_revoked(self) -> None:
         self.assertEqual(self._run([(400, None)])[0], 'failed')
         self.assertEqual(self._run([(200, {})])[0], 'failed')
-        self.assertEqual(self._run([(200, {'refresh_token': 'r1'}), (500, None)])[0], 'failed')
+        self.assertEqual(self._run([(200, {'refresh_token': 'r1', 'id_token': 'idt'}), (500, None)])[0], 'failed')
+
+    def test_h01_code_of_another_apple_id_is_never_revoked(self) -> None:
+        result, calls = self._run([(200, {'refresh_token': 'r1', 'id_token': 'idt'})], subject='someone-else')
+        self.assertEqual(result, 'failed')
+        self.assertEqual([c[0] for c in calls], ['https://appleid.apple.com/auth/token'])
+
+    def test_h01_unverifiable_id_token_is_never_revoked(self) -> None:
+        for body in ({'refresh_token': 'r1'}, {'refresh_token': 'r1', 'id_token': 'forged'}):
+            result, calls = self._run([(200, body)])
+            self.assertEqual(result, 'failed')
+            self.assertEqual(len(calls), 1)
+
+    def test_h01_account_without_apple_identity_makes_no_apple_call(self) -> None:
+        d = ClerkIdentityDeleter(Settings(**self.configured))
+        with mock.patch.object(ClerkIdentityDeleter, '_get_user', return_value={'external_accounts': []}), \
+                mock.patch.object(ClerkIdentityDeleter, '_apple_post') as post:
+            self.assertEqual(d.revoke_with_authorization_code('code-1', clerk_user_id='u1'), 'failed')
+            self.assertEqual(d.revoke_with_authorization_code('code-1', clerk_user_id=None), 'failed')
+        post.assert_not_called()
 
     def test_unconfigured_apple_is_unavailable_and_makes_no_call(self) -> None:
         d = ClerkIdentityDeleter(Settings(app_env='test', clerk_secret_key='sk_test'))
         with mock.patch.object(ClerkIdentityDeleter, '_apple_post') as post:
-            self.assertEqual(d.revoke_with_authorization_code('code-1'), 'unavailable')
+            self.assertEqual(d.revoke_with_authorization_code('code-1', clerk_user_id='u1'), 'unavailable')
         post.assert_not_called()
 
     def test_already_revoked_apple_user_skips_clerk_token_lookup(self) -> None:

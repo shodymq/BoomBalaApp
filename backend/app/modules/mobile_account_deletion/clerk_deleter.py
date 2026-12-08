@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 import jwt
 
 from ...core.config.settings import Settings
+from ...core.security.apple_identity import AppleIdentityTokenVerifier, AppleTokenInvalid
 
 logger = logging.getLogger(__name__)
 
@@ -39,20 +40,30 @@ class ClerkIdentityDeleter:
     Never raises and never logs the secret key, provider tokens or user data.
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, apple_verifier: AppleIdentityTokenVerifier | None = None) -> None:
         self._settings = settings
         self._secret_key = settings.clerk_secret_key
+        self._apple_verifier = apple_verifier
 
     # ---- public -----------------------------------------------------------
 
-    def revoke_with_authorization_code(self, code: str) -> str:
+    def revoke_with_authorization_code(self, code: str, *, clerk_user_id: str | None) -> str:
         """Exchange a fresh Sign in with Apple authorization code for its
-        refresh token and revoke it (Apple TN3194). 'revoked' only on Apple
+        refresh token and revoke it (Apple TN3194).
+
+        H-01: the code must belong to THIS account. The ``id_token`` Apple
+        returns with the exchange is verified (signature, iss, aud, exp, iat)
+        and its ``sub`` must equal the Apple subject linked to the account's
+        Clerk identity; otherwise nothing is revoked. 'revoked' only on Apple
         200 for both calls; 'unavailable' when Apple is not configured;
         otherwise 'failed'. Never raises, never logs the code or tokens."""
         if not self._apple_configured() or not code.strip():
             return 'unavailable'
         try:
+            expected_subject = self._apple_subject(clerk_user_id)
+            if not expected_subject:
+                logger.warning('Apple code revocation refused: account has no Apple identity')
+                return 'failed'
             secret = self._apple_client_secret()
             status, body = self._apple_post(
                 _APPLE_TOKEN,
@@ -65,6 +76,14 @@ class ClerkIdentityDeleter:
             )
             if status != 200 or not isinstance(body, dict):
                 logger.warning('Apple code exchange failed: HTTP %s', status)
+                return 'failed'
+            try:
+                identity = self._verifier().verify(str(body.get('id_token') or ''))
+            except AppleTokenInvalid:
+                logger.warning('Apple code revocation refused: id_token not valid')
+                return 'failed'
+            if identity.subject != expected_subject:
+                logger.warning('Apple code revocation refused: code belongs to another Apple ID')
                 return 'failed'
             token = body.get('refresh_token') or body.get('access_token')
             hint = 'refresh_token' if body.get('refresh_token') else 'access_token'
@@ -148,6 +167,33 @@ class ClerkIdentityDeleter:
             return True
         logger.warning('Clerk identity deletion failed: HTTP %s', status)
         return False
+
+    def _verifier(self) -> AppleIdentityTokenVerifier:
+        if self._apple_verifier is None:
+            self._apple_verifier = AppleIdentityTokenVerifier(self._settings.apple_client_id or '')
+        return self._apple_verifier
+
+    def _apple_subject(self, clerk_user_id: str | None) -> str | None:
+        """The Apple ``sub`` Clerk holds for this user, or None."""
+        if not clerk_user_id or not self._secret_key:
+            return None
+        payload = self._get_user(clerk_user_id)
+        if not payload:
+            return None
+        return self.apple_subject_from_payload(payload)
+
+    @staticmethod
+    def apple_subject_from_payload(payload: dict) -> str | None:
+        accounts = payload.get('external_accounts')
+        if not isinstance(accounts, list):
+            return None
+        subjects = {
+            str(a.get('provider_user_id') or '').strip()
+            for a in accounts
+            if isinstance(a, dict) and 'apple' in str(a.get('provider', '')).lower()
+        } - {''}
+        # Exactly one Apple identity, or we cannot tell which one is meant.
+        return subjects.pop() if len(subjects) == 1 else None
 
     @staticmethod
     def _has_apple(payload: dict) -> bool:

@@ -944,22 +944,28 @@ class MobileAuthService:
           email was never proven (legacy profile edit/registration) is never
           linked automatically. Its unproven claim is released instead, so the
           verified owner is neither hijacked nor locked out;
-        * a proven email held by another Clerk user is a genuine conflict.
+        * a proven email held by another Clerk user is a genuine conflict;
+        * email is never the identity: a known Clerk user signs in without
+          one (Apple returns name/email only on the first authorization, and
+          Hide My Email relays may later be turned off). A proven email is
+          required only to create a new account.
         """
-        if not identity.email or not identity.email_verified:
-            raise self.unverified_clerk_email_exception()
-        email = self._normalize_email(identity.email)
+        proven = bool(identity.email and identity.email_verified)
+        email = self._normalize_email(identity.email) if proven else None
 
         user = self.user_repository.find_by_clerk_user_id(identity.clerk_user_id)
         if user is not None:
             if not user.is_active:
                 raise self.authentication_required_exception()
-            if user.email == email and user.email_verified_at is None:
+            if email is not None and user.email == email and user.email_verified_at is None:
                 user = self.user_repository.update(
                     user,
                     email_verified_at=datetime.now(UTC),
                 )
             return user
+
+        if email is None:
+            raise self.unverified_clerk_email_exception()
 
         db = self.user_repository.db
         try:
