@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import threading
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -16,6 +18,58 @@ class ClerkConfigurationError(RuntimeError):
     pass
 
 
+# F-06: one JWKS client per URL for the whole process. PyJWKClient caches the
+# key set for `_JWKS_LIFESPAN_SECONDS`; a token with an unknown `kid` may force
+# at most one refetch per `_JWKS_MIN_REFRESH_SECONDS`, so a flood of forged
+# tokens cannot turn into one outbound request to Clerk each.
+_JWKS_LIFESPAN_SECONDS = 300
+_JWKS_MIN_REFRESH_SECONDS = 60
+_JWKS_TIMEOUT_SECONDS = 5
+_jwks_lock = threading.Lock()
+_jwks_clients: dict[str, 'PyJWKClient'] = {}
+_jwks_last_forced_refresh: dict[str, float] = {}
+
+
+def _jwks_client(jwks_url: str) -> PyJWKClient:
+    with _jwks_lock:
+        client = _jwks_clients.get(jwks_url)
+        if client is None:
+            client = PyJWKClient(
+                jwks_url,
+                cache_jwk_set=True,
+                lifespan=_JWKS_LIFESPAN_SECONDS,
+                timeout=_JWKS_TIMEOUT_SECONDS,
+            )
+            _jwks_clients[jwks_url] = client
+        return client
+
+
+def _signing_key_for(jwks_url: str, token: str):
+    kid = jwt.get_unverified_header(token).get('kid')
+    if not isinstance(kid, str) or not kid:
+        raise ClerkTokenVerificationError('Clerk session token has no key id.')
+    client = _jwks_client(jwks_url)
+    for key in client.get_signing_keys():
+        if key.key_id == kid:
+            return key
+    with _jwks_lock:
+        now = time.monotonic()
+        last = _jwks_last_forced_refresh.get(jwks_url)
+        if last is not None and now - last < _JWKS_MIN_REFRESH_SECONDS:
+            raise ClerkTokenVerificationError('Unknown Clerk signing key.')
+        _jwks_last_forced_refresh[jwks_url] = now
+    for key in client.get_signing_keys(refresh=True):
+        if key.key_id == kid:
+            return key
+    raise ClerkTokenVerificationError('Unknown Clerk signing key.')
+
+
+def _reset_jwks_cache_for_tests() -> None:
+    with _jwks_lock:
+        _jwks_clients.clear()
+        _jwks_last_forced_refresh.clear()
+
+
 class ClerkTokenVerificationError(ValueError):
     pass
 
@@ -28,14 +82,44 @@ class VerifiedClerkIdentity:
     first_name: str | None = None
     last_name: str | None = None
     avatar_url: str | None = None
+    # 'google' | 'apple' | 'email' - how this Clerk user signs in (display only).
+    method: str | None = None
 
 
 class ClerkSessionVerifier:
     def __init__(self, *, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
 
-    def verify(self, session_token: str) -> VerifiedClerkIdentity:
+    def verify(
+        self,
+        session_token: str,
+        *,
+        max_token_age_seconds: int | None = None,
+        max_first_factor_age_minutes: int | None = None,
+    ) -> VerifiedClerkIdentity:
         claims = self._decode_session_token(session_token)
+        if max_token_age_seconds is not None:
+            issued_at = claims.get('iat')
+            if (
+                not isinstance(issued_at, (int, float))
+                or time.time() - float(issued_at) > max_token_age_seconds
+            ):
+                raise ClerkTokenVerificationError('Clerk session token is not fresh.')
+        if max_first_factor_age_minutes is not None:
+            # A session token is re-minted every ~60 s for as long as the
+            # session lives, so `iat` only proves the session is alive. Clerk's
+            # `fva` claim ([minutes since first factor, minutes since second
+            # factor]) proves when the person actually authenticated. Fail
+            # closed when it is absent or the factor was never verified (-1).
+            factor_age = claims.get('fva')
+            first = factor_age[0] if isinstance(factor_age, list) and factor_age else None
+            if (
+                isinstance(first, bool)
+                or not isinstance(first, (int, float))
+                or first < 0
+                or first > max_first_factor_age_minutes
+            ):
+                raise ClerkTokenVerificationError('Clerk session was not authenticated recently.')
         clerk_user_id = claims.get('sub')
         if not isinstance(clerk_user_id, str) or not clerk_user_id.strip():
             raise ClerkTokenVerificationError('Clerk session token is missing subject.')
@@ -49,7 +133,7 @@ class ClerkSessionVerifier:
             raise ClerkConfigurationError('Clerk JWKS URL or issuer is not configured.')
 
         try:
-            signing_key = PyJWKClient(jwks_url).get_signing_key_from_jwt(session_token)
+            signing_key = _signing_key_for(jwks_url, session_token)
             claims = jwt.decode(
                 session_token,
                 signing_key.key,
@@ -133,7 +217,19 @@ class ClerkSessionVerifier:
             first_name=self._optional_string(payload.get('first_name')),
             last_name=self._optional_string(payload.get('last_name')),
             avatar_url=self._optional_string(payload.get('image_url')),
+            method=self._method(payload.get('external_accounts')),
         )
+
+    @staticmethod
+    def _method(accounts: object) -> str:
+        providers = ' '.join(
+            str(a.get('provider', '')) for a in accounts if isinstance(a, dict)
+        ).lower() if isinstance(accounts, list) else ''
+        if 'apple' in providers:
+            return 'apple'
+        if 'google' in providers:
+            return 'google'
+        return 'email'
 
     def _primary_email_payload(
         self,

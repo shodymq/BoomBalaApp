@@ -20,6 +20,7 @@ class LoyaltyController extends ChangeNotifier {
   bool _transactionsLoading = false;
   bool _hasMoreTransactions = true;
   int _transactionsOffset = 0;
+  int _generation = 0;
   LoyaltyViewStatus get status => _status;
   LoyaltyAccount? get account => _account;
   String? get errorMessage => _errorMessage;
@@ -38,7 +39,9 @@ class LoyaltyController extends ChangeNotifier {
       _transactionsErrorMessage = null;
     }
     notifyListeners();
+    final generation = _generation;
     final result = await _repository.fetchAccount();
+    if (generation != _generation) return;
     if (result is Success<LoyaltyAccount>) {
       _account = result.data;
       _status = LoyaltyViewStatus.success;
@@ -67,10 +70,12 @@ class LoyaltyController extends ChangeNotifier {
       _transactionsErrorMessage = null;
     }
     notifyListeners();
+    final generation = _generation;
     final result = await _repository.fetchTransactions(
       limit: pageSize,
       offset: _transactionsOffset,
     );
+    if (generation != _generation) return;
     if (result is Success<List<LoyaltyTransaction>>) {
       final next = result.data;
       _transactions = [..._transactions, ...next];
@@ -82,6 +87,21 @@ class LoyaltyController extends ChangeNotifier {
           (result as Failure<List<LoyaltyTransaction>>).message;
     }
     _transactionsLoading = false;
+    notifyListeners();
+  }
+
+  /// F-08: drops the previous account's balance and history. Responses for
+  /// requests that started before the reset are ignored.
+  void resetForAccountChange() {
+    _generation++;
+    _status = LoyaltyViewStatus.idle;
+    _account = null;
+    _errorMessage = null;
+    _transactions = const [];
+    _transactionsErrorMessage = null;
+    _transactionsLoading = false;
+    _hasMoreTransactions = true;
+    _transactionsOffset = 0;
     notifyListeners();
   }
 }

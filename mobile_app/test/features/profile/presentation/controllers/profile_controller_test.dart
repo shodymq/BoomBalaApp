@@ -13,6 +13,28 @@ import 'package:star_kids_mobile/features/requests/domain/request_status.dart';
 import 'package:star_kids_mobile/features/requests/domain/request_type.dart';
 
 void main() {
+  test('F-03 mobile: saving the profile never sends an email', () async {
+    const profile = UserProfile(
+      id: 'user-a',
+      firstName: 'Айжан',
+      email: 'a@example.com',
+    );
+    final repository = _SequenceProfileRepository([profile, profile]);
+    final controller = ProfileController(
+      profileRepository: repository,
+      requestHistoryRepository: _EmptyRequestHistoryRepository(),
+    );
+    await controller.load();
+
+    controller.updateFirstName('Айгерим');
+    await controller.saveChanges();
+
+    expect(repository.updates, hasLength(1));
+    expect(repository.updates.single.firstName, 'Айгерим');
+    // Email is owned by the Google/Apple account; the server rejects changes.
+    expect(repository.updates.single.email, isNull);
+  });
+
   test('hydrate applies onboarding profile before the next network refresh',
       () {
     final controller = ProfileController(
@@ -194,6 +216,7 @@ class _SequenceProfileRepository implements ProfileRepository {
 
   final List<UserProfile> _profiles;
   var _index = 0;
+  final updates = <ProfileUpdatePayload>[];
 
   @override
   Future<Result<UserProfile>> fetchProfile() async {
@@ -206,8 +229,10 @@ class _SequenceProfileRepository implements ProfileRepository {
   @override
   Future<Result<UserProfile>> updateProfile(
     ProfileUpdatePayload payload,
-  ) async =>
-      fetchProfile();
+  ) async {
+    updates.add(payload);
+    return fetchProfile();
+  }
 
   @override
   Future<Result<UserProfile>> uploadAvatar({

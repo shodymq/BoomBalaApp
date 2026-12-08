@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../motion/bb_motion.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 import 'bb_brand.dart';
@@ -28,10 +29,17 @@ class _SkSplashViewState extends State<SkSplashView>
     _dotsController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _visible = true);
     });
+  }
+
+  // Reduce Motion: the dots hold still instead of looping.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncLoopWithReduceMotion(_dotsController, BBMotion.reduced(context));
   }
 
   @override

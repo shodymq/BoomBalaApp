@@ -21,7 +21,7 @@ ROLE_PROBE_PATH = '/api/v1/test-only/admin/super-admin'
 
 
 def _register_role_probe_route() -> None:
-    if any(route.path == ROLE_PROBE_PATH for route in app.routes):
+    if any(getattr(route, 'path', None) == ROLE_PROBE_PATH for route in app.routes):
         return
 
     @app.get(ROLE_PROBE_PATH)

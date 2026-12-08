@@ -169,11 +169,14 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: SKSpacing.x4),
-                    PrimaryButton(
-                      label: 'Оставить заявку',
-                      onPressed: onActionTap,
-                    ),
+                    // No action (e.g. request forms disabled): no dead button.
+                    if (onActionTap != null) ...[
+                      const SizedBox(height: SKSpacing.x4),
+                      PrimaryButton(
+                        label: 'Оставить заявку',
+                        onPressed: onActionTap,
+                      ),
+                    ],
                   ],
                 ),
               ),

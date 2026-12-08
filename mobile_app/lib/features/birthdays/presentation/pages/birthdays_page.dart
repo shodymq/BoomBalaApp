@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_l10n.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
@@ -143,16 +144,18 @@ class BirthdaysPage extends StatelessWidget {
                                     imagePath: package.imagePath,
                                     isFeatured: package.isFeatured,
                                     compact: true,
-                                    onActionTap: () =>
-                                        Navigator.of(context).pushNamed(
-                                      AppRoutes.requests,
-                                      arguments: RequestPageArgs(
-                                        initialType:
-                                            RequestType.birthdayRequest,
-                                        initialPackageId: package.id,
-                                        initialPackage: package,
-                                      ),
-                                    ),
+                                    onActionTap: !AppEnvironment
+                                            .requestFormsEnabled
+                                        ? null
+                                        : () => Navigator.of(context).pushNamed(
+                                              AppRoutes.requests,
+                                              arguments: RequestPageArgs(
+                                                initialType:
+                                                    RequestType.birthdayRequest,
+                                                initialPackageId: package.id,
+                                                initialPackage: package,
+                                              ),
+                                            ),
                                   ),
                                 );
                               },
@@ -220,34 +223,35 @@ class BirthdaysPage extends StatelessWidget {
                   },
                 ),
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: SKTheme.of(context).colors.bg,
-                  border: Border(
-                    top: BorderSide(
-                      color: SKTheme.of(context).colors.hairline,
-                      width: 0.5,
+              if (AppEnvironment.requestFormsEnabled)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: SKTheme.of(context).colors.bg,
+                    border: Border(
+                      top: BorderSide(
+                        color: SKTheme.of(context).colors.hairline,
+                        width: 0.5,
+                      ),
+                    ),
+                  ),
+                  child: GlassFloatingButton(
+                    label: AppL10n.of(context)
+                        .t('Оставить заявку', 'Өтінім қалдыру'),
+                    icon: Icons.arrow_forward_rounded,
+                    margin: const EdgeInsets.fromLTRB(
+                      SKSpacing.gutter,
+                      SKSpacing.x3,
+                      SKSpacing.gutter,
+                      SKSpacing.x3,
+                    ),
+                    onPressed: () => Navigator.of(context).pushNamed(
+                      AppRoutes.requests,
+                      arguments: const RequestPageArgs(
+                        initialType: RequestType.birthdayRequest,
+                      ),
                     ),
                   ),
                 ),
-                child: GlassFloatingButton(
-                  label: AppL10n.of(context)
-                      .t('Оставить заявку', 'Өтінім қалдыру'),
-                  icon: Icons.arrow_forward_rounded,
-                  margin: const EdgeInsets.fromLTRB(
-                    SKSpacing.gutter,
-                    SKSpacing.x3,
-                    SKSpacing.gutter,
-                    SKSpacing.x3,
-                  ),
-                  onPressed: () => Navigator.of(context).pushNamed(
-                    AppRoutes.requests,
-                    arguments: const RequestPageArgs(
-                      initialType: RequestType.birthdayRequest,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         );

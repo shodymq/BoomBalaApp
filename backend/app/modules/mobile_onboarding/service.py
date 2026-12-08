@@ -6,6 +6,8 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ...core.config.settings import Settings, get_settings
+from ...core.config.validation import is_placeholder_consent_version
 from ...core.exceptions.http import DomainHTTPException
 from ...db.models.mobile_child import MobileChild
 from ...db.models.mobile_user import MobileUser
@@ -15,8 +17,28 @@ from .schemas import OnboardingCompleteRequest, OnboardingCompleteResponse
 
 
 class MobileOnboardingService:
-    def __init__(self, *, session: Session) -> None:
+    def __init__(self, *, session: Session, settings: Settings | None = None) -> None:
         self._session = session
+        self._settings = settings or get_settings()
+
+    def _ensure_consent_version_accepted(self, version: str) -> None:
+        """The server decides which consent text versions are valid.
+
+        Production: only versions listed in PRIVACY_CONSENT_ACCEPTED_VERSIONS
+        (startup refuses an empty list) and never a placeholder. Elsewhere the
+        list is enforced when configured.
+        """
+        accepted = self._settings.privacy_consent_accepted_versions_list
+        rejected = (accepted and version not in accepted) or (
+            self._settings.is_production and is_placeholder_consent_version(version)
+        )
+        if rejected:
+            raise DomainHTTPException(
+                code='consent_version_not_accepted',
+                message='Версия согласия устарела. Обновите приложение.',
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                details=[{'field': 'privacyConsentVersion', 'message': 'Версия не принята.'}],
+            )
 
     def complete(
         self,
@@ -30,6 +52,7 @@ class MobileOnboardingService:
                 message='Подтвердите согласие на обработку персональных данных.',
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
+        self._ensure_consent_version_accepted(payload.privacyConsentVersion)
 
         locked_user = self._session.scalar(
             select(MobileUser)

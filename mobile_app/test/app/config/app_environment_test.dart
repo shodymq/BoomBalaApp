@@ -167,4 +167,26 @@ void main() {
     // production project; staging builds must never reach it by accident.
     expect(AppEnvironment.firebaseEnabled, isFalse);
   });
+
+  test('release consent version rejects every marker the backend rejects', () {
+    for (final version in [
+      'v1-draft',
+      'TODO',
+      'tbd-2026',
+      'example-consent',
+      'v1-pending-legal',
+      'placeholder',
+    ]) {
+      expect(
+        () => AppEnvironment.validatePrivacyConfiguration(
+          environment: 'production',
+          releaseMode: true,
+          configuredUrl: 'https://boombala.kz/privacy',
+          consentVersion: version,
+        ),
+        throwsStateError,
+        reason: version,
+      );
+    }
+  });
 }

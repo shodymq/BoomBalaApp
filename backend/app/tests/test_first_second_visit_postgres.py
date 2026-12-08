@@ -57,7 +57,7 @@ class FirstSecondVisitPostgresConcurrencyTests(unittest.TestCase):
             db.flush()
             db.add(MobileSession(id=session_id, mobile_user_id=user_id, refresh_token_hash='hash', expires_at=now + timedelta(days=1)))
             db.flush()
-            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=f'journey-pg-token-{suffix}', permission_status='granted', notifications_enabled=True))
+            db.add(MobileNotificationDevice(id=device_id, mobile_user_id=user_id, mobile_session_id=session_id, platform='ios', push_token=f'journey-pg-token-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True))
             db.add(Visit(id=visit_id, mobile_user_id=user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=5)))
             db.commit()
 
@@ -119,8 +119,8 @@ class FirstSecondVisitPostgresConcurrencyTests(unittest.TestCase):
             ])
             db.flush()
             db.add_all([
-                MobileNotificationDevice(id=a_device_id, mobile_user_id=a_user_id, mobile_session_id=a_session_id, platform='ios', push_token=f'batch-a-{suffix}', permission_status='granted', notifications_enabled=True),
-                MobileNotificationDevice(id=b_device_id, mobile_user_id=b_user_id, mobile_session_id=b_session_id, platform='ios', push_token=f'batch-b-{suffix}', permission_status='granted', notifications_enabled=True),
+                MobileNotificationDevice(id=a_device_id, mobile_user_id=a_user_id, mobile_session_id=a_session_id, platform='ios', push_token=f'batch-a-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True),
+                MobileNotificationDevice(id=b_device_id, mobile_user_id=b_user_id, mobile_session_id=b_session_id, platform='ios', push_token=f'batch-b-{suffix}', permission_status='granted', notifications_enabled=True, marketing_enabled=True),
                 Visit(id=a_first_visit_id, mobile_user_id=a_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=10)),
                 Visit(id=a_second_visit_id, mobile_user_id=a_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=2)),
                 Visit(id=b_first_visit_id, mobile_user_id=b_user_id, branch_id=branch_id, status='completed', started_at=now - timedelta(days=5)),

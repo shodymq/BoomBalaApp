@@ -1,0 +1,11 @@
+# Example only. Copy outside the repo, fill values, never commit real ones.
+# Staging uses synthetic data only. Firebase/push stays off (MOBILE_FIREBASE_ENABLED unset).
+# Build: scripts/release/build_android_release.sh staging
+MOBILE_API_BASE_URL=https://staging-api.<your-domain>/api/v1/mobile
+MOBILE_PRIVACY_POLICY_URL=https://<your-domain>/privacy
+MOBILE_PRIVACY_CONSENT_VERSION=<approved-version>
+MOBILE_CLERK_PUBLISHABLE_KEY=pk_test_<clerk development key>
+MOBILE_GOOGLE_SERVER_CLIENT_ID=<web-client-id>.apps.googleusercontent.com
+ANDROID_UPLOAD_CERT_SHA256=<64-hex SHA-256 of the upload certificate>
+# Keystore secrets are exported in the shell, never stored here: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Request forms stay off by default in this script; payments and WhatsApp OTP are always off.

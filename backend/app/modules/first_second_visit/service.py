@@ -138,6 +138,7 @@ class FirstSecondVisitService:
                 MobileUser.is_active.is_(True),
                 MobileUser.onboarding_completed_at.is_not(None),
                 MobileNotificationDevice.notifications_enabled.is_(True),
+                MobileNotificationDevice.marketing_enabled.is_(True),
                 MobileNotificationDevice.permission_status.not_in(['denied', 'unavailable']),
                 MobileSession.revoked_at.is_(None),
                 MobileSession.expires_at > now,

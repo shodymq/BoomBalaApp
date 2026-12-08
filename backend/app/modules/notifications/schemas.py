@@ -43,6 +43,8 @@ class MobileNotificationDeviceUpsertRequest(BaseModel):
     push_token: str = Field(min_length=1, max_length=512)
     permission_status: NotificationPermissionStatus
     notifications_enabled: bool = True
+    # None keeps the stored choice (new devices: off). Marketing is opt-in.
+    marketing_enabled: bool | None = None
 
 
 class MobileNotificationDeviceResponse(BaseModel):
@@ -51,6 +53,7 @@ class MobileNotificationDeviceResponse(BaseModel):
     push_token: str
     permission_status: NotificationPermissionStatus
     notifications_enabled: bool
+    marketing_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -613,6 +613,7 @@ class _FakePushTokenRepository implements PushTokenRepository {
     required String platform,
     required String permissionStatus,
     required String accessToken,
+    bool? marketingEnabled,
   }) async =>
       success;
 
@@ -633,6 +634,7 @@ class _RecordingPushTokenRepository implements PushTokenRepository {
     required String platform,
     required String permissionStatus,
     required String accessToken,
+    bool? marketingEnabled,
   }) async {
     registeredTokens.add(token);
     return success;
@@ -656,6 +658,7 @@ class _BlockingPushTokenRepository implements PushTokenRepository {
     required String platform,
     required String permissionStatus,
     required String accessToken,
+    bool? marketingEnabled,
   }) {
     registeredTokens.add(token);
     accessTokens.add(accessToken);
@@ -688,6 +691,7 @@ class _CallbackPushTokenRepository implements PushTokenRepository {
     required String platform,
     required String permissionStatus,
     required String accessToken,
+    bool? marketingEnabled,
   }) =>
       onRegister(token);
 

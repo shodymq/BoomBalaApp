@@ -101,7 +101,7 @@ class BirthdayReminderServiceTests(unittest.TestCase):
                 platform='ios',
                 push_token=f'token-{user.id}-{index}',
                 permission_status='granted',
-                notifications_enabled=True,
+                notifications_enabled=True, marketing_enabled=True,
             ))
         session.commit()
         return user, child

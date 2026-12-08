@@ -118,4 +118,23 @@ class LocalStorage {
   }
 
   String _passQrKey(String passId) => '$_passQrPayloadPrefix$passId';
+
+  // ─── Account switch / logout ─────────────────────────────────────────────
+
+  /// F-08: removes everything tied to the signed-in account (pending payment
+  /// and cached ticket/pass QR payloads). Device preferences such as branch,
+  /// locale and theme are kept.
+  Future<void> clearAccountScopedData() async {
+    final preferences = await SharedPreferences.getInstance();
+    final keys = preferences.getKeys().where(
+          (key) =>
+              key == _pendingPaymentIdKey ||
+              key == _pendingPaymentKindKey ||
+              key.startsWith(_ticketQrPayloadPrefix) ||
+              key.startsWith(_passQrPayloadPrefix),
+        );
+    for (final key in keys.toList()) {
+      await preferences.remove(key);
+    }
+  }
 }

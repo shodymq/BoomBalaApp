@@ -6,6 +6,7 @@ from fastapi import status
 
 from ...core.exceptions.http import DomainHTTPException
 from ...core.storage.backend import StorageBackend
+from ...core.storage.keys import is_user_avatar_key, key_from_media_url
 from ...db.models.mobile_user import MobileUser
 from ...db.repositories.mobile_request_history_repository import MobileRequestHistoryRepository
 from ...db.repositories.mobile_user_repository import MobileUserRepository
@@ -92,17 +93,23 @@ class MobileProfileService:
         if 'lastName' in fields_set:
             kwargs['last_name'] = payload.lastName
         if 'email' in fields_set:
+            # F-03: the account email comes only from the identity provider
+            # (Clerk proves it). A profile edit must never attach an unproven
+            # address, because identity linking and account recovery key on
+            # email. Older clients resend the current value: accept that no-op.
             new_email = str(payload.email).lower().strip() if payload.email is not None else None
-            if new_email is not None and new_email != (user.email or ''):
-                existing = self._user_repository.find_by_email(new_email)
-                if existing is not None and existing.id != user.id:
-                    raise DomainHTTPException(
-                        code='email_already_in_use',
-                        message='Email is already used by another account.',
-                        status_code=status.HTTP_409_CONFLICT,
-                        details=[{'field': 'email', 'message': 'Этот email уже используется.'}],
-                    )
-            kwargs['email'] = new_email
+            if new_email != (user.email or None):
+                raise DomainHTTPException(
+                    code='email_change_not_allowed',
+                    message='Email is managed by the sign-in provider.',
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    details=[
+                        {
+                            'field': 'email',
+                            'message': 'Email меняется только в аккаунте Google или Apple.',
+                        }
+                    ],
+                )
         if kwargs:
             user = self._user_repository.update(user, **kwargs)
 
@@ -140,18 +147,25 @@ class MobileProfileService:
         storage_key = f'avatars/{user.id}/{uuid4().hex}.{ext}'
 
         if user.avatar_url is not None:
-            old_key = self._extract_storage_key(user.avatar_url)
+            old_key = self._extract_storage_key(user.avatar_url, user.id)
             if old_key:
                 self._storage.delete(old_key)
 
         stored = self._storage.save(data, storage_key, content_type)
-        self._user_repository.update(user, avatar_url=stored.url)
+        try:
+            self._user_repository.update(user, avatar_url=stored.url)
+        except Exception:
+            # e.g. the account was erased meanwhile (account_guard): do not
+            # leave an orphan personal file behind.
+            self._user_repository.db.rollback()
+            self._storage.delete(storage_key)
+            raise
 
         return MobileAvatarUploadResponse(avatarUrl=stored.url)
 
     def delete_avatar(self, user: MobileUser) -> MobileProfileResponse:
         if user.avatar_url is not None:
-            old_key = self._extract_storage_key(user.avatar_url)
+            old_key = self._extract_storage_key(user.avatar_url, user.id)
             if old_key:
                 self._storage.delete(old_key)
         user = self._user_repository.update(user, avatar_url=None)
@@ -205,14 +219,26 @@ class MobileProfileService:
             offset=offset,
         )
 
-    def _extract_storage_key(self, url: str) -> str | None:
-        prefix = self._settings.normalized_media_url_prefix + '/'
-        if self._settings.public_base_url:
-            full_prefix = self._settings.public_base_url.rstrip('/') + prefix
-            if url.startswith(full_prefix):
-                return url[len(full_prefix):]
-        if self._settings.storage_backend.lower() == 'local':
-            idx = url.find(prefix)
-            if idx != -1:
-                return url[idx + len(prefix):]
-        return None
+    def _extract_storage_key(self, url: str | None, user_id: str) -> str | None:
+        """Key of an avatar this service stored for ``user_id``, else ``None``.
+
+        F-04: provider avatars (Clerk image URLs), foreign hosts, traversal and
+        other users' namespaces never reach ``StorageBackend.delete``.
+        """
+        key = key_from_media_url(
+            url,
+            media_url_prefix=self._settings.normalized_media_url_prefix,
+            public_base_url=self._settings.public_base_url,
+        )
+        if key is None and url and self._settings.storage_backend.lower() == 's3':
+            bases = [
+                (self._settings.s3_public_base_url or '').rstrip('/'),
+                f'https://{self._settings.s3_bucket}.s3.amazonaws.com'
+                if self._settings.s3_bucket
+                else '',
+            ]
+            for base in filter(None, bases):
+                if url.startswith(base + '/'):
+                    key = url[len(base) + 1:]
+                    break
+        return key if is_user_avatar_key(key, user_id) else None

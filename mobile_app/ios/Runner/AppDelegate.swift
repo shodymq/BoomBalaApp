@@ -31,7 +31,19 @@ import UIKit
     }
   }
 
+  /// Only the app's own payment-return scheme reaches the payment channel.
+  /// OAuth callbacks (Google reversed client id, Apple) are left to plugins.
+  static func isPaymentReturn(_ url: URL) -> Bool {
+    return url.scheme?.lowercased() == "starkids"
+  }
+
+  static func forwardPaymentReturn(_ url: URL) {
+    guard isPaymentReturn(url) else { return }
+    (UIApplication.shared.delegate as? AppDelegate)?.handlePaymentURL(url)
+  }
+
   func handlePaymentURL(_ url: URL) {
+    guard AppDelegate.isPaymentReturn(url) else { return }
     let link = url.absoluteString
     initialPaymentLink = link
     paymentReturnChannel?.invokeMethod("paymentLink", arguments: link)
@@ -42,7 +54,9 @@ import UIKit
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    handlePaymentURL(url)
+    if AppDelegate.isPaymentReturn(url) {
+      handlePaymentURL(url)
+    }
     return super.application(app, open: url, options: options)
   }
 }

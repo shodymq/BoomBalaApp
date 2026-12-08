@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:star_kids_mobile/core/design_system/widgets/bb_brand.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,5 +58,22 @@ void main() {
 
     initialization.complete();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('iOS sign-in offers the Apple-styled Sign in with Apple button',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await tester.pumpWidget(const StarKidsApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SignInWithAppleButton), findsOneWidget);
+    expect(find.text('Продолжить с Apple'), findsOneWidget);
+    expect(find.text('Продолжить с Google'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

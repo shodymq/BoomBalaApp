@@ -60,6 +60,43 @@ void main() {
     expect(onboarding.status, OnboardingStatus.complete);
   });
 
+  testWidgets('onboarding offers a confirmed way to sign out', (
+    tester,
+  ) async {
+    final auth = MobileAuthController(repository: _UnusedAuthRepository());
+    final onboarding = OnboardingController(
+      authController: auth,
+      repository: _FakeOnboardingRepository(),
+    );
+    var signOuts = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingPage(
+          controller: onboarding,
+          onSignOut: () async => signOuts++,
+        ),
+        builder: (context, child) => SKTheme(
+          dark: false,
+          colors: SKColorScheme.light(),
+          child: child!,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Выйти из аккаунта'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(signOuts, 0);
+
+    await tester.tap(find.text('Выйти из аккаунта'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Выйти'));
+    await tester.pumpAndSettle();
+    expect(signOuts, 1);
+  });
+
   testWidgets('parent name remains required while children stay optional', (
     tester,
   ) async {

@@ -73,12 +73,13 @@ class _QuickActionsList extends StatelessWidget {
                 : 'Стоимость входа и как купить билет в центре',
             onTap: () => Navigator.of(context).pop(_QuickAction.buyTicket),
           ),
-          _QuickActionTile(
-            icon: Icons.cake_rounded,
-            title: 'Забронировать день рождения',
-            subtitle: 'Оставить заявку менеджеру',
-            onTap: () => Navigator.of(context).pop(_QuickAction.birthday),
-          ),
+          if (AppEnvironment.requestFormsEnabled)
+            _QuickActionTile(
+              icon: Icons.cake_rounded,
+              title: 'Забронировать день рождения',
+              subtitle: 'Оставить заявку менеджеру',
+              onTap: () => Navigator.of(context).pop(_QuickAction.birthday),
+            ),
         ],
       ),
     );

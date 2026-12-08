@@ -36,7 +36,7 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
       ),
     );
     if (!response.isSuccess || response.jsonBody == null) {
-      throw IssuedTicketApiException(_errorMessage(response));
+      throw IssuedTicketApiException(_errorMessage(response, list: true));
     }
     return IssuedTicketsDto.fromJson(
       response.jsonBody!,
@@ -104,9 +104,20 @@ class ApiIssuedTicketRepository implements IssuedTicketRepository {
     }
   }
 
-  String _errorMessage(ApiClientResponse response, {bool qr = false}) {
+  String _errorMessage(
+    ApiClientResponse response, {
+    bool qr = false,
+    bool list = false,
+  }) {
     if (response.statusCode == 401) {
       return 'Сессия истекла. Войдите в аккаунт еще раз.';
+    }
+    if (response.statusCode == 404 && list) {
+      // GET /tickets is a collection: an empty account answers 200 with no
+      // items. A 404 here means the route/service is unreachable (e.g. an
+      // ingress that does not expose it), never "this ticket is missing" and
+      // never "you have no tickets".
+      return 'Список билетов сейчас недоступен. Попробуйте позже.';
     }
     if (response.statusCode == 404) {
       // The ticket exists but its QR cannot be shown (not issued / not

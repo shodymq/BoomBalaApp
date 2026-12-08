@@ -7,6 +7,7 @@ from fastapi import Depends, Header, Request
 
 from ...core.config.settings import Settings, get_settings
 from ...core.exceptions.http import DomainHTTPException
+from ...core.network.client_ip import service_source_ip
 from ...core.rate_limit.service import RateLimitService
 
 
@@ -41,7 +42,8 @@ def require_whatsapp_service(
             message='WhatsApp service authentication is not configured.',
             status_code=503,
         )
-    source_ip = request.client.host if request.client else None
+    # F-05: behind the local proxy the TCP peer is always loopback.
+    source_ip = service_source_ip(request, settings)
     if not _allowed_source_ip(source_ip, settings.whatsapp_allowed_ips):
         raise DomainHTTPException(
             code='whatsapp_source_forbidden',

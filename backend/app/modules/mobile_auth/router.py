@@ -1,4 +1,9 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from ...core.config.settings import get_settings
+from ...core.exceptions.http import DomainHTTPException
+from ...core.network.client_ip import client_ip
+from ...core.rate_limit.service import get_rate_limit_service
 
 from ...core.exceptions.schemas import ErrorResponse
 from ..auth_security.dependencies import AuthRequestContext, get_auth_request_context
@@ -25,6 +30,27 @@ from .service import MobileAuthService
 
 router = APIRouter()
 dev_router = APIRouter()
+
+
+def enforce_clerk_exchange_rate_limit(request: Request) -> None:
+    """F-06: bound unauthenticated exchange attempts per client IP.
+
+    Runs before the verifier, so a limited request never reaches Clerk. In
+    staging/production the limiter is Redis-backed and fails closed (503).
+    """
+    settings = get_settings()
+    snapshot = get_rate_limit_service().consume(
+        f'mobile_clerk_exchange:{client_ip(request, settings)}',
+        limit=settings.clerk_exchange_rate_limit_per_minute,
+        window_seconds=60,
+    )
+    if not snapshot.allowed:
+        raise DomainHTTPException(
+            code='auth_rate_limited',
+            message='Слишком много попыток входа. Повторите позже.',
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={'Retry-After': str(snapshot.retry_after_seconds)},
+        )
 
 
 @dev_router.post(
@@ -94,8 +120,10 @@ def login(
         401: {'model': ErrorResponse},
         409: {'model': ErrorResponse},
         422: {'model': ErrorResponse},
+        429: {'model': ErrorResponse},
         503: {'model': ErrorResponse},
     },
+    dependencies=[Depends(enforce_clerk_exchange_rate_limit)],
 )
 def exchange_clerk_session(
     payload: MobileClerkExchangeRequest,

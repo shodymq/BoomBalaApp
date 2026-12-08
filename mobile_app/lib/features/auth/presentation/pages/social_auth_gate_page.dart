@@ -17,6 +17,7 @@ import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
 import '../widgets/dev_login_sheet.dart';
+import '../widgets/phone_otp_panel.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -173,13 +174,54 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 if (Theme.of(context).platform ==
                                     TargetPlatform.iOS) ...[
                                   const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    label: AppL10n.of(context)
-                                        .t('Войти с Apple', 'Apple-мен кіру'),
-                                    icon: Icons.apple,
-                                    variant: BBButtonVariant.outline,
+                                  // Apple-styled button (HIG): real Apple
+                                  // logo, same size and weight as Google.
+                                  SignInWithAppleButton(
+                                    key: const ValueKey('sign-in-apple'),
+                                    text: AppL10n.of(context).t(
+                                        'Продолжить с Apple', 'Apple-мен кіру'),
+                                    height: SKSpacing.tapTarget,
+                                    style: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? SignInWithAppleButtonStyle.white
+                                        : SignInWithAppleButtonStyle.black,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(SKRadius.pill),
+                                    ),
                                     onPressed:
                                         loading ? null : _signInWithApple,
+                                  ),
+                                ],
+                                // WhatsApp code sign-in: opt-in per build, secondary to
+                                // Google/Apple, which stay fully independent of it.
+                                if (_auth.canPhoneSignIn) ...[
+                                  const SizedBox(height: SK.s3),
+                                  BBPillButton(
+                                    key: const ValueKey('phone-signin-open'),
+                                    label: AppL10n.of(context).t(
+                                        'Войти по номеру (WhatsApp)',
+                                        'Нөмір арқылы кіру (WhatsApp)'),
+                                    icon: Icons.chat_outlined,
+                                    variant: BBButtonVariant.outline,
+                                    onPressed: loading
+                                        ? null
+                                        : () => showPhoneOtpSheet(
+                                              context,
+                                              title: AppL10n.of(context).t(
+                                                  'Вход по номеру',
+                                                  'Нөмір арқылы кіру'),
+                                              requestCode: (phone, locale) =>
+                                                  _auth.requestPhoneSignInCode(
+                                                      phone: phone,
+                                                      locale: locale),
+                                              verifyCode: (challenge, code) =>
+                                                  _auth.verifyPhoneSignIn(
+                                                phone: challenge.phone,
+                                                verificationId:
+                                                    challenge.verificationId,
+                                                code: code,
+                                              ),
+                                            ),
                                   ),
                                 ],
                                 // Debug builds only (tree-shaken in release) and only
