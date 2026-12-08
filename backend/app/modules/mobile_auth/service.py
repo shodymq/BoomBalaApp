@@ -19,6 +19,7 @@ from ...core.config.validation import (
 )
 from ...core.exceptions.http import DomainHTTPException
 from ...core.logging.privacy import log_ref
+from ...core.security import stage_device
 from ...core.security.passwords import (
     PasswordPolicyError,
     hash_password,
@@ -71,6 +72,7 @@ DEV_LOGIN_PURPOSE = 'dev_login'
 # Separate purpose: a dev_login credential can never be redeemed on the
 # staging path and vice versa (challenge lookup and hash both bind to it).
 STAGE_SYNTHETIC_LOGIN_PURPOSE = 'stage_synthetic_login'
+STAGE_DEVICE_PURPOSE = 'stage_device_v1'
 PHONE_PATTERN = re.compile(r'^\+7\d{10}$')
 logger = logging.getLogger(__name__)
 
@@ -296,6 +298,8 @@ class MobileAuthService:
         self._ensure_stage_synthetic_login_available(
             context or AuthRequestContext(ip_address='unknown')
         )
+        if self.settings.stage_synthetic_device_required:
+            raise self.dev_login_unavailable_exception()
         phone = self.normalize_phone(payload.phone)
         if phone != self.settings.stage_synthetic_login_phone.strip():
             raise self.invalid_dev_login_exception()
@@ -352,6 +356,110 @@ class MobileAuthService:
         self.otp_challenge_repository.db.commit()
         self.user_repository.record_successful_login(user)
         return self._build_auth_response(user, self._create_session_for_user(user))
+
+    def require_stage_device_peer(self, context: AuthRequestContext) -> None:
+        self._ensure_stage_synthetic_login_available(context)
+        if (
+            not self.settings.stage_synthetic_device_required
+            or not self.settings.stage_synthetic_device_public_key
+        ):
+            raise self.dev_login_unavailable_exception()
+
+    def _stage_device_key(
+        self, context: AuthRequestContext,
+    ) -> tuple[stage_device.DevicePublicKey, bytes]:
+        self.require_stage_device_peer(context)
+        return stage_device.public_key(self.settings.stage_synthetic_device_public_key)
+
+    def require_mobile_session_peer(self, context: AuthRequestContext) -> None:
+        if self.settings.stage_synthetic_device_required:
+            self.require_stage_device_peer(context)
+
+    def _stage_device_user(self, *, for_update: bool = False) -> MobileUser:
+        user_id = self.settings.stage_synthetic_login_user_id
+        get_user = (
+            self.user_repository.get_by_id_for_update if for_update
+            else self.user_repository.get_by_id
+        )
+        user = get_user(user_id)
+        if (
+            user is None or not user.is_active
+            or user.phone != self.settings.stage_synthetic_login_phone.strip()
+            or user.clerk_user_id is not None or user.email is not None
+            or user.password_hash is not None or user.deleted_at is not None
+            or user.deletion_requested_at is not None
+        ):
+            raise self.invalid_dev_login_exception()
+        return user
+
+    def stage_device_challenge(self, context: AuthRequestContext) -> dict[str, str | int]:
+        _, fingerprint = self._stage_device_key(context)
+        # Serialise issue requests on the pinned account. The DB has one open
+        # row per phone/purpose, including when there was no previous row.
+        user = self._stage_device_user(for_update=True)
+        now = datetime.now(UTC)
+        challenge_id = 'sdev_' + secrets.token_hex(16)
+        signed = stage_device.message(challenge_id, secrets.token_bytes(32), user.id, fingerprint)
+        encoded = stage_device.encode(signed)
+        repo = self.otp_challenge_repository
+        repo.invalidate_active_for_phone(user.phone, purpose=STAGE_DEVICE_PURPOSE, consumed_at=now)
+        row = repo.create(
+            verification_id=challenge_id,
+            phone=user.phone,
+            purpose=STAGE_DEVICE_PURPOSE,
+            mobile_user_id=user.id,
+            code_hash=hash_secret_value(
+                encoded, secret_key=self.settings.jwt_secret_key, purpose=STAGE_DEVICE_PURPOSE,
+            ),
+            expires_at=now + timedelta(seconds=stage_device.TTL_SECONDS),
+            max_attempts=1,
+        )
+        row.created_at = now
+        repo.db.commit()
+        return {'challenge_id': challenge_id, 'message': encoded, 'expires_in_seconds': stage_device.TTL_SECONDS}
+
+    def stage_device_exchange(
+        self, challenge_id: str, message: str, signature: str, context: AuthRequestContext,
+    ) -> MobileAuthResponse:
+        key, fingerprint = self._stage_device_key(context)
+        # Use the same account lock order as issuance and operator revocation.
+        user = self._stage_device_user(for_update=True)
+        repo = self.otp_challenge_repository
+        row = repo.get_for_update(challenge_id, phone=user.phone, purpose=STAGE_DEVICE_PURPOSE)
+        now = datetime.now(UTC)
+        if (
+            row is None or row.consumed_at is not None or row.mobile_user_id != user.id
+            or row.max_attempts != 1 or row.attempt_count != 0
+        ):
+            raise self.invalid_dev_login_exception()
+        created_at = self._normalize_datetime(row.created_at)
+        expires_at = self._normalize_datetime(row.expires_at)
+        if not (created_at <= now < expires_at <= created_at + timedelta(seconds=stage_device.TTL_SECONDS)):
+            raise self.invalid_dev_login_exception()
+        row.consumed_at = now
+        row.attempt_count = 1
+        try:
+            signed = stage_device.decode(message)
+            valid = (
+                stage_device.matches_message(signed, challenge_id, user.id, fingerprint)
+                and verify_secret_value(
+                    message, row.code_hash, secret_key=self.settings.jwt_secret_key,
+                    purpose=STAGE_DEVICE_PURPOSE,
+                )
+                and stage_device.valid_signature(key, signed, signature)
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            # An invalid proof consumes its single attempt.
+            repo.db.commit()
+            raise self.invalid_dev_login_exception()
+        user.last_login_at = now
+        token_pair = self._create_session_for_user(user, commit=False)
+        # The successful proof, the session and the login timestamp are durable
+        # together before the account lock is released or auth tokens leave.
+        repo.db.commit()
+        return self._build_auth_response(user, token_pair)
 
     def register_with_email(
         self,
@@ -867,7 +975,7 @@ class MobileAuthService:
             self.user_repository.db.rollback()
             logger.exception('Registration loyalty reward failed user_id=%s', user.id)
 
-    def _create_session_for_user(self, user: MobileUser) -> TokenPair:
+    def _create_session_for_user(self, user: MobileUser, *, commit: bool = True) -> TokenPair:
         session_id = uuid4().hex
         token_pair = self._generate_token_pair(user=user, session_id=session_id)
         self.session_repository.create(
@@ -878,6 +986,7 @@ class MobileAuthService:
                 secret_key=self.settings.jwt_secret_key,
             ),
             expires_at=token_pair.refresh_expires_at,
+            commit=commit,
         )
         return token_pair
 
@@ -897,6 +1006,12 @@ class MobileAuthService:
         )
 
     def _get_active_user(self, user_id: str) -> MobileUser:
+        if self.settings.stage_synthetic_device_required:
+            if not self.settings.stage_synthetic_device_public_key:
+                raise self.dev_login_unavailable_exception()
+            if user_id != self.settings.stage_synthetic_login_user_id:
+                raise self.authentication_required_exception()
+            return self._stage_device_user()
         user = self.user_repository.get_by_id(user_id)
         if user is None or not user.is_active:
             raise self.authentication_required_exception()

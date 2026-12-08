@@ -25,6 +25,7 @@ class MobileSessionRepository(Repository):
         mobile_user_id: str,
         refresh_token_hash: str,
         expires_at: datetime,
+        commit: bool = True,
     ) -> MobileSession:
         session = MobileSession(
             id=session_id,
@@ -34,8 +35,9 @@ class MobileSessionRepository(Repository):
             last_used_at=datetime.now(UTC),
         )
         self.db.add(session)
-        self.db.commit()
-        self.db.refresh(session)
+        if commit:
+            self.db.commit()
+            self.db.refresh(session)
         return session
 
     def rotate_refresh_token(

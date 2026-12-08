@@ -84,12 +84,42 @@ abstract final class AppEnvironment {
         ? 'http://localhost:8000/api/v1/mobile'
         : _configuredApiBaseUrl,
     closedIphoneRequested: closedIphoneStaging,
-    iphoneProfileDev:
-        kProfileMode &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.iOS &&
-        appFlavor == 'dev',
+    iphoneProfileDev: _isIphoneProfileDev,
   );
+
+  static bool get _isIphoneProfileDev =>
+      kProfileMode &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      appFlavor == 'dev';
+
+  /// One-tap "Войти как тестировщик" with the Secure Enclave device key.
+  /// Only the explicitly opted-in iOS Profile-dev staging build against the
+  /// exact private HTTPS origin; never debug, release, Android or another host.
+  static bool get isStageDeviceLoginAvailable =>
+      evaluateStageDeviceLoginAvailability(
+        releaseMode: kReleaseMode,
+        requested: devLoginRequested,
+        closedIphoneRequested: closedIphoneStaging,
+        environment: appEnv,
+        apiBaseUrl: _configuredApiBaseUrl,
+        iphoneProfileDev: _isIphoneProfileDev,
+      );
+
+  static bool evaluateStageDeviceLoginAvailability({
+    required bool releaseMode,
+    required bool requested,
+    required bool closedIphoneRequested,
+    required String environment,
+    required String apiBaseUrl,
+    required bool iphoneProfileDev,
+  }) {
+    if (releaseMode || !requested || !closedIphoneRequested) return false;
+    if (!iphoneProfileDev) return false;
+    if (environment.trim().toLowerCase() != 'staging') return false;
+    // Exact string: no other host, port, path, scheme or query.
+    return apiBaseUrl == closedIphoneApi;
+  }
 
   static bool evaluateDevLoginAvailability({
     required bool releaseMode,

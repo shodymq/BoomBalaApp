@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/config/app_environment.dart';
+import 'package:star_kids_mobile/features/tickets/data/api_issued_ticket_repository.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket_repository.dart';
 import 'package:star_kids_mobile/features/tickets/presentation/pages/ticket_detail_page.dart';
@@ -116,6 +117,30 @@ void main() {
     await tester.tap(find.text('Повторить'));
     await tester.pumpAndSettle();
     expect(find.text('У вас пока нет билетов'), findsOneWidget);
+  });
+
+  testWidgets(
+      'list route unavailable (staging 404) is an error with retry, '
+      'never the empty "no tickets" state', (tester) async {
+    final repository = _FakeIssuedTicketRepository(
+      listError: const IssuedTicketApiException(
+        'Список билетов сейчас недоступен. Попробуйте позже.',
+      ),
+    );
+    await tester
+        .pumpWidget(buildTestApp(child: TicketsPage(repository: repository)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось загрузить билеты'), findsOneWidget);
+    expect(find.text('Список билетов сейчас недоступен. Попробуйте позже.'),
+        findsOneWidget);
+    expect(find.text('Билет не найден.'), findsNothing);
+    expect(find.text('У вас пока нет билетов'), findsNothing);
+    expect(find.text('Повторить'), findsOneWidget);
+
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(repository.listCalls, 2);
   });
 
   testWidgets('issued ticket detail renders backend QR payload',
@@ -255,18 +280,24 @@ IssuedTicket _ticket(String id, String number, String title, DateTime visitDate,
 
 class _FakeIssuedTicketRepository implements IssuedTicketRepository {
   _FakeIssuedTicketRepository(
-      {this.tickets = const [], this.failFirst = false, this.failQr = false});
+      {this.tickets = const [],
+      this.failFirst = false,
+      this.failQr = false,
+      this.listError});
 
   final List<IssuedTicket> tickets;
   final bool failFirst;
   final bool failQr;
+  final IssuedTicketApiException? listError;
   String? requestedTicketId;
   String? requestedQrTicketId;
   var _listCalls = 0;
+  int get listCalls => _listCalls;
 
   @override
   Future<List<IssuedTicket>> listIssuedTickets() async {
     _listCalls += 1;
+    if (listError != null) throw listError!;
     if (failFirst && _listCalls == 1) {
       throw StateError('offline');
     }

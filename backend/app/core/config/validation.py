@@ -10,6 +10,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 from ..storage.backend import SUPPORTED_STORAGE_BACKENDS
+from ..security.stage_device import public_key as stage_device_public_key
 from .settings import parse_trusted_proxy_cidrs
 
 if TYPE_CHECKING:
@@ -294,6 +295,8 @@ def stage_synthetic_login_configuration_error(settings: Settings) -> str | None:
         or bool((settings.stage_synthetic_login_peer_cidr or '').strip())
         or bool((settings.stage_synthetic_login_phone or '').strip())
         or bool((settings.stage_synthetic_login_user_id or '').strip())
+        or settings.stage_synthetic_device_required
+        or bool(settings.stage_synthetic_device_public_key)
     )
     if not configured:
         return None
@@ -331,6 +334,13 @@ def stage_synthetic_login_configuration_error(settings: Settings) -> str | None:
         return 'STAGE_SYNTHETIC_LOGIN_PHONE must be a normalized synthetic +7000xxxxxxx number'
     if not re.fullmatch(r'[0-9a-f]{32}', settings.stage_synthetic_login_user_id):
         return 'STAGE_SYNTHETIC_LOGIN_USER_ID must identify the seeded account'
+    if settings.stage_synthetic_device_public_key:
+        if not settings.stage_synthetic_device_required:
+            return 'STAGE_SYNTHETIC_DEVICE_PUBLIC_KEY needs the device-only flag'
+        try:
+            stage_device_public_key(settings.stage_synthetic_device_public_key)
+        except ValueError:
+            return 'STAGE_SYNTHETIC_DEVICE_PUBLIC_KEY must be a canonical P-256 public key'
     return None
 
 

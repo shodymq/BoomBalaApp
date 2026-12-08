@@ -10,6 +10,7 @@ from ...db.models.mobile_user import MobileUser
 from ...db.repositories.auth_throttle_state_repository import AuthThrottleStateRepository
 from ...db.repositories.mobile_session_repository import MobileSessionRepository
 from ...db.repositories.mobile_user_repository import MobileUserRepository
+from ..auth_security.dependencies import AuthRequestContext, get_auth_request_context
 from ..auth_security.service import AuthProtectionService
 from ...core.config.settings import Settings, get_settings
 from .clerk_verifier import ClerkSessionVerifier
@@ -49,7 +50,10 @@ def get_clerk_session_verifier(
 
 def get_mobile_access_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> str:
+    service.require_mobile_session_peer(context)
     if credentials is None or credentials.scheme.lower() != 'bearer':
         raise MobileAuthService.authentication_required_exception()
     return credentials.credentials
@@ -72,8 +76,10 @@ def get_current_mobile_auth_context(
 
 def get_optional_authenticated_mobile_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    context: AuthRequestContext = Depends(get_auth_request_context),
     service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> MobileUser | None:
+    service.require_mobile_session_peer(context)
     if credentials is None:
         return None
     if credentials.scheme.lower() != 'bearer':

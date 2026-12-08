@@ -35,6 +35,11 @@ class MobileUserRepository(Repository):
     def get_by_id(self, user_id: str) -> MobileUser | None:
         return self.db.scalar(select(MobileUser).where(MobileUser.id == user_id))
 
+    def get_by_id_for_update(self, user_id: str) -> MobileUser | None:
+        return self.db.scalar(
+            select(MobileUser).where(MobileUser.id == user_id).with_for_update()
+        )
+
     def create(
         self,
         *,

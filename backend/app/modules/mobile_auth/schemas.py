@@ -23,6 +23,18 @@ class DevLoginRequest(BaseModel):
     credential: str = Field(min_length=32, max_length=128)
 
 
+class StageDeviceChallengeResponse(BaseModel):
+    challenge_id: str
+    message: str
+    expires_in_seconds: int
+
+
+class StageDeviceExchangeRequest(BaseModel):
+    challenge_id: str = Field(pattern=r'^sdev_[0-9a-f]{32}$')
+    message: str = Field(min_length=120, max_length=260, pattern=r'^[A-Za-z0-9_-]+$')
+    signature: str = Field(min_length=10, max_length=96, pattern=r'^[A-Za-z0-9_-]+$')
+
+
 class MobileEmailRegistrationRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)

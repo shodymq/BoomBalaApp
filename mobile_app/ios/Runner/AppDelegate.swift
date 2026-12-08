@@ -29,6 +29,10 @@ import UIKit
       result(self?.initialPaymentLink)
       self?.initialPaymentLink = nil
     }
+    #if BB_STAGE_DEVICE_KEY
+    // Closed iPhone staging (Profile-dev only); absent from every other build.
+    StageDeviceKey.register(with: engineBridge.applicationRegistrar.messenger())
+    #endif
   }
 
   /// Only the app's own payment-return scheme reaches the payment channel.

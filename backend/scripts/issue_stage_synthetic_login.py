@@ -28,6 +28,10 @@ def main() -> int:
         )
         return 2
 
+    if settings.stage_synthetic_device_required:
+        print('Manual staging credential is disabled in device-only mode.', file=sys.stderr)
+        return 2
+
     from app.core.database.session import SessionLocal
 
     phone = settings.stage_synthetic_login_phone.strip()

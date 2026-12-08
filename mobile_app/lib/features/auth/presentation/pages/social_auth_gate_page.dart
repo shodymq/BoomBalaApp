@@ -17,6 +17,7 @@ import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
 import '../widgets/dev_login_sheet.dart';
+import '../widgets/stage_device_login_panel.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -194,7 +195,14 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 ],
                                 // Debug builds only (tree-shaken in release) and only
                                 // with an explicit local-dev client configuration.
-                                if (!kReleaseMode && _auth.canDevLogin) ...[
+                                // Closed iPhone staging: one-tap device-key
+                                // sign-in replaces the manual credential sheet.
+                                if (!kReleaseMode &&
+                                    _auth.canStageDeviceLogin) ...[
+                                  const SizedBox(height: SK.s2),
+                                  StageDeviceLoginPanel(controller: _auth),
+                                ] else if (!kReleaseMode &&
+                                    _auth.canDevLogin) ...[
                                   const SizedBox(height: SK.s2),
                                   Center(
                                     child: TextButton(

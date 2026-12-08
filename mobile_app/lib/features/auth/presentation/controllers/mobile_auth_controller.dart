@@ -7,6 +7,7 @@ import '../../domain/dev_login_repository.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
+import '../../domain/stage_device_login_repository.dart';
 
 enum MobileAuthStatus {
   idle,
@@ -34,13 +35,20 @@ class MobileAuthController extends ChangeNotifier {
     Duration restoreTimeout = const Duration(seconds: 2),
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
+    StageDeviceLoginRepository? stageDeviceLogin,
+    bool Function()? stageDeviceLoginAllowed,
   })  : _devLoginAllowed = devLoginAllowed ?? _never,
+        _stageDeviceLogin = stageDeviceLogin,
+        _stageDeviceLoginAllowed = stageDeviceLoginAllowed ?? _never,
         _repository = repository,
         _restoreTimeout = restoreTimeout,
         _syncTimeout = syncTimeout;
 
   final MobileAuthRepository _repository;
   final bool Function() _devLoginAllowed;
+  final StageDeviceLoginRepository? _stageDeviceLogin;
+  final bool Function() _stageDeviceLoginAllowed;
+  StageDeviceLoginError? _stageDeviceLoginError;
   static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
@@ -431,6 +439,62 @@ class MobileAuthController extends ChangeNotifier {
       return;
     }
     _errorMessage = (result as Failure<MobileAuthSession>).message;
+    _status = MobileAuthStatus.error;
+    notifyListeners();
+  }
+
+  /// Closed iPhone staging only: the build gate (see
+  /// AppEnvironment.isStageDeviceLoginAvailable) AND an injected repository.
+  bool get canStageDeviceLogin =>
+      _stageDeviceLogin != null && _stageDeviceLoginAllowed();
+
+  /// Typed cause of the last failed tester sign-in (null after success or
+  /// before any attempt).
+  StageDeviceLoginError? get stageDeviceLoginError => _stageDeviceLoginError;
+
+  /// Public key for the one-time out-of-band registration. Does not change
+  /// the auth state. With [create], creates the key when absent.
+  Future<Result<String>> stageDevicePublicKey({bool create = false}) async {
+    final repository = _stageDeviceLogin;
+    if (!canStageDeviceLogin || repository == null) {
+      return const Failure<String>('Вход тестировщика недоступен в этой сборке.');
+    }
+    return repository.stageDevicePublicKey(create: create);
+  }
+
+  /// One-tap "Войти как тестировщик". Produces the normal session, so
+  /// refresh, logout and restore are unchanged. A failure never touches an
+  /// existing session, and an authenticated controller is left as it is.
+  Future<void> loginWithStageDevice() async {
+    final repository = _stageDeviceLogin;
+    if (!canStageDeviceLogin || repository == null) {
+      _errorMessage = 'Вход тестировщика недоступен в этой сборке.';
+      _status = MobileAuthStatus.error;
+      notifyListeners();
+      return;
+    }
+    if (isBusy || isAuthenticated) return;
+    _errorMessage = null;
+    _stageDeviceLoginError = null;
+    _pendingChallenge = null;
+    final generation = ++_authOperationGeneration;
+    _status = MobileAuthStatus.verifying;
+    _isRestoringSession = false;
+    notifyListeners();
+
+    final result = await repository.loginWithStageDevice();
+    if (generation != _authOperationGeneration) return;
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+    final failure = result as Failure<MobileAuthSession>;
+    _stageDeviceLoginError = failure is StageDeviceLoginFailure<MobileAuthSession>
+        ? failure.error
+        : StageDeviceLoginError.unexpected;
+    _errorMessage = failure.message;
     _status = MobileAuthStatus.error;
     notifyListeners();
   }

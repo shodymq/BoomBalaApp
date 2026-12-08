@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     stage_synthetic_login_peer_cidr: str = ''
     stage_synthetic_login_phone: str = ''
     stage_synthetic_login_user_id: str = ''
+    stage_synthetic_device_required: bool = False
+    stage_synthetic_device_public_key: str = ''
     stage_synthetic_login_credential_ttl_seconds: int = Field(default=120, gt=0, le=300)
     jwt_access_token_ttl_minutes: int = 30
     # Shared secret between the Next.js CRM server and FastAPI. Unset or shorter than 32 characters disables the staff

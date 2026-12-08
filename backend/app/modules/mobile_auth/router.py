@@ -25,6 +25,8 @@ from .schemas import (
     OTPRequestResponse,
     OTPVerifyRequest,
     DevLoginRequest,
+    StageDeviceChallengeResponse,
+    StageDeviceExchangeRequest,
 )
 from .service import MobileAuthService
 
@@ -91,6 +93,48 @@ def stage_synthetic_login(
     service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> MobileAuthResponse:
     return service.stage_synthetic_login(payload, context=context)
+
+
+def _limit_stage_device_attempt(context: AuthRequestContext, kind: str) -> None:
+    snapshot = get_rate_limit_service().consume(
+        f'mobile_stage_device:{kind}:{context.ip_address}', limit=8, window_seconds=60,
+    )
+    if not snapshot.allowed:
+        raise DomainHTTPException(
+            code='auth_rate_limited',
+            message='Слишком много попыток входа. Повторите позже.',
+            status_code=429,
+            headers={'Retry-After': str(snapshot.retry_after_seconds)},
+        )
+
+
+@stage_router.post('/staging-device/challenge', response_model=StageDeviceChallengeResponse)
+def stage_device_challenge(
+    response: Response,
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+) -> StageDeviceChallengeResponse:
+    service.require_stage_device_peer(context)
+    _limit_stage_device_attempt(context, 'challenge')
+    response.headers['Cache-Control'] = 'no-store'
+    return StageDeviceChallengeResponse(**service.stage_device_challenge(context))
+
+
+@stage_router.post(
+    '/staging-device/exchange',
+    response_model=MobileAuthResponse,
+    response_model_exclude_none=True,
+)
+def stage_device_exchange(
+    payload: StageDeviceExchangeRequest,
+    response: Response,
+    context: AuthRequestContext = Depends(get_auth_request_context),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+) -> MobileAuthResponse:
+    service.require_stage_device_peer(context)
+    _limit_stage_device_attempt(context, 'exchange')
+    response.headers['Cache-Control'] = 'no-store'
+    return service.stage_device_exchange(payload.challenge_id, payload.message, payload.signature, context)
 
 
 @router.post(
@@ -194,8 +238,10 @@ def verify_otp(
 )
 def refresh(
     payload: MobileRefreshRequest,
+    context: AuthRequestContext = Depends(get_auth_request_context),
     service: MobileAuthService = Depends(get_mobile_auth_service),
 ) -> MobileAuthResponse:
+    service.require_mobile_session_peer(context)
     return service.refresh(payload)
 
 
