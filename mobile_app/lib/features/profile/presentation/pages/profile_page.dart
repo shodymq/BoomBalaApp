@@ -2386,7 +2386,10 @@ class _NotificationToggleRow extends StatelessWidget {
         ),
         Switch(
           value: isGranted,
-          activeThumbColor: SKTheme.of(context).colors.cta,
+          // Thumb must contrast with the track: both were `cta`, which made
+          // the on state an unreadable solid pill.
+          activeTrackColor: SKTheme.of(context).colors.cta,
+          activeThumbColor: Colors.white,
           onChanged: notificationsController.isBusy
               ? null
               : (value) {
