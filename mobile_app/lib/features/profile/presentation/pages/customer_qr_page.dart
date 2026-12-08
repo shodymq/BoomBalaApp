@@ -89,6 +89,11 @@ class _CustomerQrPageState extends State<CustomerQrPage>
     final qr = _qr;
     return Scaffold(
       appBar: GlassAppBar(
+        leading: GlassIconButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Назад',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: Text('Мой QR', style: Theme.of(context).textTheme.titleLarge),
       ),
       body: SafeArea(

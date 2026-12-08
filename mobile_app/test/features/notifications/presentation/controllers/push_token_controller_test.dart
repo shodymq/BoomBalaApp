@@ -305,6 +305,29 @@ void main() {
       expect(controller.status, PushRegistrationStatus.registered);
     });
 
+    test('without a push provider it never asks for OS permission', () async {
+      // main.dart leaves the provider unready when Firebase is disabled.
+      final settings = _RecordingNotificationSettingsRepository(
+        loadStatus: NotificationPermissionStatus.unknown,
+        requestedStatus: NotificationPermissionStatus.granted,
+      );
+      final controller = PushTokenController(
+        authController: _buildAuthController(
+          session: _buildSession('access-token-no-provider'),
+        ),
+        notificationSettingsRepository: settings,
+        fcmTokenGateway: _SubscriptionCountingFcmTokenGateway(token: 'unused'),
+        pushTokenRepository: _FakePushTokenRepository(success: true),
+        providerReady: false,
+      );
+
+      await controller.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(settings.requestCount, 0);
+      expect(controller.status, PushRegistrationStatus.unavailable);
+    });
+
     test('provider readiness before bootstrap still subscribes once', () async {
       final authController = _buildAuthController(
         session: _buildSession('access-token-provider-early'),

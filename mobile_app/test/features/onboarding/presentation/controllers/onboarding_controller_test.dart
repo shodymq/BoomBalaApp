@@ -104,6 +104,38 @@ void main() {
   );
 
   test(
+    'network failure never sends an onboarded account back to onboarding',
+    () async {
+      final authRepository = _FakeAuthRepository(_session('user-a'));
+      final auth = MobileAuthController(repository: authRepository);
+      final onboardingRepository = _FakeOnboardingRepository(
+        profile: const UserProfile(id: 'user-a', onboardingCompleted: true),
+      );
+      final onboarding = OnboardingController(
+        authController: auth,
+        repository: onboardingRepository,
+      );
+
+      await auth.loginWithEmail(email: 'a@example.com', password: 'password');
+      await _settle();
+      expect(onboarding.isComplete, isTrue);
+
+      // Offline reload: an error, not "required".
+      onboardingRepository.failure = 'offline';
+      await onboarding.retry();
+      expect(onboarding.isRequired, isFalse);
+      expect(onboarding.status, OnboardingStatus.error);
+
+      // Back online but a contradicting response arrives: stays complete.
+      onboardingRepository.failure = null;
+      onboardingRepository.profile = const UserProfile(id: 'user-a');
+      await onboarding.retry();
+      expect(onboarding.isRequired, isFalse);
+      expect(onboarding.isComplete, isTrue);
+    },
+  );
+
+  test(
     'logout clears onboarding state and the next account uses server state',
     () async {
       final authRepository = _FakeAuthRepository(_session('user-a'));
@@ -151,13 +183,15 @@ class _FakeOnboardingRepository implements OnboardingRepository {
   _FakeOnboardingRepository({required this.profile});
 
   UserProfile profile;
+  String? failure;
   String? lastFirstName;
   List<OnboardingChildDraft> lastChildren = const [];
   Completer<Result<OnboardingCompletion>>? completionCompleter;
 
   @override
-  Future<Result<UserProfile>> fetchProfile() async =>
-      Success<UserProfile>(profile);
+  Future<Result<UserProfile>> fetchProfile() async => failure != null
+      ? Failure<UserProfile>(failure!)
+      : Success<UserProfile>(profile);
 
   @override
   Future<Result<OnboardingCompletion>> complete({

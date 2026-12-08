@@ -88,6 +88,9 @@ void main() {
       expect(find.text('Мои заявки'), findsOneWidget);
       expect(find.text('Настройки'), findsOneWidget);
       expect(find.text('Менеджеру'), findsOneWidget);
+      // Push is off by default (MOBILE_FIREBASE_ENABLED=false): no toggle
+      // that would ask for OS permission and then deliver nothing.
+      expect(find.text('Push-уведомления'), findsNothing);
     });
 
     testWidgets('error state shows message and retry button', (tester) async {

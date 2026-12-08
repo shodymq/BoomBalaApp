@@ -288,8 +288,8 @@ class _TicketSummary extends StatelessWidget {
                     label: l.t('Статус', 'Күйі'),
                     value: ticket.isIssued
                         ? l.t('Готов к посещению', 'Келуге дайын')
-                        : ticket.status,
-                    valueColor: c.success,
+                        : l.t(ticket.statusLabels.$1, ticket.statusLabels.$2),
+                    valueColor: ticket.isIssued ? c.success : null,
                   ),
                 ],
               ),

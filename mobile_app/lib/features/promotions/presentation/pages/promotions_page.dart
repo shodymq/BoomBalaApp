@@ -221,17 +221,19 @@ class PromotionsPage extends StatelessWidget {
         ServiceRegistry.branchRepository.getBranch(branchId).catchError(
               (_) => ServiceRegistry.selectedBranchController.selectedBranch,
             );
+    // A failed promotions request must reach the error state; swallowing it
+    // here showed "no active offers" while the device was offline.
     final promotionsFuture =
         (promotionRepository ?? ServiceRegistry.promotionRepository)
-            .listPromotions(branchId)
-            .catchError((_) => const <PromotionOffer>[]);
+            .listPromotions(branchId);
     final contentBlocksFuture = ServiceRegistry.publicContentRepository
         .listContentBlocks(surface: 'promotions')
         .catchError((_) => const <PublicContentBlock>[]);
 
-    final branch = await branchFuture;
-    final promotions = await promotionsFuture;
-    final contentBlocks = await contentBlocksFuture;
+    // Wait on all three together so a failing request is never left
+    // unobserved while an earlier one is still pending.
+    final (branch, promotions, contentBlocks) =
+        await (branchFuture, promotionsFuture, contentBlocksFuture).wait;
     ServiceRegistry.selectedBranchController.syncSelectedBranch(branch);
 
     return _PromotionsScreenData(
