@@ -110,6 +110,10 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 unzip -q -o "$aab" -d "$tmp"
 bad="$(strings -a "$tmp"/base/lib/*/libapp.so | grep -i -E "dev-login|auth/dev|kaspi|freedompay" | head -3 || true)"
 [[ -z "$bad" ]] || { echo "forbidden strings found in libapp.so" >&2; exit 1; }
+# Shared store-binary checks (staging auth endpoints, Clerk key kind, API host,
+# applicationId, debuggable, permissions). Staging mode skips the production-only ones.
+verify_out="$root/mobile_app/build/release-verify-android-$mode.txt"
+MOBILE_API_BASE_URL="$MOBILE_API_BASE_URL" "$root/scripts/release/verify_release_binary.sh" "$aab" "$mode" | tee "$verify_out"
 
 # 3. Evidence file: no secrets, only identifiers and public fingerprints.
 out="$root/mobile_app/build/release-evidence-android-$mode.txt"
@@ -129,5 +133,6 @@ out="$root/mobile_app/build/release-evidence-android-$mode.txt"
   echo "online_payments_enabled: false"
   echo "whatsapp_otp_enabled: false"
   echo "request_forms_enabled: ${MOBILE_REQUEST_FORMS_ENABLED:-false}"
+  echo "verify: $(tail -1 "$verify_out")"
 } | tee "$out"
 echo "bundle: $root/mobile_app/$aab"
