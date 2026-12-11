@@ -119,7 +119,7 @@ def resume(payload: ResumeRequest, request: Request, response: Response,
     ), cohort=cohort)
 
 class PasswordReauthRequest(PasswordRequest):
-    purpose: Literal['password_change', 'handle_rotate', 'account_deletion']
+    purpose: Literal['password_change', 'handle_rotate', 'account_deletion', 'session_revoke']
 
 
 class PasswordReauthResponse(BaseModel):
