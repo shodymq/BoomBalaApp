@@ -7,6 +7,10 @@ deny missing state and make a revocation durable ahead of returning success.
 from typing import Protocol
 
 
+class V2AuthorityUnavailable(RuntimeError):
+    """Transient failure must not masquerade as a completed revocation."""
+
+
 class V2SessionAuthority(Protocol):
     def authorize_new(self, user_id: str, session_id: str, generation: int) -> bool: ...
 

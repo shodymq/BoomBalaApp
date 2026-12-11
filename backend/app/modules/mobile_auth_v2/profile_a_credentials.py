@@ -9,7 +9,6 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import hmac
-import re
 import secrets
 
 from sqlalchemy import Engine, select
@@ -23,11 +22,11 @@ from ...core.security.passwords import (
     validate_new_v2_password, verify_password,
 )
 from ...db.models import MobilePhoneCredential, MobileUser
+from ..mobile_phone_auth.kz_phone import InvalidKazakhstanPhone, normalize_kz_mobile
 from .admission import run_v2_kdf
 from .foundation import TrustedCredentialState, credential_may_authenticate
 from .profile_a_lease import LookupEligibility, VerifiedCohortTransition, unverified_lookup_eligibility
 
-_PHONE = re.compile(r'\+7[0-9]{10}\Z')
 _BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 
@@ -76,12 +75,14 @@ class ProfileACredentials:
     def client_fingerprint(self, network_address: str) -> str:
         return self._digest('admission-client', network_address)
 
-    def _lookup(self, number: str) -> str:
-        # API boundary must supply canonical validated E.164. Do not normalise
-        # by silently deleting arbitrary letters or interpreting other markets.
-        if not _PHONE.fullmatch(number):
-            raise _error('validation_error', 422)
-        return self._digest('lookup', number)
+    def _lookup(self, number: str) -> tuple[str, str]:
+        # Apply the shared market allowlist before generating quota keys,
+        # acquiring a KDF slot, or looking at persisted identities.
+        try:
+            canonical = normalize_kz_mobile(number)
+        except InvalidKazakhstanPhone:
+            raise _error('validation_error', 422) from None
+        return canonical, self._digest('lookup', canonical)
 
     def _hash(self, lookup: str, client: str, work: Callable):
         return run_v2_kdf(self._engine, self._limiter, account_fingerprint=lookup,
@@ -99,7 +100,7 @@ class ProfileACredentials:
         """
         if transition is None or transition.activated_at is not None:
             raise _error('feature_unavailable', 404)
-        lookup = self._lookup(number)
+        number, lookup = self._lookup(number)
         if consent_version not in self._consent_versions:
             raise _error('validation_error', 422)
         try:
@@ -134,7 +135,7 @@ class ProfileACredentials:
         transition: VerifiedCohortTransition | None,
         trusted_lookup: Callable[[str], TrustedCredentialState | None] | None,
     ) -> MobileUser:
-        lookup = self._lookup(number)
+        number, lookup = self._lookup(number)
 
         def permitted(cred: MobilePhoneCredential) -> bool:
             return (

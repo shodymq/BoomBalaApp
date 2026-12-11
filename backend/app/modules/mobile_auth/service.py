@@ -50,7 +50,7 @@ from ...db.repositories.mobile_user_repository import MobileUserRepository
 from ..auth_security.dependencies import AuthRequestContext
 from ..auth_security.service import AuthProtectionService
 from ..mobile_auth_v2.profile_a_lease import VerifiedCohortTransition, profile_a_verification_deadline
-from ..mobile_auth_v2.session_authority import V2SessionAuthority
+from ..mobile_auth_v2.session_authority import V2AuthorityUnavailable, V2SessionAuthority
 from .clerk_verifier import (
     ClerkConfigurationError,
     ClerkSessionVerifier,
@@ -574,8 +574,15 @@ class MobileAuthService:
         generation = session.v2_credential_generation
         if generation is not None:
             authority = self._v2_session_authority
-            if authority is None or not authority.revoke(user.id, session.id, generation):
-                raise self.authentication_required_exception()
+            try:
+                revoked = authority is not None and authority.revoke(user.id, session.id, generation)
+            except V2AuthorityUnavailable:
+                revoked = False
+            if not revoked:
+                raise DomainHTTPException(
+                    code='auth_temporarily_unavailable', status_code=503,
+                    message='Sign out is temporarily unavailable.', headers={'Retry-After': '1'},
+                )
         self.session_repository.revoke(session)
 
     def authenticate_access_token(self, access_token: str) -> MobileUser:

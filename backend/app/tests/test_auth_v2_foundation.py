@@ -291,7 +291,7 @@ class PostgresTests(TestCase):
                                       key_version=1, consent_versions={'fixture-consent'})
         # Synthetic-only fixture; no OTP provider exists in this test.
         suffix = int(uuid4().hex[:8], 16) % 10**7
-        number = f'+7000{suffix:07}'
+        number = f'+7700{suffix:07}'
         client = uuid4().hex * 2
         args = dict(number=number, password='жақсысөзқазақ', client_fingerprint=client,
                     transition=VerifiedCohortTransition(None))
@@ -332,7 +332,7 @@ class PostgresTests(TestCase):
         limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS, redis_key_prefix=prefix))
         service = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'y'*32,
                                       key_version=1, consent_versions={'fixture'})
-        number = f'+7001{int(uuid4().hex[:8], 16) % 10**7:07}'
+        number = f'+7701{int(uuid4().hex[:8], 16) % 10**7:07}'
         password = 'жақсысөзқазақ'
         setup = dict(number=number, password=password, client_fingerprint=uuid4().hex*2,
                      transition=VerifiedCohortTransition(None))
@@ -406,7 +406,7 @@ class PostgresTests(TestCase):
                                                      redis_key_prefix=f'v2-session:{uuid4().hex}'))
         profile_a = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'z'*32,
                                          key_version=1, consent_versions={'fixture'})
-        synthetic_number = f'+7002{int(uuid4().hex[:8], 16) % 10**7:07}'
+        synthetic_number = f'+7702{int(uuid4().hex[:8], 16) % 10**7:07}'
         values = dict(number=synthetic_number, password='жақсысөзқазақ',
                       client_fingerprint=uuid4().hex*2, transition=VerifiedCohortTransition(None))
         with Session(self.engine) as db:
@@ -504,7 +504,7 @@ class PostgresTests(TestCase):
                                         v2_session_authority=checkpoint, v2_cohort_reader=checkpoint.cohort)
 
         base = '/api/v1/mobile/auth'
-        secrets = {'phone': f'+7003{int(uuid4().hex[:8], 16) % 10**7:07}',
+        secrets = {'phone': f'+7705{int(uuid4().hex[:8], 16) % 10**7:07}',
                    'password': 'жақсысөзқазақ'}
         previous = app.dependency_overrides.copy()
 
@@ -519,6 +519,17 @@ class PostgresTests(TestCase):
             self.assertEqual(denied.status_code, 404)
             self.assertEqual(checkpoint.accounts, {})
             app.dependency_overrides[get_profile_a_runtime] = lambda: runtime
+            with patch.object(ProfileACredentials, '_hash', wraps=runtime.credentials._hash) as kdf:
+                for unsupported in ('+79991234567', '+77272000000'):
+                    attempt = {**secrets, 'phone': unsupported}
+                    for path, body in (
+                        ('/register', {**attempt, 'consentVersion': 'fixture'}),
+                        ('/login', attempt),
+                    ):
+                        denied = client.post(base + '/phone/password' + path, json=body)
+                        self.assertEqual(denied.status_code, 422)
+                        self.assertEqual(denied.json()['error']['code'], 'validation_error')
+                kdf.assert_not_called()
             registered = client.post(base + '/phone/password/register', json={**secrets, 'consentVersion': 'fixture'})
             self.assertEqual(registered.status_code, 201)
             self.assertEqual(registered.headers['cache-control'], 'no-store')
@@ -562,6 +573,11 @@ class PostgresTests(TestCase):
             self.assertEqual(client.post(base + '/phone/password/resume', json={
                 'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
             }).status_code, 200)
+            with patch.object(checkpoint, 'revoke', return_value=False):
+                unavailable = client.post(base + '/logout', headers=bearer)
+            self.assertEqual(unavailable.status_code, 503)
+            self.assertEqual(unavailable.json()['error']['code'], 'auth_temporarily_unavailable')
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
 

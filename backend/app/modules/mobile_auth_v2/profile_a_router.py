@@ -43,7 +43,7 @@ class PasswordRequest(BaseModel):
 
 
 class LookupRequest(PasswordRequest):
-    phone: str = Field(min_length=12, max_length=12)
+    phone: str = Field(min_length=10, max_length=24)
 
 
 class RegistrationRequest(LookupRequest):
