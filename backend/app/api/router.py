@@ -25,6 +25,7 @@ from ..modules.mobile_auth.router import dev_router as mobile_dev_auth_router
 from ..modules.mobile_auth.router import router as mobile_auth_router
 from ..modules.mobile_account_deletion.router import router as mobile_account_deletion_router
 from ..modules.mobile_phone_auth.router import router as mobile_phone_auth_router
+from ..modules.mobile_auth_v2.handle_rotation import router as profile_a_handle_router
 from ..modules.mobile_auth_v2.profile_a_router import reauth_router as profile_a_reauth_router
 from ..modules.mobile_auth_v2.security_router import router as profile_a_security_router
 from ..modules.mobile_auth_v2.profile_a_router import router as profile_a_password_router
@@ -59,6 +60,7 @@ if get_settings().is_development or get_settings().is_test:
     )
 api_router.include_router(mobile_phone_auth_router, prefix='/mobile/auth/phone', tags=['mobile-phone-auth'])
 api_router.include_router(profile_a_password_router, prefix='/mobile/auth/phone/password', tags=['mobile-phone-auth'])
+api_router.include_router(profile_a_handle_router, prefix='/mobile/auth/phone/password', tags=['mobile-phone-auth'])
 api_router.include_router(profile_a_reauth_router, prefix='/mobile/auth', tags=['mobile-auth'])
 api_router.include_router(profile_a_security_router, prefix='/mobile', tags=['mobile-security'])
 api_router.include_router(mobile_profile_router, prefix='/mobile', tags=['mobile-profile'])

@@ -12,6 +12,7 @@ class MobilePhoneCredential(Base):
     __tablename__ = 'mobile_phone_credentials'
     __table_args__ = (
         CheckConstraint('generation >= 1 AND key_version >= 1', name='ck_v2_credential_version'),
+        CheckConstraint('handle_revision >= 1', name='ck_v2_handle_revision'),
         CheckConstraint(
             "(state = 'unverified' AND lookup_digest IS NOT NULL "
             "AND ((lookup_mode = 'timed' AND lease_expires_at IS NOT NULL) "
@@ -32,6 +33,7 @@ class MobilePhoneCredential(Base):
     generation: Mapped[int] = mapped_column(BigInteger)
     key_version: Mapped[int] = mapped_column(Integer)
     lookup_digest: Mapped[str | None] = mapped_column(String(64))
+    handle_revision: Mapped[int] = mapped_column(BigInteger, server_default='1')
     handle_digest: Mapped[str | None] = mapped_column(String(64))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

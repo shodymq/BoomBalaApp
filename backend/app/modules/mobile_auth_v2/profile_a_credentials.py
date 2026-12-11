@@ -74,6 +74,12 @@ class ProfileACredentials:
     def _digest(self, purpose: str, value: str) -> str:
         return hmac.digest(self._lookup_key, f'auth-v2:{purpose}:{value}'.encode(), 'sha256').hex()
 
+
+    def new_account_key(self) -> tuple[str, str, int]:
+        key = _opaque_key()
+        grouped = '-'.join(key[i:i + 5] for i in range(0, len(key), 5))
+        return grouped, self._digest('handle', key), self._version
+
     def client_fingerprint(self, network_address: str) -> str:
         return self._digest('admission-client', network_address)
 
@@ -173,6 +179,7 @@ class ProfileACredentials:
             db, stmt=stmt, fingerprint=digest or self._digest('invalid-handle', ''),
             client_fingerprint=client_fingerprint, password=password,
             trusted_lookup=trusted_lookup, permitted=lambda cred: cred.state in {'unverified', 'detached'},
+            require_handle_revision=True,
         )
 
     def proof_digest(self, secret: str) -> str:
@@ -239,7 +246,7 @@ class ProfileACredentials:
     def _authenticate(
         self, db: Session, *, stmt, fingerprint: str, client_fingerprint: str, password: str,
         trusted_lookup: Callable[[str], TrustedCredentialState | None] | None,
-        permitted: Callable[[MobilePhoneCredential], bool],
+        permitted: Callable[[MobilePhoneCredential], bool], require_handle_revision: bool = False,
     ) -> MobileUser:
         """Exactly one real or dummy KDF after admission, then locked recheck."""
         try:
@@ -253,7 +260,7 @@ class ProfileACredentials:
             candidate is not None
             and self._active(db.get(MobileUser, uid))
             and permitted(candidate)
-            and credential_may_authenticate(candidate, trusted_lookup)
+            and credential_may_authenticate(candidate, trusted_lookup, require_handle_revision=require_handle_revision)
         )
         snapshot_hash = candidate.password_hash if eligible else None
 
@@ -270,6 +277,7 @@ class ProfileACredentials:
         cred = db.scalar(stmt.execution_options(populate_existing=True).with_for_update())
         if (not self._active(user) or cred is None or cred.user_id != uid
                 or cred.generation != generation or cred.password_hash != snapshot_hash
-                or not permitted(cred) or not credential_may_authenticate(cred, trusted_lookup)):
+                or not permitted(cred) or not credential_may_authenticate(
+                    cred, trusted_lookup, require_handle_revision=require_handle_revision)):
             raise _error('invalid_credentials', 401)
         return user

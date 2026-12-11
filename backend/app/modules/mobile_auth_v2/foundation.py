@@ -21,11 +21,13 @@ class TrustedCredentialState:
     """
     generation: int
     active: bool
+    handle_revision: int = 1
 
 
 def credential_may_authenticate(
     credential: MobilePhoneCredential,
     trusted_lookup: Callable[[str], TrustedCredentialState | None] | None = None,
+    *, require_handle_revision: bool = False,
 ) -> bool:
     """Deny before password verification if external state cannot be trusted."""
     if credential.state not in {'unverified', 'detached', 'verified'} or credential.revoked_at is not None:
@@ -35,7 +37,8 @@ def credential_may_authenticate(
     # Known adapter outages are mapped to None by the trusted adapter.
     # An unexpected exception propagates and cannot turn into successful login.
     authority = trusted_lookup(credential.user_id)
-    return bool(authority and authority.active and credential.generation == authority.generation)
+    return bool(authority and authority.active and credential.generation == authority.generation
+                and (not require_handle_revision or credential.handle_revision == authority.handle_revision))
 
 
 def verify_restored_password(
