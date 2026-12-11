@@ -1,0 +1,15 @@
+# Auth V2 Flutter — visual smoke evidence
+
+Widget-test renders (NOT a device/emulator run) of the Auth V2 screens with a
+**fake backend** (`test/helpers/fake_phone_password.dart`). No server, no real OTP.
+Regenerate:
+
+    cd mobile_app && flutter test test/screenshots/auth_v2_shots_test.dart \
+      --dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED=true \
+      --dart-define=SHOT_DIR=<abs path to this dir> --dart-define=SHOT_TAG=v2
+
+Files: `v2_<screen>_<locale>-<theme>-<width>[-x<textScale>].png`; screens:
+01 phone, 02 gateway, 03 sign-in (error), 04 create, 05 resume, 06 account key.
+Variants: ru-light-390, ru-dark-390, kk-light-390, kk-dark-320-x1.5, ru-light-320.
+The viewport is cropped to the screen height; taller content scrolls.
+Kazakh strings are drafts pending native review.
