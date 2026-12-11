@@ -40,6 +40,19 @@ String securityErrorText(AppL10n l, String code, {int? secondsLeft}) {
     case 'not_signed_in':
       return l.t(
           'Вход завершён. Войдите снова.', 'Кіру аяқталды. Қайта кіріңіз.');
+    case 'identity_belongs_to_other_account':
+      return l.t(
+          'Этот способ входа уже открывает другой аккаунт Boom Bala. Аккаунты не объединяются.',
+          'Бұл кіру тәсілі басқа Boom Bala аккаунтын ашады. Аккаунттар біріктірілмейді.');
+    case 'last_sign_in_method':
+      return l.t(
+          'Это последний способ входа. Сначала добавьте другой, иначе вы потеряете доступ.',
+          'Бұл соңғы кіру тәсілі. Алдымен басқасын қосыңыз, әйтпесе қолжетімділікті жоғалтасыз.');
+    case 'sign_in_method_removal_pending':
+      return l.t('Отвязка уже выполняется. Подождите и проверьте список.',
+          'Ажырату орындалып жатыр. Күтіп, тізімді тексеріңіз.');
+    case 'reauthentication_failed':
+      return l.t('Подтвердите вход заново.', 'Кіруді қайта растаңыз.');
     case 'phone_claim_required':
     case 'phone_conflict':
       return l.t('Этот номер нельзя подтвердить для текущего аккаунта.',

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../core/l10n/app_l10n.dart';
+import '../../../auth/data/apple_clerk_session_token_requester.dart';
 import '../../../auth/data/google_clerk_session_token_requester.dart';
 import '../../../auth/data/secret_screen.dart';
 import '../pages/security_center_page.dart';
@@ -23,13 +24,15 @@ class SecurityCenterEntry extends StatelessWidget {
           ServiceRegistry.accountSecurityRepository != null &&
           ServiceRegistry.phoneOtpRepository != null);
 
-  Future<SecurityDeps> _build() async {
+  Future<SecurityDeps> _build(BuildContext context) async {
     final injected = deps;
     if (injected != null) return injected;
+    final isIos = Theme.of(context).platform == TargetPlatform.iOS;
     final auth = ServiceRegistry.mobileAuthController;
     // The switches are global; a fresh read keeps the page honest.
     await auth.loadPhoneV2Config();
     final google = NativeGoogleClerkSessionTokenRequester();
+    final apple = NativeAppleClerkSessionTokenRequester();
     return SecurityDeps(
       security: ServiceRegistry.accountSecurityRepository!,
       otp: ServiceRegistry.phoneOtpRepository!,
@@ -37,8 +40,14 @@ class SecurityCenterEntry extends StatelessWidget {
       secretScreen: PlatformSecretScreen(),
       config: auth.phoneV2Config,
       consentVersion: AppEnvironment.privacyConsentVersion,
+      signInMethods: ServiceRegistry.signInMethodsRepository,
       clerkStepUps: [
-        ClerkStepUp(label: 'Google', request: (ctx) => google.request(ctx)),
+        if (AppEnvironment.hasGoogleSignInConfig)
+          ClerkStepUp(label: 'Google', request: (ctx) => google.request(ctx)),
+        if (isIos &&
+            AppEnvironment.appleSignInEnabled &&
+            AppEnvironment.hasClerkPublishableKey)
+          ClerkStepUp(label: 'Apple', request: (ctx) => apple.request(ctx)),
       ],
     );
   }
@@ -56,7 +65,7 @@ class SecurityCenterEntry extends StatelessWidget {
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () async {
         final navigator = Navigator.of(context);
-        final built = await _build();
+        final built = await _build(context);
         navigator.push<void>(
           MaterialPageRoute(builder: (_) => SecurityCenterPage(deps: built)),
         );

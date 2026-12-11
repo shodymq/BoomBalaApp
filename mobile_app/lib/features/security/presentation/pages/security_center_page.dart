@@ -16,6 +16,7 @@ import '../security_deps.dart';
 import '../security_texts.dart';
 import '../widgets/password_reauth_sheet.dart';
 import '../widgets/security_widgets.dart';
+import '../widgets/sign_in_methods_section.dart';
 import 'password_change_page.dart';
 import 'phone_change_page.dart';
 import 'phone_verification_page.dart';
@@ -242,18 +243,13 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
               ],
             ],
           ),
-        if (snapshot != null && snapshot.signInMethods.identities.isNotEmpty)
-          SecuritySectionCard(
-            title: l.t('Способы входа', 'Кіру тәсілдері'),
-            children: [
-              for (final i in snapshot.signInMethods.identities)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: SK.s1),
-                  child: Text(_methodLabel(l, i.method),
-                      key: ValueKey('sec-method-${i.id}'),
-                      style: SKTextStyles.body.copyWith(color: c.textPrimary)),
-                ),
-            ],
+        if (snapshot != null &&
+            (snapshot.signInMethods.identities.isNotEmpty ||
+                _deps.clerkStepUps.isNotEmpty))
+          SignInMethodsSection(
+            deps: _deps,
+            methods: snapshot.signInMethods,
+            onChanged: _c.load,
           ),
         if (state.canRotateRecoveryCodes && snapshot != null)
           SecuritySectionCard(
@@ -395,12 +391,5 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
         'ios' => 'iPhone',
         'web' => l.t('Браузер', 'Браузер'),
         _ => l.t('Устройство', 'Құрылғы'),
-      };
-
-  static String _methodLabel(AppL10n l, String m) => switch (m) {
-        'google' => 'Google',
-        'apple' => 'Apple',
-        'phone' || 'whatsapp' => l.t('Телефон', 'Телефон'),
-        _ => l.t('Другой способ', 'Басқа тәсіл'),
       };
 }

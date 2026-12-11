@@ -3,13 +3,18 @@ import 'package:flutter/widgets.dart';
 import '../../auth/data/secret_screen.dart';
 import '../../auth/domain/phone_password_auth.dart';
 import '../../auth/presentation/controllers/mobile_auth_controller.dart';
+import '../../auth/domain/sign_in_methods.dart';
 import '../domain/account_security.dart';
 
 /// A fresh provider (Clerk) sign-in the user can use as step-up instead of a
 /// password (Google/Apple accounts).
 class ClerkStepUp {
-  const ClerkStepUp({required this.label, required this.request});
+  const ClerkStepUp({required this.label, required this.request, this.method});
   final String label;
+
+  /// 'google' | 'apple'; defaults to the lower-cased label.
+  final String? method;
+  String get methodId => method ?? label.toLowerCase();
   final Future<String> Function(BuildContext context) request;
 }
 
@@ -25,6 +30,7 @@ class SecurityDeps {
     required this.config,
     required this.consentVersion,
     this.clerkStepUps = const [],
+    this.signInMethods,
     this.now,
   });
 
@@ -35,5 +41,8 @@ class SecurityDeps {
   final PhoneV2Config config;
   final String consentVersion;
   final List<ClerkStepUp> clerkStepUps;
+
+  /// Link/unlink Google or Apple. Null hides the controls.
+  final SignInMethodsRepository? signInMethods;
   final DateTime Function()? now;
 }

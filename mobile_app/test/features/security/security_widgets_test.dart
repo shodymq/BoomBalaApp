@@ -5,9 +5,9 @@ import 'package:star_kids_mobile/features/account_deletion/domain/account_deleti
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
-import 'package:star_kids_mobile/features/auth/domain/sign_in_methods.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
+import 'package:star_kids_mobile/features/auth/domain/sign_in_methods.dart';
 import 'package:star_kids_mobile/features/security/domain/account_security.dart';
 import 'package:star_kids_mobile/features/security/presentation/pages/password_change_page.dart';
 import 'package:star_kids_mobile/features/security/presentation/pages/password_recovery_page.dart';
@@ -21,6 +21,35 @@ import 'package:star_kids_mobile/features/security/presentation/widgets/security
 import '../../helpers/fake_phone_password.dart';
 import '../../helpers/fake_security.dart';
 import '../../helpers/test_app_harness.dart';
+
+class _FakeMethods implements SignInMethodsRepository {
+  final log = <String>[];
+  String? failWith;
+  @override
+  Future<SignInMethods> list() async => const SignInMethods(identities: []);
+  @override
+  Future<SignInMethods> linkClerk(String t) async {
+    log.add('link:$t');
+    if (failWith != null) throw SignInMethodsException(failWith!);
+    return const SignInMethods(identities: []);
+  }
+
+  @override
+  Future<SignInMethods> unlink(String id, SignInProof proof) async {
+    log.add('unlink:$id:${proof.clerkSessionToken}');
+    if (failWith != null) throw SignInMethodsException(failWith!);
+    return const SignInMethods(identities: []);
+  }
+
+  @override
+  Future<SignInMethods> changePhone({
+    required String phone,
+    required String verificationId,
+    required String code,
+    required String freshClerkSessionToken,
+  }) async =>
+      const SignInMethods(identities: []);
+}
 
 class _Env {
   final security = FakeAccountSecurityRepository();
@@ -56,7 +85,10 @@ class _Env {
     ));
   }
 
-  SecurityDeps deps() => SecurityDeps(
+  final methods = _FakeMethods();
+
+  SecurityDeps deps({bool withMethods = true}) => SecurityDeps(
+        signInMethods: withMethods ? methods : null,
         security: security,
         otp: otp,
         auth: auth,
@@ -450,6 +482,73 @@ void main() {
       expect(resend.onPressed, isNull);
       expect(env.otp.log.length, 1);
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('sign-in methods link/unlink', () {
+    testWidgets('link Google needs a fresh provider token; never auto',
+        (tester) async {
+      final env = _Env();
+      await env.signIn();
+      env.security.snapshot = const AccountSecuritySnapshot(
+        hasPassword: true,
+        signInMethods: const SignInMethods(identities: []),
+      );
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      expect(env.methods.log, isEmpty, reason: 'opening sends nothing');
+      await tester.tap(_k('sec-link-google'));
+      await tester.pumpAndSettle();
+      expect(env.methods.log, ['link:clerk-fresh']);
+    });
+
+    testWidgets('last method cannot be unlinked; two can', (tester) async {
+      final env = _Env();
+      await env.signIn();
+      env.security.snapshot = const AccountSecuritySnapshot(
+        hasPassword: true,
+        signInMethods: const SignInMethods(
+            identities: [SignInIdentity(id: 'g1', method: 'google')]),
+      );
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(_k('sec-unlink-g1')).onPressed, isNull);
+      await tester.pumpWidget(const SizedBox());
+      env.security.snapshot = const AccountSecuritySnapshot(
+        hasPassword: true,
+        signInMethods: const SignInMethods(identities: [
+          SignInIdentity(id: 'g1', method: 'google'),
+          SignInIdentity(id: 'a1', method: 'apple'),
+        ]),
+      );
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('sec-unlink-g1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('confirm-ok'));
+      await tester.pumpAndSettle();
+      expect(env.methods.log, ['unlink:g1:clerk-fresh']);
+    });
+
+    testWidgets('identity_belongs_to_other_account: calm, no merge',
+        (tester) async {
+      final env = _Env();
+      await env.signIn();
+      env.methods.failWith = 'identity_belongs_to_other_account';
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('sec-link-google'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('не объединяются'), findsOneWidget);
+    });
+
+    testWidgets('no repository => no link/unlink controls', (tester) async {
+      final env = _Env();
+      await env.signIn();
+      await _pump(
+          tester, SecurityCenterPage(deps: env.deps(withMethods: false)));
+      await tester.pumpAndSettle();
+      expect(_k('sec-link-google'), findsNothing);
     });
   });
 
