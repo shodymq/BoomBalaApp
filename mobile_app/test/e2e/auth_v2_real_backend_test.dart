@@ -2,7 +2,7 @@
 // disposable backend (never production, never a real number or real OTP):
 //   flutter test test/e2e/auth_v2_real_backend_test.dart \
 //     --dart-define=E2E_BASE_URL=http://127.0.0.1:8791/api/v1/mobile \
-//     --dart-define=E2E_RUN=<unique digit string>
+//     --dart-define=E2E_RUN=<unique 2 digits per backend lifetime>
 // Without E2E_BASE_URL every test is skipped.
 import 'dart:io';
 
@@ -19,7 +19,7 @@ import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/domain/recovery_handle.dart';
 
 const _base = String.fromEnvironment('E2E_BASE_URL');
-const _run = String.fromEnvironment('E2E_RUN', defaultValue: '3');
+const _run = String.fromEnvironment('E2E_RUN', defaultValue: '30');
 const _consent = 'v1-e2e';
 
 void main() {
@@ -39,7 +39,9 @@ void main() {
     );
   });
 
-  String phone(int n) => '+7 70$_run 000 00 ${n.toString().padLeft(2, '0')}';
+  // Fictional KZ-allowlist numbers (701 prefix; 703 is rejected by the server).
+  String phone(int n) =>
+      '+7 701 0${_run.padLeft(2, '0')} 00 ${n.toString().padLeft(2, '0')}';
 
   test('config: dormant phoneV2 block parses', skip: skip, () async {
     final c = await repo.config();
