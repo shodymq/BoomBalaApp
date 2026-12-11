@@ -138,12 +138,12 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
 
   @override
   Future<BundleResult> changePassword({
-    required String currentPassword,
+    required ReauthProof proof,
     required String newPassword,
   }) async {
     final epoch = _storage.epoch;
     final response = await _http.post('/auth/phone/password/change', {
-      'currentPassword': currentPassword,
+      'reauthProof': proof.consume(ReauthPurpose.passwordChange, _now),
       'newPassword': newPassword,
     });
     return _applyBundle(response, epoch);

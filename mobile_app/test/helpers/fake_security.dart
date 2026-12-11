@@ -75,7 +75,7 @@ class FakeAccountSecurityRepository implements AccountSecurityRepository {
 
   @override
   Future<BundleResult> changePassword({
-    required String currentPassword,
+    required ReauthProof proof,
     required String newPassword,
   }) async {
     await _enter('change-password');

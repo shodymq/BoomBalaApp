@@ -27,7 +27,13 @@ enum MobileAuthStatus {
 
 /// Why the user landed on the sign-in screen without asking for it. Shown as a
 /// plain sentence (Auth V2 builds only); never a technical error.
-enum SessionEndReason { none, expired, displaced, reauthenticationRequired }
+enum SessionEndReason {
+  none,
+  expired,
+  displaced,
+  reauthenticationRequired,
+  passwordChanged
+}
 
 class MobileAuthCancelledException implements Exception {
   const MobileAuthCancelledException();
@@ -111,8 +117,7 @@ class MobileAuthController extends ChangeNotifier {
   bool get isRestoringSession =>
       _isRestoringSession &&
       _session == null &&
-      (_status == MobileAuthStatus.idle ||
-          _status == MobileAuthStatus.loading);
+      (_status == MobileAuthStatus.idle || _status == MobileAuthStatus.loading);
 
   bool get isBusy =>
       _phonePasswordBusy ||
@@ -222,7 +227,6 @@ class MobileAuthController extends ChangeNotifier {
     }
   }
 
-
   // ---- Auth V2: phone + password -------------------------------------------
 
   bool get canPhonePassword =>
@@ -278,6 +282,20 @@ class MobileAuthController extends ChangeNotifier {
   /// After a mutation with an unknown outcome (timeout, lost response): ONE
   /// bounded sync (`/auth/me` or a single refresh) through the normal
   /// coordinator. A confirmed 401 ends the session; offline keeps it.
+  bool _passwordChangeUnknown = false;
+
+  /// A password-change answer was lost. ONE bounded sync decides: still valid
+  /// -> the change did not happen; a confirmed 401 -> the old password is gone,
+  /// the Gateway says "sign in with the new password". Never repeats the change.
+  Future<void> reconcileAfterPasswordChange() async {
+    _passwordChangeUnknown = true;
+    try {
+      await reconcileSession();
+    } finally {
+      _passwordChangeUnknown = false;
+    }
+  }
+
   Future<void> reconcileSession() async {
     final session = _session;
     if (session == null) return;
@@ -866,7 +884,9 @@ class MobileAuthController extends ChangeNotifier {
     _session = null;
     _pendingChallenge = null;
     if (_sessionEndReason != SessionEndReason.displaced) {
-      _sessionEndReason = SessionEndReason.expired;
+      _sessionEndReason = _passwordChangeUnknown
+          ? SessionEndReason.passwordChanged
+          : SessionEndReason.expired;
     }
     _status = MobileAuthStatus.unauthenticated;
     notifyListeners();

@@ -103,7 +103,10 @@ void main() {
       for (final f in <Future<void> Function()>[
         () => otp.requestVerification(phone: '+77011234567', locale: 'ru'),
         () => sec.changePassword(
-            currentPassword: 'SuperSecretPassword!',
+            proof: ReauthProof(
+                value: 'proof-secret-value',
+                purpose: ReauthPurpose.passwordChange,
+                expiresAt: DateTime.now().add(const Duration(minutes: 5))),
             newPassword: 'SuperSecretPassword!'),
       ]) {
         try {

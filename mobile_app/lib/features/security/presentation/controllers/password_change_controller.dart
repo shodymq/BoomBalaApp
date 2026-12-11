@@ -12,8 +12,13 @@ class PasswordChangeController extends ChangeNotifier {
     required AccountSecurityRepository repository,
     required this.policy,
     required void Function(BundleResult) onBundle,
+    this.onOutcomeUnknown,
   })  : _repository = repository,
         _onBundle = onBundle;
+
+  /// The answer was lost: the app does ONE bounded refresh/`/auth/me`; the
+  /// mutation is never repeated.
+  final Future<void> Function()? onOutcomeUnknown;
 
   final AccountSecurityRepository _repository;
   final PasswordPolicy policy;
@@ -33,11 +38,11 @@ class PasswordChangeController extends ChangeNotifier {
       PasswordRules.validate(value, policy);
 
   Future<bool> submit({
-    required String currentPassword,
+    required ReauthProof proof,
     required String newPassword,
   }) async {
     if (_busy || _done) return false;
-    if (currentPassword.isEmpty || validateNew(newPassword) != null) {
+    if (validateNew(newPassword) != null) {
       _errorCode = 'validation_error';
       _notify();
       return false;
@@ -47,7 +52,7 @@ class PasswordChangeController extends ChangeNotifier {
     _notify();
     try {
       final result = await _repository.changePassword(
-        currentPassword: currentPassword,
+        proof: proof,
         newPassword: newPassword,
       );
       _busy = false;
@@ -59,6 +64,7 @@ class PasswordChangeController extends ChangeNotifier {
       _busy = false;
       _errorCode = e.code;
       _notify();
+      if (e.outcomeUnknown) await onOutcomeUnknown?.call();
       return false;
     } catch (_) {
       _busy = false;

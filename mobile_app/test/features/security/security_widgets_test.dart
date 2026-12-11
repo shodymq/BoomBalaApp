@@ -459,7 +459,6 @@ void main() {
       final env = _Env();
       await env.signIn(capabilities: {'changePassword': true});
       await _pump(tester, PasswordChangePage(deps: env.deps()));
-      await tester.enterText(_k('pwchange-current'), 'old old old old');
       await tester.enterText(_k('pwchange-new'), 'new new new new 1');
       await tester.enterText(_k('pwchange-repeat'), 'different value 1');
       await tester.pump();
@@ -468,7 +467,10 @@ void main() {
       await tester.pump();
       await tester.tap(_k('pwchange-submit'));
       await tester.pumpAndSettle();
-      expect(env.security.log, contains('change-password'));
+      await tester.enterText(_k('reauth-password'), 'current password 1');
+      await tester.tap(_k('reauth-submit'));
+      await tester.pumpAndSettle();
+      expect(env.security.log, ['reauth:password_change', 'change-password']);
       expect(_k('pwchange-done'), findsOneWidget);
     });
 
@@ -477,7 +479,6 @@ void main() {
       final env = _Env();
       await env.signIn(capabilities: {'changePassword': true});
       await _pump(tester, PasswordChangePage(deps: env.deps()));
-      await tester.enterText(_k('pwchange-current'), 'old');
       await tester.enterText(_k('pwchange-new'), 'short');
       await tester.enterText(_k('pwchange-repeat'), 'short');
       await tester.tap(_k('pwchange-submit'));

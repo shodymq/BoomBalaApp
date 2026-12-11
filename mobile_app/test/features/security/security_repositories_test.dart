@@ -67,6 +67,9 @@ class _Rig {
       jsonDecode(requests[i].body) as Map<String, dynamic>;
 }
 
+ReauthProof _pcProof(DateTime clock) =>
+    _proof(ReauthPurpose.passwordChange, clock);
+
 ReauthProof _proof(ReauthPurpose p, DateTime clock) => ReauthProof(
     value: 'proof-secret',
     purpose: p,
@@ -103,6 +106,7 @@ void main() {
         'recovery_code_enroll',
         'session_revoke',
         'handle_rotate',
+        'password_change',
       ]);
     });
   });
@@ -252,17 +256,18 @@ void main() {
     });
   });
 
-  group('password change (PROPOSED shape)', () {
+  group('password change (contract 38a7d01)', () {
     test('applies the replacement bundle atomically', () async {
       final rig =
           _Rig((_) => _json(200, authV2Fixture('password_change_200_session')));
       await rig.signIn();
       final result = await rig.security.changePassword(
-          currentPassword: 'old old old 1', newPassword: 'new new new 22');
-      expect(rig.bodyOf(0), {
-        'currentPassword': 'old old old 1',
-        'newPassword': 'new new new 22'
-      });
+          proof: _pcProof(rig.clock), newPassword: 'new new new 22');
+      expect(rig.bodyOf(0),
+          {'reauthProof': 'proof-secret', 'newPassword': 'new new new 22'},
+          reason: 'the current password is never sent again');
+      expect(rig.requests.single.url.path,
+          endsWith('/auth/phone/password/change'));
       expect(result.session!.accessToken, 'fx-access-2');
       expect((await rig.storage.readSession())!.refreshToken, 'fx-refresh-2');
     });
@@ -273,7 +278,7 @@ void main() {
           _json(200, authV2Fixture('completion_reauthentication_required')));
       await rig.signIn();
       final result = await rig.security
-          .changePassword(currentPassword: 'a', newPassword: 'b');
+          .changePassword(proof: _pcProof(rig.clock), newPassword: 'b');
       expect(result.reauthenticationRequired, isTrue);
       expect((await rig.storage.readSession())!.accessToken, 'tok-access');
     });
@@ -287,8 +292,8 @@ void main() {
         return _json(200, authV2Fixture('password_change_200_session'));
       });
       await rig.signIn();
-      final pending =
-          rig.security.changePassword(currentPassword: 'a', newPassword: 'b');
+      final pending = rig.security
+          .changePassword(proof: _pcProof(rig.clock), newPassword: 'b');
       await expectLater(
           pending,
           throwsA(isA<AccountSecurityException>()
@@ -301,7 +306,8 @@ void main() {
       await rig.signIn();
       rig.failure = Exception('socket closed');
       await expectLater(
-          rig.security.changePassword(currentPassword: 'a', newPassword: 'b'),
+          rig.security
+              .changePassword(proof: _pcProof(rig.clock), newPassword: 'b'),
           throwsA(isA<AccountSecurityException>()
               .having((e) => e.outcomeUnknown, 'unknown', isTrue)));
       expect(rig.requests.length, 1);
@@ -312,7 +318,8 @@ void main() {
           (_) => _json(409, authV2Fixture('error_operation_conflict_409')));
       await rig.signIn();
       await expectLater(
-          rig.security.changePassword(currentPassword: 'a', newPassword: 'b'),
+          rig.security
+              .changePassword(proof: _pcProof(rig.clock), newPassword: 'b'),
           throwsA(isA<AccountSecurityException>()
               .having((e) => e.code, 'code', 'operation_conflict')));
     });

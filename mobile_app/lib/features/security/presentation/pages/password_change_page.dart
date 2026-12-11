@@ -5,7 +5,9 @@ import '../../../../core/design_system/widgets/app_text_field.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../auth/domain/password_rules.dart';
 import '../../../auth/presentation/phone_v2/phone_v2_widgets.dart';
+import '../../domain/account_security.dart';
 import '../controllers/password_change_controller.dart';
+import '../widgets/password_reauth_sheet.dart';
 import '../security_deps.dart';
 import '../security_texts.dart';
 
@@ -21,7 +23,6 @@ class PasswordChangePage extends StatefulWidget {
 
 class _PasswordChangePageState extends State<PasswordChangePage> {
   late final PasswordChangeController _c;
-  final _current = TextEditingController();
   final _next = TextEditingController();
   final _repeat = TextEditingController();
   bool _visible = false;
@@ -34,6 +35,7 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
       repository: widget.deps.security,
       policy: widget.deps.config.passwordPolicy,
       onBundle: (r) => widget.deps.auth.applyBundleResult(r),
+      onOutcomeUnknown: () => widget.deps.auth.reconcileAfterPasswordChange(),
     )..addListener(() {
         if (mounted) setState(() {});
       });
@@ -42,7 +44,6 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
   @override
   void dispose() {
     _c.dispose();
-    _current.dispose();
     _next.dispose();
     _repeat.dispose();
     super.dispose();
@@ -61,6 +62,25 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
       case null:
         return null;
     }
+  }
+
+  Future<void> _submit() async {
+    setState(() => _touched = true);
+    if (_c.validateNew(_next.text) != null || _repeat.text != _next.text)
+      return;
+    final l = AppL10n.of(context);
+    final proof = await showPasswordReauthSheet(
+      context,
+      repository: widget.deps.security,
+      purpose: ReauthPurpose.passwordChange,
+      now: widget.deps.now,
+      title: l.t('Подтвердите текущий пароль', 'Ағымдағы құпиясөзді растаңыз'),
+      explanation: l.t(
+          'Введите текущий пароль. Это не восстановление забытого пароля.',
+          'Ағымдағы құпиясөзді енгізіңіз. Бұл ұмытқан құпиясөзді қалпына келтіру емес.'),
+    );
+    if (proof == null || !mounted) return;
+    await _c.submit(proof: proof, newPassword: _next.text);
   }
 
   @override
@@ -85,16 +105,6 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
       title: l.t('Смена пароля', 'Құпиясөзді өзгерту'),
       onBack: () => Navigator.of(context).pop(),
       children: [
-        AppTextField(
-          key: const ValueKey('pwchange-current'),
-          controller: _current,
-          label: l.t('Текущий пароль', 'Ағымдағы құпиясөз'),
-          obscure: !_visible,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: const [AutofillHints.password],
-        ),
-        const SizedBox(height: SK.s3),
         AppTextField(
           key: const ValueKey('pwchange-new'),
           controller: _next,
@@ -135,15 +145,7 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
           key: const ValueKey('pwchange-submit'),
           label: l.t('Сменить пароль', 'Құпиясөзді өзгерту'),
           busy: _c.busy,
-          onPressed: mismatch
-              ? null
-              : () {
-                  setState(() => _touched = true);
-                  _c.submit(
-                    currentPassword: _current.text,
-                    newPassword: _next.text,
-                  );
-                },
+          onPressed: mismatch ? null : _submit,
         ),
       ],
     );

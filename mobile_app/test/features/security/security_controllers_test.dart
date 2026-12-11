@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/core/utils/result.dart';
+import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/security/domain/account_security.dart';
@@ -11,6 +13,17 @@ import 'package:star_kids_mobile/features/security/presentation/controllers/secu
 
 import '../../helpers/fake_phone_password.dart';
 import '../../helpers/fake_security.dart';
+
+class _SyncRepo extends NoopAuthRepository {
+  Result<MobileAuthSession?> answer = const Success<MobileAuthSession?>(null);
+  void Function()? onSync;
+  @override
+  Future<Result<MobileAuthSession?>> syncSession(
+      MobileAuthSession session) async {
+    onSync?.call();
+    return answer;
+  }
+}
 
 void main() {
   group('PasswordReauthController', () {
@@ -276,17 +289,76 @@ void main() {
           repository: repo,
           policy: const PasswordPolicy(),
           onBundle: (r) => applied = r);
-      expect(await c.submit(currentPassword: 'old', newPassword: 'short'),
-          isFalse);
+      final proof = ReauthProof(
+          value: 'p',
+          purpose: ReauthPurpose.passwordChange,
+          expiresAt: DateTime(2030));
+      expect(await c.submit(proof: proof, newPassword: 'short'), isFalse);
       expect(c.errorCode, 'validation_error');
       expect(repo.log, isEmpty);
       expect(
           await c.submit(
-              currentPassword: 'old', newPassword: '            '), // 12 spaces
+              proof: proof, newPassword: '            '), // 12 spaces
           isTrue,
           reason: 'spaces count, nothing is trimmed');
       expect(applied!.session, isNotNull);
       expect(c.done, isTrue);
+    });
+  });
+
+  group('password change lost response', () {
+    test('outcomeUnknown triggers ONE reconcile and never repeats the change',
+        () async {
+      final repo = FakeAccountSecurityRepository()
+        ..failWith =
+            const AccountSecurityException('network', outcomeUnknown: true);
+      var reconciles = 0;
+      final c = PasswordChangeController(
+          repository: repo,
+          policy: const PasswordPolicy(),
+          onBundle: (_) {},
+          onOutcomeUnknown: () async => reconciles++);
+      final proof = ReauthProof(
+          value: 'p',
+          purpose: ReauthPurpose.passwordChange,
+          expiresAt: DateTime(2030));
+      expect(await c.submit(proof: proof, newPassword: 'long enough pass1'),
+          isFalse);
+      expect(reconciles, 1);
+      expect(repo.log.where((l) => l == 'change-password').length, 1);
+    });
+
+    test(
+        'confirmed 401 after a lost answer -> Gateway "sign in with new password"',
+        () async {
+      final base = _SyncRepo();
+      final c = MobileAuthController(
+        repository: base,
+        phonePasswordRepository: FakePhonePasswordRepository(),
+        recoveryHandleStore: MemoryHandleStore(),
+        phonePasswordAllowed: () => true,
+      );
+      await c.signInWithPhonePassword(
+          phone: '+7 (701) 123-45-67', password: 'correct horse battery');
+      base.onSync = () => c.onSessionRevoked(c.session!);
+      await c.reconcileAfterPasswordChange();
+      expect(c.status, MobileAuthStatus.unauthenticated);
+      expect(c.sessionEndReason, SessionEndReason.passwordChanged);
+    });
+
+    test('offline reconcile keeps the session', () async {
+      final base = _SyncRepo()
+        ..answer = const Failure<MobileAuthSession?>('offline');
+      final c = MobileAuthController(
+        repository: base,
+        phonePasswordRepository: FakePhonePasswordRepository(),
+        recoveryHandleStore: MemoryHandleStore(),
+        phonePasswordAllowed: () => true,
+      );
+      await c.signInWithPhonePassword(
+          phone: '+7 (701) 123-45-67', password: 'correct horse battery');
+      await c.reconcileAfterPasswordChange();
+      expect(c.status, MobileAuthStatus.authenticated);
     });
   });
 

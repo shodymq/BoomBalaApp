@@ -10,7 +10,8 @@ enum ReauthPurpose {
   identityLink('identity_link'),
   recoveryCodeEnroll('recovery_code_enroll'),
   sessionRevoke('session_revoke'),
-  handleRotate('handle_rotate');
+  handleRotate('handle_rotate'),
+  passwordChange('password_change');
 
   const ReauthPurpose(this.wire);
   final String wire;
@@ -210,11 +211,11 @@ abstract interface class AccountSecurityRepository {
     String? clerkSessionToken,
   });
 
-  /// PROPOSED (not in the contract): `POST /auth/phone/password/change`
-  /// `{currentPassword,newPassword}` -> `{session}` (the `reauthProof` branch
-  /// of the proposal is not built: its purpose is not defined).
+  /// Contract 38a7d01 (Profile A): `POST /auth/phone/password/change`
+  /// `{reauthProof,newPassword}` (proof purpose `password_change`; the current
+  /// password is NOT sent again) -> 200 `{session}`.
   Future<BundleResult> changePassword({
-    required String currentPassword,
+    required ReauthProof proof,
     required String newPassword,
   });
 

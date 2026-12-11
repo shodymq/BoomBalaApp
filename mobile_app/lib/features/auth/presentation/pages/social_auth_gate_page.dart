@@ -111,6 +111,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
       case SessionEndReason.expired:
         return l.t('Вход завершён. Войдите снова.',
             'Кіру аяқталды. Қайта кіріңіз.');
+      case SessionEndReason.passwordChanged:
+        return l.t('Пароль изменён. Войдите с новым паролем.',
+            'Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.');
       case SessionEndReason.reauthenticationRequired:
         return l.t('Войдите снова, чтобы продолжить.',
             'Жалғастыру үшін қайта кіріңіз.');
