@@ -23,6 +23,10 @@ enum MobileAuthStatus {
   error,
 }
 
+/// Why the user landed on the sign-in screen without asking for it. Shown as a
+/// plain sentence (Auth V2 builds only); never a technical error.
+enum SessionEndReason { none, expired, displaced, reauthenticationRequired }
+
 class MobileAuthCancelledException implements Exception {
   const MobileAuthCancelledException();
 }
@@ -71,6 +75,7 @@ class MobileAuthController extends ChangeNotifier {
   MobileAuthSession? _sessionAwaitingHandleAck;
   String? _pendingRecoveryHandle;
   bool _sessionDisplaced = false;
+  SessionEndReason _sessionEndReason = SessionEndReason.none;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
@@ -236,9 +241,58 @@ class MobileAuthController extends ChangeNotifier {
   /// state: sign back in with the account key and password.
   bool get sessionDisplaced => _sessionDisplaced;
 
+  SessionEndReason get sessionEndReason => _sessionEndReason;
+
+  /// A server-issued replacement pair of the same account (already persisted
+  /// by the storage): swap it in without any screen change.
+  void adoptReplacementSession(MobileAuthSession session) {
+    if (_session == null && _sessionAwaitingHandleAck == null) return;
+    if (_sessionAwaitingHandleAck != null) {
+      _sessionAwaitingHandleAck = session;
+    } else {
+      _session = session;
+    }
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  /// The server said "sign in again" (`reauthenticationRequired`): clear the
+  /// local session and go to the Gateway with a clear sentence.
+  Future<void> endSession(SessionEndReason reason) async {
+    _authOperationGeneration++;
+    try {
+      await _repository.clearSession();
+    } catch (_) {}
+    _isRestoringSession = false;
+    _session = null;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _pendingChallenge = null;
+    _sessionEndReason = reason;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
+  }
+
+  /// After a mutation with an unknown outcome (timeout, lost response): ONE
+  /// bounded sync (`/auth/me` or a single refresh) through the normal
+  /// coordinator. A confirmed 401 ends the session; offline keeps it.
+  Future<void> reconcileSession() async {
+    final session = _session;
+    if (session == null) return;
+    final result = await _repository.syncSession(session);
+    if (result is Success<MobileAuthSession?>) {
+      final synced = result.data;
+      if (synced != null) {
+        _session = synced;
+        notifyListeners();
+      }
+    }
+  }
+
   void dismissSessionDisplaced() {
     if (!_sessionDisplaced) return;
     _sessionDisplaced = false;
+    _sessionEndReason = SessionEndReason.none;
     notifyListeners();
   }
 
@@ -249,6 +303,7 @@ class MobileAuthController extends ChangeNotifier {
       return;
     }
     _sessionDisplaced = true;
+    _sessionEndReason = SessionEndReason.displaced;
   }
 
   void clearPhonePasswordError() {
@@ -366,6 +421,7 @@ class MobileAuthController extends ChangeNotifier {
     final generation = ++_authOperationGeneration;
     _phonePasswordBusy = true;
     _sessionDisplaced = false;
+    _sessionEndReason = SessionEndReason.none;
     _phonePasswordError = null;
     _errorMessage = null;
     _pendingChallenge = null;
@@ -720,6 +776,9 @@ class MobileAuthController extends ChangeNotifier {
     _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
+    if (_sessionEndReason != SessionEndReason.displaced) {
+      _sessionEndReason = SessionEndReason.expired;
+    }
     _status = MobileAuthStatus.unauthenticated;
     notifyListeners();
   }

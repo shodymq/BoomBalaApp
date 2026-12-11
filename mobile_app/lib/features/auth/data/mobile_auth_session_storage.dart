@@ -204,6 +204,33 @@ class MobileAuthSessionStorage {
     });
   }
 
+  /// Replaces the stored bundle with the server-issued replacement pair of the
+  /// SAME account (V2 verification / phone change / password change).
+  ///
+  /// * [epochAtRequest] is [epoch] read BEFORE the request was sent. If a
+  ///   logout, a sign-in, or another replacement happened meanwhile the answer
+  ///   is stale and is dropped ([SessionSupersededException]), so a late
+  ///   response of an older session never overwrites a newer bundle.
+  /// * The epoch is bumped (like a new sign-in), so an in-flight refresh of the
+  ///   OLD pair is superseded and can neither overwrite nor undo the new one;
+  ///   every write is serialized by the storage queue.
+  /// * The server already revoked the old pair, so on a failed disk write the
+  ///   new session is kept in memory and re-persisted by the next read.
+  Future<void> applyBundle(
+    MobileAuthSession session, {
+    required int epochAtRequest,
+  }) async {
+    if (epochAtRequest != _epoch) throw const SessionSupersededException();
+    final current = _latest?.user?.id;
+    final incoming = session.user?.id;
+    if (current != null && incoming != null && current != incoming) {
+      throw const SessionSupersededException();
+    }
+    _epoch++;
+    _rotatedOut.clear();
+    await saveSession(session, expectedEpoch: _epoch, retainOnFailure: true);
+  }
+
   /// Set once at startup by the app: refreshes an (almost) expired session.
   /// Kept as a callback so the storage does not depend on the repository.
   Future<void> Function(MobileAuthSession session)? freshnessRefresher;

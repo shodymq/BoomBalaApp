@@ -71,6 +71,25 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     );
   }
 
+  /// Plain-language reason why the user is back at the Gateway (V2 builds).
+  String? _endReasonText(BuildContext context) {
+    final l = AppL10n.of(context);
+    switch (_auth.sessionEndReason) {
+      case SessionEndReason.none:
+        return null;
+      case SessionEndReason.displaced:
+        return l.t(
+            'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
+            'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.');
+      case SessionEndReason.expired:
+        return l.t('Вход завершён. Войдите снова.',
+            'Кіру аяқталды. Қайта кіріңіз.');
+      case SessionEndReason.reauthenticationRequired:
+        return l.t('Войдите снова, чтобы продолжить.',
+            'Жалғастыру үшін қайта кіріңіз.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -239,12 +258,10 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 // redesign is a separate change.
                                 if (_auth.canPhonePassword &&
                                     _auth.phoneV2Config.anyFlowEnabled) ...[
-                                  if (_auth.sessionDisplaced) ...[
+                                  if (_endReasonText(context) != null) ...[
                                     const SizedBox(height: SK.s3),
                                     Text(
-                                      AppL10n.of(context).t(
-                                          'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
-                                          'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.'),
+                                      _endReasonText(context)!,
                                       key: const ValueKey('session-displaced'),
                                       style: SKTextStyles.body.copyWith(
                                         color: colors.danger,
