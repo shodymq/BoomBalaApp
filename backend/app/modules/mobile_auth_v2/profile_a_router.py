@@ -1,6 +1,6 @@
 """Unauthenticated Profile A contract endpoints, disabled without a test runtime."""
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -8,14 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from ...core.exceptions.http import DomainHTTPException
 from ...core.network.client_ip import client_ip
 from ...db.models import MobileUser
-from ..mobile_auth.dependencies import get_mobile_auth_service
+from ..mobile_auth.dependencies import get_mobile_access_token, get_mobile_auth_service
 from ..mobile_auth.schemas import MobileAuthResponse
 from ..mobile_auth.service import MobileAuthService
 from .foundation import TrustedCredentialState
-from .profile_a_credentials import ProfileACredentials
+from .profile_a_credentials import PASSWORD_PROOF_TTL_SECONDS, ProfileACredentials
 from .profile_a_lease import VerifiedCohortTransition
 
 router = APIRouter()
+reauth_router = APIRouter()
 
 
 class CredentialCheckpoint(Protocol):
@@ -116,3 +117,43 @@ def resume(payload: ResumeRequest, request: Request, response: Response,
         db, account_key=payload.account_key.get_secret_value(), password=payload.password.get_secret_value(),
         client_fingerprint=client, trusted_lookup=runtime.checkpoint.lookup,
     ), cohort=cohort)
+
+class PasswordReauthRequest(PasswordRequest):
+    purpose: Literal['password_change', 'handle_rotate', 'account_deletion']
+
+
+class PasswordReauthResponse(BaseModel):
+    reauthProof: str
+    expiresInSeconds: int
+
+
+@reauth_router.post('/reauth/password', response_model=PasswordReauthResponse)
+def password_reauth(
+    payload: PasswordReauthRequest, request: Request, response: Response,
+    runtime: ProfileARuntime = Depends(get_profile_a_runtime),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+    access_token: str = Depends(get_mobile_access_token),
+) -> PasswordReauthResponse:
+    response.headers['Cache-Control'] = 'no-store'
+    if not service.settings.is_test:
+        get_profile_a_runtime()
+    db = service.user_repository.db
+    user, session = service.authenticate_access_context(access_token)
+    identity = (user.id, session.id)
+
+    def is_current() -> bool:
+        current_user, current_session = service.authenticate_access_context(access_token)
+        return (current_user.id, current_session.id) == identity
+
+    try:
+        proof = runtime.credentials.stage_password_proof(
+            db, user_id=identity[0], session_id=identity[1], purpose=payload.purpose,
+            password=payload.password.get_secret_value(),
+            client_fingerprint=runtime.credentials.client_fingerprint(client_ip(request, service.settings)),
+            trusted_lookup=runtime.checkpoint.lookup, session_is_current=is_current,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return PasswordReauthResponse(reauthProof=proof, expiresInSeconds=PASSWORD_PROOF_TTL_SECONDS)

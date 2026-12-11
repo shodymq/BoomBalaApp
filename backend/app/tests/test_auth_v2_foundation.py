@@ -566,6 +566,42 @@ class PostgresTests(TestCase):
             current = client.get(base + '/me', headers=bearer).json()
             self.assertEqual(current['id'], uid)
             assert_deadline(current)
+            missing = client.post(base + '/reauth/password', json={
+                'purpose': 'password_change', 'password': secrets['password'],
+            })
+            self.assertEqual(missing.status_code, 401)
+            wrong = client.post(base + '/reauth/password', headers=bearer, json={
+                'purpose': 'password_change', 'password': 'future fixture passphrase',
+            })
+            self.assertEqual(wrong.status_code, 401)
+            fresh = client.post(base + '/reauth/password', headers=bearer, json={
+                'purpose': 'password_change', 'password': secrets['password'],
+            })
+            self.assertEqual(fresh.status_code, 200)
+            self.assertEqual(fresh.headers['cache-control'], 'no-store')
+            self.assertEqual(fresh.json()['expiresInSeconds'], 300)
+            proof = fresh.json()['reauthProof']
+            digest = runtime.credentials.proof_digest(proof)
+            with Session(self.engine) as db:
+                stored = db.get(MobilePasswordReauthProof, digest)
+                self.assertIsNotNone(stored)
+                self.assertNotEqual(stored.digest, proof)
+                other = db.scalar(select(MobileSession).where(
+                    MobileSession.mobile_user_id == uid, MobileSession.id != stored.session_id).limit(1))
+                # Scope differs for both a valid same-account session and purpose.
+                self.assertFalse(consume_password_proof(
+                    db, digest=digest, account_id=uid, session_id=other.id, purpose='password_change'))
+                self.assertFalse(consume_password_proof(
+                    db, digest=digest, account_id=uid, session_id=stored.session_id, purpose='account_deletion'))
+                self.assertTrue(consume_password_proof(
+                    db, digest=digest, account_id=uid, session_id=stored.session_id, purpose='password_change'))
+                db.commit()
+            with Session(self.engine) as db:
+                stored = db.get(MobilePasswordReauthProof, digest)
+                self.assertIsNotNone(stored.consumed_at)
+                self.assertFalse(consume_password_proof(
+                    db, digest=digest, account_id=uid, session_id=stored.session_id, purpose='password_change'))
+
             checkpoint.activated_at -= timedelta(days=31)
             current = client.get(base + '/me', headers=bearer).json()
             self.assertNotIn('phoneVerificationDeadlineAt', current['authState'])
