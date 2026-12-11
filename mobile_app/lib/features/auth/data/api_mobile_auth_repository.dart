@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
+import '../domain/auth_state.dart';
 import '../domain/dev_login_repository.dart';
 import '../domain/mobile_auth_repository.dart';
 import '../domain/mobile_auth_session.dart';
@@ -311,6 +312,11 @@ class ApiMobileAuthRepository
             user: currentUser,
             phone: currentUser.phone,
             email: currentUser.email,
+            // /auth/me carries the fresh authState (Auth V2); when absent the
+            // cached hint is kept (older backend).
+            authState: AuthState.tryParse(
+              currentUserResponse.jsonBody?['authState'],
+            ),
           );
           await _sessionStorage.saveSession(
             updatedSession,

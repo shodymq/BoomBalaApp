@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/auth_state.dart';
 import '../domain/mobile_auth_session.dart';
 import '../domain/mobile_auth_user.dart';
 
@@ -508,6 +509,9 @@ class MobileAuthSessionStorage {
       'accessExpiresAt': session.accessExpiresAt?.toIso8601String(),
       'refreshExpiresAt': session.refreshExpiresAt?.toIso8601String(),
       'verifiedAt': session.verifiedAt.toIso8601String(),
+      // Optional cache (Auth V2). Not a source of truth: overwritten by every
+      // sign-in, refresh and /auth/me. Old builds ignore the unknown key.
+      if (session.authState != null) 'authState': session.authState!.toJson(),
     };
   }
 
@@ -523,7 +527,14 @@ class MobileAuthSessionStorage {
       final accessExpiresAtRaw = json['accessExpiresAt'] as String?;
       final refreshExpiresAtRaw = json['refreshExpiresAt'] as String?;
       final verifiedAtRaw = json['verifiedAt'] as String?;
-      if ((phone == null && email == null) ||
+      // A V2 session in the `unverified` state has neither phone nor email,
+      // so the account is identified by `user.id` (B8). A session is valid
+      // with a user id OR a phone OR an email.
+      final userJsonForId = json['user'];
+      final userId =
+          userJsonForId is Map<String, dynamic> ? userJsonForId['id'] : null;
+      final hasUserId = userId is String && userId.isNotEmpty;
+      if ((!hasUserId && phone == null && email == null) ||
           accessToken == null ||
           refreshToken == null ||
           verifiedAtRaw == null) {
@@ -536,7 +547,7 @@ class MobileAuthSessionStorage {
         final id = userJson['id'] as String?;
         final userPhone = userJson['phone'] as String?;
         final userEmail = userJson['email'] as String?;
-        if (id != null && (userPhone != null || userEmail != null)) {
+        if (id != null && id.isNotEmpty) {
           user = MobileAuthUser(id: id, phone: userPhone, email: userEmail);
         }
       }
@@ -554,6 +565,7 @@ class MobileAuthSessionStorage {
             ? null
             : DateTime.parse(refreshExpiresAtRaw),
         verifiedAt: DateTime.parse(verifiedAtRaw),
+        authState: AuthState.tryParse(json['authState']),
       );
     } catch (_) {
       return null;
