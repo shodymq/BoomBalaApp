@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -32,6 +33,8 @@ from ..mobile_auth.clerk_verifier import (
     ClerkTokenVerificationError,
 )
 from ..leads.outbox import enqueue_redaction, suppress_unsent_created
+from ..mobile_auth_v2.foundation import consume_password_proof
+from ..mobile_auth_v2.session_authority import V2AuthorityUnavailable
 from ..mobile_profile.service import MobileProfileService
 from .clerk_deleter import ClerkIdentityDeleter
 from .journal import DeletionJournal
@@ -94,6 +97,10 @@ class AccountDeletionService:
         self._clerk = clerk_deleter
         self._escalation_days = escalation_days
 
+    @property
+    def session(self) -> Session:
+        return self._db
+
     # ---- public API -------------------------------------------------------
 
     def delete_with_reauthentication(
@@ -141,6 +148,46 @@ class AccountDeletionService:
             else:
                 apple_unconfirmed = True
         return self.request_deletion(user, channel='app', apple_unconfirmed=apple_unconfirmed)
+
+
+    def delete_with_password_proof(
+        self, *, user: MobileUser, confirmation: str, session_id: str, proof_digest: str,
+        session_is_current: Callable[[], bool], record_tombstone: Callable[[], bool],
+    ) -> DeletionOutcome:
+        """Run the existing erasure workflow after an isolated Profile A step-up."""
+        if confirmation.strip() != CONFIRMATION_WORD:
+            raise DomainHTTPException(code='confirmation_required',
+                                      message='Type DELETE to confirm account deletion.', status_code=422)
+        if not self._journal.required_and_configured:
+            raise DomainHTTPException(code='deletion_journal_unavailable',
+                                      message='Account deletion is temporarily unavailable.', status_code=503)
+        try:
+            locked = self._lock_by_id(user.id)
+            if (locked is None or not locked.is_active or locked.deleted_at is not None
+                    or not consume_password_proof(self._db, digest=proof_digest, account_id=user.id,
+                                                  session_id=session_id, purpose='account_deletion')
+                    or not session_is_current()):
+                raise DomainHTTPException(code='invalid_or_expired_proof', status_code=401,
+                                          message='Identity confirmation failed.')
+            reasons = self.blocking_reasons(locked)
+            if reasons:
+                # Preserve access to existing obligations; the native deferred
+                # deletion worker and journal own eventual terminal erasure.
+                return self._schedule(locked, 'app', reasons)
+            if locked.deletion_channel is None:
+                locked.deletion_channel = 'app'
+            # Terminal intent lives outside the application database. If the
+            # DB commit is uncertain the external fence must stay in force.
+            self._erase_local(locked, terminal_fence=record_tombstone)
+            return self._finish(locked)
+        except V2AuthorityUnavailable as exc:
+            self._db.rollback()
+            raise DomainHTTPException(code='auth_temporarily_unavailable', status_code=503,
+                                      message='Account deletion is temporarily unavailable.',
+                                      headers={'Retry-After': '1'}, retry_after_seconds=1) from exc
+        except Exception:
+            self._db.rollback()
+            raise
 
     def request_deletion(
         self, user: MobileUser, *, channel: str, apple_unconfirmed: bool = False
@@ -509,7 +556,8 @@ class AccountDeletionService:
         for model in (MobilePasswordReauthProof, MobileRecoveryCode, MobilePhoneCredential):
             self._db.execute(delete(model).where(model.user_id == user_id))
 
-    def _erase_local(self, user: MobileUser, *, journal: bool = True) -> None:
+    def _erase_local(self, user: MobileUser, *, journal: bool = True,
+                     terminal_fence: Callable[[], bool] | None = None) -> None:
         db = self._db
         now = datetime.now(UTC)
         uid = user.id
@@ -586,6 +634,8 @@ class AccountDeletionService:
         user.deleted_at = now
         db.add(user)
         db.flush()  # surface constraint errors before anything is journaled
+        if terminal_fence is not None and not terminal_fence():
+            raise V2AuthorityUnavailable()
         if journal:
             self._journal.record(uid, user.deletion_channel)  # durable, before commit
         db.commit()

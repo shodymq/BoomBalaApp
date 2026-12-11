@@ -39,6 +39,10 @@ class DeletionJournal:
     def configured(self) -> bool:
         return self._path is not None
 
+    @property
+    def required_and_configured(self) -> bool:
+        return self._required and self.configured
+
     def record(self, user_id: str, channel: str | None) -> None:
         """Durably append one line, or raise when the journal is required and unusable."""
         if self._path is None:
