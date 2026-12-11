@@ -492,7 +492,7 @@ void main() {
       await env.signIn();
       env.security.snapshot = const AccountSecuritySnapshot(
         hasPassword: true,
-        signInMethods: const SignInMethods(identities: []),
+        signInMethods: SignInMethods(identities: []),
       );
       await _pump(tester, SecurityCenterPage(deps: env.deps()));
       await tester.pumpAndSettle();
@@ -507,7 +507,7 @@ void main() {
       await env.signIn();
       env.security.snapshot = const AccountSecuritySnapshot(
         hasPassword: true,
-        signInMethods: const SignInMethods(
+        signInMethods: SignInMethods(
             identities: [SignInIdentity(id: 'g1', method: 'google')]),
       );
       await _pump(tester, SecurityCenterPage(deps: env.deps()));
@@ -516,7 +516,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       env.security.snapshot = const AccountSecuritySnapshot(
         hasPassword: true,
-        signInMethods: const SignInMethods(identities: [
+        signInMethods: SignInMethods(identities: [
           SignInIdentity(id: 'g1', method: 'google'),
           SignInIdentity(id: 'a1', method: 'apple'),
         ]),

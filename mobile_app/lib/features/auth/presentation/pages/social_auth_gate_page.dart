@@ -21,6 +21,7 @@ import '../controllers/mobile_auth_controller.dart';
 import '../widgets/dev_login_sheet.dart';
 import '../widgets/phone_otp_panel.dart';
 import '../../data/secret_screen.dart';
+import '../../../../core/services/external_link_service.dart';
 import '../phone_v2/phone_password_flow_page.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
@@ -98,6 +99,42 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     };
   }
 
+  /// Terms / privacy links, only for URLs this build really has.
+  Widget _legalLinks(BuildContext context) {
+    final l = AppL10n.of(context);
+    final links = <(String, String, String)>[
+      if (AppEnvironment.termsUrl.trim().isNotEmpty)
+        (
+          'legal-terms',
+          l.t('Условия использования', 'Пайдалану шарттары'),
+          AppEnvironment.termsUrl.trim()
+        ),
+      if (AppEnvironment.privacyPolicyUrl.trim().isNotEmpty)
+        (
+          'legal-privacy',
+          l.t('Политика конфиденциальности', 'Құпиялылық саясаты'),
+          AppEnvironment.privacyPolicyUrl.trim()
+        ),
+    ];
+    if (links.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: SK.s3),
+      child: Wrap(
+        spacing: SK.s3,
+        children: [
+          for (final (key, label, url) in links)
+            TextButton(
+              key: ValueKey(key),
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(48, SKSpacing.tapTarget)),
+              onPressed: () => ExternalLinkService.openUrl(url),
+              child: Text(label),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Plain-language reason why the user is back at the Gateway (V2 builds).
   String? _endReasonText(BuildContext context) {
     final l = AppL10n.of(context);
@@ -109,8 +146,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
             'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
             'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.');
       case SessionEndReason.expired:
-        return l.t('Вход завершён. Войдите снова.',
-            'Кіру аяқталды. Қайта кіріңіз.');
+        return l.t(
+            'Вход завершён. Войдите снова.', 'Кіру аяқталды. Қайта кіріңіз.');
       case SessionEndReason.passwordChanged:
         return l.t('Пароль изменён. Войдите с новым паролем.',
             'Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.');
@@ -223,15 +260,21 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 ),
                                 const Spacer(),
                                 const SizedBox(height: SK.s5),
-                                PrimaryButton(
-                                  label: AppL10n.of(context).t(
-                                      'Продолжить с Google',
-                                      'Google-мен жалғастыру'),
-                                  onPressed: loading ? null : _signInWithGoogle,
-                                  icon: Icons.account_circle_outlined,
-                                ),
+                                // Google only where the build is really configured
+                                // for it; no decorative, unconnected buttons.
+                                if (AppEnvironment.hasGoogleSignInConfig)
+                                  PrimaryButton(
+                                    key: const ValueKey('sign-in-google'),
+                                    label: AppL10n.of(context).t(
+                                        'Продолжить с Google',
+                                        'Google-мен жалғастыру'),
+                                    onPressed:
+                                        loading ? null : _signInWithGoogle,
+                                    icon: Icons.account_circle_outlined,
+                                  ),
                                 if (Theme.of(context).platform ==
-                                    TargetPlatform.iOS) ...[
+                                        TargetPlatform.iOS &&
+                                    AppEnvironment.appleSignInEnabled) ...[
                                   const SizedBox(height: SK.s3),
                                   // Apple-styled button (HIG): real Apple
                                   // logo, same size and weight as Google.
@@ -319,15 +362,16 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                       PlatformSecretScreen(),
                                                   recoveryPageBuilder:
                                                       _recoveryBuilder(),
-                                                  initialStep: _auth
-                                                          .sessionDisplaced
-                                                      ? PhoneV2Step.resume
-                                                      : PhoneV2Step.phone,
+                                                  initialStep:
+                                                      _auth.sessionDisplaced
+                                                          ? PhoneV2Step.resume
+                                                          : PhoneV2Step.phone,
                                                 ),
                                               ),
                                             ),
                                   ),
                                 ],
+                                _legalLinks(context),
                                 // Debug builds only (tree-shaken in release) and only
                                 // with an explicit local-dev client configuration.
                                 if (kDebugMode && _auth.canDevLogin) ...[

@@ -161,7 +161,18 @@ abstract final class AppEnvironment {
     defaultValue: '',
   );
 
-  static bool get hasGoogleSignInConfig => isGoogleSignInConfigured(
+  static bool? _googleConfiguredTestOverride;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set googleConfiguredTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _googleConfiguredTestOverride = value;
+  }
+
+  static bool get hasGoogleSignInConfig =>
+      _googleConfiguredTestOverride ??
+      isGoogleSignInConfigured(
         platform: defaultTargetPlatform,
         serverClientId: googleServerClientId,
         iosClientId: googleIosClientId,
@@ -250,6 +261,12 @@ abstract final class AppEnvironment {
 
   static const privacyPolicyUrl = String.fromEnvironment(
     'MOBILE_PRIVACY_POLICY_URL',
+    defaultValue: '',
+  );
+
+  /// Optional link to the terms of use shown on the Welcome screen.
+  static const termsUrl = String.fromEnvironment(
+    'MOBILE_TERMS_URL',
     defaultValue: '',
   );
 
