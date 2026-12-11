@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -49,6 +51,29 @@ class MobileCurrentUserResponse(BaseModel):
     email: EmailStr | None = None
 
 
+class MobileAuthCapabilitiesV2(BaseModel):
+    verifyPhone: bool = False
+    changePhone: bool = False
+    changePassword: bool = False
+    passwordRecovery: bool = False
+    submitBirthdayLead: bool = False
+    deleteWithPassword: bool = False
+    purchaseTickets: bool = False
+    purchasePasses: bool = False
+    spendLoyalty: bool = False
+
+
+class MobileAuthStateV2(BaseModel):
+    phoneStatus: str
+    hasPassword: bool = True
+    capabilities: MobileAuthCapabilitiesV2 = Field(default_factory=MobileAuthCapabilitiesV2)
+    phoneVerificationDeadlineAt: datetime | None = None
+
+
+class MobileCurrentUserExtendedResponse(MobileCurrentUserResponse):
+    authState: MobileAuthStateV2 | None = None
+
+
 class MobileAuthResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -56,3 +81,4 @@ class MobileAuthResponse(BaseModel):
     expires_in_seconds: int
     refresh_expires_in_seconds: int
     user: MobileCurrentUserResponse
+    authState: MobileAuthStateV2 | None = None

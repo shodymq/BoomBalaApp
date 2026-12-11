@@ -43,7 +43,7 @@ run -m alembic upgrade head
 run -m alembic heads
 result=$("$pg/psql" -XAt -v ON_ERROR_STOP=1 -h "$d" -p 54881 -d "$base" -c \
   "SELECT password_hash FROM mobile_users WHERE id='f0000000000000000000000000000000'; SELECT version_num FROM alembic_version;")
-[[ "$result" == $'legacy-sentinel\n20261211_0070' ]]
+[[ "$result" == $'legacy-sentinel\n20261211_0072' ]]
 echo "MIGRATION PASS: legacy sentinel unchanged; one ledger row"
 "$pg/postgres" --version
 "$redis/redis-server" --version

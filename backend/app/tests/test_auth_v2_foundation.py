@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event
 from unittest import TestCase, skipUnless
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from sqlalchemy import create_engine, select
@@ -74,22 +74,22 @@ class PostgresTests(TestCase):
         cls.engine = create_engine(PG)
         with cls.engine.connect() as connection:
             assert connection.exec_driver_sql('SELECT current_database()').scalar_one().startswith('auth_v2_ci_')
-            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == '20261211_0070'
+            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0072')
 
     @classmethod
     def tearDownClass(cls):
         cls.engine.dispose()
 
-    def _fixture(self, *, generation=1, state='verified', lookup=None):
+    def _fixture(self, *, generation=1, state='verified', lookup=None, lookup_mode='timed'):
         now = datetime.now(UTC)
         with Session(self.engine) as db:
             user = MobileUser(is_active=True)
             db.add(user)
             db.flush()
             credential = MobilePhoneCredential(
-                user_id=user.id, state=state, generation=generation, key_version=1,
+                user_id=user.id, state=state, generation=generation, key_version=1, lookup_mode=lookup_mode,
                 lookup_digest=lookup, handle_digest=uuid4().hex if lookup else None,
-                lease_expires_at=now + timedelta(days=1) if lookup else None,
+                lease_expires_at=now + timedelta(days=1) if lookup and lookup_mode == 'timed' else None,
                 password_hash=hash_password('synthetic only password'),
             )
             db.add(credential)
@@ -107,6 +107,74 @@ class PostgresTests(TestCase):
             result = (user.id, session.id, proof.digest)
             db.commit()
             return result
+
+    def test_profile_a_stays_usable_and_transition_only_detaches_lookup(self):
+        from app.modules.mobile_auth_v2.profile_a_lease import (
+            LookupEligibility, VerifiedCohortTransition, detach_expired_lookup, unverified_lookup_eligibility,
+        )
+        lookup = uuid4().hex
+        uid, sid, _ = self._fixture(state='unverified', lookup=lookup, lookup_mode='no_otp_launch')
+        with self.assertRaises(IntegrityError):
+            self._fixture(state='unverified', lookup=lookup, lookup_mode='no_otp_launch')
+        later = datetime.now(UTC) + timedelta(days=90)
+        transition = VerifiedCohortTransition(later)
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            password_hash, handle_digest = cred.password_hash, cred.handle_digest
+            self.assertIsNone(db.get(MobileUser, uid).phone)
+            self.assertIsNone(db.get(MobileUser, uid).phone_verified_at)
+            self.assertIs(
+                unverified_lookup_eligibility(cred, now=later, transition=VerifiedCohortTransition(None)),
+                LookupEligibility.ELIGIBLE,
+            )
+            self.assertIs(unverified_lookup_eligibility(cred, now=later, transition=None),
+                          LookupEligibility.AUTHORITY_REQUIRED)
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=90),
+                                                   transition=None))
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=29),
+                                                   transition=transition))
+            self.assertTrue(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=30),
+                                                  transition=transition))
+            db.commit()
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            self.assertEqual(cred.state, 'detached')
+            self.assertIsNone(cred.lookup_digest)
+            self.assertEqual((cred.password_hash, cred.handle_digest), (password_hash, handle_digest))
+            self.assertIsNone(db.get(MobileSession, sid).revoked_at)
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=30),
+                                                   transition=transition))
+
+    def test_birthday_guard_applies_to_self_identified_limited_v2_not_legacy(self):
+        from types import SimpleNamespace
+        from app.db.repositories.lead_repository import LeadRepository
+        from app.modules.leads.service import LeadService
+        limited, _, _ = self._fixture(state='unverified', lookup=uuid4().hex, lookup_mode='no_otp_launch')
+        with Session(self.engine) as db:
+            legacy = MobileUser(is_active=True)
+            db.add(legacy)
+            db.commit()
+            service = LeadService(repository=LeadRepository(db))
+            # The legacy request reaches the existing website validation path
+            # rather than hitting the reserved V2 capability guard.
+            payload = SimpleNamespace(source='website', consent=False)
+            with self.assertRaises(DomainHTTPException) as a:
+                service.create_birthday_lead(payload, mobile_user_id=limited)
+            with self.assertRaises(DomainHTTPException) as b:
+                service.create_birthday_lead(payload, mobile_user_id=legacy.id)
+            self.assertEqual((a.exception.code, b.exception.code),
+                             ('capability_unavailable', 'website_consent_required'))
+
+    def test_timed_profile_never_inherits_profile_a_exemption(self):
+        from app.modules.mobile_auth_v2.profile_a_lease import (
+            LookupEligibility, VerifiedCohortTransition, unverified_lookup_eligibility,
+        )
+        uid, _, _ = self._fixture(state='unverified', lookup=uuid4().hex)
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            self.assertIs(unverified_lookup_eligibility(cred, now=cred.lease_expires_at,
+                                                       transition=VerifiedCohortTransition(None)),
+                          LookupEligibility.EXPIRED)
 
     def test_active_lookup_unique_and_legacy_phone_not_written(self):
         lookup = uuid4().hex
@@ -212,6 +280,306 @@ class PostgresTests(TestCase):
                 self.assertIsNone(db.scalar(select(MobileRecoveryCode).where(MobileRecoveryCode.user_id == uid)))
                 self.assertIsNotNone(db.get(MobileSession, session).revoked_at)
                 self.assertIsNotNone(db.get(MobilePhoneCredential, control))
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_password_path_uses_own_account_and_requires_authority(self):
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'auth-v2-reg:{uuid4().hex}'))
+        service = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'x'*32,
+                                      key_version=1, consent_versions={'fixture-consent'})
+        # Synthetic-only fixture; no OTP provider exists in this test.
+        suffix = int(uuid4().hex[:8], 16) % 10**7
+        number = f'+7700{suffix:07}'
+        client = uuid4().hex * 2
+        args = dict(number=number, password='жақсысөзқазақ', client_fingerprint=client,
+                    transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            registration = service.register(db, **args, consent_version='fixture-consent')
+            db.commit()
+            self.assertNotIn(registration.account_key, repr(registration))
+            self.assertEqual(len(registration.account_key.replace('-', '')), 27)
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException) as duplicate:
+                service.register(db, **args, consent_version='fixture-consent')
+            self.assertEqual(duplicate.exception.code, 'credential_unavailable')
+            self.assertEqual(db.scalar(select(MobileUser).where(MobileUser.id == registration.user_id))
+                             .privacy_consent_version, 'fixture-consent')
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException) as absent:
+                service.authenticate_lookup(db, **args, trusted_lookup=None)
+            self.assertEqual(absent.exception.code, 'invalid_credentials')
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException):
+                service.authenticate_lookup(db, **{**args, 'password': 'different passphrase'},
+                                            trusted_lookup=lambda _: TrustedCredentialState(1, True))
+        with Session(self.engine) as db:
+            user = service.authenticate_lookup(db, **args, trusted_lookup=lambda uid:
+                                               TrustedCredentialState(1, True) if uid == registration.user_id else None)
+            self.assertEqual(user.id, registration.user_id)
+            self.assertIsNone(user.phone)
+            self.assertIsNone(user.phone_verified_at)
+            self.assertIsNone(db.scalar(select(MobileSession).where(MobileSession.mobile_user_id == user.id)))
+            self.assertNotIn(number, db.get(MobilePhoneCredential, user.id).lookup_digest)
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_resume_and_dummy_for_inactive_expired_and_untrusted(self):
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        module = 'app.modules.mobile_auth_v2.profile_a_credentials'
+        prefix = f'auth-v2-resume:{uuid4().hex}'
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS, redis_key_prefix=prefix))
+        service = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'y'*32,
+                                      key_version=1, consent_versions={'fixture'})
+        number = f'+7701{int(uuid4().hex[:8], 16) % 10**7:07}'
+        password = 'жақсысөзқазақ'
+        setup = dict(number=number, password=password, client_fingerprint=uuid4().hex*2,
+                     transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            registration = service.register(db, **setup, consent_version='fixture')
+            db.commit()
+        uid = registration.user_id
+        def authority(user_id):
+            return TrustedCredentialState(1, True) if user_id == uid else None
+
+        def denied(transition, provider):
+            with Session(self.engine) as db, patch(module + '.run_dummy_password_verification') as dummy, \
+                    patch(module + '.verify_password') as real:
+                arg = {**setup, 'transition': transition, 'client_fingerprint': uuid4().hex*2}
+                with self.assertRaises(DomainHTTPException) as err:
+                    service.authenticate_lookup(db, **arg, trusted_lookup=provider)
+                self.assertEqual(err.exception.code, 'invalid_credentials')
+                dummy.assert_called_once()
+                real.assert_not_called()
+
+        expired_transition = VerifiedCohortTransition(datetime.now(UTC) - timedelta(days=31))
+        denied(expired_transition, authority)
+        denied(None, authority)
+        denied(VerifiedCohortTransition(None), None)
+        with Session(self.engine) as db:
+            user = service.resume(db, account_key=registration.account_key.lower(), password=password,
+                                  client_fingerprint=uuid4().hex*2, trusted_lookup=authority)
+            self.assertEqual(user.id, uid)
+            self.assertIsNone(user.phone)
+            db.rollback()
+        with Session(self.engine) as db:
+            user = db.get(MobileUser, uid)
+            user.is_active = False
+            db.commit()
+        denied(VerifiedCohortTransition(None), authority)
+        with Session(self.engine) as db, patch(module + '.run_dummy_password_verification') as dummy, \
+                patch(module + '.verify_password') as real:
+            with self.assertRaises(DomainHTTPException):
+                service.resume(db, account_key=registration.account_key, password=password,
+                               client_fingerprint=uuid4().hex*2, trusted_lookup=authority)
+            dummy.assert_called_once()
+            real.assert_not_called()
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_uses_shared_session_issuer_and_denies_missing_or_revoked_authority(self):
+        from app.db.repositories.mobile_session_repository import MobileSessionRepository
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.modules.mobile_auth.schemas import MobileRefreshRequest
+        from app.modules.mobile_auth.service import MobileAuthService
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+
+        class SyntheticAuthority:
+            def __init__(self):
+                self.active = set()
+
+            def authorize_new(self, uid, sid, generation):
+                self.active.add((uid, sid, generation))
+                return True
+
+            def is_current(self, uid, sid, generation):
+                return (uid, sid, generation) in self.active
+
+            def revoke(self, uid, sid, generation):
+                self.active.discard((uid, sid, generation))
+                return True
+
+        authority = SyntheticAuthority()
+        settings = Settings(app_env='test', jwt_secret_key='fixture-only-not-a-deployment-key-123')
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'v2-session:{uuid4().hex}'))
+        profile_a = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'z'*32,
+                                         key_version=1, consent_versions={'fixture'})
+        synthetic_number = f'+7702{int(uuid4().hex[:8], 16) % 10**7:07}'
+        values = dict(number=synthetic_number, password='жақсысөзқазақ',
+                      client_fingerprint=uuid4().hex*2, transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            enrolled = profile_a.register(db, **values, consent_version='fixture')
+            db.commit()
+        def auth(db, injected=None):
+            return MobileAuthService(user_repository=MobileUserRepository(db),
+                                     session_repository=MobileSessionRepository(db),
+                                     settings=settings, v2_session_authority=injected)
+        with Session(self.engine) as db:
+            flow = auth(db, authority)
+            pair = flow.open_isolated_profile_a_session(
+                lambda session: profile_a.authenticate_lookup(
+                    session, **values, trusted_lookup=lambda uid:
+                    TrustedCredentialState(1, True) if uid == enrolled.user_id else None))
+            self.assertEqual(pair.user.id, enrolled.user_id)
+            self.assertIsNone(pair.user.phone)
+            self.assertIsNone(pair.user.email)
+            self.assertEqual(flow.get_current_user(pair.access_token).id, enrolled.user_id)
+            rotated = flow.refresh(MobileRefreshRequest(refresh_token=pair.refresh_token))
+            with self.assertRaises(DomainHTTPException) as stale:
+                flow.refresh(MobileRefreshRequest(refresh_token=pair.refresh_token))
+            self.assertEqual(stale.exception.status_code, 401)
+        with Session(self.engine) as db:
+            no_authority = auth(db)
+            with self.assertRaises(DomainHTTPException):
+                no_authority.get_current_user(rotated.access_token)
+            with self.assertRaises(DomainHTTPException):
+                no_authority.refresh(MobileRefreshRequest(refresh_token=rotated.refresh_token))
+        with Session(self.engine) as db:
+            flow = auth(db, authority)
+            flow.logout(rotated.access_token)
+            # Simulate the old snapshot resurrecting the locally revoked row.
+            session = db.scalar(select(MobileSession).where(MobileSession.mobile_user_id == enrolled.user_id))
+            self.assertEqual(session.v2_credential_generation, 1)
+            session.revoked_at = None
+            db.commit()
+            self.assertEqual(authority.active, set())
+            with self.assertRaises(DomainHTTPException):
+                flow.get_current_user(rotated.access_token)
+            with self.assertRaises(DomainHTTPException):
+                flow.refresh(MobileRefreshRequest(refresh_token=rotated.refresh_token))
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_http_register_login_resume_refresh_and_logout_in_isolation(self):
+        from fastapi.testclient import TestClient
+        from app.db.repositories.mobile_session_repository import MobileSessionRepository
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.main import app
+        from app.modules.mobile_auth.dependencies import get_mobile_auth_service
+        from app.modules.mobile_auth.service import MobileAuthService
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        from app.modules.mobile_auth_v2.profile_a_router import ProfileARuntime, get_profile_a_runtime
+
+        class FixtureCheckpoint:
+            def __init__(self):
+                self.accounts, self.sessions = {}, set()
+                self.activated_at = None
+
+            def cohort(self):
+                return VerifiedCohortTransition(self.activated_at)
+
+            def enroll(self, uid, generation):
+                self.accounts[uid] = TrustedCredentialState(generation, True)
+                return True
+
+            def lookup(self, uid):
+                return self.accounts.get(uid)
+
+            def authorize_new(self, uid, sid, generation):
+                if self.lookup(uid) != TrustedCredentialState(generation, True):
+                    return False
+                self.sessions.add((uid, sid, generation))
+                return True
+
+            def is_current(self, uid, sid, generation):
+                return (uid, sid, generation) in self.sessions
+
+            def revoke(self, uid, sid, generation):
+                self.sessions.discard((uid, sid, generation))
+                return True
+
+        checkpoint = FixtureCheckpoint()
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'v2-http:{uuid4().hex}'))
+        runtime = ProfileARuntime(ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'q'*32,
+                                                      key_version=1, consent_versions={'fixture'}), checkpoint)
+        settings = Settings(app_env='test', jwt_secret_key='only-isolated-fixtures-not-a-deployment-key')
+
+        def make_service():
+            with Session(self.engine) as db:
+                yield MobileAuthService(user_repository=MobileUserRepository(db),
+                                        session_repository=MobileSessionRepository(db), settings=settings,
+                                        v2_session_authority=checkpoint, v2_cohort_reader=checkpoint.cohort)
+
+        base = '/api/v1/mobile/auth'
+        secrets = {'phone': f'+7705{int(uuid4().hex[:8], 16) % 10**7:07}',
+                   'password': 'жақсысөзқазақ'}
+        previous = app.dependency_overrides.copy()
+
+        def restore_overrides():
+            app.dependency_overrides.clear()
+            app.dependency_overrides.update(previous)
+
+        self.addCleanup(restore_overrides)
+        app.dependency_overrides[get_mobile_auth_service] = make_service
+        with TestClient(app) as client:
+            denied = client.post(base + '/phone/password/register', json={**secrets, 'consentVersion': 'fixture'})
+            self.assertEqual(denied.status_code, 404)
+            self.assertEqual(checkpoint.accounts, {})
+            app.dependency_overrides[get_profile_a_runtime] = lambda: runtime
+            with patch.object(ProfileACredentials, '_hash', wraps=runtime.credentials._hash) as kdf:
+                for unsupported in ('+79991234567', '+77272000000'):
+                    attempt = {**secrets, 'phone': unsupported}
+                    for path, body in (
+                        ('/register', {**attempt, 'consentVersion': 'fixture'}),
+                        ('/login', attempt),
+                    ):
+                        denied = client.post(base + '/phone/password' + path, json=body)
+                        self.assertEqual(denied.status_code, 422)
+                        self.assertEqual(denied.json()['error']['code'], 'validation_error')
+                kdf.assert_not_called()
+            registered = client.post(base + '/phone/password/register', json={**secrets, 'consentVersion': 'fixture'})
+            self.assertEqual(registered.status_code, 201)
+            self.assertEqual(registered.headers['cache-control'], 'no-store')
+            initial = registered.json()
+            uid = initial['user']['id']
+            self.assertEqual(initial['authState']['phoneStatus'], 'unverified')
+            self.assertIsNone(initial['user']['phone'])
+            self.assertFalse(initial['authState']['capabilities']['submitBirthdayLead'])
+            self.assertTrue(initial['recoveryHandle'])
+            self.assertIsNone(initial['authState'].get('phoneVerificationDeadlineAt'))
+            checkpoint.activated_at = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
+            expected = checkpoint.activated_at + timedelta(days=30)
+
+            def assert_deadline(payload):
+                raw = payload['authState']['phoneVerificationDeadlineAt']
+                received = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+                self.assertEqual(received.utcoffset(), timedelta(0))
+                self.assertEqual(received, expected)
+
+            login = client.post(base + '/phone/password/login', json=secrets)
+            self.assertEqual(login.status_code, 200)
+            self.assertEqual(login.json()['user']['id'], uid)
+            assert_deadline(login.json())
+            resume = client.post(base + '/phone/password/resume', json={
+                'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
+            })
+            self.assertEqual(resume.status_code, 200)
+            self.assertEqual(resume.json()['user']['id'], uid)
+            assert_deadline(resume.json())
+            rotated = client.post(base + '/refresh', json={'refresh_token': resume.json()['refresh_token']})
+            self.assertEqual(rotated.status_code, 200)
+            assert_deadline(rotated.json())
+            bearer = {'Authorization': 'Bearer ' + rotated.json()['access_token']}
+            current = client.get(base + '/me', headers=bearer).json()
+            self.assertEqual(current['id'], uid)
+            assert_deadline(current)
+            checkpoint.activated_at -= timedelta(days=31)
+            current = client.get(base + '/me', headers=bearer).json()
+            self.assertNotIn('phoneVerificationDeadlineAt', current['authState'])
+            self.assertEqual(client.post(base + '/phone/password/login', json=secrets).status_code, 401)
+            self.assertEqual(client.post(base + '/phone/password/resume', json={
+                'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
+            }).status_code, 200)
+            with patch.object(checkpoint, 'revoke', return_value=False):
+                unavailable = client.post(base + '/logout', headers=bearer)
+            self.assertEqual(unavailable.status_code, 503)
+            self.assertEqual(unavailable.json()['error']['code'], 'auth_temporarily_unavailable')
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
+            self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):

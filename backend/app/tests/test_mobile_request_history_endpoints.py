@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.time.business_time import business_today
 from app.core.database.session import get_db_session
 from app.core.rate_limit.service import reset_rate_limit_state
 from app.db.models import Base
@@ -113,7 +114,7 @@ class MobileRequestHistoryEndpointTests(unittest.TestCase):
                 'name': 'Amina',
                 'phone': '+77071234567',
                 'branchId': 'branch-main',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
                 'guestCount': 12,
                 'comment': 'Нужен аниматор и фотозона.',
                 'packageId': 'package-main',
@@ -165,7 +166,7 @@ class MobileRequestHistoryEndpointTests(unittest.TestCase):
         birthday_item = items_by_type['birthday_request']
         self.assertEqual(birthday_item['id'], birthday_response.json()['requestId'])
         self.assertEqual(birthday_item['status'], 'new')
-        self.assertEqual(birthday_item['requestedDate'], str(date.today()))
+        self.assertEqual(birthday_item['requestedDate'], str(business_today()))
         self.assertEqual(birthday_item['guestCount'], 12)
         self.assertEqual(birthday_item['notes'], 'Нужен аниматор и фотозона.')
         self.assertEqual(
@@ -227,7 +228,7 @@ class MobileRequestHistoryEndpointTests(unittest.TestCase):
                 'name': 'Dana',
                 'phone': '+77075550000',
                 'branchId': 'branch-main',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
                 'guestCount': 8,
                 'comment': 'Утренний слот.',
                 'packageId': 'package-main',

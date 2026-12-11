@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from datetime import timedelta
 from ipaddress import ip_address
@@ -11,6 +12,7 @@ from uuid import uuid4
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from ...core.config.settings import Settings, get_settings
 from ...core.config.validation import (
@@ -36,6 +38,7 @@ from ...core.security.tokens import (
     verify_secret_value,
     verify_token_value,
 )
+from ...db.models.mobile_phone_credential import MobilePhoneCredential
 from ...db.models.mobile_session import MobileSession
 from ...db.models.mobile_user import MobileUser
 from ...db.repositories.mobile_session_repository import MobileSessionRepository
@@ -46,6 +49,8 @@ from ...db.repositories.auth_throttle_state_repository import AuthThrottleStateR
 from ...db.repositories.mobile_user_repository import MobileUserRepository
 from ..auth_security.dependencies import AuthRequestContext
 from ..auth_security.service import AuthProtectionService
+from ..mobile_auth_v2.profile_a_lease import VerifiedCohortTransition, profile_a_verification_deadline
+from ..mobile_auth_v2.session_authority import V2AuthorityUnavailable, V2SessionAuthority
 from .clerk_verifier import (
     ClerkConfigurationError,
     ClerkSessionVerifier,
@@ -56,6 +61,8 @@ from .schemas import (
     MobileClerkExchangeRequest,
     MobileAuthResponse,
     MobileCurrentUserResponse,
+    MobileCurrentUserExtendedResponse,
+    MobileAuthStateV2,
     MobileEmailLoginRequest,
     MobileEmailRegistrationRequest,
     MobileRefreshRequest,
@@ -82,6 +89,8 @@ class MobileAuthService:
         auth_protection_service: AuthProtectionService | None = None,
         settings: Settings | None = None,
         loyalty_service: LoyaltyService | None = None,
+        v2_session_authority: V2SessionAuthority | None = None,
+        v2_cohort_reader: Callable[[], VerifiedCohortTransition | None] | None = None,
     ) -> None:
         self.user_repository = user_repository or MobileUserRepository()
         self.session_repository = session_repository or MobileSessionRepository()
@@ -93,6 +102,8 @@ class MobileAuthService:
             throttle_repository=AuthThrottleStateRepository(self.user_repository.session),
         )
         self.loyalty_service = loyalty_service
+        self._v2_session_authority = v2_session_authority
+        self._v2_cohort_reader = v2_cohort_reader
 
     def request_otp(
         self,
@@ -443,6 +454,77 @@ class MobileAuthService:
         db.refresh(user)
         return self._build_auth_response(user, token_pair)
 
+    def open_isolated_profile_a_session(
+        self, authorize: Callable[[Session], MobileUser], *,
+        cohort: VerifiedCohortTransition | None = None,
+    ) -> MobileAuthResponse:
+        """Use the existing issuer in the credential transaction; no public caller yet.
+
+        Production always refuses this entry point. The callable must perform
+        the Profile A credential check with its locked recheck before returning.
+        """
+        self._ensure_runtime_configuration()
+        authority = self._v2_session_authority
+        if not self.settings.is_test or authority is None:
+            raise self.authentication_required_exception()
+        db = self.user_repository.db
+        if self.session_repository.db is not db:
+            raise RuntimeError('Profile A issuance requires a single shared database transaction')
+        try:
+            authenticated = authorize(db)
+            user = db.scalar(select(MobileUser).where(MobileUser.id == authenticated.id)
+                             .execution_options(populate_existing=True).with_for_update())
+            if user is None or not user.is_active or user.deleted_at is not None:
+                raise self.authentication_required_exception()
+            cred = db.scalar(select(MobilePhoneCredential).where(MobilePhoneCredential.user_id == user.id)
+                             .execution_options(populate_existing=True).with_for_update())
+            if cred is None or cred.state not in {'unverified', 'detached'} or cred.revoked_at is not None:
+                raise self.authentication_required_exception()
+            session_id = uuid4().hex
+            token_pair = self._generate_token_pair(user=user, session_id=session_id)
+            if not authority.authorize_new(user.id, session_id, cred.generation):
+                raise self.authentication_required_exception()
+            db.add(MobileSession(
+                id=session_id, mobile_user_id=user.id, v2_credential_generation=cred.generation,
+                refresh_token_hash=hash_token_value(token_pair.refresh_token, secret_key=self.settings.jwt_secret_key),
+                expires_at=token_pair.refresh_expires_at, last_used_at=datetime.now(UTC),
+            ))
+            user.last_login_at = datetime.now(UTC)
+            auth_state = self._v2_auth_state(cred, cohort)
+            db.commit()
+            return self._build_auth_response(user, token_pair, auth_state=auth_state)
+        except Exception:
+            db.rollback()
+            raise
+
+    @staticmethod
+    def _v2_auth_state(credential: MobilePhoneCredential, cohort: VerifiedCohortTransition | None) -> MobileAuthStateV2:
+        return MobileAuthStateV2(
+            phoneStatus=credential.state if credential.state in {'verified', 'unverified'} else 'absent',
+            phoneVerificationDeadlineAt=profile_a_verification_deadline(
+                credential, now=datetime.now(UTC), transition=cohort),
+        )
+
+    def _session_v2_auth_state(self, user: MobileUser, session: MobileSession) -> MobileAuthStateV2 | None:
+        if session.v2_credential_generation is None:
+            return None
+        credential = self.user_repository.db.get(MobilePhoneCredential, user.id)
+        if credential is None:
+            raise self.authentication_required_exception()
+        cohort = self._v2_cohort_reader() if self._v2_cohort_reader is not None else None
+        return self._v2_auth_state(credential, cohort)
+
+    def _ensure_v2_session_current(self, user: MobileUser, session: MobileSession) -> None:
+        generation = session.v2_credential_generation
+        if generation is None:
+            return
+        authority = self._v2_session_authority
+        credential = self.user_repository.db.get(MobilePhoneCredential, user.id, populate_existing=True)
+        if (authority is None or user.deleted_at is not None or credential is None
+                or credential.generation != generation or credential.state not in {'unverified', 'detached', 'verified'}
+                or credential.revoked_at is not None or not authority.is_current(user.id, session.id, generation)):
+            raise self.authentication_required_exception()
+
     def refresh(self, payload: MobileRefreshRequest) -> MobileAuthResponse:
         self._ensure_runtime_configuration()
         token_payload = self._decode_token(
@@ -462,6 +544,7 @@ class MobileAuthService:
             ):
                 raise self.authentication_required_exception()
 
+            self._ensure_v2_session_current(user, session)
             token_pair = self._generate_token_pair(user=user, session_id=session.id)
             self.session_repository.rotate_refresh_token_in_transaction(
                 session,
@@ -471,20 +554,35 @@ class MobileAuthService:
                 ),
                 expires_at=token_pair.refresh_expires_at,
             )
+            state = self._session_v2_auth_state(user, session)
             self.session_repository.db.commit()
-            return self._build_auth_response(user, token_pair)
+            return self._build_auth_response(user, token_pair, auth_state=state)
         except Exception:
             self.session_repository.db.rollback()
             raise
 
-    def get_current_user(self, access_token: str) -> MobileCurrentUserResponse:
-        user = self.authenticate_access_token(access_token)
-        return self._serialize_user(user)
+    def get_current_user(self, access_token: str) -> MobileCurrentUserExtendedResponse:
+        user, session = self._authenticate_access_token(access_token)
+        return MobileCurrentUserExtendedResponse(
+            **self._serialize_user(user).model_dump(), authState=self._session_v2_auth_state(user, session),
+        )
 
     def logout(self, access_token: str) -> None:
         user, session = self._authenticate_access_token(access_token)
         if session.mobile_user_id != user.id:
             raise self.authentication_required_exception()
+        generation = session.v2_credential_generation
+        if generation is not None:
+            authority = self._v2_session_authority
+            try:
+                revoked = authority is not None and authority.revoke(user.id, session.id, generation)
+            except V2AuthorityUnavailable:
+                revoked = False
+            if not revoked:
+                raise DomainHTTPException(
+                    code='auth_temporarily_unavailable', status_code=503,
+                    message='Sign out is temporarily unavailable.', headers={'Retry-After': '1'},
+                )
         self.session_repository.revoke(session)
 
     def authenticate_access_token(self, access_token: str) -> MobileUser:
@@ -884,6 +982,7 @@ class MobileAuthService:
         session = self._get_active_session(token_payload.session_id)
         if session.mobile_user_id != user.id:
             raise self.authentication_required_exception()
+        self._ensure_v2_session_current(user, session)
         return user, session
 
     def _decode_token(self, token: str, *, expected_type: str):
@@ -900,8 +999,10 @@ class MobileAuthService:
         self,
         user: MobileUser,
         token_pair: TokenPair,
+        *, auth_state: MobileAuthStateV2 | None = None,
     ) -> MobileAuthResponse:
         return MobileAuthResponse(
+            authState=auth_state,
             access_token=token_pair.access_token,
             refresh_token=token_pair.refresh_token,
             token_type='bearer',

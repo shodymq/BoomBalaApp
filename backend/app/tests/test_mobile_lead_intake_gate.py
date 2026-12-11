@@ -15,6 +15,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.time.business_time import business_today
 from app.core.config.settings import Settings, get_settings
 from app.core.database.session import get_db_session
 from app.db.models import Base
@@ -98,7 +99,7 @@ class MobileLeadIntakeGateEndpointTests(unittest.TestCase):
             '/api/v1/mobile/leads/birthday',
             json={
                 'name': 'Amina', 'phone': '+77070000000', 'branchId': 'branch-main',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
             },
         )
         self.assertEqual(response.status_code, 503)

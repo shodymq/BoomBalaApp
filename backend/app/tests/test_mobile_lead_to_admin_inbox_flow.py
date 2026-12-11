@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.time.business_time import business_today
 from app.core.database.session import get_db_session
 from app.core.security.passwords import hash_password
 from app.db.models import Base
@@ -112,7 +113,7 @@ class MobileLeadToAdminInboxFlowTests(unittest.TestCase):
                 'name': 'Amina',
                 'phone': '+77070000000',
                 'branchId': 'branch-main',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
                 'guestCount': 12,
                 'comment': 'Нужен аниматор',
                 'packageId': 'package-main',
@@ -137,14 +138,14 @@ class MobileLeadToAdminInboxFlowTests(unittest.TestCase):
                 'type': 'birthday_request',
                 'summary': (
                     f'Заявка на день рождения · Main · Spark Party · '
-                    f'{date.today():%d.%m.%Y} · 12 гостей'
+                    f'{business_today():%d.%m.%Y} · 12 гостей'
                 ),
                 'status': 'new',
                 'source': 'mobile_app',
                 'customerName': 'Amina',
                 'phone': '+77070000000',
                 'guestCount': 12,
-                'requestedDate': str(date.today()),
+                'requestedDate': str(business_today()),
                 'createdAt': inbox_response.json()['items'][0]['createdAt'],
                 'branch': {
                     'id': 'branch-main',
