@@ -13,3 +13,6 @@ Files: `v2_<screen>_<locale>-<theme>-<width>[-x<textScale>].png`; screens:
 Variants: ru-light-390, ru-dark-390, kk-light-390, kk-dark-320-x1.5, ru-light-320.
 The viewport is cropped to the screen height; taller content scrolls.
 Kazakh strings are drafts pending native review.
+07 = gateway in a no-OTP build (no recovery/otpTransports): "Не помню пароль" is
+still shown; its honest dialog text is asserted in widget tests (the dialog is
+an overlay, outside the screenshot boundary).

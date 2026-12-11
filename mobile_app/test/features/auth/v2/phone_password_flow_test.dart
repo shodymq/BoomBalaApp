@@ -126,7 +126,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
       expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
-      expect(find.byKey(const ValueKey('v2-gateway-forgot')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-gateway-forgot')), findsOneWidget);
       expect(find.byKey(const ValueKey('v2-gateway-resume')), findsOneWidget);
     });
 
@@ -154,6 +154,70 @@ void main() {
       expect(find.byKey(const ValueKey('v2-gateway-signin')), findsNothing);
       expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
       expect(find.byKey(const ValueKey('v2-config-retry')), findsOneWidget);
+    });
+
+    for (final locale in const [Locale('ru'), Locale('kk')]) {
+      for (final cfg in <String, PhoneV2Config>{
+        'no phoneV2 block': PhoneV2Config.disabled,
+        'login only, no recovery/otpTransports':
+            const PhoneV2Config(loginEnabled: true, resumeEnabled: true),
+      }.entries) {
+        testWidgets(
+            'no-OTP: forgot is always there and honest (${locale.languageCode}, ${cfg.key})',
+            (tester) async {
+          final env = _Env(config: cfg.value);
+          await _pump(tester, env,
+              step: PhoneV2Step.gateway,
+              phone: '+77011234567',
+              locale: locale,
+              size: const Size(320, 640),
+              textScale: 1.5);
+          await tester.pumpAndSettle();
+          final forgot = find.byKey(const ValueKey('v2-gateway-forgot'));
+          expect(forgot, findsOneWidget);
+          await tester.ensureVisible(forgot);
+          await tester.tap(forgot);
+          await tester.pumpAndSettle();
+          final text = tester
+              .widget<Text>(find.byKey(const ValueKey('v2-recovery-info')))
+              .data!;
+          final ru = locale.languageCode == 'ru';
+          expect(
+              text,
+              contains(ru
+                  ? 'Восстановление пароля по телефону сейчас недоступно.'
+                  : 'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.'));
+          expect(text, contains(ru ? 'Google или Apple' : 'Google немесе Apple'));
+          expect(text, isNot(contains('SMS')));
+          expect(text, isNot(contains('WhatsApp')));
+          expect(text.toLowerCase(), isNot(contains('поддержк')));
+          expect(env.repo.log, isEmpty, reason: 'no OTP / recovery request');
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('start has no blocking confirmation screen; no SMS/bonus talk',
+        (tester) async {
+      for (final locale in const [Locale('ru'), Locale('kk')]) {
+        for (final step in [PhoneV2Step.phone, PhoneV2Step.create]) {
+          final env = _Env();
+          await _pump(tester, env,
+              step: step, phone: '+77011234567', locale: locale);
+          await tester.pumpAndSettle();
+          final all = tester
+              .widgetList<Text>(find.byType(Text))
+              .map((t) => t.data ?? '')
+              .join(' ')
+              .toLowerCase();
+          for (final bad in ['sms', 'whatsapp', 'бонус', 'бонус', 'подтверждённый', 'растал']) {
+            expect(all.contains(bad), isFalse, reason: '$bad in ${step.name}');
+          }
+          expect(find.byKey(const ValueKey('v2-key-text')), findsNothing);
+          expect(env.repo.log, isEmpty);
+          expect(env.controller.isAuthenticated, isFalse);
+        }
+      }
     });
 
     testWidgets('Forgot password only informs (recovery is a later change)',
@@ -217,6 +281,24 @@ void main() {
       expect(field.obscureText, isTrue);
       expect(field.autofillHints, contains(AutofillHints.password));
       expect(field.autocorrect, isFalse);
+    });
+
+    testWidgets('a failed sign-in keeps a neutral "sign in with account key" link',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-signin-use-key')), findsNothing);
+      env.repo.failWith = const PhonePasswordException('invalid_credentials');
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Неверный номер или пароль.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-signin-use-key')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-handle')), findsOneWidget);
     });
 
     testWidgets('network error keeps input and says so', (tester) async {
@@ -302,6 +384,7 @@ void main() {
       expect(env.controller.isAuthenticated, isFalse);
       expect(env.secret.events, contains('secure:true'));
       expect(find.textContaining('ТОТ ЖЕ'), findsOneWidget);
+      expect(find.textContaining('перестанет работать'), findsOneWidget);
 
       // Continue is disabled until the user confirms.
       await tester.tap(find.byKey(const ValueKey('v2-key-continue')));

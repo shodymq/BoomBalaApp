@@ -131,6 +131,18 @@ void main() {
       await show(tester, v, (c, r, s) => flow(c, s, PhoneV2Step.resume),
           name: '05-resume');
     });
+    testWidgets('gateway without OTP/recovery ${v.name}', (tester) async {
+      await show(
+        tester,
+        v,
+        (c, r, s) {
+          r.configResult =
+              const PhoneV2Config(loginEnabled: true, resumeEnabled: true);
+          return flow(c, s, PhoneV2Step.gateway);
+        },
+        name: '07-gateway-no-otp',
+      );
+    });
     testWidgets('account key ${v.name}', (tester) async {
       await show(
         tester,

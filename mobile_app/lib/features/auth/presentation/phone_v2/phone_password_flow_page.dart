@@ -186,8 +186,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     final l = AppL10n.of(context);
     return PhoneV2Scaffold(
       title: l.t('Ваш номер телефона', 'Телефон нөміріңіз'),
-      subtitle: l.t('Номер казахстанского оператора. Код по SMS не нужен.',
-          'Қазақстан операторының нөмірі. SMS-код қажет емес.'),
+      subtitle: l.t('Номер казахстанского оператора.',
+          'Қазақстан операторының нөмірі.'),
       onBack: () => Navigator.of(context).maybePop(),
       children: [
         AppTextField(
@@ -284,12 +284,6 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
             ),
             const SizedBox(height: SK.s2),
           ],
-          if (config.recoveryEnabled)
-            PhoneV2LinkButton(
-              key: const ValueKey('v2-gateway-forgot'),
-              label: l.t('Не помню пароль', 'Құпиясөзді ұмыттым'),
-              onPressed: () => _showRecoveryInfo(context),
-            ),
           if (config.resumeEnabled)
             PhoneV2LinkButton(
               key: const ValueKey('v2-gateway-resume'),
@@ -297,6 +291,14 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
               onPressed: () => _go(PhoneV2Step.resume),
             ),
         ],
+        // Always visible (no-OTP builds included). Phone recovery is not part
+        // of this build, so it answers honestly instead of faking a flow.
+        if (_configLoaded)
+          PhoneV2LinkButton(
+            key: const ValueKey('v2-gateway-forgot'),
+            label: l.t('Не помню пароль', 'Құпиясөзді ұмыттым'),
+            onPressed: () => _showRecoveryInfo(context),
+          ),
       ],
     );
   }
@@ -308,9 +310,12 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.t('Восстановление пароля', 'Құпиясөзді қалпына келтіру')),
-        content: Text(l.t(
-            'Эта функция скоро появится. Если у вас есть ключ аккаунта, войдите по нему. Или войдите через Google.',
-            'Бұл функция жақында қосылады. Аккаунт кілтіңіз болса, сонымен кіріңіз. Немесе Google арқылы кіріңіз.')),
+        content: Text(
+          key: const ValueKey('v2-recovery-info'),
+          l.t(
+              'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
+              'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nЕгер Google немесе Apple арқылы кірген болсаңыз, сол тәсілді қолданыңыз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.'),
+        ),
         actions: [
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -395,6 +400,12 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       children: [
         _passwordField(l, creating: false, onSubmit: _signIn),
         if (error != null) error,
+        if (error != null && _config.resumeEnabled)
+          PhoneV2LinkButton(
+            key: const ValueKey('v2-signin-use-key'),
+            label: l.t('Войти по ключу аккаунта', 'Аккаунт кілтімен кіру'),
+            onPressed: () => _go(PhoneV2Step.resume),
+          ),
         const SizedBox(height: SK.s5),
         PhoneV2PrimaryButton(
           key: const ValueKey('v2-signin-submit'),
@@ -598,8 +609,8 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
       child: PhoneV2Scaffold(
         title: l.t('Сохраните ключ аккаунта', 'Аккаунт кілтін сақтаңыз'),
         subtitle: l.t(
-            'Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона и не то же самое, что резервный код.',
-            'Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді және резервтік кодпен бірдей емес.'),
+            'Сохраните ключ: он понадобится, если вход по номеру перестанет работать. Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона и не то же самое, что резервный код.',
+            'Кілтті сақтаңыз: нөмір арқылы кіру жұмыс істемей қалса, ол қажет болады. Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді және резервтік кодпен бірдей емес.'),
         children: [
           Container(
             key: const ValueKey('v2-key-card'),
