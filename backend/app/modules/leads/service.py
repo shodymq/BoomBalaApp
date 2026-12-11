@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 
 from ...core.exceptions.http import DomainHTTPException, NotFoundException
+from ...db.models.mobile_phone_credential import MobilePhoneCredential
 from ...db.repositories.branch_repository import BranchRepository
 from ...db.repositories.birthday_package_repository import BirthdayPackageRepository
 from ...db.repositories.lead_repository import LeadRepository
@@ -64,6 +65,17 @@ class LeadService:
         mobile_user_id: str | None = None,
         allow_whatsapp_source: bool = False,
     ) -> BirthdayLeadSubmittedResponse:
+        if mobile_user_id is not None:
+            credential = self.repository.db.get(MobilePhoneCredential, mobile_user_id)
+            if credential is not None and credential.state != 'verified':
+                # Until the receiving CRM has accepted the unverified marker,
+                # authenticated limited V2 accounts cannot submit a birthday lead.
+                # A legacy/social user without a V2 credential is not restricted.
+                raise DomainHTTPException(
+                    code='capability_unavailable',
+                    message='Birthday requests are unavailable for this account. Please contact Boom Bala.',
+                    status_code=403,
+                )
         if payload.source == 'whatsapp' and not allow_whatsapp_source:
             raise DomainHTTPException(
                 code='whatsapp_service_required',

@@ -145,6 +145,26 @@ class PostgresTests(TestCase):
             self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=30),
                                                    transition=transition))
 
+    def test_birthday_guard_applies_to_self_identified_limited_v2_not_legacy(self):
+        from types import SimpleNamespace
+        from app.db.repositories.lead_repository import LeadRepository
+        from app.modules.leads.service import LeadService
+        limited, _, _ = self._fixture(state='unverified', lookup=uuid4().hex, lookup_mode='no_otp_launch')
+        with Session(self.engine) as db:
+            legacy = MobileUser(is_active=True)
+            db.add(legacy)
+            db.commit()
+            service = LeadService(repository=LeadRepository(db))
+            # The legacy request reaches the existing website validation path
+            # rather than hitting the reserved V2 capability guard.
+            payload = SimpleNamespace(source='website', consent=False)
+            with self.assertRaises(DomainHTTPException) as a:
+                service.create_birthday_lead(payload, mobile_user_id=limited)
+            with self.assertRaises(DomainHTTPException) as b:
+                service.create_birthday_lead(payload, mobile_user_id=legacy.id)
+            self.assertEqual((a.exception.code, b.exception.code),
+                             ('capability_unavailable', 'website_consent_required'))
+
     def test_timed_profile_never_inherits_profile_a_exemption(self):
         from app.modules.mobile_auth_v2.profile_a_lease import (
             LookupEligibility, VerifiedCohortTransition, unverified_lookup_eligibility,
