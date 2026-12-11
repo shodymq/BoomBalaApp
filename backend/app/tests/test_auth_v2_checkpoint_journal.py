@@ -1,0 +1,113 @@
+"""Restart and stale-checkpoint tests without any application or production DB."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from uuid import uuid4
+
+from app.modules.mobile_auth_v2.checkpoint_journal import (
+    _SCHEMA, CheckpointEvent, CheckpointStamp, WitnessedCheckpointJournal, checkpoint_genesis,
+)
+from app.modules.mobile_auth_v2.session_authority import V2AuthorityUnavailable
+
+
+class FixtureWitness:
+    """Separate durable database; independent operations continue after process restart."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def read(self, scope):
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute('SELECT seq,digest FROM witness WHERE scope=?', (scope,)).fetchone()
+        return CheckpointStamp(*row) if row else None
+
+    def advance(self, scope, old, new):
+        with closing(sqlite3.connect(self.path)) as db:
+            count = db.execute('UPDATE witness SET seq=?, digest=? WHERE scope=? AND seq=? AND digest=?',
+                               (new.sequence, new.digest, scope, old.sequence, old.digest)).rowcount
+            db.commit()
+            return count == 1
+
+
+class CheckpointJournalTests(TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name).resolve()
+        self.local = root / 'checkpoint.sqlite'
+        self.witness_path = root / 'witness.sqlite'
+        self.backup = root / 'snapshot.sqlite'
+        self.scope = uuid4().hex
+        self.zero = checkpoint_genesis(self.scope)
+        with closing(sqlite3.connect(self.local)) as db:
+            db.executescript(_SCHEMA)
+            db.execute('INSERT INTO checkpoint_head VALUES (1,?,?)', (0, self.zero.digest))
+            db.commit()
+            with closing(sqlite3.connect(self.backup)) as snapshot:
+                db.backup(snapshot)
+        with closing(sqlite3.connect(self.witness_path)) as db:
+            db.execute('CREATE TABLE witness (scope TEXT PRIMARY KEY, seq INTEGER, digest TEXT)')
+            db.execute('INSERT INTO witness VALUES (?,?,?)', (self.scope, 0, self.zero.digest))
+            db.commit()
+        self.witness = FixtureWitness(self.witness_path)
+        self.journal = WitnessedCheckpointJournal(self.local, instance=self.scope, witness=self.witness)
+        self.account = uuid4().hex
+
+    def test_restart_and_stale_snapshot_never_reopen_revoked_state(self):
+        first = CheckpointEvent('enroll', self.account, 1)
+        second = CheckpointEvent('erase_account', self.account, 1, session_id=uuid4().hex)
+        one = self.journal.append(first, expected=self.zero)
+        two = self.journal.append(second, expected=one)
+        restarted = WitnessedCheckpointJournal(self.local, instance=self.scope,
+                                                witness=FixtureWitness(self.witness_path))
+        self.assertEqual(restarted.verified_history(), (two, [first, second]))
+        restored = WitnessedCheckpointJournal(self.backup, instance=self.scope, witness=self.witness)
+        with self.assertRaises(V2AuthorityUnavailable):
+            restored.verified_history()
+        with self.assertRaises(V2AuthorityUnavailable):
+            restored.append(first, expected=self.zero)
+        self.assertEqual(self.witness.read(self.scope), two)
+
+    def test_unconfirmed_mutation_quarantines_without_rewinding(self):
+        event = CheckpointEvent('erase_account', self.account, 1)
+        self.witness.advance = lambda *_: False
+        with self.assertRaises(V2AuthorityUnavailable):
+            self.journal.append(event, expected=self.zero)
+        self.assertEqual(self.witness.read(self.scope), self.zero)
+        with self.assertRaises(V2AuthorityUnavailable):
+            self.journal.verified_history()
+        with self.assertRaises(V2AuthorityUnavailable):
+            self.journal.append(event, expected=self.zero)
+
+    def test_conflicting_writes_have_exactly_one_winner(self):
+        def append(event):
+            try:
+                return self.journal.append(event, expected=self.zero)
+            except V2AuthorityUnavailable:
+                return None
+
+        first = CheckpointEvent('enroll', self.account, 1)
+        second = CheckpointEvent('enroll', uuid4().hex, 1)
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(append, (first, second)))
+        self.assertEqual(sum(value is not None for value in results), 1)
+        stamp, written = self.journal.verified_history()
+        self.assertEqual(written, [first if results[0] else second])
+        self.assertEqual(self.witness.read(self.scope), stamp)
+
+    def test_missing_witness_and_broken_history_deny_access(self):
+        first = CheckpointEvent('enroll', self.account, 1)
+        self.journal.append(first, expected=self.zero)
+        with closing(sqlite3.connect(self.local)) as db:
+            db.execute("UPDATE checkpoint_event SET kind='erase_account' WHERE sequence=1")
+            db.commit()
+        with self.assertRaises(V2AuthorityUnavailable):
+            self.journal.verified_history()
+        with closing(sqlite3.connect(self.witness_path)) as db:
+            db.execute('DELETE FROM witness')
+            db.commit()
+        with self.assertRaises(V2AuthorityUnavailable):
+            self.journal.verified_history()
