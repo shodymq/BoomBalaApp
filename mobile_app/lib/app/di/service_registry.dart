@@ -12,6 +12,10 @@ import '../../features/auth/data/api_mobile_auth_repository.dart';
 import '../../features/auth/data/api_sign_in_methods_repository.dart';
 import '../../features/auth/domain/sign_in_methods.dart';
 import '../../features/auth/data/api_phone_account_repository.dart';
+import '../../features/auth/data/api_phone_password_repository.dart';
+import '../../features/auth/data/secure_recovery_handle_store.dart';
+import '../../features/auth/domain/phone_password_auth.dart';
+import '../../features/auth/domain/recovery_handle.dart';
 import '../../features/auth/data/mobile_auth_session_storage.dart';
 import '../../features/auth/domain/phone_auth.dart';
 import '../../features/auth/domain/mobile_auth_repository.dart';
@@ -90,8 +94,24 @@ abstract final class ServiceRegistry {
         apiClient: apiClient,
         sessionStorage: mobileAuthSessionStorage,
       );
+  // Auth V2 phone+password: created only when the build flag is on, so a
+  // default/release build carries no reachable V2 repository.
+  static final PhonePasswordRepository? phonePasswordRepository =
+      AppEnvironment.phonePasswordV2Enabled
+          ? ApiPhonePasswordRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+            )
+          : null;
+  static final RecoveryHandleStore? recoveryHandleStore =
+      AppEnvironment.phonePasswordV2Enabled
+          ? SecureRecoveryHandleStore()
+          : null;
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,
+    phonePasswordRepository: phonePasswordRepository,
+    recoveryHandleStore: recoveryHandleStore,
+    phonePasswordAllowed: () => AppEnvironment.phonePasswordV2Enabled,
     devLoginAllowed: () => AppEnvironment.isDevLoginAvailable,
     phoneSignInAllowed: () => AppEnvironment.whatsappOtpEnabled,
   );

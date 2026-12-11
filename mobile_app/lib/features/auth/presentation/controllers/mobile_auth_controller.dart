@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/result.dart';
 import '../../domain/dev_login_repository.dart';
+import '../../domain/kz_phone.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
+import '../../domain/password_rules.dart';
 import '../../domain/phone_auth.dart';
+import '../../domain/phone_password_auth.dart';
+import '../../domain/recovery_handle.dart';
 
 enum MobileAuthStatus {
   idle,
@@ -36,7 +40,13 @@ class MobileAuthController extends ChangeNotifier {
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
     bool Function()? phoneSignInAllowed,
-  })  : _devLoginAllowed = devLoginAllowed ?? _never,
+    PhonePasswordRepository? phonePasswordRepository,
+    RecoveryHandleStore? recoveryHandleStore,
+    bool Function()? phonePasswordAllowed,
+  })  : _phonePassword = phonePasswordRepository,
+        _handleStore = recoveryHandleStore,
+        _phonePasswordAllowed = phonePasswordAllowed ?? _never,
+        _devLoginAllowed = devLoginAllowed ?? _never,
         _phoneSignInAllowed = phoneSignInAllowed ?? _never,
         _repository = repository,
         _restoreTimeout = restoreTimeout,
@@ -48,6 +58,18 @@ class MobileAuthController extends ChangeNotifier {
   static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
+  // Auth V2 phone + password. Extends this controller (no second controller,
+  // no second session store); inert unless the flag AND a repository exist.
+  final PhonePasswordRepository? _phonePassword;
+  final RecoveryHandleStore? _handleStore;
+  final bool Function() _phonePasswordAllowed;
+  PhoneV2Config _phoneV2Config = PhoneV2Config.disabled;
+  PhonePasswordException? _phonePasswordError;
+  bool _phonePasswordBusy = false;
+  // Registration succeeded but the user has not confirmed saving the account
+  // key yet: the session exists in storage, the app does not enter yet.
+  MobileAuthSession? _sessionAwaitingHandleAck;
+  String? _pendingRecoveryHandle;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
@@ -85,6 +107,7 @@ class MobileAuthController extends ChangeNotifier {
           _status == MobileAuthStatus.loading);
 
   bool get isBusy =>
+      _phonePasswordBusy ||
       _status == MobileAuthStatus.loading ||
       _status == MobileAuthStatus.verifying ||
       _isRefreshingProfile ||
@@ -188,6 +211,172 @@ class MobileAuthController extends ChangeNotifier {
       _errorMessage = 'Не удалось войти через $providerName. Попробуйте снова.';
       _status = MobileAuthStatus.error;
       notifyListeners();
+    }
+  }
+
+
+  // ---- Auth V2: phone + password -------------------------------------------
+
+  bool get canPhonePassword =>
+      _phonePasswordAllowed() && _phonePassword != null;
+
+  PhoneV2Config get phoneV2Config => _phoneV2Config;
+
+  /// Last failed phone-password step (code only; the UI picks neutral text).
+  PhonePasswordException? get phonePasswordError => _phonePasswordError;
+
+  /// The account key to show once, right after registration.
+  String? get pendingRecoveryHandle => _pendingRecoveryHandle;
+
+  bool get awaitingRecoveryHandleAck => _sessionAwaitingHandleAck != null;
+
+  void clearPhonePasswordError() {
+    if (_phonePasswordError == null) return;
+    _phonePasswordError = null;
+    notifyListeners();
+  }
+
+  /// Loads the global, account-independent flow switches. On failure every
+  /// flow stays hidden (fail closed) and the error code is reported.
+  Future<void> loadPhoneV2Config() async {
+    final repo = _phonePassword;
+    if (!canPhonePassword || repo == null) return;
+    try {
+      _phoneV2Config = await repo.config();
+      _phonePasswordError = null;
+    } on PhonePasswordException catch (e) {
+      _phoneV2Config = PhoneV2Config.disabled;
+      _phonePasswordError = e;
+    } catch (_) {
+      _phoneV2Config = PhoneV2Config.disabled;
+      _phonePasswordError = const PhonePasswordException('network');
+    }
+    notifyListeners();
+  }
+
+  Future<bool> signInWithPhonePassword({
+    required String phone,
+    required String password,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final normalized = normalizeKzMobile(phone);
+      if (normalized == null || !_passwordOk(password)) {
+        throw const PhonePasswordException('validation_error');
+      }
+      return _Adopt(await repo.login(phone: normalized, password: password));
+    });
+  }
+
+  Future<bool> registerWithPhonePassword({
+    required String phone,
+    required String password,
+    required String consentVersion,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final normalized = normalizeKzMobile(phone);
+      if (normalized == null ||
+          !_passwordOk(password) ||
+          consentVersion.trim().isEmpty) {
+        throw const PhonePasswordException('validation_error');
+      }
+      final result = await repo.register(
+        phone: normalized,
+        password: password,
+        consentVersion: consentVersion,
+      );
+      final handle = result.recoveryHandle;
+      if (handle == null) return _Adopt(result.session);
+      // Keep a local copy first; only then hold the app back for the ack.
+      final userId = result.session.user?.id;
+      if (userId != null) {
+        try {
+          await _handleStore?.save(userId, handle);
+        } catch (_) {
+          // The on-screen copy below is still shown; the user must save it.
+        }
+      }
+      return _Adopt(result.session, handle: handle);
+    });
+  }
+
+  Future<bool> resumeWithRecoveryHandle({
+    required String recoveryHandle,
+    required String password,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final handle = RecoveryHandleFormat.normalizeInput(recoveryHandle);
+      if (handle.isEmpty || !_passwordOk(password)) {
+        throw const PhonePasswordException('validation_error');
+      }
+      return _Adopt(
+        await repo.resume(recoveryHandle: handle, password: password),
+      );
+    });
+  }
+
+  /// The user confirmed the account key is saved: let the app proceed (the
+  /// existing onboarding/consent gate then runs as for any sign-in).
+  void confirmRecoveryHandleSaved() {
+    final session = _sessionAwaitingHandleAck;
+    if (session == null) return;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _session = session;
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  bool _passwordOk(String password) =>
+      PasswordRules.validate(password, _phoneV2Config.passwordPolicy) == null;
+
+  /// One step at a time: a second tap while busy is ignored (no second
+  /// request, no second Argon2 hash). Never retried automatically.
+  Future<bool> _phonePasswordStep(
+    Future<_Adopt> Function(PhonePasswordRepository repo) run,
+  ) async {
+    final repo = _phonePassword;
+    if (!canPhonePassword || repo == null) {
+      _phonePasswordError = const PhonePasswordException('feature_unavailable');
+      notifyListeners();
+      return false;
+    }
+    if (isBusy) return false;
+    final generation = ++_authOperationGeneration;
+    _phonePasswordBusy = true;
+    _phonePasswordError = null;
+    _errorMessage = null;
+    _pendingChallenge = null;
+    _isRestoringSession = false;
+    _status = MobileAuthStatus.loading;
+    notifyListeners();
+    try {
+      final adopted = await run(repo);
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      if (adopted.handle != null) {
+        _sessionAwaitingHandleAck = adopted.session;
+        _pendingRecoveryHandle = adopted.handle;
+        _status = MobileAuthStatus.unauthenticated;
+      } else {
+        _session = adopted.session;
+        _status = MobileAuthStatus.authenticated;
+      }
+      notifyListeners();
+      return true;
+    } on PhonePasswordException catch (e) {
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      _phonePasswordError = e;
+      _status = MobileAuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      _phonePasswordError = const PhonePasswordException('network');
+      _status = MobileAuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
     }
   }
 
@@ -516,6 +705,12 @@ class MobileAuthController extends ChangeNotifier {
   /// authentication state without a logout call (the session no longer exists).
   Future<void> onAccountDeleted() async {
     _authOperationGeneration++;
+    final deletedId = _session?.user?.id;
+    if (deletedId != null) {
+      try {
+        await _handleStore?.delete(deletedId);
+      } catch (_) {}
+    }
     await _repository.clearSession();
     _isRestoringSession = false;
     _session = null;
@@ -596,6 +791,8 @@ class MobileAuthController extends ChangeNotifier {
       // Storage failure must not keep the user signed in on screen.
     }
     _authOperationGeneration++;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
     // A definite signed-out state: a bootstrap still in flight is superseded.
     _isRestoringSession = false;
     _session = null;
@@ -778,4 +975,11 @@ class MobileAuthController extends ChangeNotifier {
   String _normalizeEmail(String value) {
     return value.trim().toLowerCase();
   }
+}
+
+class _Adopt {
+  const _Adopt(this.session, {this.handle});
+
+  final MobileAuthSession session;
+  final String? handle;
 }
