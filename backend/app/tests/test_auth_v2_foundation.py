@@ -262,6 +262,48 @@ class PostgresTests(TestCase):
                 self.assertIsNotNone(db.get(MobilePhoneCredential, control))
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_password_path_uses_own_account_and_requires_authority(self):
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'auth-v2-reg:{uuid4().hex}'))
+        service = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'x'*32,
+                                      key_version=1, consent_versions={'fixture-consent'})
+        # Synthetic-only fixture; no OTP provider exists in this test.
+        suffix = int(uuid4().hex[:8], 16) % 10**7
+        number = f'+7000{suffix:07}'
+        client = uuid4().hex * 2
+        args = dict(number=number, password='жақсысөзқазақ', client_fingerprint=client,
+                    transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            registration = service.register(db, **args, consent_version='fixture-consent')
+            db.commit()
+            self.assertNotIn(registration.account_key, repr(registration))
+            self.assertEqual(len(registration.account_key.replace('-', '')), 27)
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException) as duplicate:
+                service.register(db, **args, consent_version='fixture-consent')
+            self.assertEqual(duplicate.exception.code, 'credential_unavailable')
+            self.assertEqual(db.scalar(select(MobileUser).where(MobileUser.id == registration.user_id))
+                             .privacy_consent_version, 'fixture-consent')
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException) as absent:
+                service.authenticate_lookup(db, **args, trusted_lookup=None)
+            self.assertEqual(absent.exception.code, 'invalid_credentials')
+        with Session(self.engine) as db:
+            with self.assertRaises(DomainHTTPException):
+                service.authenticate_lookup(db, **{**args, 'password': 'different passphrase'},
+                                            trusted_lookup=lambda _: TrustedCredentialState(1, True))
+        with Session(self.engine) as db:
+            user = service.authenticate_lookup(db, **args, trusted_lookup=lambda uid:
+                                               TrustedCredentialState(1, True) if uid == registration.user_id else None)
+            self.assertEqual(user.id, registration.user_id)
+            self.assertIsNone(user.phone)
+            self.assertIsNone(user.phone_verified_at)
+            self.assertIsNone(db.scalar(select(MobileSession).where(MobileSession.mobile_user_id == user.id)))
+            self.assertNotIn(number, db.get(MobilePhoneCredential, user.id).lookup_digest)
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):
         prefix = f'auth-v2-fixture:{uuid4().hex}'
         def limiter(url):
