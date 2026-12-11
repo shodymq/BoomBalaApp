@@ -122,7 +122,16 @@ class _AppTextFieldState extends State<AppTextField> {
                   decoration: InputDecoration(
                     isCollapsed: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                    // The decorated container draws the one frame. The app
+                    // InputDecorationTheme sets enabled/focused/error borders
+                    // and a fill, which showed as a second inner frame.
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
                     hintText: widget.hint,
                     hintStyle: SKTextStyles.body.copyWith(
                       color: c.textTertiary,
