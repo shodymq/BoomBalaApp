@@ -1,0 +1,1 @@
+{"enabled":true,"registrationEnabled":true,"loginEnabled":true,"resumeEnabled":true,"recoveryEnabled":true,"verificationEnabled":false,"passwordReauthEnabled":false,"locales":["ru","kk"],"passwordPolicy":{"minLength":15,"maxLength":128}}

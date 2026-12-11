@@ -204,6 +204,27 @@ abstract final class AppEnvironment {
     _whatsappOtpTestOverride = value;
   }
 
+  /// Auth V2 phone + password. OFF by default and never switched on by a
+  /// release build on its own: it needs
+  /// `--dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED=true`, and the server has
+  /// its own per-flow flags (see PhoneV2Config).
+  static const _phonePasswordV2Requested = bool.fromEnvironment(
+    'MOBILE_PHONE_PASSWORD_V2_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _phonePasswordV2TestOverride;
+
+  static bool get phonePasswordV2Enabled =>
+      _phonePasswordV2TestOverride ?? _phonePasswordV2Requested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set phonePasswordV2TestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _phonePasswordV2TestOverride = value;
+  }
+
   static const _useMockBirthdayRequests = bool.fromEnvironment(
     'MOBILE_USE_MOCK_BIRTHDAY_REQUESTS',
     defaultValue: false,
