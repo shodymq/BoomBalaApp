@@ -10,10 +10,12 @@ class DomainHTTPException(HTTPException):
         status_code: int = status.HTTP_400_BAD_REQUEST,
         details: list[dict[str, str | None]] | None = None,
         headers: dict[str, str] | None = None,
+        retry_after_seconds: int | None = None,
     ) -> None:
         self.code = code
         self.message = message
         self.details = details or []
+        self.retry_after_seconds = retry_after_seconds
         super().__init__(status_code=status_code, detail=message, headers=headers)
 
 

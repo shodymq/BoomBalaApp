@@ -571,19 +571,24 @@ class MobileAuthService:
         user, session = self._authenticate_access_token(access_token)
         if session.mobile_user_id != user.id:
             raise self.authentication_required_exception()
-        generation = session.v2_credential_generation
-        if generation is not None:
-            authority = self._v2_session_authority
-            try:
-                revoked = authority is not None and authority.revoke(user.id, session.id, generation)
-            except V2AuthorityUnavailable:
-                revoked = False
-            if not revoked:
-                raise DomainHTTPException(
-                    code='auth_temporarily_unavailable', status_code=503,
-                    message='Sign out is temporarily unavailable.', headers={'Retry-After': '1'},
-                )
+        self.revoke_v2_session_authority(session)
         self.session_repository.revoke(session)
+
+    def revoke_v2_session_authority(self, session: MobileSession) -> None:
+        """Record revocation outside a restorable database, then let caller persist it."""
+        generation = session.v2_credential_generation
+        if generation is None:
+            return
+        authority = self._v2_session_authority
+        try:
+            revoked = authority is not None and authority.revoke(session.mobile_user_id, session.id, generation)
+        except V2AuthorityUnavailable:
+            revoked = False
+        if not revoked:
+            raise DomainHTTPException(
+                code='auth_temporarily_unavailable', status_code=503,
+                message='Sign out is temporarily unavailable.', headers={'Retry-After': '1'}, retry_after_seconds=1,
+            )
 
     def authenticate_access_token(self, access_token: str) -> MobileUser:
         user, _ = self._authenticate_access_token(access_token)

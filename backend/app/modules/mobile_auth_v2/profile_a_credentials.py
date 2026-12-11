@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import hmac
 import secrets
 
@@ -21,13 +21,15 @@ from ...core.security.passwords import (
     PasswordPolicyError, hash_password, normalize_v2_password, run_dummy_password_verification,
     validate_new_v2_password, verify_password,
 )
-from ...db.models import MobilePhoneCredential, MobileUser
+from ...db.models import MobilePasswordReauthProof, MobilePhoneCredential, MobileSession, MobileUser
 from ..mobile_phone_auth.kz_phone import InvalidKazakhstanPhone, normalize_kz_mobile
 from .admission import run_v2_kdf
 from .foundation import TrustedCredentialState, credential_may_authenticate
 from .profile_a_lease import LookupEligibility, VerifiedCohortTransition, unverified_lookup_eligibility
 
 _BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+PASSWORD_PROOF_TTL_SECONDS = 300
+_ISOLATED_PROOF_PURPOSES = frozenset({'password_change', 'handle_rotate', 'account_deletion'})
 
 
 def _opaque_key() -> str:
@@ -172,6 +174,63 @@ class ProfileACredentials:
             client_fingerprint=client_fingerprint, password=password,
             trusted_lookup=trusted_lookup, permitted=lambda cred: cred.state in {'unverified', 'detached'},
         )
+
+    def proof_digest(self, secret: str) -> str:
+        return self._digest('password-reauth-proof', secret)
+
+    def stage_password_proof(
+        self, db: Session, *, user_id: str, session_id: str, purpose: str, password: str,
+        client_fingerprint: str, trusted_lookup: Callable[[str], TrustedCredentialState | None],
+        session_is_current: Callable[[], bool],
+    ) -> str:
+        """Verify one password and add a scoped proof; caller commits before disclosure."""
+        if purpose not in _ISOLATED_PROOF_PURPOSES:
+            raise _error('feature_unavailable', 404)
+        try:
+            candidate_password = normalize_v2_password(password)
+        except PasswordPolicyError:
+            raise _error('invalid_credentials', 401) from None
+        row = db.get(MobilePhoneCredential, user_id)
+        auth_session = db.get(MobileSession, session_id)
+        is_v2 = (
+            row is not None and auth_session is not None and auth_session.mobile_user_id == user_id
+            and auth_session.v2_credential_generation == row.generation
+            and self._active(db.get(MobileUser, user_id))
+            and credential_may_authenticate(row, trusted_lookup)
+        )
+        initial_hash = row.password_hash if is_v2 else None
+        generation = row.generation if is_v2 else None
+
+        def verify() -> bool:
+            if initial_hash is None:
+                run_dummy_password_verification(candidate_password)
+                return False
+            return verify_password(candidate_password, initial_hash)
+
+        if not self._hash(self._digest('password-step-up-user', user_id), client_fingerprint, verify):
+            raise _error('invalid_credentials', 401)
+
+        user = db.scalar(select(MobileUser).where(MobileUser.id == user_id)
+                         .execution_options(populate_existing=True).with_for_update())
+        credential = db.scalar(select(MobilePhoneCredential).where(MobilePhoneCredential.user_id == user_id)
+                               .execution_options(populate_existing=True).with_for_update())
+        session = db.scalar(select(MobileSession).where(MobileSession.id == session_id)
+                            .execution_options(populate_existing=True).with_for_update())
+        now = datetime.now(UTC)
+        if (not self._active(user) or credential is None or credential.generation != generation
+                or credential.password_hash != initial_hash or session is None or session.mobile_user_id != user_id
+                or session.revoked_at is not None or session.expires_at <= now
+                or session.v2_credential_generation != generation
+                or not credential_may_authenticate(credential, trusted_lookup)
+                or not session_is_current()):
+            raise _error('invalid_credentials', 401)
+
+        raw_proof = secrets.token_urlsafe(32)
+        db.add(MobilePasswordReauthProof(
+            digest=self.proof_digest(raw_proof), user_id=user_id, session_id=session_id,
+            purpose=purpose, generation=generation, expires_at=now + timedelta(seconds=PASSWORD_PROOF_TTL_SECONDS),
+        ))
+        return raw_proof
 
     @staticmethod
     def _active(user: MobileUser | None) -> bool:
