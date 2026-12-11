@@ -47,6 +47,6 @@ result=$("$pg/psql" -XAt -v ON_ERROR_STOP=1 -h "$d" -p 54881 -d "$base" -c \
 echo "MIGRATION PASS: legacy sentinel unchanged; one ledger row"
 "$pg/postgres" --version
 "$redis/redis-server" --version
-run -m unittest app.tests.test_auth_v2_foundation app.tests.test_mobile_account_deletion app.tests.test_account_deletion_journal >"$d/tests.log" 2>&1 || { tail -120 "$d/tests.log"; exit 1; }
+run -m unittest app.tests.test_auth_v2_checkpoint_journal app.tests.test_auth_v2_foundation app.tests.test_mobile_account_deletion app.tests.test_account_deletion_journal >"$d/tests.log" 2>&1 || { tail -120 "$d/tests.log"; exit 1; }
 tail -5 "$d/tests.log"
 run -m scripts.benchmark_auth_v2_admission

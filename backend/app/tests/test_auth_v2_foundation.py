@@ -241,15 +241,26 @@ class PostgresTests(TestCase):
         with restore.connect() as conn:
             self.assertIsNone(conn.exec_driver_sql("SELECT to_regclass('public.mobile_users')").scalar_one())
         uid, session, proof = self._fixture()
-        stale, _, _ = self._fixture(generation=1)
+        stale, stale_sid, _ = self._fixture(generation=1)
         control, _, _ = self._fixture()
         # Make the old snapshot before either the erasure or a password change.
         with TemporaryDirectory(prefix='auth-v2-dump-') as tmp:
+            from app.modules.mobile_auth_v2.checkpoint_authority import RehearsalCheckpointAuthority
+            from app.tests.test_auth_v2_checkpoint_journal import create_rehearsal_journal
+
+            journal = create_rehearsal_journal(Path(tmp).resolve())
+            former = RehearsalCheckpointAuthority(journal)
+            for account in (uid, stale, control):
+                self.assertTrue(former.enroll(account, 1))
+            self.assertTrue(former.authorize_new(stale, stale_sid, 1))
+            self.assertTrue(former.authorize_new(uid, session, 1))
             dump = Path(tmp) / 'snapshot.dump'
             cmd = ['-h', source.query['host'], '-p', source.query['port']]
             subprocess.run([f'{PGBIN}/pg_dump', *cmd, '-Fc', '--no-owner', '--no-acl',
                             '-f', str(dump), source.database], check=True, capture_output=True)
             external = DeletionJournal(str(Path(tmp) / 'deletion.ndjson'), required=True)
+            operation = uuid4().hex
+            self.assertTrue(former.begin_password_change(stale, stale_sid, 1, operation))
             with Session(self.engine) as db:
                 db.get(MobilePhoneCredential, stale).generation = 2
                 db.get(MobilePhoneCredential, stale).password_hash = hash_password('synthetic-new-credential')
@@ -258,20 +269,25 @@ class PostgresTests(TestCase):
                                                  clerk_deleter=Mock(), journal=external)
                 self.assertEqual(service.request_deletion(db.get(MobileUser, uid), channel='fixture').status,
                                  'deleted')
+            self.assertTrue(former.finish_password_change(stale, 1, operation))
+            self.assertTrue(former.erase_account(uid, session, 1))
+            # A fresh authority instance opens the same durable files, not app backup state.
+            authority = RehearsalCheckpointAuthority(journal)
+            self.assertFalse(authority.is_current(stale, stale_sid, 1))
+            self.assertFalse(authority.is_current(uid, session, 1))
+            self.assertFalse(authority.lookup(uid).active)
             self.assertEqual(external.read_user_ids(), [uid])
             subprocess.run([f'{PGBIN}/pg_restore', *cmd, '--exit-on-error', '--no-owner', '--no-acl',
                             '-d', target.database, str(dump)], check=True, capture_output=True)
             with Session(restore) as db:
                 old = db.get(MobilePhoneCredential, stale)
                 self.assertTrue(verify_password('synthetic only password', old.password_hash))
-                # Fixture authority from outside the restored DB. No production
-                # signer, freshness proof, or secret is simulated as accepted.
-                floor = {stale: TrustedCredentialState(2, True), control: TrustedCredentialState(1, True),
-                         uid: TrustedCredentialState(2, False)}
                 self.assertFalse(verify_restored_password(old, 'synthetic only password'))
-                self.assertFalse(verify_restored_password(old, 'synthetic only password', trusted_lookup=floor.get))
+                self.assertFalse(verify_restored_password(old, 'synthetic only password', trusted_lookup=authority.lookup))
                 self.assertTrue(verify_restored_password(db.get(MobilePhoneCredential, control),
-                                                         'synthetic only password', trusted_lookup=floor.get))
+                                                         'synthetic only password', trusted_lookup=authority.lookup))
+                self.assertFalse(verify_restored_password(db.get(MobilePhoneCredential, uid),
+                                                          'synthetic only password', trusted_lookup=authority.lookup))
                 service = AccountDeletionService(session=db, profile_service=Mock(), verifier=Mock(),
                                                  clerk_deleter=Mock())
                 self.assertEqual([service.replay_erasure(user) for user in external.read_user_ids()], ['erased'])
