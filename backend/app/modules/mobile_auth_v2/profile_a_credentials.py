@@ -38,6 +38,17 @@ def _opaque_key() -> str:
     return encoded + check
 
 
+def _parse_account_key(value: str) -> str | None:
+    if len(value) > 40 or not value.isascii():
+        return None
+    compact = value.replace('-', '').upper()
+    if len(compact) != 27 or any(c not in _BASE32 for c in compact):
+        return None
+    body = compact[:-1]
+    check = _BASE32[sum((i + 1) * _BASE32.index(char) for i, char in enumerate(body)) % 32]
+    return compact if compact[-1] == check else None
+
+
 def _error(code: str, status: int) -> DomainHTTPException:
     return DomainHTTPException(code=code, status_code=status, message='Unable to complete authentication.')
 
@@ -120,40 +131,82 @@ class ProfileACredentials:
         transition: VerifiedCohortTransition | None,
         trusted_lookup: Callable[[str], TrustedCredentialState | None] | None,
     ) -> MobileUser:
-        """Check phone/password, then revalidate under account → credential locks.
-
-        The lock remains held for a future caller to use the existing session
-        issuer in the same transaction. No tokens are created by this method.
-        """
         lookup = self._lookup(number)
+
+        def permitted(cred: MobilePhoneCredential) -> bool:
+            return (
+                unverified_lookup_eligibility(cred, now=datetime.now(UTC), transition=transition)
+                is LookupEligibility.ELIGIBLE
+                and db.scalar(select(MobileUser.id).where(MobileUser.phone == number)) is None
+            )
+
+        return self._authenticate(
+            db,
+            stmt=select(MobilePhoneCredential).where(
+                MobilePhoneCredential.key_version == self._version,
+                MobilePhoneCredential.lookup_digest == lookup,
+                MobilePhoneCredential.state == 'unverified',
+            ),
+            fingerprint=lookup, client_fingerprint=client_fingerprint, password=password,
+            trusted_lookup=trusted_lookup, permitted=permitted,
+        )
+
+    def resume(
+        self, db: Session, *, account_key: str, password: str, client_fingerprint: str,
+        trusted_lookup: Callable[[str], TrustedCredentialState | None] | None,
+    ) -> MobileUser:
+        """Only the matching limited account; no reacquisition of its former lookup."""
+        compact = _parse_account_key(account_key)
+        digest = self._digest('handle', compact) if compact is not None else None
+        stmt = select(MobilePhoneCredential).where(
+            MobilePhoneCredential.key_version == self._version,
+            MobilePhoneCredential.handle_digest == digest,
+            MobilePhoneCredential.state.in_(('unverified', 'detached')),
+        ) if digest is not None else None
+        return self._authenticate(
+            db, stmt=stmt, fingerprint=digest or self._digest('invalid-handle', ''),
+            client_fingerprint=client_fingerprint, password=password,
+            trusted_lookup=trusted_lookup, permitted=lambda cred: cred.state in {'unverified', 'detached'},
+        )
+
+    @staticmethod
+    def _active(user: MobileUser | None) -> bool:
+        return bool(user and user.is_active and user.deleted_at is None)
+
+    def _authenticate(
+        self, db: Session, *, stmt, fingerprint: str, client_fingerprint: str, password: str,
+        trusted_lookup: Callable[[str], TrustedCredentialState | None] | None,
+        permitted: Callable[[MobilePhoneCredential], bool],
+    ) -> MobileUser:
+        """Exactly one real or dummy KDF after admission, then locked recheck."""
         try:
             normalised = normalize_v2_password(password)
         except PasswordPolicyError:
             raise _error('invalid_credentials', 401) from None
-        stmt = select(MobilePhoneCredential).where(
-            MobilePhoneCredential.key_version == self._version,
-            MobilePhoneCredential.lookup_digest == lookup,
-            MobilePhoneCredential.state == 'unverified',
-        )
-        candidate = db.scalar(stmt)
+        candidate = db.scalar(stmt) if stmt is not None else None
+        uid = candidate.user_id if candidate is not None else None
         generation = candidate.generation if candidate is not None else None
-        snapshot_hash = candidate.password_hash if candidate is not None else None
+        eligible = (
+            candidate is not None
+            and self._active(db.get(MobileUser, uid))
+            and permitted(candidate)
+            and credential_may_authenticate(candidate, trusted_lookup)
+        )
+        snapshot_hash = candidate.password_hash if eligible else None
+
         def check() -> bool:
             if snapshot_hash is None:
                 run_dummy_password_verification(normalised)
                 return False
             return verify_password(normalised, snapshot_hash)
-        if not self._hash(lookup, client_fingerprint, check) or candidate is None:
+
+        if not self._hash(fingerprint, client_fingerprint, check) or uid is None:
             raise _error('invalid_credentials', 401)
-        user = db.scalar(select(MobileUser).where(MobileUser.id == candidate.user_id)
+        user = db.scalar(select(MobileUser).where(MobileUser.id == uid)
                          .execution_options(populate_existing=True).with_for_update())
         cred = db.scalar(stmt.execution_options(populate_existing=True).with_for_update())
-        if (user is None or not user.is_active or user.deleted_at is not None or cred is None
-                or cred.user_id != user.id or cred.generation != generation
-                or cred.password_hash != snapshot_hash
-                or db.scalar(select(MobileUser.id).where(MobileUser.phone == number)) is not None
-                or unverified_lookup_eligibility(cred, now=datetime.now(UTC), transition=transition)
-                is not LookupEligibility.ELIGIBLE
-                or not credential_may_authenticate(cred, trusted_lookup)):
+        if (not self._active(user) or cred is None or cred.user_id != uid
+                or cred.generation != generation or cred.password_hash != snapshot_hash
+                or not permitted(cred) or not credential_may_authenticate(cred, trusted_lookup)):
             raise _error('invalid_credentials', 401)
         return user

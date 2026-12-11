@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event
 from unittest import TestCase, skipUnless
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from sqlalchemy import create_engine, select
@@ -322,6 +322,59 @@ class PostgresTests(TestCase):
             self.assertIsNone(user.phone_verified_at)
             self.assertIsNone(db.scalar(select(MobileSession).where(MobileSession.mobile_user_id == user.id)))
             self.assertNotIn(number, db.get(MobilePhoneCredential, user.id).lookup_digest)
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_resume_and_dummy_for_inactive_expired_and_untrusted(self):
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        module = 'app.modules.mobile_auth_v2.profile_a_credentials'
+        prefix = f'auth-v2-resume:{uuid4().hex}'
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS, redis_key_prefix=prefix))
+        service = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'y'*32,
+                                      key_version=1, consent_versions={'fixture'})
+        number = f'+7001{int(uuid4().hex[:8], 16) % 10**7:07}'
+        password = 'жақсысөзқазақ'
+        setup = dict(number=number, password=password, client_fingerprint=uuid4().hex*2,
+                     transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            registration = service.register(db, **setup, consent_version='fixture')
+            db.commit()
+        uid = registration.user_id
+        def authority(user_id):
+            return TrustedCredentialState(1, True) if user_id == uid else None
+
+        def denied(transition, provider):
+            with Session(self.engine) as db, patch(module + '.run_dummy_password_verification') as dummy, \
+                    patch(module + '.verify_password') as real:
+                arg = {**setup, 'transition': transition, 'client_fingerprint': uuid4().hex*2}
+                with self.assertRaises(DomainHTTPException) as err:
+                    service.authenticate_lookup(db, **arg, trusted_lookup=provider)
+                self.assertEqual(err.exception.code, 'invalid_credentials')
+                dummy.assert_called_once()
+                real.assert_not_called()
+
+        expired_transition = VerifiedCohortTransition(datetime.now(UTC) - timedelta(days=31))
+        denied(expired_transition, authority)
+        denied(None, authority)
+        denied(VerifiedCohortTransition(None), None)
+        with Session(self.engine) as db:
+            user = service.resume(db, account_key=registration.account_key.lower(), password=password,
+                                  client_fingerprint=uuid4().hex*2, trusted_lookup=authority)
+            self.assertEqual(user.id, uid)
+            self.assertIsNone(user.phone)
+            db.rollback()
+        with Session(self.engine) as db:
+            user = db.get(MobileUser, uid)
+            user.is_active = False
+            db.commit()
+        denied(VerifiedCohortTransition(None), authority)
+        with Session(self.engine) as db, patch(module + '.run_dummy_password_verification') as dummy, \
+                patch(module + '.verify_password') as real:
+            with self.assertRaises(DomainHTTPException):
+                service.resume(db, account_key=registration.account_key, password=password,
+                               client_fingerprint=uuid4().hex*2, trusted_lookup=authority)
+            dummy.assert_called_once()
+            real.assert_not_called()
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):
