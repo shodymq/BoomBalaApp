@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.time.business_time import business_today
 from app.core.database.session import get_db_session
 from app.db.models import Base
 from app.db.models.birthday_package import BirthdayPackage
@@ -129,7 +130,7 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
                 'name': 'Amina',
                 'phone': '+77070000000',
                 'branchId': 'branch-main',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
                 'roomId': 'legacy-room-preference',
                 'slotId': 'legacy-slot-preference',
                 'guestCount': 12,
@@ -300,7 +301,7 @@ class BirthdayLeadEndpointTests(unittest.TestCase):
                 'name': 'Amina',
                 'phone': '+77070000000',
                 'branchId': 'shymkent-mega',
-                'preferredDate': str(date.today()),
+                'preferredDate': str(business_today()),
                 'guestCount': 12,
                 'packageId': 'package-slug',
             },

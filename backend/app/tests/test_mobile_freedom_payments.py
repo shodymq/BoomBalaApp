@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.time.business_time import business_today
 from app.core.config.settings import Settings, get_settings
 from app.core.database.session import get_db_session
 from app.core.rate_limit.service import reset_rate_limit_state
@@ -298,14 +299,14 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 '/api/v1/mobile/payments/quote',
                 {
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ),
             (
                 '/api/v1/mobile/payments/freedom/quote',
                 {
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ),
             (
@@ -313,7 +314,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 {
                     'idempotencyKey': 'disabled-legacy-payment-1',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ),
             (
@@ -321,7 +322,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 {
                     'idempotencyKey': 'disabled-freedom-payment-1',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ),
             (
@@ -358,7 +359,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'disabled-legacy-payment-1',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             )
             self.assertEqual(retry.status_code, 503)
@@ -440,7 +441,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             headers=headers,
             json={
                 'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': 1,
             },
         )
@@ -456,7 +457,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             headers=headers,
             json={
                 'ticketItems': [{'ticketItemId': 'ticket-rounding', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': 0,
             },
         )
@@ -474,7 +475,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             headers=headers,
             json={
                 'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': 100,
             },
         )
@@ -494,7 +495,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             headers=headers,
             json={
                 'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': 2700,
             },
         )
@@ -609,7 +610,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                         'quantity': 2,
                     }
                 ],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
             },
         )
 
@@ -701,7 +702,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-check-pay-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             )
             self.assertEqual(response.status_code, 200)
@@ -771,7 +772,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-postgres-concurrent-pay-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ).json()
 
@@ -819,14 +820,14 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             base = {
                 'idempotencyKey': 'kaspi-integrity-check-1234',
                 'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
             }
             created = self.client.post('/api/v1/mobile/payments/init', headers=headers, json=base)
             self.assertEqual(created.status_code, 200)
             payment_id = created.json()['paymentId']
 
             changed_items = {**base, 'ticketItems': [{'ticketItemId': 'ticket-adult', 'quantity': 1}]}
-            changed_date = {**base, 'visitDate': str(date.today() + timedelta(days=1))}
+            changed_date = {**base, 'visitDate': str(business_today() + timedelta(days=1))}
             changed_bonus = {**base, 'requestedBonusAmount': 1}
             for changed in (changed_items, changed_date, changed_bonus):
                 response = self.client.post('/api/v1/mobile/payments/init', headers=headers, json=changed)
@@ -850,7 +851,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             payload = {
                 'idempotencyKey': 'kaspi-nonzero-to-zero-1234',
                 'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': 1000,
             }
             first = self.client.post('/api/v1/mobile/payments/init', headers=headers, json=payload)
@@ -893,7 +894,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                     json={
                         'idempotencyKey': 'kaspi-zero-race-1234',
                         'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                        'visitDate': str(date.today()),
+                        'visitDate': str(business_today()),
                         'requestedBonusAmount': 2700,
                     },
                 )
@@ -916,7 +917,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-expired-check-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ).json()
             with self.SessionLocal() as session:
@@ -934,7 +935,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-expired-pay-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                     'requestedBonusAmount': 500,
                 },
             ).json()
@@ -970,7 +971,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                     json={
                         'idempotencyKey': key,
                         'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                        'visitDate': str(date.today()),
+                        'visitDate': str(business_today()),
                     },
                 ).json()
                 response = self.client.get(
@@ -983,7 +984,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-non-kzt-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ).json()
             with self.SessionLocal() as session:
@@ -1011,7 +1012,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
                 json={
                     'idempotencyKey': 'kaspi-source-allowlist-1234',
                     'ticketItems': [{'ticketItemId': 'ticket-kids', 'quantity': 1}],
-                    'visitDate': str(date.today()),
+                    'visitDate': str(business_today()),
                 },
             ).json()
             source_patch.stop()
@@ -1809,7 +1810,7 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             json={
                 'idempotencyKey': idempotency_key,
                 'ticketItems': selected_items,
-                'visitDate': str(date.today()),
+                'visitDate': str(business_today()),
                 'requestedBonusAmount': requested_bonus_amount,
             },
         )
