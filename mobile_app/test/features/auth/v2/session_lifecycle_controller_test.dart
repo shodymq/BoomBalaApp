@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/core/utils/result.dart';
+import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 
 import '../../../helpers/fake_phone_password.dart';
@@ -22,7 +24,37 @@ Future<
   return (c: c, base: base);
 }
 
+class _SyncRepo extends NoopAuthRepository {
+  int syncs = 0;
+  Result<MobileAuthSession?> answer = const Success<MobileAuthSession?>(null);
+  @override
+  Future<Result<MobileAuthSession?>> syncSession(
+      MobileAuthSession session) async {
+    syncs++;
+    return answer;
+  }
+}
+
 void main() {
+  test('reconcileSession runs exactly ONE sync and keeps the session offline',
+      () async {
+    final base = _SyncRepo();
+    final c = MobileAuthController(
+      repository: base,
+      phonePasswordRepository: FakePhonePasswordRepository(),
+      recoveryHandleStore: MemoryHandleStore(),
+      phonePasswordAllowed: () => true,
+    );
+    await c.signInWithPhonePassword(
+        phone: _phone, password: 'correct horse battery');
+    base.answer = const Failure<MobileAuthSession?>('offline');
+    await c.reconcileSession();
+    expect(base.syncs, 1);
+    expect(c.status, MobileAuthStatus.authenticated,
+        reason: 'offline never destroys the session');
+    expect(c.session, isNotNull);
+  });
+
   test('adoptReplacementSession swaps the pair without a state change',
       () async {
     final m = await _signedIn();

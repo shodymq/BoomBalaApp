@@ -66,11 +66,13 @@ class _OtpCodeStepState<T> extends State<OtpCodeStep<T>> {
   }
 
   Future<void> _submit() async {
+    // The page may swap this widget out as soon as the flow is done, so the
+    // callback is captured first and still delivered.
+    final onDone = widget.onDone;
     final ok = await _c.submitCode(_code.text);
-    if (ok && mounted) {
-      _code.clear();
-      widget.onDone?.call(_c.result as T);
-    }
+    if (!ok) return;
+    if (mounted) _code.clear();
+    onDone?.call(_c.result as T);
   }
 
   @override
