@@ -12,6 +12,7 @@ from ..mobile_auth.dependencies import get_mobile_access_token, get_mobile_auth_
 from ..mobile_auth.schemas import MobileAuthResponse
 from ..mobile_auth.service import MobileAuthService
 from .foundation import TrustedCredentialState
+from .password_change import PasswordChangeCheckpoint, stage_and_commit_password_change
 from .profile_a_credentials import PASSWORD_PROOF_TTL_SECONDS, ProfileACredentials
 from .profile_a_lease import VerifiedCohortTransition
 
@@ -34,6 +35,11 @@ class ProfileARuntime:
 def get_profile_a_runtime() -> ProfileARuntime:
     # The application never installs a production (or staging) override in
     # this candidate. Absent trusted infrastructure is not an enablement path.
+    raise DomainHTTPException(code='feature_unavailable', status_code=404,
+                              message='This method of signing in is unavailable.')
+
+
+def get_password_change_checkpoint() -> PasswordChangeCheckpoint:
     raise DomainHTTPException(code='feature_unavailable', status_code=404,
                               message='This method of signing in is unavailable.')
 
@@ -157,3 +163,45 @@ def password_reauth(
         db.rollback()
         raise
     return PasswordReauthResponse(reauthProof=proof, expiresInSeconds=PASSWORD_PROOF_TTL_SECONDS)
+
+
+class PasswordChangeRequest(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True, extra='forbid')
+    reauth_proof: SecretStr = Field(alias='reauthProof', min_length=1, max_length=128)
+    new_password: SecretStr = Field(alias='newPassword', min_length=1, max_length=1024)
+
+
+class PasswordChangeResponse(BaseModel):
+    session: MobileAuthResponse
+
+
+@router.post('/change', response_model=PasswordChangeResponse, response_model_exclude_none=True)
+def password_change(
+    payload: PasswordChangeRequest, request: Request, response: Response,
+    runtime: ProfileARuntime = Depends(get_profile_a_runtime),
+    checkpoint: PasswordChangeCheckpoint = Depends(get_password_change_checkpoint),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+    access_token: str = Depends(get_mobile_access_token),
+) -> PasswordChangeResponse:
+    response.headers['Cache-Control'] = 'no-store'
+    if not service.settings.is_test:
+        get_profile_a_runtime()
+    user, current = service.authenticate_access_context(access_token)
+    uid, sid, generation = user.id, current.id, current.v2_credential_generation
+    if generation is None:
+        get_password_change_checkpoint()
+    db = service.user_repository.db
+
+    hashed = runtime.credentials.hash_replacement_password(
+        user_id=uid, password=payload.new_password.get_secret_value(),
+        client_fingerprint=runtime.credentials.client_fingerprint(client_ip(request, service.settings)),
+    )
+    cohort = runtime.checkpoint.cohort()
+    session = stage_and_commit_password_change(
+        db, user_id=uid, session_id=sid, generation=generation,
+        proof_digest=runtime.credentials.proof_digest(payload.reauth_proof.get_secret_value()),
+        password_hash=hashed, handle_key_version=runtime.credentials.handle_key_version,
+        checkpoint=checkpoint, stage_replacement=lambda owner, credential:
+        service.stage_isolated_profile_a_session(db, owner, credential, cohort=cohort),
+    )
+    return PasswordChangeResponse(session=session)

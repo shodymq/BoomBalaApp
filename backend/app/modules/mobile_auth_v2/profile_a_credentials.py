@@ -178,6 +178,19 @@ class ProfileACredentials:
     def proof_digest(self, secret: str) -> str:
         return self._digest('password-reauth-proof', secret)
 
+
+    @property
+    def handle_key_version(self) -> int:
+        return self._version
+
+    def hash_replacement_password(self, *, user_id: str, password: str, client_fingerprint: str) -> str:
+        try:
+            normalised = validate_new_v2_password(password)
+        except PasswordPolicyError:
+            raise _error('validation_error', 422) from None
+        return self._hash(self._digest('password-step-up-user', user_id), client_fingerprint,
+                          lambda: hash_password(normalised))
+
     def stage_password_proof(
         self, db: Session, *, user_id: str, session_id: str, purpose: str, password: str,
         client_fingerprint: str, trusted_lookup: Callable[[str], TrustedCredentialState | None],
