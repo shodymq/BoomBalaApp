@@ -684,6 +684,7 @@ class PostgresTests(TestCase):
             with patch.object(checkpoint, 'advance_handle_revision', return_value=None):
                 denied = client.post(rotation_route, headers=bearer, json=body)
                 self.assertEqual(denied.status_code, 503)
+                self.assertEqual(denied.json()['error']['retryAfterSeconds'], int(denied.headers['retry-after']))
             with Session(self.engine) as db:
                 row = db.get(MobilePhoneCredential, uid)
                 saved = (row.handle_digest, row.handle_revision, row.lease_expires_at)

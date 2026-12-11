@@ -94,7 +94,8 @@ def rotate_handle(
     except V2AuthorityUnavailable as exc:
         db.rollback()
         raise DomainHTTPException(code='auth_temporarily_unavailable', status_code=503,
-                                  message='Unable to complete authentication.', headers={'Retry-After': '1'}) from exc
+                                  message='Unable to complete authentication.', headers={'Retry-After': '1'},
+                                  retry_after_seconds=1) from exc
     except Exception:
         db.rollback()
         raise
