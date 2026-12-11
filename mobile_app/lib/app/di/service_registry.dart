@@ -13,6 +13,9 @@ import '../../features/auth/data/api_sign_in_methods_repository.dart';
 import '../../features/auth/domain/sign_in_methods.dart';
 import '../../features/auth/data/api_phone_account_repository.dart';
 import '../../features/auth/data/api_phone_password_repository.dart';
+import '../../features/security/data/api_account_security_repository.dart';
+import '../../features/security/data/api_phone_otp_repository.dart';
+import '../../features/security/domain/account_security.dart';
 import '../../features/auth/data/secure_recovery_handle_store.dart';
 import '../../features/auth/domain/phone_password_auth.dart';
 import '../../features/auth/domain/recovery_handle.dart';
@@ -106,6 +109,24 @@ abstract final class ServiceRegistry {
   static final RecoveryHandleStore? recoveryHandleStore =
       AppEnvironment.phonePasswordV2Enabled
           ? SecureRecoveryHandleStore()
+          : null;
+  // Auth V2 security / OTP repositories: same flag, same storage, no mock.
+  static final AccountSecurityRepository? accountSecurityRepository =
+      AppEnvironment.phonePasswordV2Enabled
+          ? ApiAccountSecurityRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+              onUnauthorized: () => mobileAuthController.reconcileSession(),
+            )
+          : null;
+  static final PhoneOtpRepository? phoneOtpRepository =
+      AppEnvironment.phonePasswordV2Enabled
+          ? ApiPhoneOtpRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+              onUnauthorized: () => mobileAuthController.reconcileSession(),
+              clientPlatform: ApiPhonePasswordRepository.currentClientPlatform(),
+            )
           : null;
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,

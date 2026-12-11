@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:star_kids_mobile/features/security/domain/account_security.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -383,6 +384,15 @@ class _FakeRepo implements AccountDeletionRepository {
     required String code,
   }) async {
     calls.add('phone:$verificationId:$code');
+    if (error != null) throw error!;
+    return outcome ??
+        const AccountDeletionOutcome(identityDeletionPending: false);
+  }
+
+  @override
+  Future<AccountDeletionOutcome> deleteAccountWithPassword(
+      ReauthProof proof) async {
+    calls.add('password');
     if (error != null) throw error!;
     return outcome ??
         const AccountDeletionOutcome(identityDeletionPending: false);

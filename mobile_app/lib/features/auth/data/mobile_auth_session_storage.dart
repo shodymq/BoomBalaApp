@@ -231,6 +231,23 @@ class MobileAuthSessionStorage {
     await saveSession(session, expectedEpoch: _epoch, retainOnFailure: true);
   }
 
+  /// Caches a fresh server `authState` into the stored session WITHOUT touching
+  /// the token pair or bumping the epoch. A stale answer (logout / sign-in /
+  /// replacement meanwhile) is dropped.
+  Future<MobileAuthSession> updateAuthState(
+    AuthState authState, {
+    required int epochAtRequest,
+  }) async {
+    if (epochAtRequest != _epoch) throw const SessionSupersededException();
+    final current = await readSession();
+    if (current == null || epochAtRequest != _epoch) {
+      throw const SessionSupersededException();
+    }
+    final next = current.copyWith(authState: authState);
+    await saveSession(next, expectedEpoch: epochAtRequest, retainOnFailure: true);
+    return next;
+  }
+
   /// Set once at startup by the app: refreshes an (almost) expired session.
   /// Kept as a callback so the storage does not depend on the repository.
   Future<void> Function(MobileAuthSession session)? freshnessRefresher;
