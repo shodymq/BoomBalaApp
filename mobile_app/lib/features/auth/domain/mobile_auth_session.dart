@@ -1,3 +1,4 @@
+import 'auth_state.dart';
 import 'mobile_auth_user.dart';
 
 class MobileAuthSession {
@@ -11,6 +12,7 @@ class MobileAuthSession {
     this.accessExpiresAt,
     this.refreshExpiresAt,
     required this.verifiedAt,
+    this.authState,
   });
 
   final MobileAuthUser? user;
@@ -23,6 +25,14 @@ class MobileAuthSession {
   final DateTime? refreshExpiresAt;
   final DateTime verifiedAt;
 
+  /// Cached hint only (Auth V2); the server is the source of truth and every
+  /// sign-in, refresh and `/auth/me` overwrites it. Null for legacy sessions.
+  final AuthState? authState;
+
+  /// The stable identifier of a session: `user.id`. A V2 session in the
+  /// `unverified` state has neither phone nor email.
+  String? get accountId => user?.id;
+
   MobileAuthSession copyWith({
     MobileAuthUser? user,
     String? phone,
@@ -33,6 +43,8 @@ class MobileAuthSession {
     DateTime? accessExpiresAt,
     DateTime? refreshExpiresAt,
     DateTime? verifiedAt,
+    AuthState? authState,
+    bool clearAuthState = false,
     bool clearAccessExpiresAt = false,
     bool clearRefreshExpiresAt = false,
     bool clearPhone = false,
@@ -51,6 +63,7 @@ class MobileAuthSession {
           ? null
           : refreshExpiresAt ?? this.refreshExpiresAt,
       verifiedAt: verifiedAt ?? this.verifiedAt,
+      authState: clearAuthState ? null : authState ?? this.authState,
     );
   }
 }
