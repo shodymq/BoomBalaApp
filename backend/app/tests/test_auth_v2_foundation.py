@@ -566,6 +566,43 @@ class PostgresTests(TestCase):
             current = client.get(base + '/me', headers=bearer).json()
             self.assertEqual(current['id'], uid)
             assert_deadline(current)
+            mobile = '/api/v1/mobile'
+            # Seed opaque synthetic control rows, not a provider or live account.
+            other_uid, other_sid, _ = self._fixture()
+            with Session(self.engine) as db:
+                issued = datetime.now(UTC)
+                db.add(MobileRecoveryCode(digest=uuid4().hex, user_id=uid, generation=1,
+                                          key_version=1, issued_at=issued))
+                db.add(MobileRecoveryCode(digest=uuid4().hex, user_id=uid, generation=1,
+                                          key_version=1, issued_at=issued, consumed_at=issued))
+                db.commit()
+            security = client.get(mobile + '/me/security', headers=bearer)
+            self.assertEqual(security.status_code, 200)
+            self.assertEqual(security.headers['cache-control'], 'no-store')
+            self.assertTrue(security.json()['hasPassword'])
+            self.assertEqual(security.json()['recoveryCodes']['remainingCount'], 1)
+            self.assertEqual(set(security.json()['recoveryCodes']), {'issuedAt', 'remainingCount'})
+            listed = client.get(mobile + '/me/sessions', headers=bearer)
+            self.assertEqual(listed.status_code, 200)
+            sessions = listed.json()['items']
+            self.assertTrue(sessions)
+            self.assertEqual(sum(item['current'] for item in sessions), 1)
+            self.assertNotIn(other_sid, [item['sessionId'] for item in sessions])
+            self.assertNotIn(other_uid, listed.text)
+            self.assertTrue(all(set(item) == {'sessionId', 'current', 'createdAt', 'lastUsedAt', 'expiresAt'}
+                                for item in sessions))
+            self.assertEqual(client.delete(mobile + '/me/sessions/' + other_sid, headers=bearer).status_code, 404)
+            self.assertEqual(client.delete(mobile + '/me/sessions/' + uuid4().hex, headers=bearer).status_code, 404)
+            to_revoke = next(item['sessionId'] for item in sessions if not item['current'])
+            with patch.object(checkpoint, 'revoke', return_value=False):
+                self.assertEqual(client.delete(mobile + '/me/sessions/' + to_revoke,
+                                               headers=bearer).status_code, 503)
+            self.assertEqual(client.delete(mobile + '/me/sessions/' + to_revoke, headers=bearer).status_code, 204)
+            self.assertEqual(client.delete(mobile + '/me/sessions/' + to_revoke, headers=bearer).status_code, 204)
+            self.assertNotIn(to_revoke, [item['sessionId'] for item in
+                                        client.get(mobile + '/me/sessions', headers=bearer).json()['items']])
+
+
             missing = client.post(base + '/reauth/password', json={
                 'purpose': 'password_change', 'password': secrets['password'],
             })
@@ -614,6 +651,14 @@ class PostgresTests(TestCase):
             self.assertEqual(unavailable.status_code, 503)
             self.assertEqual(unavailable.json()['error']['code'], 'auth_temporarily_unavailable')
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
+            self.assertEqual(unavailable.json()['error']['retryAfterSeconds'], int(unavailable.headers['retry-after']))
+            for _ in range(7):
+                limited = client.post(base + '/phone/password/login', json=secrets)
+                if limited.status_code == 429:
+                    break
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.json()['error']['retryAfterSeconds'], int(limited.headers['retry-after']))
+
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
 

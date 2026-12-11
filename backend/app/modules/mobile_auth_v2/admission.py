@@ -23,6 +23,7 @@ def _reject(code: str, status: int, retry: int) -> DomainHTTPException:
     return DomainHTTPException(
         code=code, status_code=status, message='Try again later.',
         headers={'Retry-After': str(retry)},
+        retry_after_seconds=retry,
         details=[{'field': 'retryAfterSeconds', 'message': str(retry)}],
     )
 

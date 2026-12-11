@@ -13,7 +13,7 @@ def _error_payload(
     code: str,
     message: str,
     details: list[dict[str, str | None]] | None = None,
-) -> dict[str, object]:
+) -> dict[str, dict[str, object]]:
     return {
         'error': {
             'code': code,
@@ -113,15 +113,10 @@ async def domain_http_exception_handler(
                 details=exc.details,
             ),
         )
-    return JSONResponse(
-        status_code=exc.status_code,
-        content=_error_payload(
-            code=exc.code,
-            message=exc.message,
-            details=exc.details,
-        ),
-        headers=exc.headers,
-    )
+    payload = _error_payload(code=exc.code, message=exc.message, details=exc.details)
+    if exc.retry_after_seconds is not None:
+        payload['error']['retryAfterSeconds'] = exc.retry_after_seconds
+    return JSONResponse(status_code=exc.status_code, content=payload, headers=exc.headers)
 
 
 async def http_exception_handler(
