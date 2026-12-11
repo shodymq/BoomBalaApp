@@ -18,6 +18,21 @@ class SecureRecoveryHandleStore implements RecoveryHandleStore {
   @override
   Future<String?> read(String userId) => _storage.read(key: keyFor(userId));
 
+  static String unconfirmedKeyFor(String userId) =>
+      'recovery_handle_unconfirmed_v1_$userId';
+
   @override
-  Future<void> delete(String userId) => _storage.delete(key: keyFor(userId));
+  Future<void> delete(String userId) async {
+    await _storage.delete(key: keyFor(userId));
+    await _storage.delete(key: unconfirmedKeyFor(userId));
+  }
+
+  @override
+  Future<bool> isUnconfirmed(String userId) async =>
+      await _storage.read(key: unconfirmedKeyFor(userId)) == '1';
+
+  @override
+  Future<void> setUnconfirmed(String userId, bool value) => value
+      ? _storage.write(key: unconfirmedKeyFor(userId), value: '1')
+      : _storage.delete(key: unconfirmedKeyFor(userId));
 }

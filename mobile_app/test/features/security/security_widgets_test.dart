@@ -539,6 +539,51 @@ void main() {
     });
   });
 
+  group('unconfirmed key call to action', () {
+    testWidgets('shown honestly, shows the stored key, clears on confirm',
+        (tester) async {
+      final env = _Env();
+      await env.signIn();
+      final store = MemoryHandleStore()
+        ..data['fx-user'] = 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5'
+        ..unconfirmed.add('fx-user');
+      final auth = MobileAuthController(
+        repository: NoopAuthRepository(),
+        phonePasswordRepository: env.phoneRepo,
+        recoveryHandleStore: store,
+        phonePasswordAllowed: () => true,
+      );
+      await auth.signInWithPhonePassword(
+          phone: '+7 (701) 123-45-67', password: 'correct horse battery');
+      auth.applyAuthState(const AuthState(
+          phoneStatus: PhoneStatus.unverified, hasPassword: true));
+      final deps = SecurityDeps(
+        security: env.security,
+        otp: env.otp,
+        auth: auth,
+        secretScreen: env.secret,
+        config: env.config,
+        consentVersion: 'v1-test',
+        now: () => DateTime(2026, 5, 1, 12),
+      );
+      await _pump(tester, SecurityCenterPage(deps: deps));
+      await tester.pumpAndSettle();
+      expect(_k('sec-key-unconfirmed'), findsOneWidget);
+      await tester.tap(_k('sec-key-show'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('FX7K9'), findsWidgets);
+      expect(store.unconfirmed, isNotEmpty, reason: 'only confirm clears it');
+    });
+
+    testWidgets('no flag => no call to action', (tester) async {
+      final env = _Env();
+      await env.signIn();
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      expect(_k('sec-key-unconfirmed'), findsNothing);
+    });
+  });
+
   group('sign-in methods link/unlink', () {
     testWidgets('link Google needs a fresh provider token; never auto',
         (tester) async {

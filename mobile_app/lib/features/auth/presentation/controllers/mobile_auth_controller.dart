@@ -387,6 +387,7 @@ class MobileAuthController extends ChangeNotifier {
       if (userId != null) {
         try {
           await _handleStore?.save(userId, handle);
+          await _handleStore?.setUnconfirmed(userId, true);
         } catch (_) {
           // The on-screen copy below is still shown; the user must save it.
         }
@@ -478,6 +479,7 @@ class MobileAuthController extends ChangeNotifier {
       if (userId != null) {
         try {
           await _handleStore?.save(userId, handle);
+          await _handleStore?.setUnconfirmed(userId, true);
         } catch (_) {
           // The on-screen copy is still shown; the user must save it.
         }
@@ -503,11 +505,59 @@ class MobileAuthController extends ChangeNotifier {
   void confirmRecoveryHandleSaved() {
     final session = _sessionAwaitingHandleAck;
     if (session == null) return;
+    _clearUnconfirmed(session.user?.id);
     _sessionAwaitingHandleAck = null;
     _pendingRecoveryHandle = null;
     _session = session;
     _status = MobileAuthStatus.authenticated;
     notifyListeners();
+  }
+
+  bool _keyUnconfirmed = false;
+
+  /// True when the account was registered (or its key re-issued) but the user
+  /// never confirmed saving the key. Survives a killed app (flag only).
+  bool get keyUnconfirmed => _keyUnconfirmed;
+
+  Future<void> refreshKeyUnconfirmed() async {
+    final id = (_session ?? _sessionAwaitingHandleAck)?.user?.id;
+    var value = false;
+    if (id != null) {
+      try {
+        value = await _handleStore?.isUnconfirmed(id) ?? false;
+      } catch (_) {}
+    }
+    if (value != _keyUnconfirmed) {
+      _keyUnconfirmed = value;
+      notifyListeners();
+    }
+  }
+
+  /// The locally kept copy of the key, for showing it again. Null if none.
+  Future<String?> readStoredAccountKey() async {
+    final id = _session?.user?.id;
+    if (id == null) return null;
+    try {
+      return await _handleStore?.read(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The user confirmed (again) that the key is saved.
+  Future<void> acknowledgeAccountKeySaved() async {
+    await _clearUnconfirmed(_session?.user?.id);
+    if (_keyUnconfirmed) {
+      _keyUnconfirmed = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _clearUnconfirmed(String? id) async {
+    if (id == null) return;
+    try {
+      await _handleStore?.setUnconfirmed(id, false);
+    } catch (_) {}
   }
 
   bool _passwordOk(String password) =>

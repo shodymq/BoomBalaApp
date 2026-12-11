@@ -12,11 +12,25 @@ import '../security_deps.dart';
 /// The single entry into the Security Center, placed once in Profile. Absent
 /// (zero size) unless the Auth V2 build flag is on and its repositories exist,
 /// so a default build shows exactly what it showed before.
-class SecurityCenterEntry extends StatelessWidget {
+class SecurityCenterEntry extends StatefulWidget {
   const SecurityCenterEntry({super.key, this.deps});
 
   /// Tests inject a ready bundle; the app builds the real one on tap.
   final SecurityDeps? deps;
+
+  @override
+  State<SecurityCenterEntry> createState() => _SecurityCenterEntryState();
+}
+
+class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
+  SecurityDeps? get deps => widget.deps;
+
+  @override
+  void initState() {
+    super.initState();
+    (deps?.auth ?? ServiceRegistry.mobileAuthController)
+        .refreshKeyUnconfirmed();
+  }
 
   bool get _available =>
       deps != null ||
@@ -56,12 +70,26 @@ class SecurityCenterEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!_available) return const SizedBox.shrink();
     final l = AppL10n.of(context);
+    final auth = deps?.auth ?? ServiceRegistry.mobileAuthController;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) => _tile(context, l, auth.keyUnconfirmed),
+    );
+  }
+
+  Widget _tile(BuildContext context, AppL10n l, bool keyUnconfirmed) {
     return ListTile(
       key: const ValueKey('profile-security-center'),
       contentPadding: EdgeInsets.zero,
       minTileHeight: 52,
       leading: const Icon(Icons.shield_outlined),
       title: Text(l.t('Безопасность аккаунта', 'Аккаунт қауіпсіздігі')),
+      subtitle: keyUnconfirmed
+          ? Text(
+              key: const ValueKey('profile-key-unconfirmed'),
+              l.t('Вы не подтвердили сохранение ключа',
+                  'Кілтті сақтағаныңызды растамадыңыз'))
+          : null,
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () async {
         final navigator = Navigator.of(context);

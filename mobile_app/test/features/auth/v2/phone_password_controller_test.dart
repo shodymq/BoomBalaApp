@@ -132,6 +132,39 @@ void main() {
     });
   });
 
+  group('unconfirmed account key survives a killed app (flag only)', () {
+    test('register sets the flag; a fresh controller on the same store sees it',
+        () async {
+      final m = _make();
+      await m.c.registerWithPhonePassword(
+          phone: _phone, password: _pw, consentVersion: 'v1-test');
+      expect(m.store.unconfirmed, {'fx-user'});
+      // "kill": new controller, same secure storage, session restored by login
+      final c2 = MobileAuthController(
+        repository: NoopAuthRepository(),
+        phonePasswordRepository: m.repo,
+        recoveryHandleStore: m.store,
+        phonePasswordAllowed: () => true,
+      );
+      await c2.signInWithPhonePassword(phone: _phone, password: _pw);
+      await c2.refreshKeyUnconfirmed();
+      expect(c2.keyUnconfirmed, isTrue);
+      expect(await c2.readStoredAccountKey(), isNotNull);
+      await c2.acknowledgeAccountKeySaved();
+      expect(c2.keyUnconfirmed, isFalse);
+      expect(m.store.unconfirmed, isEmpty);
+    });
+
+    test('confirming on the key screen clears the flag', () async {
+      final m = _make();
+      await m.c.registerWithPhonePassword(
+          phone: _phone, password: _pw, consentVersion: 'v1-test');
+      m.c.confirmRecoveryHandleSaved();
+      await Future<void>.delayed(Duration.zero);
+      expect(m.store.unconfirmed, isEmpty);
+    });
+  });
+
   group('register + account key', () {
     test('the app does not enter until the key is confirmed saved', () async {
       final m = _make();
@@ -197,7 +230,8 @@ void main() {
       final m = _make();
       expect(
           await m.c.resumeWithRecoveryHandle(
-              recoveryHandle: ' fx7k9-m2pq4 ​r8t0v wxy3z-3a5b6 c5 ', password: _pw),
+              recoveryHandle: ' fx7k9-m2pq4 ​r8t0v wxy3z-3a5b6 c5 ',
+              password: _pw),
           isTrue);
       expect(m.repo.log.single, 'resume:FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
       expect(m.c.session!.authState!.phoneStatus, PhoneStatus.absent);

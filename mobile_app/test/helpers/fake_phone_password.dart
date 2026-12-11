@@ -96,7 +96,18 @@ class MemoryHandleStore implements RecoveryHandleStore {
   @override
   Future<String?> read(String userId) async => data[userId];
   @override
-  Future<void> delete(String userId) async => data.remove(userId);
+  Future<void> delete(String userId) async {
+    data.remove(userId);
+    unconfirmed.remove(userId);
+  }
+
+  final unconfirmed = <String>{};
+  @override
+  Future<bool> isUnconfirmed(String userId) async =>
+      unconfirmed.contains(userId);
+  @override
+  Future<void> setUnconfirmed(String userId, bool value) async =>
+      value ? unconfirmed.add(userId) : unconfirmed.remove(userId);
 }
 
 /// Minimal base repository for the controller; every other method is unused.

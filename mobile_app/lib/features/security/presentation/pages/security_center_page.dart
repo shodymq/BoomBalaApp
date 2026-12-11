@@ -49,6 +49,7 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
     )..addListener(_rebuild);
     _deps.auth.addListener(_rebuild);
     _c.load();
+    _deps.auth.refreshKeyUnconfirmed();
   }
 
   void _rebuild() {
@@ -101,14 +102,33 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
       ));
       return;
     }
+    _deps.auth.refreshKeyUnconfirmed();
     await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (ctx) => AccountKeySavePage(
         handle: handle,
         secretScreen: _deps.secretScreen,
-        onConfirmed: () => Navigator.of(ctx).pop(),
+        onConfirmed: () {
+          _deps.auth.acknowledgeAccountKeySaved();
+          Navigator.of(ctx).pop();
+        },
         onSignOut: () {
           Navigator.of(ctx).pop();
           _deps.auth.logout();
+        },
+      ),
+    ));
+  }
+
+  Future<void> _showStoredKey() async {
+    final handle = await _deps.auth.readStoredAccountKey();
+    if (handle == null || !mounted) return;
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (ctx) => AccountKeySavePage(
+        handle: handle,
+        secretScreen: _deps.secretScreen,
+        onConfirmed: () {
+          _deps.auth.acknowledgeAccountKeySaved();
+          Navigator.of(ctx).pop();
         },
       ),
     ));
@@ -190,6 +210,22 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
       title: l.t('Безопасность аккаунта', 'Аккаунт қауіпсіздігі'),
       onBack: () => Navigator.of(context).pop(),
       children: [
+        if (_deps.auth.keyUnconfirmed)
+          SecuritySectionCard(
+            title: l.t('Ключ аккаунта', 'Аккаунт кілті'),
+            children: [
+              Text(
+                  key: const ValueKey('sec-key-unconfirmed'),
+                  l.t('Вы не подтвердили сохранение ключа. Без ключа и пароля вернуться в аккаунт после выхода или переустановки нельзя.',
+                      'Кілтті сақтағаныңызды растамадыңыз. Кілтсіз және құпиясөзсіз шыққаннан немесе қайта орнатқаннан кейін аккаунтқа оралу мүмкін емес.'),
+                  style: SKTextStyles.body.copyWith(color: c.danger)),
+              PhoneV2PrimaryButton(
+                key: const ValueKey('sec-key-show'),
+                label: l.t('Показать ключ', 'Кілтті көрсету'),
+                onPressed: _showStoredKey,
+              ),
+            ],
+          ),
         if (phoneStatus != null &&
             (_deps.config.verificationEnabled || state.canChangePhone))
           SecuritySectionCard(

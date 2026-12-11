@@ -71,4 +71,9 @@ abstract interface class RecoveryHandleStore {
   Future<void> save(String userId, String handle);
   Future<String?> read(String userId);
   Future<void> delete(String userId);
+
+  /// Registration happened but "I saved the key" was never confirmed. Only a
+  /// flag: the key itself is already in [save]'s secure copy.
+  Future<bool> isUnconfirmed(String userId);
+  Future<void> setUnconfirmed(String userId, bool value);
 }
