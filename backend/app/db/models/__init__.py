@@ -24,6 +24,7 @@ from .contact_lead import ContactLead
 from .lead_delivery_outbox import LeadDeliveryOutbox
 from .content_block import ContentBlock
 from .faq_entry import FAQEntry
+from .mobile_phone_credential import MobilePasswordReauthProof, MobilePhoneCredential, MobileRecoveryCode
 from .mobile_session import MobileSession
 from .mobile_otp_challenge import MobileOtpChallenge
 from .mobile_notification_device import MobileNotificationDevice
@@ -87,6 +88,9 @@ __all__ = [
     'MobileUserIdentity',
     'MobileChild',
     'MobileSession',
+    'MobilePhoneCredential',
+    'MobileRecoveryCode',
+    'MobilePasswordReauthProof',
     'MobileOtpChallenge',
     'MobileNotificationDevice',
     'MobileNotification',

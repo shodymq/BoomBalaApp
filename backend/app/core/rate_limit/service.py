@@ -118,6 +118,10 @@ class RateLimitService:
         )
         self._redis_client = self._build_redis_client()
 
+    @property
+    def requires_distributed_backend(self) -> bool:
+        return self._requires_distributed_backend
+
     def peek(
         self,
         key: str,

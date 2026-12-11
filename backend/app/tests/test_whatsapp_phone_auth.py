@@ -313,8 +313,28 @@ class PhoneAuthEndpointTests(unittest.TestCase):
     def test_disabled_by_default_everywhere(self):
         self.settings = wa_settings(whatsapp_otp_enabled=False)
         app.dependency_overrides[get_settings] = lambda: self.settings
-        self.assertEqual(self.client.get(BASE + '/config').json(),
-                         {'enabled': False, 'registrationEnabled': False, 'locales': ['ru', 'kk']})
+        config = self.client.get(BASE + '/config')
+        self.assertEqual(config.status_code, 200)
+        self.assertEqual(config.json(), {
+            'enabled': False,
+            'registrationEnabled': False,
+            'locales': ['ru', 'kk'],
+            'phoneV2': {
+                'registrationEnabled': False,
+                'loginEnabled': False,
+                'resumeEnabled': False,
+                'recoveryEnabled': False,
+                'verificationEnabled': False,
+                'passwordReauthEnabled': False,
+                'otpTransports': [],
+                'passwordPolicy': {
+                    'minLength': 12,
+                    'maxLength': 128,
+                    'normalization': 'NFKC',
+                    'compositionRules': False,
+                },
+            },
+        })
         r = self.request()
         self.assertEqual((r.status_code, r.json()['error']['code'] if 'error' in r.json() else r.json().get('code')), (503, 'phone_auth_disabled'))
         self.assertEqual(FakeSender.sent, [])

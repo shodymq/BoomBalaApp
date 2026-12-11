@@ -22,6 +22,7 @@ from ...db.models.auth_throttle_state import AuthThrottleState
 from ...db.models.mobile_otp_challenge import MobileOtpChallenge
 from ...db.models.push_campaign_delivery import PushCampaignDelivery
 from ...db.models.mobile_payment import MobilePayment
+from ...db.models.mobile_phone_credential import MobilePasswordReauthProof, MobilePhoneCredential, MobileRecoveryCode
 from ...db.models.mobile_session import MobileSession
 from ...db.models.mobile_user import MobileUser
 from ...db.models.mobile_user_identity import MobileUserIdentity
@@ -494,12 +495,19 @@ class AccountDeletionService:
             self._db.rollback()
             return 'missing'
         if user.deleted_at is not None:
-            self._db.rollback()
+            # A mixed-age restore can retain V2 rows even when the account
+            # snapshot already has an erasure marker. Cascade to all V2 proofs.
+            self._erase_phone_v2(user.id)
+            self._db.commit()
             return 'already_erased'
         user.deletion_channel = 'journal-replay'
         self._erase_local(user, journal=False)
         self._finish(user)
         return 'erased'
+
+    def _erase_phone_v2(self, user_id: str) -> None:
+        for model in (MobilePasswordReauthProof, MobileRecoveryCode, MobilePhoneCredential):
+            self._db.execute(delete(model).where(model.user_id == user_id))
 
     def _erase_local(self, user: MobileUser, *, journal: bool = True) -> None:
         db = self._db
@@ -513,6 +521,7 @@ class AccountDeletionService:
             .values(revoked_at=now)
         )
         db.execute(delete(MobileNotificationDevice).where(MobileNotificationDevice.mobile_user_id == uid))
+        self._erase_phone_v2(uid)
         self._delete_otp_and_throttle_traces(user)
 
         # Children: delete when nothing restricts it, otherwise anonymise.

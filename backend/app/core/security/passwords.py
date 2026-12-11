@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import re
+from unicodedata import normalize
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import (
@@ -132,6 +133,40 @@ def validate_password_strength(password: str, *, min_length: int) -> None:
         raise PasswordPolicyError(
             'Пароль слишком простой. Используйте более разнообразные символы.'
         )
+
+
+
+V2_PASSWORD_MIN_LENGTH = 12
+V2_PASSWORD_MAX_LENGTH = 128
+# Explicit, length-eligible common values for V2. This local list is not a
+# claim of full breached-password coverage; expand through reviewed data only.
+_V2_WEAK = _COMMON_WEAK_PASSWORDS | {
+    '123456789012', 'qwertyuiopasdf', 'passwordpassword',
+    'letmeinletmein', 'adminadminadmin', '111111111111',
+}
+
+
+def normalize_v2_password(password: str) -> str:
+    # Bound raw input before normalization; no silent trim or truncation.
+    if len(password) > 1024:
+        raise PasswordPolicyError('password_length')
+    try:
+        password.encode('utf-8', errors='strict')
+    except UnicodeError:
+        raise PasswordPolicyError('password_invalid_unicode') from None
+    value = normalize('NFKC', password)
+    if not 1 <= len(value) <= V2_PASSWORD_MAX_LENGTH:
+        raise PasswordPolicyError('password_length')
+    return value
+
+
+def validate_new_v2_password(password: str) -> str:
+    value = normalize_v2_password(password)
+    if len(value) < V2_PASSWORD_MIN_LENGTH:
+        raise PasswordPolicyError('password_length')
+    if value.casefold() in _V2_WEAK:
+        raise PasswordPolicyError('password_blocklisted')
+    return value
 
 
 def _verify_legacy_scrypt_password(password: str, password_hash: str) -> bool:
