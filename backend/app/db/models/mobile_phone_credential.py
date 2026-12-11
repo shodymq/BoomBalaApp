@@ -13,11 +13,13 @@ class MobilePhoneCredential(Base):
     __table_args__ = (
         CheckConstraint('generation >= 1 AND key_version >= 1', name='ck_v2_credential_version'),
         CheckConstraint(
-            "(state = 'unverified' AND lookup_digest IS NOT NULL AND lease_expires_at IS NOT NULL "
+            "(state = 'unverified' AND lookup_digest IS NOT NULL "
+            "AND ((lookup_mode = 'timed' AND lease_expires_at IS NOT NULL) "
+            "OR (lookup_mode = 'no_otp_launch' AND lease_expires_at IS NULL)) "
             "AND handle_digest IS NOT NULL AND revoked_at IS NULL) OR "
-            "(state IN ('detached', 'verified') AND lookup_digest IS NULL AND lease_expires_at IS NULL "
+            "(state IN ('detached', 'verified') AND lookup_mode = 'timed' AND lookup_digest IS NULL AND lease_expires_at IS NULL "
             "AND revoked_at IS NULL) OR "
-            "(state = 'revoked' AND lookup_digest IS NULL AND lease_expires_at IS NULL AND revoked_at IS NOT NULL)",
+            "(state = 'revoked' AND lookup_mode = 'timed' AND lookup_digest IS NULL AND lease_expires_at IS NULL AND revoked_at IS NOT NULL)",
             name='ck_v2_credential_state',
         ),
         Index('uq_v2_active_lookup', 'key_version', 'lookup_digest', unique=True,
@@ -26,6 +28,7 @@ class MobilePhoneCredential(Base):
     )
     user_id: Mapped[str] = mapped_column(String(32), ForeignKey('mobile_users.id', ondelete='CASCADE'), primary_key=True)
     state: Mapped[str] = mapped_column(String(16))
+    lookup_mode: Mapped[str] = mapped_column(String(16), server_default='timed')
     generation: Mapped[int] = mapped_column(BigInteger)
     key_version: Mapped[int] = mapped_column(Integer)
     lookup_digest: Mapped[str | None] = mapped_column(String(64))

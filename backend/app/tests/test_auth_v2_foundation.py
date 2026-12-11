@@ -74,22 +74,22 @@ class PostgresTests(TestCase):
         cls.engine = create_engine(PG)
         with cls.engine.connect() as connection:
             assert connection.exec_driver_sql('SELECT current_database()').scalar_one().startswith('auth_v2_ci_')
-            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == '20261211_0070'
+            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0071')
 
     @classmethod
     def tearDownClass(cls):
         cls.engine.dispose()
 
-    def _fixture(self, *, generation=1, state='verified', lookup=None):
+    def _fixture(self, *, generation=1, state='verified', lookup=None, lookup_mode='timed'):
         now = datetime.now(UTC)
         with Session(self.engine) as db:
             user = MobileUser(is_active=True)
             db.add(user)
             db.flush()
             credential = MobilePhoneCredential(
-                user_id=user.id, state=state, generation=generation, key_version=1,
+                user_id=user.id, state=state, generation=generation, key_version=1, lookup_mode=lookup_mode,
                 lookup_digest=lookup, handle_digest=uuid4().hex if lookup else None,
-                lease_expires_at=now + timedelta(days=1) if lookup else None,
+                lease_expires_at=now + timedelta(days=1) if lookup and lookup_mode == 'timed' else None,
                 password_hash=hash_password('synthetic only password'),
             )
             db.add(credential)
@@ -107,6 +107,54 @@ class PostgresTests(TestCase):
             result = (user.id, session.id, proof.digest)
             db.commit()
             return result
+
+    def test_profile_a_stays_usable_and_transition_only_detaches_lookup(self):
+        from app.modules.mobile_auth_v2.profile_a_lease import (
+            LookupEligibility, VerifiedCohortTransition, detach_expired_lookup, unverified_lookup_eligibility,
+        )
+        lookup = uuid4().hex
+        uid, sid, _ = self._fixture(state='unverified', lookup=lookup, lookup_mode='no_otp_launch')
+        with self.assertRaises(IntegrityError):
+            self._fixture(state='unverified', lookup=lookup, lookup_mode='no_otp_launch')
+        later = datetime.now(UTC) + timedelta(days=90)
+        transition = VerifiedCohortTransition(later)
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            password_hash, handle_digest = cred.password_hash, cred.handle_digest
+            self.assertIsNone(db.get(MobileUser, uid).phone)
+            self.assertIsNone(db.get(MobileUser, uid).phone_verified_at)
+            self.assertIs(
+                unverified_lookup_eligibility(cred, now=later, transition=VerifiedCohortTransition(None)),
+                LookupEligibility.ELIGIBLE,
+            )
+            self.assertIs(unverified_lookup_eligibility(cred, now=later, transition=None),
+                          LookupEligibility.AUTHORITY_REQUIRED)
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=90),
+                                                   transition=None))
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=29),
+                                                   transition=transition))
+            self.assertTrue(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=30),
+                                                  transition=transition))
+            db.commit()
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            self.assertEqual(cred.state, 'detached')
+            self.assertIsNone(cred.lookup_digest)
+            self.assertEqual((cred.password_hash, cred.handle_digest), (password_hash, handle_digest))
+            self.assertIsNone(db.get(MobileSession, sid).revoked_at)
+            self.assertFalse(detach_expired_lookup(db, account_id=uid, now=later + timedelta(days=30),
+                                                   transition=transition))
+
+    def test_timed_profile_never_inherits_profile_a_exemption(self):
+        from app.modules.mobile_auth_v2.profile_a_lease import (
+            LookupEligibility, VerifiedCohortTransition, unverified_lookup_eligibility,
+        )
+        uid, _, _ = self._fixture(state='unverified', lookup=uuid4().hex)
+        with Session(self.engine) as db:
+            cred = db.get(MobilePhoneCredential, uid)
+            self.assertIs(unverified_lookup_eligibility(cred, now=cred.lease_expires_at,
+                                                       transition=VerifiedCohortTransition(None)),
+                          LookupEligibility.EXPIRED)
 
     def test_active_lookup_unique_and_legacy_phone_not_written(self):
         lookup = uuid4().hex
