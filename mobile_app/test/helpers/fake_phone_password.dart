@@ -32,7 +32,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
     recoveryEnabled: true,
   );
   PhonePasswordException? failWith;
-  String? handleToReturn = 'FX7K9M2PQ4R8T0VWXY3Z3';
+  String? handleToReturn = 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5';
   Completer<void>? gate;
   int calls = 0;
   final log = <String>[];
@@ -75,7 +75,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
   @override
   Future<String> rotateRecoveryHandle({required String reauthProof}) async {
     await _enter('rotate');
-    return handleToReturn ?? 'FX7K9M2PQ4R8T0VWXY3Z3';
+    return handleToReturn ?? 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5';
   }
 
   @override

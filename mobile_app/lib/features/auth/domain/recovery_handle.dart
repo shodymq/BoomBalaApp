@@ -1,16 +1,14 @@
-/// Account key (recovery handle) format: case-insensitive Base32 without
-/// ambiguous characters, grouped for manual entry, with one trailing check
-/// symbol (contract §8 B2).
-///
-/// ASSUMPTION (to confirm with the backend before acceptance): the alphabet is
-/// Crockford Base32 and the check symbol is Crockford's mod-37 symbol over the
-/// preceding characters. The contract only says "Base32, grouped, with a check
-/// symbol"; if the server picks another scheme, change [alphabet] / [checkOf]
-/// here (one file) or set [verifyCheckSymbol] to false.
+/// Account key (recovery handle) format, verified against the real backend
+/// (profile_a_credentials.py): 26 Base32 characters from
+/// `0123456789ABCDEFGHJKMNPQRSTVWXYZ` plus ONE check character = the alphabet
+/// symbol at index `sum((i+1) * index(char_i)) mod 32` over the 26 body
+/// characters (27 total). The server returns it grouped by 5 with dashes. The server strips `-`, upper-cases, and rejects
+/// anything else; this client additionally folds look-alikes O->0, I/L->1
+/// before sending.
 abstract final class RecoveryHandleFormat {
-  static const groupSize = 4;
+  static const groupSize = 5; // the server prints 5-character groups
   static const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-  static const _checkAlphabet = '$alphabet*~\$=U';
+  static const bodyLength = 26;
   static const verifyCheckSymbol = true;
 
   // Whitespace, separators and zero-width / bidi / BOM characters pasted from
@@ -32,11 +30,12 @@ abstract final class RecoveryHandleFormat {
   /// The check symbol for [body] (characters of [alphabet]).
   static String checkOf(String body) {
     var acc = 0;
+    var i = 0;
     for (final unit in body.codeUnits) {
-      final v = alphabet.indexOf(String.fromCharCode(unit));
-      acc = (acc * 32 + v) % 37;
+      i++;
+      acc += i * alphabet.indexOf(String.fromCharCode(unit));
     }
-    return _checkAlphabet[acc];
+    return alphabet[acc % 32];
   }
 
   /// Body + check symbol (used by tests and fixtures).
@@ -44,7 +43,7 @@ abstract final class RecoveryHandleFormat {
 
   /// Local validation of an already normalized key.
   static bool isValid(String normalized) {
-    if (normalized.length < 2) return false;
+    if (normalized.length != bodyLength + 1) return false;
     final body = normalized.substring(0, normalized.length - 1);
     for (final unit in body.codeUnits) {
       if (!alphabet.contains(String.fromCharCode(unit))) return false;

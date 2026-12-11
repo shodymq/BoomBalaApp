@@ -74,8 +74,8 @@ void main() {
   group('success paths', () {
     test('register: camelCase body, 201 session + handle, saved to storage',
         () async {
-      final h = _Harness((_) async =>
-          _json(201, authV2Fixture('register_201_unverified')));
+      final h = _Harness(
+          (_) async => _json(201, authV2Fixture('register_201_unverified')));
       final reg = await h.repo.register(
         phone: '+77011234567',
         password: 'correct horse battery',
@@ -87,7 +87,7 @@ void main() {
         'password': 'correct horse battery',
         'consentVersion': 'v1-test',
       });
-      expect(reg.recoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3');
+      expect(reg.recoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
       expect(reg.session.user!.id, 'fx-user-unverified');
       expect(reg.session.phone, isNull);
       expect(reg.session.authState!.phoneStatus, PhoneStatus.unverified);
@@ -97,8 +97,8 @@ void main() {
     });
 
     test('register without a handle in the body yields null handle', () async {
-      final h = _Harness((_) async =>
-          _json(201, authV2Fixture('register_201_no_handle')));
+      final h = _Harness(
+          (_) async => _json(201, authV2Fixture('register_201_no_handle')));
       final reg = await h.repo.register(
           phone: '+77011234567', password: 'p' * 12, consentVersion: 'v');
       expect(reg.recoveryHandle, isNull);
@@ -107,8 +107,7 @@ void main() {
     test('login: body has only phone+password; authState verified', () async {
       final h = _Harness(
           (_) async => _json(200, authV2Fixture('login_200_verified')));
-      final s =
-          await h.repo.login(phone: '+77011234567', password: 'p' * 12);
+      final s = await h.repo.login(phone: '+77011234567', password: 'p' * 12);
       expect(h.calls.single.body!.keys.toSet(), {'phone', 'password'});
       expect(s.authState!.phoneStatus, PhoneStatus.verified);
       expect(s.authState!.capabilities.values['changePhone'], isTrue);
@@ -116,16 +115,16 @@ void main() {
     });
 
     test('login absent-state session has no phone/email', () async {
-      final h = _Harness(
-          (_) async => _json(200, authV2Fixture('login_200_absent')));
+      final h =
+          _Harness((_) async => _json(200, authV2Fixture('login_200_absent')));
       final s = await h.repo.login(phone: '+77011234567', password: 'x' * 12);
       expect(s.authState!.phoneStatus, PhoneStatus.absent);
       expect(s.phone, isNull);
     });
 
     test('resume: sends recoveryHandle+password to /resume', () async {
-      final h = _Harness(
-          (_) async => _json(200, authV2Fixture('resume_200_absent')));
+      final h =
+          _Harness((_) async => _json(200, authV2Fixture('resume_200_absent')));
       final s = await h.repo.resume(recoveryHandle: 'ABCD', password: 'p' * 12);
       expect(h.calls.single.path, endsWith('/auth/phone/password/resume'));
       expect(h.calls.single.body, {
@@ -146,8 +145,8 @@ void main() {
 
   group('V2 response shapes and headers', () {
     test('accepts {session: ...} as well as the flat body', () async {
-      final h = _Harness((_) async =>
-          _json(200, authV2Fixture('login_200_envelope_session')));
+      final h = _Harness(
+          (_) async => _json(200, authV2Fixture('login_200_envelope_session')));
       final s = await h.repo.login(phone: '+77011234567', password: 'p' * 12);
       expect(s.user!.id, 'fx-user-verified');
       expect(s.authState!.phoneStatus, PhoneStatus.verified);
@@ -158,8 +157,8 @@ void main() {
         () async {
       final h = _Harness((_) async =>
           _json(200, authV2Fixture('completion_reauthentication_required')));
-      final e = await _caught(
-          () => h.repo.login(phone: '+7', password: 'p' * 12));
+      final e =
+          await _caught(() => h.repo.login(phone: '+7', password: 'p' * 12));
       expect(e.code, 'reauthentication_required');
       expect(await h.storage.readSession(), isNull);
     });
@@ -179,11 +178,11 @@ void main() {
     });
 
     test('label rules: <=40 chars, allowed set only, empty => omitted', () {
-      expect(ApiPhonePasswordRepository.sanitizeClientLabel('a' * 60)!.length,
-          40);
+      expect(
+          ApiPhonePasswordRepository.sanitizeClientLabel('a' * 60)!.length, 40);
       expect(ApiPhonePasswordRepository.sanitizeClientLabel('Моя 😀'), isNull);
-      expect(ApiPhonePasswordRepository.sanitizeClientLabel('A-b_c 1'),
-          'A-b_c 1');
+      expect(
+          ApiPhonePasswordRepository.sanitizeClientLabel('A-b_c 1'), 'A-b_c 1');
       expect(ApiPhonePasswordRepository.sanitizeClientLabel(null), isNull);
     });
 
@@ -206,8 +205,8 @@ void main() {
         return _json(200, authV2Fixture('login_200_absent'));
       });
       await h.repo.login(phone: '+7', password: 'p' * 12);
-      expect(await h.repo.rotateRecoveryHandle(reauthProof: 'proof-1'),
-          'NEWKEY');
+      expect(
+          await h.repo.rotateRecoveryHandle(reauthProof: 'proof-1'), 'NEWKEY');
       expect(h.calls.last.body, {'reauthProof': 'proof-1'});
       expect(seen!['Authorization'], startsWith('Bearer '));
     });
@@ -215,13 +214,13 @@ void main() {
 
   group('config', () {
     test('parses per-flow flags and policy', () async {
-      final h = _Harness(
-          (_) async => _json(200, authV2Fixture('config_all_on')));
+      final h =
+          _Harness((_) async => _json(200, authV2Fixture('config_all_on')));
       final c = await h.repo.config();
       expect(h.calls.single.method, 'GET');
       expect(h.calls.single.path, endsWith('/auth/phone/config'));
-      expect(c.loginEnabled && c.registrationEnabled && c.recoveryEnabled,
-          isTrue);
+      expect(
+          c.loginEnabled && c.registrationEnabled && c.recoveryEnabled, isTrue);
       expect(c.verificationEnabled, isFalse);
       expect(c.present, isTrue);
       expect(c.otpTransports, ['sms']);
@@ -231,8 +230,8 @@ void main() {
     });
 
     test('rollback shape: registration closed, login stays', () async {
-      final h = _Harness((_) async =>
-          _json(200, authV2Fixture('config_registration_closed')));
+      final h = _Harness(
+          (_) async => _json(200, authV2Fixture('config_registration_closed')));
       final c = await h.repo.config();
       expect(c.registrationEnabled, isFalse);
       expect(c.loginEnabled, isTrue);
@@ -283,23 +282,35 @@ void main() {
 
   group('errors by error.code', () {
     final cases = <String, (int, String, String)>{
-      'invalid_credentials': (401, 'error_invalid_credentials_401',
-          'invalid_credentials'),
-      'credential_unavailable': (409, 'error_credential_unavailable_409',
-          'credential_unavailable'),
+      'invalid_credentials': (
+        401,
+        'error_invalid_credentials_401',
+        'invalid_credentials'
+      ),
+      'credential_unavailable': (
+        409,
+        'error_credential_unavailable_409',
+        'credential_unavailable'
+      ),
       'validation_error': (422, 'error_validation_422', 'validation_error'),
       'rate_limited': (429, 'error_rate_limited_429', 'rate_limited'),
-      'unavailable': (503, 'error_unavailable_503',
-          'auth_temporarily_unavailable'),
-      'feature_unavailable (404)': (404, 'error_feature_unavailable_404',
-          'feature_unavailable'),
+      'unavailable': (
+        503,
+        'error_unavailable_503',
+        'auth_temporarily_unavailable'
+      ),
+      'feature_unavailable (404)': (
+        404,
+        'error_feature_unavailable_404',
+        'feature_unavailable'
+      ),
     };
     for (final entry in cases.entries) {
       test(entry.key, () async {
         final (status, fixture, code) = entry.value;
         final h = _Harness((_) async => _json(status, authV2Fixture(fixture)));
-        final e = await _caught(() =>
-            h.repo.login(phone: '+77011234567', password: 'p' * 12));
+        final e = await _caught(
+            () => h.repo.login(phone: '+77011234567', password: 'p' * 12));
         expect(e.code, code);
         expect(e.statusCode, status);
         expect(await h.storage.readSession(), isNull,
@@ -308,19 +319,28 @@ void main() {
     }
 
     test('retryAfterSeconds comes from the body for 429 and 503', () async {
-      var h = _Harness((_) async =>
-          _json(429, authV2Fixture('error_rate_limited_429')));
+      var h = _Harness(
+          (_) async => _json(429, authV2Fixture('error_rate_limited_429')));
       expect(
-          (await _caught(
-                  () => h.repo.login(phone: '+7', password: 'p'))).retryAfterSeconds,
+          (await _caught(() => h.repo.login(phone: '+7', password: 'p')))
+              .retryAfterSeconds,
           42);
       h = _Harness(
           (_) async => _json(503, authV2Fixture('error_unavailable_503')));
       expect(
-          (await _caught(
-                  () => h.repo.register(phone: '+7', password: 'p', consentVersion: 'v')))
+          (await _caught(() => h.repo
+                  .register(phone: '+7', password: 'p', consentVersion: 'v')))
               .retryAfterSeconds,
           30);
+    });
+
+    test('real backend 429 shape (details[retryAfterSeconds]) is understood',
+        () async {
+      final h = _Harness((_) async =>
+          _json(429, authV2Fixture('error_rate_limited_real_429')));
+      final e = await _caught(() => h.repo.login(phone: '+7', password: 'p'));
+      expect(e.code, 'rate_limited');
+      expect(e.retryAfterSeconds, 56);
     });
 
     test('a plain 404 without the code is NOT feature_unavailable', () async {
@@ -332,10 +352,12 @@ void main() {
     test('bare 429/503 from a proxy map to rate_limited / unavailable',
         () async {
       var h = _Harness((_) async => http.Response('slow down', 429));
-      expect((await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
+      expect(
+          (await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
           'rate_limited');
       h = _Harness((_) async => http.Response('<html>', 503));
-      expect((await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
+      expect(
+          (await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
           'auth_temporarily_unavailable');
     });
 
@@ -361,14 +383,17 @@ void main() {
     test('a 200 without a user id is bad_response', () async {
       final body = authV2Fixture('login_200_absent')..['user'] = {'id': ''};
       final h = _Harness((_) async => _json(200, body));
-      expect((await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
+      expect(
+          (await _caught(() => h.repo.login(phone: '+7', password: 'p'))).code,
           'bad_response');
     });
 
     test('a 5xx is never retried automatically', () async {
-      final h = _Harness((_) async => _json(500, {'error': {'code': 'x'}}));
-      await _caught(() => h.repo.register(
-          phone: '+7', password: 'p', consentVersion: 'v'));
+      final h = _Harness((_) async => _json(500, {
+            'error': {'code': 'x'}
+          }));
+      await _caught(() =>
+          h.repo.register(phone: '+7', password: 'p', consentVersion: 'v'));
       expect(h.calls, hasLength(1));
     });
   });
@@ -379,8 +404,8 @@ void main() {
       const phone = '+77019998877';
       final printed = <String>[];
       final previous = debugPrint;
-      debugPrint = (String? message, {int? wrapWidth}) =>
-          printed.add(message ?? '');
+      debugPrint =
+          (String? message, {int? wrapWidth}) => printed.add(message ?? '');
       try {
         final cases = <Future<Object?> Function()>[
           () => _Harness((_) async =>

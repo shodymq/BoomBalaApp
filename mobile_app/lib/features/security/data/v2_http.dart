@@ -1,3 +1,4 @@
+import '../../../core/api/retry_after.dart';
 import '../../../core/api/api_client.dart';
 import '../../auth/data/mobile_auth_authorization.dart';
 import '../../auth/data/mobile_auth_session_storage.dart';
@@ -107,8 +108,7 @@ class V2Http {
     if (error is Map) {
       final rawCode = error['code'];
       if (rawCode is String && rawCode.isNotEmpty) code = rawCode;
-      final rawRetry = error['retryAfterSeconds'];
-      if (rawRetry is int && rawRetry > 0) retryAfter = rawRetry;
+      retryAfter = retryAfterSecondsFromError(error);
     }
     code ??= switch (status) {
       401 => 'unauthorized',

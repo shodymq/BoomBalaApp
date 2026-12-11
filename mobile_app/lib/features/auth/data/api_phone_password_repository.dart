@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/api/retry_after.dart';
 import '../../../core/api/api_client.dart';
 import '../domain/mobile_auth_session.dart';
 import '../domain/phone_password_auth.dart';
@@ -204,8 +205,7 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     if (error is Map) {
       final rawCode = error['code'];
       if (rawCode is String && rawCode.isNotEmpty) code = rawCode;
-      final rawRetry = error['retryAfterSeconds'];
-      if (rawRetry is int && rawRetry > 0) retryAfter = rawRetry;
+      retryAfter = retryAfterSecondsFromError(error);
     }
     if (code == null) {
       // A proxy/gateway answer without our error envelope.

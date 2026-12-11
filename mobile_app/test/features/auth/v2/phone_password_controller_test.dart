@@ -67,10 +67,8 @@ void main() {
     test('double tap sends exactly one request', () async {
       final m = _make();
       m.repo.gate = Completer<void>();
-      final first =
-          m.c.signInWithPhonePassword(phone: _phone, password: _pw);
-      final second =
-          m.c.signInWithPhonePassword(phone: _phone, password: _pw);
+      final first = m.c.signInWithPhonePassword(phone: _phone, password: _pw);
+      final second = m.c.signInWithPhonePassword(phone: _phone, password: _pw);
       expect(await second, isFalse);
       expect(m.c.isBusy, isTrue);
       m.repo.gate!.complete();
@@ -80,9 +78,14 @@ void main() {
 
     test('invalid input never reaches the network', () async {
       final m = _make();
-      expect(await m.c.signInWithPhonePassword(phone: '+7 (701) 12', password: _pw), isFalse);
+      expect(
+          await m.c
+              .signInWithPhonePassword(phone: '+7 (701) 12', password: _pw),
+          isFalse);
       expect(m.c.phonePasswordError!.code, 'validation_error');
-      expect(await m.c.signInWithPhonePassword(phone: _phone, password: 'short'), isFalse);
+      expect(
+          await m.c.signInWithPhonePassword(phone: _phone, password: 'short'),
+          isFalse);
       expect(m.repo.calls, 0);
       expect(m.c.status, MobileAuthStatus.unauthenticated);
     });
@@ -91,13 +94,17 @@ void main() {
       // The server answers all three with invalid_credentials; the controller
       // must not add a distinguishing state of its own.
       final m = _make();
-      m.repo.failWith = const PhonePasswordException('invalid_credentials',
-          statusCode: 401);
-      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw), isFalse);
+      m.repo.failWith =
+          const PhonePasswordException('invalid_credentials', statusCode: 401);
+      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw),
+          isFalse);
       final a = (m.c.phonePasswordError!.code, m.c.status, m.c.isAuthenticated);
-      m.repo.failWith = const PhonePasswordException('invalid_credentials',
-          statusCode: 401);
-      expect(await m.c.signInWithPhonePassword(phone: '+7 (777) 000-11-22', password: _pw), isFalse);
+      m.repo.failWith =
+          const PhonePasswordException('invalid_credentials', statusCode: 401);
+      expect(
+          await m.c.signInWithPhonePassword(
+              phone: '+7 (777) 000-11-22', password: _pw),
+          isFalse);
       final b = (m.c.phonePasswordError!.code, m.c.status, m.c.isAuthenticated);
       expect(a, b);
       expect(m.c.errorMessage, isNull);
@@ -106,10 +113,12 @@ void main() {
     test('failure leaves the controller usable and clears busy', () async {
       final m = _make();
       m.repo.failWith = const PhonePasswordException('network');
-      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw), isFalse);
+      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw),
+          isFalse);
       expect(m.c.isBusy, isFalse);
       m.repo.failWith = null;
-      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw), isTrue);
+      expect(await m.c.signInWithPhonePassword(phone: _phone, password: _pw),
+          isTrue);
     });
 
     test('rate limit keeps retryAfterSeconds', () async {
@@ -132,8 +141,8 @@ void main() {
           isTrue);
       expect(m.c.isAuthenticated, isFalse);
       expect(m.c.awaitingRecoveryHandleAck, isTrue);
-      expect(m.c.pendingRecoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3');
-      expect(m.store.data['fx-user'], 'FX7K9M2PQ4R8T0VWXY3Z3');
+      expect(m.c.pendingRecoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
+      expect(m.store.data['fx-user'], 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
 
       m.c.confirmRecoveryHandleSaved();
       expect(m.c.isAuthenticated, isTrue);
@@ -188,18 +197,17 @@ void main() {
       final m = _make();
       expect(
           await m.c.resumeWithRecoveryHandle(
-              recoveryHandle: ' abcd-l234 ​efgh 5678j ', password: _pw),
+              recoveryHandle: ' fx7k9-m2pq4 ​r8t0v wxy3z-3a5b6 c5 ', password: _pw),
           isTrue);
-      expect(m.repo.log.single, 'resume:ABCD1234EFGH5678J');
+      expect(m.repo.log.single, 'resume:FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
       expect(m.c.session!.authState!.phoneStatus, PhoneStatus.absent);
     });
 
-    test('a key with a wrong check symbol never reaches the network',
-        () async {
+    test('a key with a wrong check symbol never reaches the network', () async {
       final m = _make();
       expect(
           await m.c.resumeWithRecoveryHandle(
-              recoveryHandle: 'ABCD1234EFGH5678K', password: _pw),
+              recoveryHandle: 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C6', password: _pw),
           isFalse);
       expect(m.repo.calls, 0);
       expect(m.c.phonePasswordError!.code, 'validation_error');
@@ -208,8 +216,8 @@ void main() {
     test('blank key is refused client-side', () async {
       final m = _make();
       expect(
-          await m.c.resumeWithRecoveryHandle(
-              recoveryHandle: '  ​ ', password: _pw),
+          await m.c
+              .resumeWithRecoveryHandle(recoveryHandle: '  ​ ', password: _pw),
           isFalse);
       expect(m.repo.calls, 0);
     });
@@ -237,8 +245,7 @@ void main() {
   });
 
   group('sign-out before confirming the key', () {
-    test('revokes the pending session on the server like any logout',
-        () async {
+    test('revokes the pending session on the server like any logout', () async {
       final m = _make();
       MobileAuthSession? loggedOut;
       m.base.onLogout = (s) => loggedOut = s;

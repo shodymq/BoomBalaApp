@@ -148,7 +148,7 @@ void main() {
         tester,
         v,
         (c, r, s) => AccountKeySavePage(
-          handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
+          handle: 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5',
           secretScreen: s,
           onConfirmed: () {},
         ),

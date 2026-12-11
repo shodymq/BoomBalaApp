@@ -118,8 +118,8 @@ void main() {
       await _pump(
         tester,
         _Env(
-            config: const PhoneV2Config(
-                loginEnabled: true, resumeEnabled: true)),
+            config:
+                const PhoneV2Config(loginEnabled: true, resumeEnabled: true)),
         step: PhoneV2Step.gateway,
         phone: '+77011234567',
       );
@@ -187,7 +187,8 @@ void main() {
               contains(ru
                   ? 'Восстановление пароля по телефону сейчас недоступно.'
                   : 'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.'));
-          expect(text, contains(ru ? 'Google или Apple' : 'Google немесе Apple'));
+          expect(
+              text, contains(ru ? 'Google или Apple' : 'Google немесе Apple'));
           expect(text, isNot(contains('SMS')));
           expect(text, isNot(contains('WhatsApp')));
           expect(text.toLowerCase(), isNot(contains('поддержк')));
@@ -210,7 +211,14 @@ void main() {
               .map((t) => t.data ?? '')
               .join(' ')
               .toLowerCase();
-          for (final bad in ['sms', 'whatsapp', 'бонус', 'бонус', 'подтверждённый', 'растал']) {
+          for (final bad in [
+            'sms',
+            'whatsapp',
+            'бонус',
+            'бонус',
+            'подтверждённый',
+            'растал'
+          ]) {
             expect(all.contains(bad), isFalse, reason: '$bad in ${step.name}');
           }
           expect(find.byKey(const ValueKey('v2-key-text')), findsNothing);
@@ -238,10 +246,10 @@ void main() {
         (tester) async {
       final env = _Env();
       env.repo.gate = Completer<void>();
-      await _pump(tester, env,
-          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('v2-password')), 'short');
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-password')), 'short');
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
       await tester.pump();
@@ -265,8 +273,7 @@ void main() {
     testWidgets('wrong credentials: neutral text, input kept', (tester) async {
       final env = _Env();
       env.repo.failWith = const PhonePasswordException('invalid_credentials');
-      await _pump(tester, env,
-          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
       env.repo.failWith = const PhonePasswordException('invalid_credentials');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
@@ -283,11 +290,11 @@ void main() {
       expect(field.autocorrect, isFalse);
     });
 
-    testWidgets('a failed sign-in keeps a neutral "sign in with account key" link',
+    testWidgets(
+        'a failed sign-in keeps a neutral "sign in with account key" link',
         (tester) async {
       final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('v2-signin-use-key')), findsNothing);
       env.repo.failWith = const PhonePasswordException('invalid_credentials');
@@ -303,8 +310,7 @@ void main() {
 
     testWidgets('network error keeps input and says so', (tester) async {
       final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
       env.repo.failWith = const PhonePasswordException('network');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
@@ -317,8 +323,7 @@ void main() {
     testWidgets('rate limit shows seconds and blocks the button',
         (tester) async {
       final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
       env.repo.failWith =
           const PhonePasswordException('rate_limited', retryAfterSeconds: 3);
@@ -357,8 +362,7 @@ void main() {
     testWidgets('needs consent; then key screen blocks until confirmed',
         (tester) async {
       final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.create, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.create, phone: '+77011234567');
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
@@ -380,7 +384,7 @@ void main() {
 
       // One-time key screen; the app has NOT been entered yet.
       expect(find.byKey(const ValueKey('v2-key-text')), findsOneWidget);
-      expect(find.text('FX7K-9M2P-Q4R8-T0VW-XY3Z-3'), findsOneWidget);
+      expect(find.text('FX7K9-M2PQ4-R8T0V-WXY3Z-3A5B6-C5'), findsOneWidget);
       expect(env.controller.isAuthenticated, isFalse);
       expect(env.secret.events, contains('secure:true'));
       expect(find.textContaining('ТОТ ЖЕ'), findsOneWidget);
@@ -408,10 +412,10 @@ void main() {
     testWidgets('credential_unavailable shows the neutral create error',
         (tester) async {
       final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.create, phone: '+77011234567');
+      await _pump(tester, env, step: PhoneV2Step.create, phone: '+77011234567');
       await tester.pumpAndSettle();
-      env.repo.failWith = const PhonePasswordException('credential_unavailable');
+      env.repo.failWith =
+          const PhonePasswordException('credential_unavailable');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.tap(find.byKey(const ValueKey('v2-consent')));
       await tester.pump();
@@ -428,7 +432,7 @@ void main() {
       var out = 0;
       await tester.pumpWidget(buildTestApp(
         child: AccountKeySavePage(
-          handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
+          handle: 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5',
           secretScreen: FakeSecretScreen(),
           onConfirmed: () {},
           onSignOut: () => out++,
@@ -461,12 +465,12 @@ void main() {
       await _pump(tester, env, step: PhoneV2Step.resume);
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byKey(const ValueKey('v2-handle')), 'abcd-1234 efgh 5678j');
+          find.byKey(const ValueKey('v2-handle')), 'fx7k9-m2pq4 r8t0v wxy3z 3a5b6-c5');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-resume-submit')));
       await tester.pumpAndSettle();
-      expect(env.repo.log.single, 'resume:ABCD1234EFGH5678J');
+      expect(env.repo.log.single, 'resume:FX7K9M2PQ4R8T0VWXY3Z3A5B6C5');
       expect(env.controller.isAuthenticated, isTrue);
     });
   });
@@ -526,7 +530,7 @@ void main() {
         await tester.pumpWidget(buildTestApp(
           locale: locale,
           child: AccountKeySavePage(
-            handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
+            handle: 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5',
             secretScreen: env.secret,
             onConfirmed: () {},
           ),
