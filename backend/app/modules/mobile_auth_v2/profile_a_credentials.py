@@ -29,7 +29,7 @@ from .profile_a_lease import LookupEligibility, VerifiedCohortTransition, unveri
 
 _BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 PASSWORD_PROOF_TTL_SECONDS = 300
-_ISOLATED_PROOF_PURPOSES = frozenset({'password_change', 'handle_rotate', 'account_deletion'})
+_ISOLATED_PROOF_PURPOSES = frozenset({'password_change', 'handle_rotate', 'account_deletion', 'session_revoke'})
 
 
 def _opaque_key() -> str:

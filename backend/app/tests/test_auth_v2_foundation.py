@@ -462,6 +462,8 @@ class PostgresTests(TestCase):
         from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
         from app.modules.mobile_auth_v2.profile_a_router import ProfileARuntime, get_profile_a_runtime
 
+        from app.modules.mobile_auth_v2.security_router import get_bulk_session_checkpoint
+
         class FixtureCheckpoint:
             def __init__(self):
                 self.accounts, self.sessions = {}, set()
@@ -485,6 +487,12 @@ class PostgresTests(TestCase):
 
             def is_current(self, uid, sid, generation):
                 return (uid, sid, generation) in self.sessions
+
+            def revoke_other_sessions(self, uid, keep, generation):
+                if not self.is_current(uid, keep, generation):
+                    return False
+                self.sessions = {item for item in self.sessions if item[0] != uid or item == (uid, keep, generation)}
+                return True
 
             def revoke(self, uid, sid, generation):
                 self.sessions.discard((uid, sid, generation))
@@ -658,6 +666,42 @@ class PostgresTests(TestCase):
                     break
             self.assertEqual(limited.status_code, 429)
             self.assertEqual(limited.json()['error']['retryAfterSeconds'], int(limited.headers['retry-after']))
+
+
+            target = client.post(base + '/phone/password/resume', json={
+                'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
+            }).json()
+            target_bearer = {'Authorization': 'Bearer ' + target['access_token']}
+            externally_live = uuid4().hex
+            checkpoint.sessions.add((uid, externally_live, 1))
+            checkpoint.sessions.add((other_uid, other_sid, 1))
+            route = mobile + '/me/sessions/revoke-others'
+            scoped = client.post(base + '/reauth/password', headers=bearer, json={
+                'purpose': 'session_revoke', 'password': secrets['password'],
+            })
+            self.assertEqual(scoped.status_code, 200)
+            body = {'reauthProof': scoped.json()['reauthProof']}
+            self.assertEqual(client.post(route, headers=bearer, json=body).status_code, 404)
+            app.dependency_overrides[get_bulk_session_checkpoint] = lambda: checkpoint
+            self.assertEqual(client.post(route, headers=target_bearer, json=body).status_code, 401)
+            with patch.object(checkpoint, 'revoke_other_sessions', return_value=False):
+                self.assertEqual(client.post(route, headers=bearer, json=body).status_code, 503)
+            self.assertEqual(client.get(base + '/me', headers=target_bearer).status_code, 200)
+            first = client.post(route, headers=bearer, json=body)
+            self.assertEqual(first.status_code, 200)
+            self.assertGreaterEqual(first.json()['revokedCount'], 1)
+            self.assertEqual(first.headers['cache-control'], 'no-store')
+            self.assertEqual(client.post(route, headers=bearer, json=body).status_code, 401)
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
+            self.assertNotIn((uid, externally_live, 1), checkpoint.sessions)
+            self.assertIn((other_uid, other_sid, 1), checkpoint.sessions)
+            with Session(self.engine) as db:
+                own = db.scalars(select(MobileSession).where(MobileSession.mobile_user_id == uid)).all()
+                for row in own:
+                    row.revoked_at = None  # simulate a pre-revocation database restore
+                db.commit()
+            self.assertEqual(client.get(base + '/me', headers=target_bearer).status_code, 401)
+            self.assertEqual(client.post(base + '/refresh', json={'refresh_token': target['refresh_token']}).status_code, 401)
 
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)

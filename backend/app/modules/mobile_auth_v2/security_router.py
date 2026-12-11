@@ -1,16 +1,19 @@
 """Read-only Profile A Security Center views for the isolated runtime."""
 from datetime import UTC, datetime
 from re import fullmatch
+from typing import Protocol
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
-from sqlalchemy import func, select
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from sqlalchemy import func, select, update
 
 from ...core.exceptions.http import DomainHTTPException
 from ...db.models import MobilePhoneCredential, MobileRecoveryCode, MobileSession, MobileUser, MobileUserIdentity
 from ..mobile_auth.dependencies import get_mobile_access_token, get_mobile_auth_service
 from ..mobile_auth.service import MobileAuthService
 from ..mobile_sign_in_methods.schemas import SignInIdentityOut, SignInMethodsResponse
+from .foundation import consume_password_proof
+from .session_authority import V2AuthorityUnavailable
 from .profile_a_router import ProfileARuntime, get_profile_a_runtime
 
 router = APIRouter()
@@ -139,3 +142,76 @@ def revoke_session(
         db.rollback()
         raise
     return Response(status_code=204, headers={'Cache-Control': 'no-store'})
+
+
+class RevokeOthersRequest(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True, extra='forbid')
+    proof: SecretStr = Field(alias='reauthProof', min_length=1, max_length=128)
+
+
+class RevokeOthersResponse(BaseModel):
+    revokedCount: int
+
+
+class BulkSessionCheckpoint(Protocol):
+    def revoke_other_sessions(self, user_id: str, keep_session_id: str, generation: int) -> bool:
+        """Check the retained session and revoke all others atomically at the trusted authority.
+
+        Must also cover authorized sessions missing from the current app DB and
+        must not touch any other account. No bearer or refresh tokens are passed.
+        """
+        ...
+
+
+def get_bulk_session_checkpoint() -> BulkSessionCheckpoint:
+    raise DomainHTTPException(code='feature_unavailable', status_code=404,
+                              message='This operation is unavailable.')
+
+
+@router.post('/me/sessions/revoke-others', response_model=RevokeOthersResponse)
+def revoke_others(
+    payload: RevokeOthersRequest, response: Response,
+    runtime: ProfileARuntime = Depends(get_profile_a_runtime),
+    checkpoint: BulkSessionCheckpoint = Depends(get_bulk_session_checkpoint),
+    service: MobileAuthService = Depends(get_mobile_auth_service),
+    access_token: str = Depends(get_mobile_access_token),
+) -> RevokeOthersResponse:
+    user, current = _context(response, service, access_token)
+    uid, sid, generation = user.id, current.id, current.v2_credential_generation
+    if generation is None:
+        # The Profile A password proof is not a substitute for the existing
+        # fresh Clerk step-up; this isolated route never modifies a legacy session.
+        get_bulk_session_checkpoint()
+    db = service.user_repository.db
+    try:
+        db.scalar(select(MobileUser).where(MobileUser.id == uid)
+                  .execution_options(populate_existing=True).with_for_update())
+        if not consume_password_proof(db, digest=runtime.credentials.proof_digest(payload.proof.get_secret_value()),
+                                      account_id=uid, session_id=sid, purpose='session_revoke'):
+            raise DomainHTTPException(code='invalid_or_expired_proof', status_code=401,
+                                      message='Unable to complete authentication.')
+        user, current = service.authenticate_access_context(access_token)
+        now = datetime.now(UTC)
+        if db.scalar(select(MobileSession.id).where(
+            MobileSession.mobile_user_id == uid, MobileSession.id != sid,
+            MobileSession.v2_credential_generation.is_(None),
+            MobileSession.revoked_at.is_(None), MobileSession.expires_at > now,
+        ).limit(1)) is not None:
+            get_bulk_session_checkpoint()
+        revoked = db.scalars(update(MobileSession).where(
+            MobileSession.mobile_user_id == uid, MobileSession.id != sid,
+            MobileSession.v2_credential_generation.is_not(None),
+            MobileSession.revoked_at.is_(None), MobileSession.expires_at > now,
+        ).values(revoked_at=now).returning(MobileSession.id)).all()
+        if not checkpoint.revoke_other_sessions(uid, sid, generation):
+            raise V2AuthorityUnavailable()
+        db.commit()
+    except V2AuthorityUnavailable as exc:
+        db.rollback()
+        raise DomainHTTPException(code='auth_temporarily_unavailable', status_code=503,
+                                  message='Unable to complete authentication.', headers={'Retry-After': '1'},
+                                  retry_after_seconds=1) from exc
+    except Exception:
+        db.rollback()
+        raise
+    return RevokeOthersResponse(revokedCount=len(revoked))
