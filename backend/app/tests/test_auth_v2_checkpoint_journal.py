@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from uuid import uuid4
 
+from app.modules.mobile_auth_v2.checkpoint_authority import RehearsalCheckpointAuthority
 from app.modules.mobile_auth_v2.checkpoint_journal import (
     _SCHEMA, CheckpointEvent, CheckpointStamp, WitnessedCheckpointJournal, checkpoint_genesis,
 )
@@ -112,6 +113,30 @@ class CheckpointJournalTests(TestCase):
             db.commit()
         with self.assertRaises(V2AuthorityUnavailable):
             self.journal.verified_history()
+
+    def test_authority_enforces_pending_fences_and_tombstones_after_restart(self):
+        authority = RehearsalCheckpointAuthority(self.journal)
+        uid, sid, other, third, operation = [uuid4().hex for _ in range(5)]
+        self.assertTrue(authority.enroll(uid, 1))
+        self.assertTrue(authority.authorize_new(uid, sid, 1))
+        self.assertTrue(authority.authorize_new(uid, other, 1))
+        self.assertTrue(authority.revoke_other_sessions(uid, sid, 1))
+        self.assertTrue(authority.is_current(uid, sid, 1))
+        self.assertFalse(authority.is_current(uid, other, 1))
+        self.assertEqual(authority.advance_handle_revision(uid, sid, 1, 1), 2)
+        self.assertTrue(authority.begin_password_change(uid, sid, 1, operation))
+        self.assertFalse(authority.authorize_new(uid, third, 1))
+        self.assertFalse(authority.authorize_new(uid, third, 2))
+        self.assertFalse(authority.finish_password_change(uid, 1, uuid4().hex))
+        self.assertTrue(authority.finish_password_change(uid, 1, operation))
+        self.assertTrue(authority.authorize_new(uid, third, 2))
+        self.assertTrue(authority.erase_account(uid, third, 2))
+        restarted = RehearsalCheckpointAuthority(WitnessedCheckpointJournal(
+            self.local, instance=self.scope, witness=FixtureWitness(self.witness_path),
+        ))
+        self.assertFalse(restarted.lookup(uid).active)
+        self.assertFalse(restarted.authorize_new(uid, other, 2))
+        self.assertFalse(restarted.enroll(uid, 1))
 
 
 class CheckpointReplayTests(TestCase):
