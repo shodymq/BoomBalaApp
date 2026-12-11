@@ -74,7 +74,7 @@ class PostgresTests(TestCase):
         cls.engine = create_engine(PG)
         with cls.engine.connect() as connection:
             assert connection.exec_driver_sql('SELECT current_database()').scalar_one().startswith('auth_v2_ci_')
-            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0071')
+            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0072')
 
     @classmethod
     def tearDownClass(cls):
@@ -375,6 +375,80 @@ class PostgresTests(TestCase):
                                client_fingerprint=uuid4().hex*2, trusted_lookup=authority)
             dummy.assert_called_once()
             real.assert_not_called()
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_uses_shared_session_issuer_and_denies_missing_or_revoked_authority(self):
+        from app.db.repositories.mobile_session_repository import MobileSessionRepository
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.modules.mobile_auth.schemas import MobileRefreshRequest
+        from app.modules.mobile_auth.service import MobileAuthService
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+
+        class SyntheticAuthority:
+            def __init__(self):
+                self.active = set()
+
+            def authorize_new(self, uid, sid, generation):
+                self.active.add((uid, sid, generation))
+                return True
+
+            def is_current(self, uid, sid, generation):
+                return (uid, sid, generation) in self.active
+
+            def revoke(self, uid, sid, generation):
+                self.active.discard((uid, sid, generation))
+                return True
+
+        authority = SyntheticAuthority()
+        settings = Settings(app_env='test', jwt_secret_key='fixture-only-not-a-deployment-key-123')
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'v2-session:{uuid4().hex}'))
+        profile_a = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'z'*32,
+                                         key_version=1, consent_versions={'fixture'})
+        synthetic_number = f'+7002{int(uuid4().hex[:8], 16) % 10**7:07}'
+        values = dict(number=synthetic_number, password='жақсысөзқазақ',
+                      client_fingerprint=uuid4().hex*2, transition=VerifiedCohortTransition(None))
+        with Session(self.engine) as db:
+            enrolled = profile_a.register(db, **values, consent_version='fixture')
+            db.commit()
+        def auth(db, injected=None):
+            return MobileAuthService(user_repository=MobileUserRepository(db),
+                                     session_repository=MobileSessionRepository(db),
+                                     settings=settings, v2_session_authority=injected)
+        with Session(self.engine) as db:
+            flow = auth(db, authority)
+            pair = flow.open_isolated_profile_a_session(
+                lambda session: profile_a.authenticate_lookup(
+                    session, **values, trusted_lookup=lambda uid:
+                    TrustedCredentialState(1, True) if uid == enrolled.user_id else None))
+            self.assertEqual(pair.user.id, enrolled.user_id)
+            self.assertIsNone(pair.user.phone)
+            self.assertIsNone(pair.user.email)
+            self.assertEqual(flow.get_current_user(pair.access_token).id, enrolled.user_id)
+            rotated = flow.refresh(MobileRefreshRequest(refresh_token=pair.refresh_token))
+            with self.assertRaises(DomainHTTPException) as stale:
+                flow.refresh(MobileRefreshRequest(refresh_token=pair.refresh_token))
+            self.assertEqual(stale.exception.status_code, 401)
+        with Session(self.engine) as db:
+            no_authority = auth(db)
+            with self.assertRaises(DomainHTTPException):
+                no_authority.get_current_user(rotated.access_token)
+            with self.assertRaises(DomainHTTPException):
+                no_authority.refresh(MobileRefreshRequest(refresh_token=rotated.refresh_token))
+        with Session(self.engine) as db:
+            flow = auth(db, authority)
+            flow.logout(rotated.access_token)
+            # Simulate the old snapshot resurrecting the locally revoked row.
+            session = db.scalar(select(MobileSession).where(MobileSession.mobile_user_id == enrolled.user_id))
+            self.assertEqual(session.v2_credential_generation, 1)
+            session.revoked_at = None
+            db.commit()
+            self.assertEqual(authority.active, set())
+            with self.assertRaises(DomainHTTPException):
+                flow.get_current_user(rotated.access_token)
+            with self.assertRaises(DomainHTTPException):
+                flow.refresh(MobileRefreshRequest(refresh_token=rotated.refresh_token))
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):
