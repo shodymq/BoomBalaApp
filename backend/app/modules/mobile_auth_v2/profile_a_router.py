@@ -54,29 +54,7 @@ class ResumeRequest(PasswordRequest):
     account_key: SecretStr = Field(alias='recoveryHandle', min_length=1, max_length=40)
 
 
-class LimitedCapabilities(BaseModel):
-    verifyPhone: bool = False
-    changePhone: bool = False
-    changePassword: bool = False
-    passwordRecovery: bool = False
-    submitBirthdayLead: bool = False
-    deleteWithPassword: bool = False
-    purchaseTickets: bool = False
-    purchasePasses: bool = False
-    spendLoyalty: bool = False
-
-
-class LimitedAuthState(BaseModel):
-    phoneStatus: str
-    hasPassword: bool = True
-    capabilities: LimitedCapabilities = Field(default_factory=LimitedCapabilities)
-
-
-class ProfileAResponse(MobileAuthResponse):
-    authState: LimitedAuthState
-
-
-class ProfileARegistrationResponse(ProfileAResponse):
+class ProfileARegistrationResponse(MobileAuthResponse):
     recoveryHandle: str
 
 
@@ -113,40 +91,28 @@ def register(payload: RegistrationRequest, request: Request, response: Response,
         return db.get(MobileUser, registration.user_id)
 
     session = service.open_isolated_profile_a_session(enroll)
-    return ProfileARegistrationResponse(**session.model_dump(), recoveryHandle=key,
-                                        authState=LimitedAuthState(phoneStatus='unverified'))
+    return ProfileARegistrationResponse(**session.model_dump(), recoveryHandle=key)
 
 
-@router.post('/login', response_model=ProfileAResponse)
+@router.post('/login', response_model=MobileAuthResponse, response_model_exclude_none=True)
 def login(payload: LookupRequest, request: Request, response: Response,
           runtime: ProfileARuntime = Depends(get_profile_a_runtime),
-          service: MobileAuthService = Depends(get_mobile_auth_service)) -> ProfileAResponse:
+          service: MobileAuthService = Depends(get_mobile_auth_service)) -> MobileAuthResponse:
     client = _context(request, response, runtime, service)
-    session = service.open_isolated_profile_a_session(lambda db: runtime.credentials.authenticate_lookup(
+    cohort = runtime.checkpoint.cohort()
+    return service.open_isolated_profile_a_session(lambda db: runtime.credentials.authenticate_lookup(
         db, number=payload.phone, password=payload.password.get_secret_value(), client_fingerprint=client,
-        transition=runtime.checkpoint.cohort(), trusted_lookup=runtime.checkpoint.lookup,
-    ))
-    return ProfileAResponse(**session.model_dump(), authState=LimitedAuthState(phoneStatus='unverified'))
+        transition=cohort, trusted_lookup=runtime.checkpoint.lookup,
+    ), cohort=cohort)
 
 
-@router.post('/resume', response_model=ProfileAResponse)
+@router.post('/resume', response_model=MobileAuthResponse, response_model_exclude_none=True)
 def resume(payload: ResumeRequest, request: Request, response: Response,
            runtime: ProfileARuntime = Depends(get_profile_a_runtime),
-           service: MobileAuthService = Depends(get_mobile_auth_service)) -> ProfileAResponse:
+           service: MobileAuthService = Depends(get_mobile_auth_service)) -> MobileAuthResponse:
     client = _context(request, response, runtime, service)
-    state = 'absent'
-
-    def authorize(db):
-        nonlocal state
-        from ...db.models import MobilePhoneCredential
-
-        user = runtime.credentials.resume(
-            db, account_key=payload.account_key.get_secret_value(), password=payload.password.get_secret_value(),
-            client_fingerprint=client, trusted_lookup=runtime.checkpoint.lookup,
-        )
-        credential = db.get(MobilePhoneCredential, user.id)
-        state = 'unverified' if credential.state == 'unverified' else 'absent'
-        return user
-
-    session = service.open_isolated_profile_a_session(authorize)
-    return ProfileAResponse(**session.model_dump(), authState=LimitedAuthState(phoneStatus=state))
+    cohort = runtime.checkpoint.cohort()
+    return service.open_isolated_profile_a_session(lambda db: runtime.credentials.resume(
+        db, account_key=payload.account_key.get_secret_value(), password=payload.password.get_secret_value(),
+        client_fingerprint=client, trusted_lookup=runtime.checkpoint.lookup,
+    ), cohort=cohort)

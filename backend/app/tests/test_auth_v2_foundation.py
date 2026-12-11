@@ -465,9 +465,10 @@ class PostgresTests(TestCase):
         class FixtureCheckpoint:
             def __init__(self):
                 self.accounts, self.sessions = {}, set()
+                self.activated_at = None
 
             def cohort(self):
-                return VerifiedCohortTransition(None)
+                return VerifiedCohortTransition(self.activated_at)
 
             def enroll(self, uid, generation):
                 self.accounts[uid] = TrustedCredentialState(generation, True)
@@ -500,7 +501,7 @@ class PostgresTests(TestCase):
             with Session(self.engine) as db:
                 yield MobileAuthService(user_repository=MobileUserRepository(db),
                                         session_repository=MobileSessionRepository(db), settings=settings,
-                                        v2_session_authority=checkpoint)
+                                        v2_session_authority=checkpoint, v2_cohort_reader=checkpoint.cohort)
 
         base = '/api/v1/mobile/auth'
         secrets = {'phone': f'+7003{int(uuid4().hex[:8], 16) % 10**7:07}',
@@ -527,18 +528,40 @@ class PostgresTests(TestCase):
             self.assertIsNone(initial['user']['phone'])
             self.assertFalse(initial['authState']['capabilities']['submitBirthdayLead'])
             self.assertTrue(initial['recoveryHandle'])
+            self.assertIsNone(initial['authState'].get('phoneVerificationDeadlineAt'))
+            checkpoint.activated_at = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
+            expected = checkpoint.activated_at + timedelta(days=30)
+
+            def assert_deadline(payload):
+                raw = payload['authState']['phoneVerificationDeadlineAt']
+                received = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+                self.assertEqual(received.utcoffset(), timedelta(0))
+                self.assertEqual(received, expected)
+
             login = client.post(base + '/phone/password/login', json=secrets)
             self.assertEqual(login.status_code, 200)
             self.assertEqual(login.json()['user']['id'], uid)
+            assert_deadline(login.json())
             resume = client.post(base + '/phone/password/resume', json={
                 'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
             })
             self.assertEqual(resume.status_code, 200)
             self.assertEqual(resume.json()['user']['id'], uid)
+            assert_deadline(resume.json())
             rotated = client.post(base + '/refresh', json={'refresh_token': resume.json()['refresh_token']})
             self.assertEqual(rotated.status_code, 200)
+            assert_deadline(rotated.json())
             bearer = {'Authorization': 'Bearer ' + rotated.json()['access_token']}
-            self.assertEqual(client.get(base + '/me', headers=bearer).json()['id'], uid)
+            current = client.get(base + '/me', headers=bearer).json()
+            self.assertEqual(current['id'], uid)
+            assert_deadline(current)
+            checkpoint.activated_at -= timedelta(days=31)
+            current = client.get(base + '/me', headers=bearer).json()
+            self.assertNotIn('phoneVerificationDeadlineAt', current['authState'])
+            self.assertEqual(client.post(base + '/phone/password/login', json=secrets).status_code, 401)
+            self.assertEqual(client.post(base + '/phone/password/resume', json={
+                'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
+            }).status_code, 200)
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
 

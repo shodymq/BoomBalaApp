@@ -1,6 +1,6 @@
 """Internal Profile A lookup policy; not a public registration or login route."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from sqlalchemy import select
@@ -57,6 +57,17 @@ def unverified_lookup_eligibility(
     else:
         return LookupEligibility.AUTHORITY_REQUIRED
     return LookupEligibility.ELIGIBLE if now < deadline else LookupEligibility.EXPIRED
+
+
+def profile_a_verification_deadline(
+    credential: MobilePhoneCredential, *, now: datetime, transition: VerifiedCohortTransition | None,
+) -> datetime | None:
+    if (credential.lookup_mode != 'no_otp_launch' or transition is None
+            or transition.activated_at is None or now < transition.activated_at
+            or unverified_lookup_eligibility(credential, now=now, transition=transition)
+            is not LookupEligibility.ELIGIBLE):
+        return None
+    return (transition.activated_at + TRANSITION_GRACE).astimezone(UTC)
 
 
 def detach_expired_lookup(

@@ -49,6 +49,7 @@ from ...db.repositories.auth_throttle_state_repository import AuthThrottleStateR
 from ...db.repositories.mobile_user_repository import MobileUserRepository
 from ..auth_security.dependencies import AuthRequestContext
 from ..auth_security.service import AuthProtectionService
+from ..mobile_auth_v2.profile_a_lease import VerifiedCohortTransition, profile_a_verification_deadline
 from ..mobile_auth_v2.session_authority import V2SessionAuthority
 from .clerk_verifier import (
     ClerkConfigurationError,
@@ -60,6 +61,8 @@ from .schemas import (
     MobileClerkExchangeRequest,
     MobileAuthResponse,
     MobileCurrentUserResponse,
+    MobileCurrentUserExtendedResponse,
+    MobileAuthStateV2,
     MobileEmailLoginRequest,
     MobileEmailRegistrationRequest,
     MobileRefreshRequest,
@@ -87,6 +90,7 @@ class MobileAuthService:
         settings: Settings | None = None,
         loyalty_service: LoyaltyService | None = None,
         v2_session_authority: V2SessionAuthority | None = None,
+        v2_cohort_reader: Callable[[], VerifiedCohortTransition | None] | None = None,
     ) -> None:
         self.user_repository = user_repository or MobileUserRepository()
         self.session_repository = session_repository or MobileSessionRepository()
@@ -99,6 +103,7 @@ class MobileAuthService:
         )
         self.loyalty_service = loyalty_service
         self._v2_session_authority = v2_session_authority
+        self._v2_cohort_reader = v2_cohort_reader
 
     def request_otp(
         self,
@@ -449,7 +454,10 @@ class MobileAuthService:
         db.refresh(user)
         return self._build_auth_response(user, token_pair)
 
-    def open_isolated_profile_a_session(self, authorize: Callable[[Session], MobileUser]) -> MobileAuthResponse:
+    def open_isolated_profile_a_session(
+        self, authorize: Callable[[Session], MobileUser], *,
+        cohort: VerifiedCohortTransition | None = None,
+    ) -> MobileAuthResponse:
         """Use the existing issuer in the credential transaction; no public caller yet.
 
         Production always refuses this entry point. The callable must perform
@@ -482,11 +490,29 @@ class MobileAuthService:
                 expires_at=token_pair.refresh_expires_at, last_used_at=datetime.now(UTC),
             ))
             user.last_login_at = datetime.now(UTC)
+            auth_state = self._v2_auth_state(cred, cohort)
             db.commit()
-            return self._build_auth_response(user, token_pair)
+            return self._build_auth_response(user, token_pair, auth_state=auth_state)
         except Exception:
             db.rollback()
             raise
+
+    @staticmethod
+    def _v2_auth_state(credential: MobilePhoneCredential, cohort: VerifiedCohortTransition | None) -> MobileAuthStateV2:
+        return MobileAuthStateV2(
+            phoneStatus=credential.state if credential.state in {'verified', 'unverified'} else 'absent',
+            phoneVerificationDeadlineAt=profile_a_verification_deadline(
+                credential, now=datetime.now(UTC), transition=cohort),
+        )
+
+    def _session_v2_auth_state(self, user: MobileUser, session: MobileSession) -> MobileAuthStateV2 | None:
+        if session.v2_credential_generation is None:
+            return None
+        credential = self.user_repository.db.get(MobilePhoneCredential, user.id)
+        if credential is None:
+            raise self.authentication_required_exception()
+        cohort = self._v2_cohort_reader() if self._v2_cohort_reader is not None else None
+        return self._v2_auth_state(credential, cohort)
 
     def _ensure_v2_session_current(self, user: MobileUser, session: MobileSession) -> None:
         generation = session.v2_credential_generation
@@ -528,15 +554,18 @@ class MobileAuthService:
                 ),
                 expires_at=token_pair.refresh_expires_at,
             )
+            state = self._session_v2_auth_state(user, session)
             self.session_repository.db.commit()
-            return self._build_auth_response(user, token_pair)
+            return self._build_auth_response(user, token_pair, auth_state=state)
         except Exception:
             self.session_repository.db.rollback()
             raise
 
-    def get_current_user(self, access_token: str) -> MobileCurrentUserResponse:
-        user = self.authenticate_access_token(access_token)
-        return self._serialize_user(user)
+    def get_current_user(self, access_token: str) -> MobileCurrentUserExtendedResponse:
+        user, session = self._authenticate_access_token(access_token)
+        return MobileCurrentUserExtendedResponse(
+            **self._serialize_user(user).model_dump(), authState=self._session_v2_auth_state(user, session),
+        )
 
     def logout(self, access_token: str) -> None:
         user, session = self._authenticate_access_token(access_token)
@@ -963,8 +992,10 @@ class MobileAuthService:
         self,
         user: MobileUser,
         token_pair: TokenPair,
+        *, auth_state: MobileAuthStateV2 | None = None,
     ) -> MobileAuthResponse:
         return MobileAuthResponse(
+            authState=auth_state,
             access_token=token_pair.access_token,
             refresh_token=token_pair.refresh_token,
             token_type='bearer',

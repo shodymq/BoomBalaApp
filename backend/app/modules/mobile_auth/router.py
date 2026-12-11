@@ -18,6 +18,7 @@ from .schemas import (
     MobileClerkExchangeRequest,
     MobileAuthResponse,
     MobileCurrentUserResponse,
+    MobileCurrentUserExtendedResponse,
     MobileEmailLoginRequest,
     MobileEmailRegistrationRequest,
     MobileRefreshRequest,
@@ -180,13 +181,13 @@ def refresh(
 
 @router.get(
     '/current-user',
-    response_model=MobileCurrentUserResponse,
+    response_model=MobileCurrentUserExtendedResponse,
     response_model_exclude_none=True,
     responses={401: {'model': ErrorResponse}, 503: {'model': ErrorResponse}},
 )
 @router.get(
     '/me',
-    response_model=MobileCurrentUserResponse,
+    response_model=MobileCurrentUserExtendedResponse,
     response_model_exclude_none=True,
     responses={401: {'model': ErrorResponse}, 503: {'model': ErrorResponse}},
 )
