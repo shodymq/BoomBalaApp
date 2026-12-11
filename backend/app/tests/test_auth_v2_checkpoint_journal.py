@@ -10,6 +10,7 @@ from uuid import uuid4
 from app.modules.mobile_auth_v2.checkpoint_journal import (
     _SCHEMA, CheckpointEvent, CheckpointStamp, WitnessedCheckpointJournal, checkpoint_genesis,
 )
+from app.modules.mobile_auth_v2.checkpoint_replay import replay_checkpoint
 from app.modules.mobile_auth_v2.session_authority import V2AuthorityUnavailable
 
 
@@ -111,3 +112,32 @@ class CheckpointJournalTests(TestCase):
             db.commit()
         with self.assertRaises(V2AuthorityUnavailable):
             self.journal.verified_history()
+
+
+class CheckpointReplayTests(TestCase):
+    def test_pending_and_terminal_erasure_block_all_old_sessions(self):
+        uid, sid, other, op, replacement = [uuid4().hex for _ in range(5)]
+        events = [
+            CheckpointEvent('enroll', uid, 1),
+            CheckpointEvent('authorize_session', uid, 1, session_id=sid),
+            CheckpointEvent('authorize_session', uid, 1, session_id=other),
+            CheckpointEvent('revoke_others', uid, 1, session_id=sid),
+            CheckpointEvent('advance_handle', uid, 1, session_id=sid, handle_revision=2),
+        ]
+        self.assertEqual(replay_checkpoint(events)[uid].sessions, {sid})
+        with self.assertRaises(V2AuthorityUnavailable):
+            replay_checkpoint(events + [CheckpointEvent('authorize_session', uid, 1, session_id=other)])
+        events.append(CheckpointEvent('password_pending', uid, 1, session_id=sid, operation_id=op))
+        pending = replay_checkpoint(events)[uid]
+        self.assertFalse(pending.active)
+        self.assertEqual(pending.sessions, set())
+        with self.assertRaises(V2AuthorityUnavailable):
+            replay_checkpoint(events + [CheckpointEvent('password_committed', uid, 2, operation_id=uuid4().hex)])
+        events.append(CheckpointEvent('password_committed', uid, 2, session_id=replacement, operation_id=op))
+        current = replay_checkpoint(events)[uid]
+        self.assertTrue(current.active)
+        self.assertEqual((current.generation, current.handle_revision, current.sessions), (2, 2, {replacement}))
+        events.append(CheckpointEvent('erase_account', uid, 2, session_id=replacement))
+        self.assertFalse(replay_checkpoint(events)[uid].active)
+        with self.assertRaises(V2AuthorityUnavailable):
+            replay_checkpoint(events + [CheckpointEvent('enroll', uid, 1)])
