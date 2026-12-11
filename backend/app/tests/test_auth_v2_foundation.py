@@ -662,6 +662,156 @@ class PostgresTests(TestCase):
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
 
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_password_change_replaces_generation_and_preserves_limited_account_resume(self):
+        from fastapi.testclient import TestClient
+        from app.db.repositories.mobile_session_repository import MobileSessionRepository
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.main import app
+        from app.modules.mobile_auth.dependencies import get_mobile_auth_service
+        from app.modules.mobile_auth.service import MobileAuthService
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        from app.modules.mobile_auth_v2.profile_a_router import (
+            ProfileARuntime, get_password_change_checkpoint, get_profile_a_runtime,
+        )
+
+        class Checkpoint:
+            def __init__(self):
+                self.accounts, self.sessions, self.pending = {}, set(), {}
+                self.allow_begin = self.allow_finish = True
+
+            def cohort(self):
+                return VerifiedCohortTransition(datetime.now(UTC) - timedelta(days=31)) if self.expired else VerifiedCohortTransition(None)
+
+            def enroll(self, uid, generation):
+                self.accounts[uid] = TrustedCredentialState(generation, True)
+                return True
+
+            def lookup(self, uid):
+                return self.accounts.get(uid)
+
+            def authorize_new(self, uid, sid, generation):
+                if self.lookup(uid) != TrustedCredentialState(generation, True):
+                    return False
+                self.sessions.add((uid, sid, generation))
+                return True
+
+            def is_current(self, uid, sid, generation):
+                return (self.lookup(uid) == TrustedCredentialState(generation, True)
+                        and (uid, sid, generation) in self.sessions)
+
+            def begin_password_change(self, uid, sid, generation, operation):
+                if not self.allow_begin or not self.is_current(uid, sid, generation):
+                    return False
+                self.pending[uid] = (generation, operation)
+                self.accounts[uid] = TrustedCredentialState(generation, False)
+                return True
+
+            def finish_password_change(self, uid, generation, operation):
+                if not self.allow_finish or self.pending.get(uid) != (generation, operation):
+                    return False
+                self.accounts[uid] = TrustedCredentialState(generation + 1, True)
+                del self.pending[uid]
+                return True
+
+        base = '/api/v1/mobile/auth'
+        for accepted in (True, False):
+            with self.subTest(finish_accepted=accepted):
+                checkpoint = Checkpoint()
+                checkpoint.expired = False
+                checkpoint.allow_finish = accepted
+                settings = Settings(app_env='test', jwt_secret_key='fixture-only-not-a-deployment-key-123')
+                limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                             redis_key_prefix=f'v2-change:{uuid4().hex}'))
+                credentials = ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b's'*32,
+                                                  key_version=1, consent_versions={'fixture'})
+
+                def make_service():
+                    with Session(self.engine) as db:
+                        yield MobileAuthService(user_repository=MobileUserRepository(db),
+                                                session_repository=MobileSessionRepository(db), settings=settings,
+                                                v2_session_authority=checkpoint, v2_cohort_reader=checkpoint.cohort)
+
+                previous = app.dependency_overrides.copy()
+                app.dependency_overrides.update({
+                    get_mobile_auth_service: make_service,
+                    get_profile_a_runtime: lambda: ProfileARuntime(credentials, checkpoint),
+                    get_password_change_checkpoint: lambda: checkpoint,
+                })
+                try:
+                    old = 'synthetic original phrase'
+                    new = 'synthetic replacement phrase'
+                    with TestClient(app) as client:
+                        initial = client.post(base + '/phone/password/register', json={
+                            'phone': f'+7705{int(uuid4().hex[:8], 16) % 10**7:07}',
+                            'password': old, 'consentVersion': 'fixture',
+                        }).json()
+                        uid = initial['user']['id']
+                        bearer = {'Authorization': 'Bearer ' + initial['access_token']}
+                        resume = {'recoveryHandle': initial['recoveryHandle'], 'password': old}
+                        second = client.post(base + '/phone/password/resume', json=resume).json()
+                        checkpoint.expired = True
+                        proof = client.post(base + '/reauth/password', headers=bearer, json={
+                            'purpose': 'password_change', 'password': old,
+                        }).json()['reauthProof']
+                        body = {'reauthProof': proof, 'newPassword': new}
+                        with Session(self.engine) as db:
+                            row = db.get(MobilePhoneCredential, uid)
+                            snapshot = (row.password_hash, row.generation, row.handle_digest)
+                            db.add(MobileRecoveryCode(digest=uuid4().hex, user_id=uid, generation=1,
+                                                      key_version=1, issued_at=datetime.now(UTC)))
+                            db.commit()
+                        checkpoint.allow_begin = False
+                        denied = client.post(base + '/phone/password/change', headers=bearer, json=body)
+                        self.assertEqual(denied.status_code, 503)
+                        with Session(self.engine) as db:
+                            self.assertEqual(db.get(MobilePhoneCredential, uid).generation, 1)
+                            self.assertIsNone(db.get(MobilePasswordReauthProof, credentials.proof_digest(proof)).consumed_at)
+                        checkpoint.allow_begin = True
+                        with ThreadPoolExecutor(max_workers=2) as pool:
+                            attempts = list(pool.map(
+                                lambda _: client.post(base + '/phone/password/change', headers=bearer, json=body),
+                                range(2),
+                            ))
+                        for r in attempts:
+                            self.assertNotIn(proof, r.text)
+                            self.assertNotIn(new, r.text)
+                        if accepted:
+                            responses = [r for r in attempts if r.status_code == 200]
+                            self.assertEqual(len(responses), 1, [r.status_code for r in attempts])
+                            current = responses[0].json()['session']
+                            self.assertEqual(current['user']['id'], uid)
+                            self.assertEqual(responses[0].headers['cache-control'], 'no-store')
+                            self.assertEqual(client.get(base + '/me', headers={
+                                'Authorization': 'Bearer ' + current['access_token'],
+                            }).status_code, 200)
+                        else:
+                            self.assertTrue(any(r.status_code == 503 for r in attempts))
+                            self.assertTrue(all('session' not in r.json() for r in attempts))
+                            self.assertIn(uid, checkpoint.pending)
+                        self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
+                        self.assertEqual(client.post(base + '/refresh', json={
+                            'refresh_token': second['refresh_token'],
+                        }).status_code, 401)
+                        self.assertEqual(client.post(base + '/phone/password/resume', json=resume).status_code, 401)
+                        self.assertEqual(client.post(base + '/phone/password/resume', json={
+                            **resume, 'password': new,
+                        }).status_code, 200 if accepted else 401)
+                        with Session(self.engine) as db:
+                            row = db.get(MobilePhoneCredential, uid)
+                            self.assertEqual((row.generation, row.handle_digest), (2, snapshot[2]))
+                            self.assertIsNone(db.get(MobilePasswordReauthProof, credentials.proof_digest(proof)))
+                            self.assertIsNone(db.scalar(select(MobileRecoveryCode).where(MobileRecoveryCode.user_id == uid)))
+                            # Synthetic stale application restore, external authority remains live.
+                            row.password_hash, row.generation = snapshot[:2]
+                            db.commit()
+                        self.assertEqual(client.post(base + '/phone/password/resume', json=resume).status_code, 401)
+                finally:
+                    app.dependency_overrides.clear()
+                    app.dependency_overrides.update(previous)
+
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):
         prefix = f'auth-v2-fixture:{uuid4().hex}'
