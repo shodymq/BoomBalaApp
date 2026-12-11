@@ -63,6 +63,7 @@ class _Env {
     resumeEnabled: true,
     recoveryEnabled: false,
     verificationEnabled: false,
+    passwordReauthEnabled: true,
   );
 
   Future<void> signIn({
@@ -482,6 +483,59 @@ void main() {
       expect(resend.onPressed, isNull);
       expect(env.otp.log.length, 1);
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('reauth gate + unavailable sections', () {
+    testWidgets('passwordReauthEnabled=false hides every reauth operation',
+        (tester) async {
+      final env = _Env();
+      env.config = const PhoneV2Config(loginEnabled: true);
+      await env.signIn(capabilities: {
+        'changePassword': true,
+        'changePhone': true,
+        'recoveryCodes': true,
+      });
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      for (final k in [
+        'sec-reissue-key',
+        'sec-change-password',
+        'sec-change-phone',
+        'sec-recovery-codes'
+      ]) {
+        expect(_k(k), findsNothing, reason: k);
+      }
+      expect(_k('sec-logout'), findsOneWidget);
+    });
+
+    testWidgets(
+        '404 on /me/sessions and /me/security: no red error, no section',
+        (tester) async {
+      final env = _Env();
+      await env.signIn();
+      const notFound = AccountSecurityException('http_error', statusCode: 404);
+      env.security.sessionsFailure = notFound;
+      env.security.failLoadSecurity = notFound;
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      expect(find.text('Устройства'), findsNothing);
+      expect(_k('sec-sessions-retry'), findsNothing);
+      expect(find.textContaining('временно недоступен'), findsNothing);
+      expect(_k('sec-logout'), findsOneWidget);
+    });
+
+    testWidgets('a 5xx stays an honest error, shown once', (tester) async {
+      final env = _Env();
+      await env.signIn();
+      const down = AccountSecurityException('auth_temporarily_unavailable',
+          statusCode: 503);
+      env.security.sessionsFailure = down;
+      env.security.failLoadSecurity = down;
+      await _pump(tester, SecurityCenterPage(deps: env.deps()));
+      await tester.pumpAndSettle();
+      expect(_k('sec-sessions-retry'), findsOneWidget);
+      expect(find.textContaining('временно недоступен'), findsOneWidget);
     });
   });
 

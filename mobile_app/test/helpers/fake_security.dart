@@ -29,6 +29,7 @@ class FakeAccountSecurityRepository implements AccountSecurityRepository {
     DeviceSession(id: 's-other', isCurrent: false, platform: 'ios'),
   ];
   Object? sessionsFailure;
+  Object? failLoadSecurity;
 
   Future<void> _enter(String what) async {
     log.add(what);
@@ -52,6 +53,8 @@ class FakeAccountSecurityRepository implements AccountSecurityRepository {
   @override
   Future<AccountSecuritySnapshot> loadSecurity() async {
     await _enter('security');
+    final f = failLoadSecurity;
+    if (f != null) throw f;
     return snapshot;
   }
 

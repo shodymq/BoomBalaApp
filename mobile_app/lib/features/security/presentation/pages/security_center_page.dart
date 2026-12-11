@@ -63,6 +63,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
     super.dispose();
   }
 
+  /// Every password-confirmed operation (new key, password change, phone
+  /// change, recovery codes, deletion) needs the server's re-auth switch.
+  bool get _reauth => _deps.config.passwordReauthEnabled;
+
   AuthState? get _state => _deps.auth.session?.authState;
 
   Future<void> _push(Widget page) async {
@@ -209,7 +213,9 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
                   label: l.t('Подтвердить номер', 'Нөмірді растау'),
                   onPressed: () => _push(PhoneVerificationPage(deps: _deps)),
                 ),
-              if (state.canChangePhone && phoneStatus == PhoneStatus.verified)
+              if (state.canChangePhone &&
+                  _reauth &&
+                  phoneStatus == PhoneStatus.verified)
                 PhoneV2PrimaryButton(
                   key: const ValueKey('sec-change-phone'),
                   variant: BBButtonVariant.outline,
@@ -222,14 +228,14 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
           SecuritySectionCard(
             title: l.t('Пароль и ключ аккаунта', 'Құпиясөз және аккаунт кілті'),
             children: [
-              if (state.canChangePassword)
+              if (state.canChangePassword && _reauth)
                 PhoneV2PrimaryButton(
                   key: const ValueKey('sec-change-password'),
                   variant: BBButtonVariant.outline,
                   label: l.t('Сменить пароль', 'Құпиясөзді өзгерту'),
                   onPressed: () => _push(PasswordChangePage(deps: _deps)),
                 ),
-              if (_deps.auth.canPhonePassword) ...[
+              if (_deps.auth.canPhonePassword && _reauth) ...[
                 SecurityNote(l.t(
                     'Ключ аккаунта вместе с паролем возвращает вас в этот же аккаунт. Если ключ потерян и вы вышли из аккаунта, автоматически вернуть доступ нельзя — выпустите новый ключ, пока вы в аккаунте.',
                     'Аккаунт кілті құпиясөзбен бірге сізді осы аккаунтқа қайтарады. Кілт жоғалып, аккаунттан шықсаңыз, қолжетімділікті автоматты түрде қайтару мүмкін емес — аккаунттағы кезде жаңа кілт шығарыңыз.')),
@@ -251,7 +257,7 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
             methods: snapshot.signInMethods,
             onChanged: _c.load,
           ),
-        if (state.canRotateRecoveryCodes && snapshot != null)
+        if (state.canRotateRecoveryCodes && _reauth && snapshot != null)
           SecuritySectionCard(
             title: l.t('Резервные коды', 'Резервтік кодтар'),
             children: [
@@ -267,7 +273,7 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
               ),
             ],
           ),
-        _devices(l, c),
+        if (_c.sessionsState != SecuritySection.unavailable) _devices(l, c),
         SecuritySectionCard(
           title: l.t('Выход и удаление', 'Шығу және жою'),
           children: [
@@ -285,7 +291,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
             ),
           ],
         ),
-        if (_c.securityState == SecuritySection.error)
+        // One honest banner only; a 404/feature_unavailable is "not offered",
+        // not an error, and a sessions failure already shows its own text.
+        if (_c.securityState == SecuritySection.error &&
+            _c.sessionsState != SecuritySection.error)
           Padding(
             padding: const EdgeInsets.only(bottom: SK.s3),
             child: PhoneV2ErrorText(
@@ -301,7 +310,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
       title: l.t('Устройства', 'Құрылғылар'),
       children: [
         switch (_c.sessionsState) {
-          SecuritySection.idle || SecuritySection.loading => const Padding(
+          SecuritySection.idle ||
+          SecuritySection.loading ||
+          SecuritySection.unavailable =>
+            const Padding(
               padding: EdgeInsets.all(SK.s3),
               child: Center(
                   child: CircularProgressIndicator(

@@ -64,7 +64,8 @@ class AccountDeletionPage extends StatefulWidget {
 
   /// Auth V2: asks for the password and returns a one-time proof (purpose
   /// `account_deletion`), or null when cancelled. Defaults to the shared sheet.
-  final Future<ReauthProof?> Function(BuildContext context)? requestPasswordProof;
+  final Future<ReauthProof?> Function(BuildContext context)?
+      requestPasswordProof;
 
   /// Test override; by default from the signed-in session's capabilities.
   final bool? passwordAvailable;
@@ -119,7 +120,12 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     if (!AppEnvironment.phonePasswordV2Enabled) return false;
     if (ServiceRegistry.accountSecurityRepository == null) return false;
     final state = ServiceRegistry.mobileAuthController.session?.authState;
-    return state != null && state.hasPassword && state.canDeleteWithPassword;
+    // Password confirmation needs the server's password re-auth switch too.
+    return state != null &&
+        state.hasPassword &&
+        state.canDeleteWithPassword &&
+        ServiceRegistry
+            .mobileAuthController.phoneV2Config.passwordReauthEnabled;
   }
 
   Future<void> _runPassword() async {

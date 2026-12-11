@@ -2,7 +2,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/account_security.dart';
 
-enum SecuritySection { idle, loading, ready, error }
+enum SecuritySection { idle, loading, ready, error, unavailable }
+
+/// 404 / feature_unavailable: the server does not offer the function.
+bool _isUnavailable(AccountSecurityException e) =>
+    e.statusCode == 404 ||
+    e.code == 'feature_unavailable' ||
+    e.code == 'capability_unavailable';
 
 /// State of the Account Security Center: `/me/security` and `/me/sessions`
 /// load independently, so a failing sessions list never hides the rest.
@@ -52,7 +58,9 @@ class SecurityCenterController extends ChangeNotifier {
       _snapshot = await _repository.loadSecurity();
       _securityState = SecuritySection.ready;
     } on AccountSecurityException catch (e) {
-      _securityState = SecuritySection.error;
+      _securityState = _isUnavailable(e)
+          ? SecuritySection.unavailable
+          : SecuritySection.error;
       _securityError = e.code;
     } catch (_) {
       _securityState = SecuritySection.error;
@@ -71,7 +79,9 @@ class SecurityCenterController extends ChangeNotifier {
       _sessions = _sorted(list);
       _sessionsState = SecuritySection.ready;
     } on AccountSecurityException catch (e) {
-      _sessionsState = SecuritySection.error;
+      _sessionsState = _isUnavailable(e)
+          ? SecuritySection.unavailable
+          : SecuritySection.error;
       _sessionsError = e.code;
     } catch (_) {
       _sessionsState = SecuritySection.error;
