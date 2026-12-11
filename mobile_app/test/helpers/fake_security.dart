@@ -67,7 +67,13 @@ class FakeAccountSecurityRepository implements AccountSecurityRepository {
   }
 
   @override
-  Future<void> revokeSession(String id) async => _enter('revoke:$id');
+  Future<void> revokeSession(String id) async {
+    await _enter('revoke:$id');
+    final f = revokeFailure;
+    if (f != null) throw f;
+  }
+
+  AccountSecurityException? revokeFailure;
 
   @override
   Future<int> revokeOtherSessions(

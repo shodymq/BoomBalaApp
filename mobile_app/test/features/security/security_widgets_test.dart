@@ -539,6 +539,45 @@ void main() {
     });
   });
 
+  group('phone verification deadline hint (server field only)', () {
+    Future<void> open(WidgetTester tester, Object? deadline,
+        {PhoneStatus status = PhoneStatus.unverified,
+        Locale locale = const Locale('ru')}) async {
+      final env = _Env();
+      await env.signIn();
+      env.auth.applyAuthState(AuthState(
+          phoneStatus: status,
+          hasPassword: true,
+          phoneVerificationDeadlineAt: deadline is DateTime ? deadline : null));
+      await _pump(tester, SecurityCenterPage(deps: env.deps()), locale: locale);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shown for a future server deadline (RU and KK)',
+        (tester) async {
+      final d = DateTime.now().toUtc().add(const Duration(days: 20));
+      await open(tester, d);
+      expect(_k('sec-phone-deadline'), findsOneWidget);
+      expect(find.textContaining('Подтвердите номер до'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, d, locale: const Locale('kk'));
+      expect(find.textContaining('дейін растаңыз'), findsOneWidget);
+    });
+
+    testWidgets('absent, past or verified => nothing', (tester) async {
+      await open(tester, null);
+      expect(_k('sec-phone-deadline'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await open(
+          tester, DateTime.now().toUtc().subtract(const Duration(days: 1)));
+      expect(_k('sec-phone-deadline'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, DateTime.now().toUtc().add(const Duration(days: 5)),
+          status: PhoneStatus.verified);
+      expect(_k('sec-phone-deadline'), findsNothing);
+    });
+  });
+
   group('unconfirmed key call to action', () {
     testWidgets('shown honestly, shows the stored key, clears on confirm',
         (tester) async {

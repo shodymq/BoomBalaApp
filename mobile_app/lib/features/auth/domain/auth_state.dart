@@ -55,7 +55,13 @@ class AuthState {
     required this.phoneStatus,
     required this.hasPassword,
     this.capabilities = const AuthCapabilities(),
+    this.phoneVerificationDeadlineAt,
   });
+
+  /// Server-declared deadline to verify the phone (RFC 3339, normalised to
+  /// UTC). Present only for an active no-OTP-launch account with an approved
+  /// transition. Display only: the client never counts days or enforces it.
+  final DateTime? phoneVerificationDeadlineAt;
 
   final PhoneStatus phoneStatus;
   final bool hasPassword;
@@ -73,7 +79,17 @@ class AuthState {
       hasPassword: hasPassword is bool ? hasPassword : false,
       capabilities: AuthCapabilities.tryParse(raw['capabilities']) ??
           const AuthCapabilities(),
+      phoneVerificationDeadlineAt:
+          parseDeadline(raw['phoneVerificationDeadlineAt']),
     );
+  }
+
+  /// Anything that is not a valid timestamp string (null, number, junk, empty)
+  /// is "no deadline".
+  static DateTime? parseDeadline(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty) return null;
+    final parsed = DateTime.tryParse(raw.trim());
+    return parsed?.toUtc();
   }
 
   static PhoneStatus? _parseStatus(Object? value) {
@@ -88,6 +104,9 @@ class AuthState {
         'phoneStatus': phoneStatus.name,
         'hasPassword': hasPassword,
         'capabilities': capabilities.toJson(),
+        if (phoneVerificationDeadlineAt != null)
+          'phoneVerificationDeadlineAt':
+              phoneVerificationDeadlineAt!.toUtc().toIso8601String(),
       };
 
   @override
@@ -95,8 +114,10 @@ class AuthState {
       other is AuthState &&
       other.phoneStatus == phoneStatus &&
       other.hasPassword == hasPassword &&
-      other.capabilities == capabilities;
+      other.capabilities == capabilities &&
+      other.phoneVerificationDeadlineAt == phoneVerificationDeadlineAt;
 
   @override
-  int get hashCode => Object.hash(phoneStatus, hasPassword, capabilities);
+  int get hashCode => Object.hash(
+      phoneStatus, hasPassword, capabilities, phoneVerificationDeadlineAt);
 }

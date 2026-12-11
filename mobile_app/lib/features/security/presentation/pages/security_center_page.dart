@@ -119,6 +119,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
     ));
   }
 
+  /// Only what the SERVER sent, and only while it is still ahead of us.
+  String? _deadlineText(AppL10n l) =>
+      phoneDeadlineText(l, _state, DateTime.now());
+
   Future<void> _showStoredKey() async {
     final handle = await _deps.auth.readStoredAccountKey();
     if (handle == null || !mounted) return;
@@ -224,6 +228,15 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
                 label: l.t('Показать ключ', 'Кілтті көрсету'),
                 onPressed: _showStoredKey,
               ),
+            ],
+          ),
+        if (_deadlineText(l) != null)
+          SecuritySectionCard(
+            title: l.t('Срок подтверждения номера', 'Нөмірді растау мерзімі'),
+            children: [
+              Text(_deadlineText(l)!,
+                  key: const ValueKey('sec-phone-deadline'),
+                  style: SKTextStyles.body.copyWith(color: c.textPrimary)),
             ],
           ),
         if (phoneStatus != null &&
@@ -440,4 +453,18 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
         'web' => l.t('Браузер', 'Браузер'),
         _ => l.t('Устройство', 'Құрылғы'),
       };
+}
+
+/// Honest hint about the server-declared phone verification deadline; null
+/// when the server sent none or it has already passed. No client-side timers.
+String? phoneDeadlineText(AppL10n l, AuthState? state, DateTime now) {
+  final d = state?.phoneVerificationDeadlineAt;
+  if (d == null || state!.phoneStatus == PhoneStatus.verified) return null;
+  if (!d.isAfter(now.toUtc())) return null;
+  final x = d.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final date = '${two(x.day)}.${two(x.month)}.${x.year}';
+  return l.t(
+      'Подтвердите номер до $date, иначе вход по номеру и паролю перестанет работать. Вход по ключу аккаунта и паролю останется.',
+      'Нөмірді $date дейін растаңыз, әйтпесе нөмір мен құпиясөз арқылы кіру тоқтайды. Аккаунт кілті мен құпиясөз арқылы кіру сақталады.');
 }

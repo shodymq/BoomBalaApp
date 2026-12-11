@@ -3,6 +3,41 @@ import 'package:star_kids_mobile/features/auth/data/mobile_auth_api_models.dart'
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
 
 void main() {
+  group('phoneVerificationDeadlineAt (server-declared, display only)', () {
+    AuthState? parse(Object? v, {bool present = true}) => AuthState.tryParse({
+          'phoneStatus': 'unverified',
+          'hasPassword': true,
+          if (present) 'phoneVerificationDeadlineAt': v,
+        });
+
+    test('absent / null / junk => no deadline, state still parses', () {
+      expect(parse(null, present: false)!.phoneVerificationDeadlineAt, isNull);
+      for (final junk in <Object?>[null, '', '  ', 'soon', 42, true, {}, []]) {
+        expect(parse(junk)!.phoneVerificationDeadlineAt, isNull,
+            reason: '$junk');
+      }
+    });
+
+    test('RFC 3339 is normalised to UTC (Z and offsets)', () {
+      final z = parse('2027-01-12T10:00:00Z')!.phoneVerificationDeadlineAt!;
+      final off =
+          parse('2027-01-12T15:00:00+05:00')!.phoneVerificationDeadlineAt!;
+      expect(z.isUtc, isTrue);
+      expect(z, DateTime.utc(2027, 1, 12, 10));
+      expect(off, z);
+    });
+
+    test('survives the session cache round trip and is part of equality', () {
+      final a = parse('2027-01-12T10:00:00Z')!;
+      final back = AuthState.tryParse(a.toJson())!;
+      expect(back, a);
+      expect(back.phoneVerificationDeadlineAt, a.phoneVerificationDeadlineAt);
+      expect(parse(null)!, isNot(a));
+      expect(parse(null)!.toJson().containsKey('phoneVerificationDeadlineAt'),
+          isFalse);
+    });
+  });
+
   group('AuthState.tryParse', () {
     test('parses every phone status', () {
       for (final status in PhoneStatus.values) {
@@ -101,8 +136,8 @@ void main() {
 
     test('missing or malformed authState does not break parsing', () {
       expect(TokenResponseDto.fromJson(body()).authState, isNull);
-      expect(TokenResponseDto.fromJson(body(authState: 'junk')).authState,
-          isNull);
+      expect(
+          TokenResponseDto.fromJson(body(authState: 'junk')).authState, isNull);
     });
   });
 }

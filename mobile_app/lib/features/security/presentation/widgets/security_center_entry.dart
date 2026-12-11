@@ -73,11 +73,13 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
     final auth = deps?.auth ?? ServiceRegistry.mobileAuthController;
     return ListenableBuilder(
       listenable: auth,
-      builder: (context, _) => _tile(context, l, auth.keyUnconfirmed),
+      builder: (context, _) => _tile(context, l, auth.keyUnconfirmed,
+          phoneDeadlineText(l, auth.session?.authState, DateTime.now())),
     );
   }
 
-  Widget _tile(BuildContext context, AppL10n l, bool keyUnconfirmed) {
+  Widget _tile(BuildContext context, AppL10n l, bool keyUnconfirmed,
+      String? deadline) {
     return ListTile(
       key: const ValueKey('profile-security-center'),
       contentPadding: EdgeInsets.zero,
@@ -89,7 +91,12 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
               key: const ValueKey('profile-key-unconfirmed'),
               l.t('Вы не подтвердили сохранение ключа',
                   'Кілтті сақтағаныңызды растамадыңыз'))
-          : null,
+          : (deadline != null
+              ? Text(
+                  key: const ValueKey('profile-phone-deadline'),
+                  l.t('Есть срок подтверждения номера',
+                      'Нөмірді растау мерзімі бар'))
+              : null),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () async {
         final navigator = Navigator.of(context);

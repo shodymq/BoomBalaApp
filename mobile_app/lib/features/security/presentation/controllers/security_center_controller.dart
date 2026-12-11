@@ -121,6 +121,13 @@ class SecurityCenterController extends ChangeNotifier {
       return true;
     } on AccountSecurityException catch (e) {
       _acting = false;
+      if (e.code == 'session_not_found') {
+        // Already gone (revoked elsewhere): the goal is reached. Refresh.
+        _sessions = _sessions.where((x) => x.id != session.id).toList();
+        _notify();
+        await loadSessions();
+        return true;
+      }
       _actionError = e.code;
       _notify();
       return false;

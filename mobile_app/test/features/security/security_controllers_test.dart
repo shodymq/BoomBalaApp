@@ -306,6 +306,23 @@ void main() {
     });
   });
 
+  group('revoking a session that is already gone', () {
+    test('session_not_found counts as done and refreshes', () async {
+      final repo = FakeAccountSecurityRepository()
+        ..failWith =
+            const AccountSecurityException('session_not_found', statusCode: 404);
+      final c = SecurityCenterController(
+          repository: repo, endLocalSession: () async {});
+      await c.load();
+      repo.failWith = null;
+      final other = c.sessions.firstWhere((s) => !s.isCurrent);
+      repo.revokeFailure =
+          const AccountSecurityException('session_not_found', statusCode: 404);
+      expect(await c.revokeSession(other), isTrue);
+      expect(c.actionError, isNull);
+    });
+  });
+
   group('password change lost response', () {
     test('outcomeUnknown triggers ONE reconcile and never repeats the change',
         () async {
