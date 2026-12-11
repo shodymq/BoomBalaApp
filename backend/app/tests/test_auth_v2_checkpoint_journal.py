@@ -34,6 +34,21 @@ class FixtureWitness:
             return count == 1
 
 
+def create_rehearsal_journal(root: Path) -> WitnessedCheckpointJournal:
+    scope = uuid4().hex
+    stamp = checkpoint_genesis(scope)
+    local, witness_path = root / 'fixture-checkpoint.sqlite', root / 'fixture-witness.sqlite'
+    with closing(sqlite3.connect(local)) as db:
+        db.executescript(_SCHEMA)
+        db.execute('INSERT INTO checkpoint_head VALUES (1,?,?)', (0, stamp.digest))
+        db.commit()
+    with closing(sqlite3.connect(witness_path)) as db:
+        db.execute('CREATE TABLE witness (scope TEXT PRIMARY KEY, seq INTEGER, digest TEXT)')
+        db.execute('INSERT INTO witness VALUES (?,?,?)', (scope, 0, stamp.digest))
+        db.commit()
+    return WitnessedCheckpointJournal(local, instance=scope, witness=FixtureWitness(witness_path))
+
+
 class CheckpointJournalTests(TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
