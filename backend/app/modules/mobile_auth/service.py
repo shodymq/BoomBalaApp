@@ -480,22 +480,36 @@ class MobileAuthService:
                              .execution_options(populate_existing=True).with_for_update())
             if cred is None or cred.state not in {'unverified', 'detached'} or cred.revoked_at is not None:
                 raise self.authentication_required_exception()
-            session_id = uuid4().hex
-            token_pair = self._generate_token_pair(user=user, session_id=session_id)
+            session_id, response = self.stage_isolated_profile_a_session(db, user, cred, cohort=cohort)
             if not authority.authorize_new(user.id, session_id, cred.generation):
                 raise self.authentication_required_exception()
-            db.add(MobileSession(
-                id=session_id, mobile_user_id=user.id, v2_credential_generation=cred.generation,
-                refresh_token_hash=hash_token_value(token_pair.refresh_token, secret_key=self.settings.jwt_secret_key),
-                expires_at=token_pair.refresh_expires_at, last_used_at=datetime.now(UTC),
-            ))
-            user.last_login_at = datetime.now(UTC)
-            auth_state = self._v2_auth_state(cred, cohort)
             db.commit()
-            return self._build_auth_response(user, token_pair, auth_state=auth_state)
+            return response
         except Exception:
             db.rollback()
             raise
+
+    def stage_isolated_profile_a_session(
+        self, db: Session, user: MobileUser, credential: MobilePhoneCredential, *,
+        cohort: VerifiedCohortTransition | None = None,
+    ) -> tuple[str, MobileAuthResponse]:
+        """Stage the common issuer's pair/row; never commit or authorize here."""
+        self._ensure_runtime_configuration()
+        if (not self.settings.is_test or self._v2_session_authority is None
+                or db is not self.user_repository.db or db is not self.session_repository.db
+                or user.id != credential.user_id or not user.is_active or user.deleted_at is not None
+                or credential.state not in {'unverified', 'detached'} or credential.revoked_at is not None):
+            raise self.authentication_required_exception()
+        session_id = uuid4().hex
+        pair = self._generate_token_pair(user=user, session_id=session_id)
+        now = datetime.now(UTC)
+        db.add(MobileSession(
+            id=session_id, mobile_user_id=user.id, v2_credential_generation=credential.generation,
+            refresh_token_hash=hash_token_value(pair.refresh_token, secret_key=self.settings.jwt_secret_key),
+            expires_at=pair.refresh_expires_at, last_used_at=now,
+        ))
+        user.last_login_at = now
+        return session_id, self._build_auth_response(user, pair, auth_state=self._v2_auth_state(credential, cohort))
 
     @staticmethod
     def _v2_auth_state(credential: MobilePhoneCredential, cohort: VerifiedCohortTransition | None) -> MobileAuthStateV2:

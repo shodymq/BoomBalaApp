@@ -3,16 +3,15 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from ...core.exceptions.http import DomainHTTPException
 from ...core.network.client_ip import client_ip
-from ...db.models import MobilePhoneCredential, MobileUser
+from ...db.models import MobileUser
 from ..mobile_auth.dependencies import get_mobile_access_token, get_mobile_auth_service
 from ..mobile_auth.schemas import MobileAuthResponse
 from ..mobile_auth.service import MobileAuthService
-from .foundation import TrustedCredentialState, credential_may_authenticate
+from .foundation import TrustedCredentialState
 from .password_change import PasswordChangeCheckpoint, stage_and_commit_password_change
 from .profile_a_credentials import PASSWORD_PROOF_TTL_SECONDS, ProfileACredentials
 from .profile_a_lease import VerifiedCohortTransition
@@ -197,23 +196,12 @@ def password_change(
         user_id=uid, password=payload.new_password.get_secret_value(),
         client_fingerprint=runtime.credentials.client_fingerprint(client_ip(request, service.settings)),
     )
-    updated_generation = stage_and_commit_password_change(
+    cohort = runtime.checkpoint.cohort()
+    session = stage_and_commit_password_change(
         db, user_id=uid, session_id=sid, generation=generation,
         proof_digest=runtime.credentials.proof_digest(payload.reauth_proof.get_secret_value()),
         password_hash=hashed, handle_key_version=runtime.credentials.handle_key_version,
-        checkpoint=checkpoint,
+        checkpoint=checkpoint, stage_replacement=lambda owner, credential:
+        service.stage_isolated_profile_a_session(db, owner, credential, cohort=cohort),
     )
-
-    def authorize_replacement(session):
-        # A later mutation may already have revoked this generation. Never
-        # mint a replacement pair for a generation we did not establish.
-        user = session.scalar(select(MobileUser).where(MobileUser.id == uid).with_for_update())
-        credential = session.get(MobilePhoneCredential, uid, populate_existing=True)
-        if (user is None or credential is None or credential.generation != updated_generation
-                or not credential_may_authenticate(credential, checkpoint.lookup)):
-            raise service.authentication_required_exception()
-        return user
-
-    return PasswordChangeResponse(session=service.open_isolated_profile_a_session(
-        authorize_replacement, cohort=runtime.checkpoint.cohort(),
-    ))
+    return PasswordChangeResponse(session=session)

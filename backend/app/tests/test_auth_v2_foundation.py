@@ -709,10 +709,11 @@ class PostgresTests(TestCase):
                 self.accounts[uid] = TrustedCredentialState(generation, False)
                 return True
 
-            def finish_password_change(self, uid, generation, operation):
+            def finish_password_change(self, uid, generation, operation, replacement_id):
                 if not self.allow_finish or self.pending.get(uid) != (generation, operation):
                     return False
                 self.accounts[uid] = TrustedCredentialState(generation + 1, True)
+                self.sessions.add((uid, replacement_id, generation + 1))
                 del self.pending[uid]
                 return True
 
@@ -766,7 +767,10 @@ class PostgresTests(TestCase):
                         checkpoint.allow_begin = False
                         denied = client.post(base + '/phone/password/change', headers=bearer, json=body)
                         self.assertEqual(denied.status_code, 503)
+                        self.assertEqual(denied.json()['error']['retryAfterSeconds'], int(denied.headers['retry-after']))
                         with Session(self.engine) as db:
+                            self.assertIsNone(db.scalar(select(MobileSession.id).where(
+                                MobileSession.mobile_user_id == uid, MobileSession.v2_credential_generation == 2)))
                             self.assertEqual(db.get(MobilePhoneCredential, uid).generation, 1)
                             self.assertIsNone(db.get(MobilePasswordReauthProof, credentials.proof_digest(proof)).consumed_at)
                         checkpoint.allow_begin = True
@@ -802,6 +806,15 @@ class PostgresTests(TestCase):
                         with Session(self.engine) as db:
                             row = db.get(MobilePhoneCredential, uid)
                             self.assertEqual((row.generation, row.handle_digest), (2, snapshot[2]))
+                            replacement_rows = db.scalars(select(MobileSession).where(
+                                MobileSession.mobile_user_id == uid, MobileSession.v2_credential_generation == 2,
+                            )).all()
+                            self.assertEqual(len(replacement_rows), 2 if accepted else 1)
+                            if not accepted:
+                                # Committed together even when the external acknowledgement fails.
+                                self.assertEqual(db.get(MobilePhoneCredential, uid).generation, 2)
+                                self.assertFalse(checkpoint.is_current(uid, replacement_rows[0].id, 2))
+
                             self.assertIsNone(db.get(MobilePasswordReauthProof, credentials.proof_digest(proof)))
                             self.assertIsNone(db.scalar(select(MobileRecoveryCode).where(MobileRecoveryCode.user_id == uid)))
                             # Synthetic stale application restore, external authority remains live.
