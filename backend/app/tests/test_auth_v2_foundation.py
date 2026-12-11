@@ -1,0 +1,247 @@
+"""Dormant foundation regressions; live-service cases require explicit fixture URLs."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Barrier, Event
+from unittest import TestCase, skipUnless
+from unittest.mock import Mock
+from uuid import uuid4
+
+from sqlalchemy import create_engine, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config.settings import Settings
+from app.core.exceptions.http import DomainHTTPException
+from app.core.rate_limit.service import RateLimitService
+from app.core.security.passwords import (
+    PasswordPolicyError, hash_password, normalize_v2_password, validate_new_v2_password,
+    verify_password,
+)
+from app.db.models import (
+    MobilePasswordReauthProof, MobilePhoneCredential, MobileRecoveryCode, MobileSession, MobileUser,
+)
+from app.modules.mobile_account_deletion.journal import DeletionJournal
+from app.modules.mobile_account_deletion.service import AccountDeletionService
+from app.modules.mobile_auth_v2.admission import run_v2_kdf
+from app.modules.mobile_auth_v2.foundation import (
+    TrustedCredentialState, consume_password_proof, credential_may_authenticate, verify_restored_password,
+)
+from app.modules.mobile_phone_auth.schemas import PhoneAuthConfigResponse
+
+
+class PasswordPolicyTests(TestCase):
+    def test_boundaries_and_config(self):
+        for size in (11, 129):
+            with self.assertRaisesRegex(PasswordPolicyError, 'password_length'):
+                validate_new_v2_password('қ' * size)
+        for size in (12, 128):
+            self.assertEqual(validate_new_v2_password('қ' * size), 'қ' * size)
+        payload = PhoneAuthConfigResponse(enabled=False).model_dump(by_alias=True)
+        self.assertEqual(payload['phoneV2']['passwordPolicy'], {
+            'minLength': 12, 'maxLength': 128, 'normalization': 'NFKC', 'compositionRules': False,
+        })
+        self.assertEqual(payload['locales'], ['ru', 'kk'])
+        for name, value in payload['phoneV2'].items():
+            if name.endswith('Enabled'):
+                self.assertIs(value, False)
+
+    def test_normalization_whitespace_blocklist_and_argon2(self):
+        self.assertEqual(validate_new_v2_password(' Ａнан тілімxyz '), ' Aнан тілімxyz ')
+        self.assertEqual(normalize_v2_password(' short '), ' short ')
+        with self.assertRaisesRegex(PasswordPolicyError, 'password_blocklisted'):
+            validate_new_v2_password('PASSWORDPASSWORD')
+        with self.assertRaisesRegex(PasswordPolicyError, 'invalid_unicode'):
+            normalize_v2_password(chr(0xd800))
+        hashed = hash_password('жақсысөзқазақ')
+        self.assertIn('$m=65536,t=3,p=4$', hashed)
+        self.assertTrue(verify_password('жақсысөзқазақ', hashed))
+
+
+PG = os.getenv('AUTH_V2_DISPOSABLE_DATABASE_URL')
+REDIS = os.getenv('AUTH_V2_DISPOSABLE_REDIS_URL')
+RESTORE = os.getenv('AUTH_V2_DISPOSABLE_RESTORE_URL')
+PGBIN = os.getenv('AUTH_V2_TEST_PGBIN')
+
+
+@skipUnless(PG, 'auth-v2 disposable PG fixture not configured')
+class PostgresTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = create_engine(PG)
+        with cls.engine.connect() as connection:
+            assert connection.exec_driver_sql('SELECT current_database()').scalar_one().startswith('auth_v2_ci_')
+            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == '20261211_0070'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.engine.dispose()
+
+    def _fixture(self, *, generation=1, state='verified', lookup=None):
+        now = datetime.now(UTC)
+        with Session(self.engine) as db:
+            user = MobileUser(is_active=True)
+            db.add(user)
+            db.flush()
+            credential = MobilePhoneCredential(
+                user_id=user.id, state=state, generation=generation, key_version=1,
+                lookup_digest=lookup, handle_digest=uuid4().hex if lookup else None,
+                lease_expires_at=now + timedelta(days=1) if lookup else None,
+                password_hash=hash_password('synthetic only password'),
+            )
+            db.add(credential)
+            db.flush()
+            session = MobileSession(mobile_user_id=user.id, refresh_token_hash='synthetic',
+                                    expires_at=now + timedelta(minutes=20))
+            db.add(session)
+            db.flush()
+            proof = MobilePasswordReauthProof(
+                digest=uuid4().hex, user_id=user.id, session_id=session.id, purpose='account_deletion',
+                generation=generation, expires_at=now + timedelta(minutes=5))
+            db.add(proof)
+            db.add(MobileRecoveryCode(digest=uuid4().hex, user_id=user.id, generation=generation,
+                                      key_version=1, issued_at=now))
+            result = (user.id, session.id, proof.digest)
+            db.commit()
+            return result
+
+    def test_active_lookup_unique_and_legacy_phone_not_written(self):
+        lookup = uuid4().hex
+        user, _, _ = self._fixture(state='unverified', lookup=lookup)
+        with self.assertRaises(IntegrityError):
+            self._fixture(state='unverified', lookup=lookup)
+        with Session(self.engine) as db:
+            self.assertIsNone(db.get(MobileUser, user).phone)
+
+    def test_reauth_read_scope_rollback_and_one_concurrent_winner(self):
+        user, session, digest = self._fixture()
+        args = dict(digest=digest, account_id=user, session_id=session, purpose='account_deletion')
+        with Session(self.engine) as db:
+            self.assertFalse(consume_password_proof(db, **{**args, 'purpose': 'phone_change'}))
+            self.assertTrue(consume_password_proof(db, **args))
+            db.rollback()
+        start = Barrier(2)
+        def attempt():
+            with Session(self.engine) as db:
+                start.wait(timeout=5)
+                result = consume_password_proof(db, **args)
+                db.commit()
+                return result
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(lambda _: attempt(), range(2)))
+        self.assertEqual(sorted(result), [False, True])
+
+    def test_real_replay_wipes_v2_and_preserves_unrelated_account(self):
+        user, session, proof = self._fixture()
+        control, _, _ = self._fixture()
+        with Session(self.engine) as db:
+            service = AccountDeletionService(session=db, profile_service=Mock(), verifier=Mock(),
+                                             clerk_deleter=Mock())
+            self.assertEqual(service.replay_erasure(user), 'erased')
+            self.assertEqual(service.replay_erasure(user), 'already_erased')
+            self.assertIsNone(db.get(MobilePhoneCredential, user))
+            self.assertIsNone(db.get(MobilePasswordReauthProof, proof))
+            self.assertIsNone(db.scalar(select(MobileRecoveryCode).where(MobileRecoveryCode.user_id == user)))
+            self.assertIsNotNone(db.get(MobileSession, session).revoked_at)
+            self.assertIsNotNone(db.get(MobilePhoneCredential, control))
+
+    def test_restore_gate_denies_valid_old_hash_without_matching_authority(self):
+        user, _, _ = self._fixture()
+        with Session(self.engine) as db:
+            credential = db.get(MobilePhoneCredential, user)
+            self.assertTrue(verify_password('synthetic only password', credential.password_hash))
+            self.assertFalse(verify_restored_password(credential, 'synthetic only password'))
+            self.assertFalse(credential_may_authenticate(credential, lambda _: TrustedCredentialState(2, True)))
+            self.assertFalse(credential_may_authenticate(credential, lambda _: TrustedCredentialState(1, False)))
+            self.assertTrue(credential_may_authenticate(credential, lambda _: TrustedCredentialState(1, True)))
+
+    @skipUnless(RESTORE and PGBIN, 'disposable backup/restore fixture not configured')
+    def test_dump_restore_rejects_stale_hash_and_replays_erased_credentials(self):
+        source = self.engine.url
+        restore = create_engine(RESTORE)
+        self.addCleanup(restore.dispose)
+        target = restore.url
+        # Only isolated Unix-socket databases in the same newly created cluster.
+        self.assertEqual(source.query.get('host'), target.query.get('host'))
+        self.assertTrue(Path(source.query['host']).name.startswith('auth-v2-pr1.'))
+        self.assertEqual(source.query.get('port'), target.query.get('port'))
+        self.assertNotEqual(source.database, target.database)
+        self.assertTrue(target.database.startswith('auth_v2_ci_restore_'))
+        with restore.connect() as conn:
+            self.assertIsNone(conn.exec_driver_sql("SELECT to_regclass('public.mobile_users')").scalar_one())
+        uid, session, proof = self._fixture()
+        stale, _, _ = self._fixture(generation=1)
+        control, _, _ = self._fixture()
+        # Make the old snapshot before either the erasure or a password change.
+        with TemporaryDirectory(prefix='auth-v2-dump-') as tmp:
+            dump = Path(tmp) / 'snapshot.dump'
+            cmd = ['-h', source.query['host'], '-p', source.query['port']]
+            subprocess.run([f'{PGBIN}/pg_dump', *cmd, '-Fc', '--no-owner', '--no-acl',
+                            '-f', str(dump), source.database], check=True, capture_output=True)
+            external = DeletionJournal(str(Path(tmp) / 'deletion.ndjson'), required=True)
+            with Session(self.engine) as db:
+                db.get(MobilePhoneCredential, stale).generation = 2
+                db.get(MobilePhoneCredential, stale).password_hash = hash_password('synthetic-new-credential')
+                db.commit()
+                service = AccountDeletionService(session=db, profile_service=Mock(), verifier=Mock(),
+                                                 clerk_deleter=Mock(), journal=external)
+                self.assertEqual(service.request_deletion(db.get(MobileUser, uid), channel='fixture').status,
+                                 'deleted')
+            self.assertEqual(external.read_user_ids(), [uid])
+            subprocess.run([f'{PGBIN}/pg_restore', *cmd, '--exit-on-error', '--no-owner', '--no-acl',
+                            '-d', target.database, str(dump)], check=True, capture_output=True)
+            with Session(restore) as db:
+                old = db.get(MobilePhoneCredential, stale)
+                self.assertTrue(verify_password('synthetic only password', old.password_hash))
+                # Fixture authority from outside the restored DB. No production
+                # signer, freshness proof, or secret is simulated as accepted.
+                floor = {stale: TrustedCredentialState(2, True), control: TrustedCredentialState(1, True),
+                         uid: TrustedCredentialState(2, False)}
+                self.assertFalse(verify_restored_password(old, 'synthetic only password'))
+                self.assertFalse(verify_restored_password(old, 'synthetic only password', trusted_lookup=floor.get))
+                self.assertTrue(verify_restored_password(db.get(MobilePhoneCredential, control),
+                                                         'synthetic only password', trusted_lookup=floor.get))
+                service = AccountDeletionService(session=db, profile_service=Mock(), verifier=Mock(),
+                                                 clerk_deleter=Mock())
+                self.assertEqual([service.replay_erasure(user) for user in external.read_user_ids()], ['erased'])
+                self.assertIsNone(db.get(MobilePhoneCredential, uid))
+                self.assertIsNone(db.get(MobilePasswordReauthProof, proof))
+                self.assertIsNone(db.scalar(select(MobileRecoveryCode).where(MobileRecoveryCode.user_id == uid)))
+                self.assertIsNotNone(db.get(MobileSession, session).revoked_at)
+                self.assertIsNotNone(db.get(MobilePhoneCredential, control))
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_admission_bounds_workers_and_fails_closed_without_redis(self):
+        prefix = f'auth-v2-fixture:{uuid4().hex}'
+        def limiter(url):
+            return RateLimitService(settings=Settings(app_env='staging', redis_url=url, redis_key_prefix=prefix))
+        go = Event()
+        held = Barrier(3)
+        def hold():
+            index = uuid4().hex * 2
+            def kdf():
+                held.wait(8)
+                if not go.wait(8):
+                    raise TimeoutError('KDF fixture not released')
+                return hash_password('fixture-password')
+            return run_v2_kdf(self.engine, limiter(REDIS), account_fingerprint=index,
+                              client_fingerprint=index, work=kdf)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(hold) for _ in range(2)]
+            try:
+                held.wait(8)
+                with self.assertRaises(DomainHTTPException) as ctx:
+                    run_v2_kdf(self.engine, limiter(REDIS), account_fingerprint='a'*64,
+                               client_fingerprint='b'*64, work=lambda: self.fail('overbooked KDF'))
+                self.assertEqual(ctx.exception.status_code, 429)
+            finally:
+                go.set()
+            self.assertTrue(all('$m=65536,t=3,p=4$' in f.result(10) for f in futures))
+        with self.assertRaises(DomainHTTPException) as ctx:
+            run_v2_kdf(self.engine, limiter('unix:///tmp/auth-v2-nonexistent-fixture/redis.sock'),
+                       account_fingerprint='c'*64, client_fingerprint='d'*64,
+                       work=lambda: self.fail('KDF ran without Redis'))
+        self.assertEqual(ctx.exception.status_code, 503)
