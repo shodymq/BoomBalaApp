@@ -32,7 +32,15 @@ class PhonePasswordFlowPage extends StatefulWidget {
     required this.secretScreen,
     this.initialStep = PhoneV2Step.phone,
     this.initialPhone = '',
+    this.recoveryPageBuilder,
   });
+
+  /// Builds the OTP password-recovery page. Supplied only when the app can
+  /// reach the recovery endpoints; used only when the server's `phoneV2`
+  /// block enables it AND lists an OTP transport. Otherwise the honest
+  /// "unavailable" dialog is shown (no fake flow).
+  final Widget Function(BuildContext context, String phone)?
+      recoveryPageBuilder;
 
   final MobileAuthController controller;
   final String consentVersion;
@@ -297,10 +305,23 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           PhoneV2LinkButton(
             key: const ValueKey('v2-gateway-forgot'),
             label: l.t('Не помню пароль', 'Құпиясөзді ұмыттым'),
-            onPressed: () => _showRecoveryInfo(context),
+            onPressed: () => _openRecovery(context, config),
           ),
       ],
     );
+  }
+
+  void _openRecovery(BuildContext context, PhoneV2Config config) {
+    final builder = widget.recoveryPageBuilder;
+    if (builder != null &&
+        config.recoveryEnabled &&
+        config.otpTransports.isNotEmpty) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (ctx) => builder(ctx, _phone.text)),
+      );
+      return;
+    }
+    _showRecoveryInfo(context);
   }
 
   // Password recovery itself is a separate, later change.

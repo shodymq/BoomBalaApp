@@ -13,8 +13,10 @@ import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../data/apple_clerk_session_token_requester.dart';
-import '../../data/google_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
+import '../../../security/presentation/pages/password_recovery_page.dart';
+import '../../../security/presentation/security_deps.dart';
+import '../../data/google_clerk_session_token_requester.dart';
 import '../controllers/mobile_auth_controller.dart';
 import '../widgets/dev_login_sheet.dart';
 import '../widgets/phone_otp_panel.dart';
@@ -69,6 +71,31 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
         }
       },
     );
+  }
+
+  /// OTP recovery page factory; null when the V2 repositories are absent
+  /// (default builds), so the gateway keeps its honest dialog.
+  Widget Function(BuildContext, String)? _recoveryBuilder() {
+    final security = ServiceRegistry.accountSecurityRepository;
+    final otp = ServiceRegistry.phoneOtpRepository;
+    if (security == null || otp == null) return null;
+    return (context, phone) {
+      final google = NativeGoogleClerkSessionTokenRequester();
+      return PasswordRecoveryPage(
+        initialPhone: phone,
+        deps: SecurityDeps(
+          security: security,
+          otp: otp,
+          auth: _auth,
+          secretScreen: PlatformSecretScreen(),
+          config: _auth.phoneV2Config,
+          consentVersion: AppEnvironment.privacyConsentVersion,
+          clerkStepUps: [
+            ClerkStepUp(label: 'Google', request: (ctx) => google.request(ctx)),
+          ],
+        ),
+      );
+    };
   }
 
   /// Plain-language reason why the user is back at the Gateway (V2 builds).
@@ -287,6 +314,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                       .privacyConsentVersion,
                                                   secretScreen:
                                                       PlatformSecretScreen(),
+                                                  recoveryPageBuilder:
+                                                      _recoveryBuilder(),
                                                   initialStep: _auth
                                                           .sessionDisplaced
                                                       ? PhoneV2Step.resume

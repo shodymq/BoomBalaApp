@@ -176,7 +176,7 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     final response = await _http.post('/auth/phone/change/request', {
       'newPhone': newPhone,
       'locale': locale,
-      'reauthProof': proof.consume(ReauthPurpose.phoneChange, _now),
+      'reauthProof': proof.peek(ReauthPurpose.phoneChange, _now),
     });
     return _http.challengeFrom(response);
   }
@@ -209,8 +209,7 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     final response =
         await _http.post('/auth/phone/recovery-codes/rotation/request', {
       'locale': locale,
-      'passwordReauthProof':
-          proof.consume(ReauthPurpose.recoveryCodeEnroll, _now),
+      'passwordReauthProof': proof.peek(ReauthPurpose.recoveryCodeEnroll, _now),
     });
     return _http.challengeFrom(response);
   }

@@ -36,6 +36,18 @@ class ReauthProof {
 
   bool isUsable(DateTime now) => !isConsumed && now.isBefore(expiresAt);
 
+  /// Same checks as [consume] but the proof stays usable. For flows where the
+  /// server verifies the proof at the OTP request and spends it at completion
+  /// (§3 phone change / recovery-code rotation): the request peeks, the
+  /// completion consumes.
+  String peek(ReauthPurpose expected, DateTime now) {
+    final value = _value;
+    if (value == null || purpose != expected || !now.isBefore(expiresAt)) {
+      throw const AccountSecurityException('invalid_or_expired_proof');
+    }
+    return value;
+  }
+
   /// Returns the opaque value once. Throws when it was already used, expired,
   /// or is meant for another operation.
   String consume(ReauthPurpose expected, DateTime now) {

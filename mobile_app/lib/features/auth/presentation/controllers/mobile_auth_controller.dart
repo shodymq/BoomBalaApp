@@ -1,8 +1,10 @@
+import '../../../security/domain/account_security.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/result.dart';
+import '../../domain/auth_state.dart';
 import '../../domain/dev_login_repository.dart';
 import '../../domain/kz_phone.dart';
 import '../../domain/mobile_auth_repository.dart';
@@ -389,6 +391,93 @@ class MobileAuthController extends ChangeNotifier {
         await repo.resume(recoveryHandle: handle, password: password),
       );
     });
+  }
+
+  /// Applies the outcome of a session-replacing operation (password change,
+  /// verification...): the pair is already stored; either swap it in or, when
+  /// the server asked for it, go back to the Gateway.
+  Future<void> applyBundleResult(BundleResult result) async {
+    final session = result.session;
+    if (session != null) {
+      adoptReplacementSession(session);
+    } else if (result.reauthenticationRequired) {
+      await endSession(SessionEndReason.reauthenticationRequired);
+    }
+  }
+
+  /// Caches a fresh server `authState` (capabilities, phone status) after a
+  /// confirmed operation, in memory; the storage already holds it.
+  void applyAuthState(AuthState state) {
+    final current = _session;
+    if (current == null) return;
+    _session = current.copyWith(authState: state);
+    notifyListeners();
+  }
+
+  /// A brand-new session obtained outside the Gateway (recovery, claim create);
+  /// the storage already holds it as a new sign-in.
+  void adoptSignedInSession(MobileAuthSession session) {
+    _authOperationGeneration++;
+    _session = session;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _sessionEndReason = SessionEndReason.none;
+    _phonePasswordError = null;
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  bool _keyRotationBusy = false;
+  PhonePasswordException? _keyRotationError;
+  PhonePasswordException? get keyRotationError => _keyRotationError;
+  bool get keyRotationBusy => _keyRotationBusy;
+
+  /// Issues a NEW account key (`handle_rotate` proof). Returns the plaintext
+  /// key for the one-time protected screen, or null on failure
+  /// ([keyRotationError]). The local copy is replaced only after the server
+  /// answered; a lost answer is never retried automatically.
+  Future<String?> rotateAccountKey(ReauthProof proof) async {
+    final repo = _phonePassword;
+    final session = _session;
+    if (!canPhonePassword || repo == null || session == null) {
+      _keyRotationError = const PhonePasswordException('feature_unavailable');
+      notifyListeners();
+      return null;
+    }
+    if (_keyRotationBusy) return null;
+    _keyRotationBusy = true;
+    _keyRotationError = null;
+    notifyListeners();
+    try {
+      final String value;
+      try {
+        value = proof.consume(ReauthPurpose.handleRotate, DateTime.now());
+      } on AccountSecurityException {
+        throw const PhonePasswordException('reauthentication_required');
+      }
+      final handle = await repo.rotateRecoveryHandle(reauthProof: value);
+      final userId = session.user?.id;
+      if (userId != null) {
+        try {
+          await _handleStore?.save(userId, handle);
+        } catch (_) {
+          // The on-screen copy is still shown; the user must save it.
+        }
+      }
+      _keyRotationBusy = false;
+      notifyListeners();
+      return handle;
+    } on PhonePasswordException catch (e) {
+      _keyRotationBusy = false;
+      _keyRotationError = e;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      _keyRotationBusy = false;
+      _keyRotationError = const PhonePasswordException('network');
+      notifyListeners();
+      return null;
+    }
   }
 
   /// The user confirmed the account key is saved: let the app proceed (the
