@@ -486,6 +486,13 @@ class PostgresTests(TestCase):
             def is_current(self, uid, sid, generation):
                 return (uid, sid, generation) in self.sessions
 
+            def erase_account(self, uid, sid, generation):
+                if not self.is_current(uid, sid, generation):
+                    return False
+                self.accounts[uid] = TrustedCredentialState(generation, False)
+                self.sessions = {item for item in self.sessions if item[0] != uid}
+                return True
+
             def revoke(self, uid, sid, generation):
                 self.sessions.discard((uid, sid, generation))
                 return True
@@ -661,6 +668,76 @@ class PostgresTests(TestCase):
 
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
+
+
+            from fastapi import Depends
+            from app.modules.mobile_account_deletion.dependencies import get_account_deletion_service
+            from app.modules.mobile_account_deletion.router import PasswordDeletionRuntime, get_password_deletion_runtime
+
+            checkpoint.activated_at = None
+            victim_input = {'phone': f'+7705{int(uuid4().hex[:8], 16) % 10**7:07}',
+                            'password': secrets['password'], 'consentVersion': 'fixture'}
+            victim = client.post(base + '/phone/password/register', json=victim_input)
+            self.assertEqual(victim.status_code, 201)
+            enrolled = victim.json()
+            principal = enrolled['user']['id']
+            own_bearer = {'Authorization': 'Bearer ' + enrolled['access_token']}
+            proof = client.post(base + '/reauth/password', headers=own_bearer, json={
+                'purpose': 'account_deletion', 'password': secrets['password'],
+            })
+            self.assertEqual(proof.status_code, 200)
+            body = {'passwordReauthProof': proof.json()['reauthProof'], 'confirmation': 'DELETE'}
+            route = mobile + '/me/account-deletion'
+            self.assertEqual(client.post(route, headers=own_bearer, json=body).status_code, 404)
+            self.assertEqual(client.post(route, headers=own_bearer, json={
+                **body, 'clerkSessionToken': 'synthetic mixed-proof control',
+            }).status_code, 422)
+            with TemporaryDirectory() as directory:
+                journal = DeletionJournal(str(Path(directory) / 'journal.jsonl'), required=True)
+
+                def deletion_service(auth=Depends(get_mobile_auth_service)):
+                    return AccountDeletionService(session=auth.user_repository.db, profile_service=Mock(),
+                                                  verifier=Mock(), clerk_deleter=Mock(), journal=journal)
+
+                def deletion_runtime(auth=Depends(get_mobile_auth_service)):
+                    return PasswordDeletionRuntime(auth, runtime.credentials, checkpoint)
+
+                app.dependency_overrides[get_account_deletion_service] = deletion_service
+                app.dependency_overrides[get_password_deletion_runtime] = deletion_runtime
+                with patch.object(DeletionJournal, 'required_and_configured', False):
+                    self.assertEqual(client.post(route, headers=own_bearer, json=body).status_code, 503)
+                # Keep the same authenticated access while an existing obligation
+                # requires deferred erasure; never mark a scheduled erasure done.
+                with patch.object(AccountDeletionService, 'blocking_reasons', return_value=['active_ticket']):
+                    scheduled = client.post(route, headers=own_bearer, json=body)
+                self.assertEqual(scheduled.status_code, 200)
+                self.assertEqual(scheduled.json()['status'], 'scheduled')
+                self.assertEqual(client.get(base + '/me', headers=own_bearer).status_code, 200)
+                self.assertEqual(journal.read_user_ids(), [])
+                self.assertEqual(client.post(route, headers=own_bearer, json=body).status_code, 401)
+                fresh_proof = client.post(base + '/reauth/password', headers=own_bearer, json={
+                    'purpose': 'account_deletion', 'password': secrets['password'],
+                })
+                self.assertEqual(fresh_proof.status_code, 200)
+                body['passwordReauthProof'] = fresh_proof.json()['reauthProof']
+                with patch.object(checkpoint, 'erase_account', return_value=False):
+                    self.assertEqual(client.post(route, headers=own_bearer, json=body).status_code, 503)
+                self.assertEqual(client.get(base + '/me', headers=own_bearer).status_code, 200)
+                self.assertEqual(journal.read_user_ids(), [])
+                deleted = client.post(route, headers=own_bearer, json=body)
+                self.assertEqual(deleted.status_code, 200)
+                self.assertEqual(deleted.json()['status'], 'deleted')
+                self.assertEqual(deleted.headers['cache-control'], 'no-store')
+                self.assertEqual(journal.read_user_ids(), [principal])
+                self.assertEqual(client.post(route, headers=own_bearer, json=body).status_code, 401)
+                self.assertEqual(client.get(base + '/me', headers=own_bearer).status_code, 401)
+                self.assertEqual(client.post(base + '/refresh', json={
+                    'refresh_token': enrolled['refresh_token'],
+                }).status_code, 401)
+                with Session(self.engine) as db:
+                    self.assertIsNone(db.get(MobilePhoneCredential, principal))
+                    self.assertIsNotNone(db.get(MobileUser, principal).deleted_at)
+                    self.assertTrue(db.get(MobileUser, other_uid).is_active)
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):

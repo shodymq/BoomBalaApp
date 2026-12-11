@@ -2,7 +2,7 @@ from typing import Literal
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 
 class AccountDeletionRequest(BaseModel):
@@ -16,6 +16,7 @@ class AccountDeletionRequest(BaseModel):
     # POST /mobile/auth/phone/reauth/request to the account's own number.
     phone_verification_id: str | None = Field(default=None, alias='phoneVerificationId', min_length=1, max_length=64)
     phone_code: str | None = Field(default=None, alias='phoneCode', pattern=r'^\d{6}$')
+    password_reauth_proof: SecretStr | None = Field(default=None, alias='passwordReauthProof', min_length=1, max_length=128)
     confirmation: str = Field(min_length=1)
     # Apple users only: the one-time authorization code from the same fresh
     # Sign in with Apple. Exchanged at Apple and revoked server-side, because
@@ -29,8 +30,11 @@ class AccountDeletionRequest(BaseModel):
         phone = (self.phone_verification_id is not None) or (self.phone_code is not None)
         if phone and (self.phone_verification_id is None or self.phone_code is None):
             raise ValueError('phoneVerificationId and phoneCode go together')
-        if phone == (self.clerk_session_token is not None):
-            raise ValueError('provide either clerkSessionToken or a phone verification')
+        password = self.password_reauth_proof is not None
+        if sum((phone, self.clerk_session_token is not None, password)) != 1:
+            raise ValueError('provide one reauthentication method')
+        if password and self.apple_authorization_code is not None:
+            raise ValueError('Apple authorization requires its existing reauthentication flow')
         return self
 
 

@@ -1,6 +1,8 @@
+from dataclasses import dataclass
 import hashlib
+from typing import Protocol
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from ...core.config.settings import get_settings
@@ -11,6 +13,8 @@ from ...core.exceptions.http import DomainHTTPException
 from ...core.exceptions.schemas import ErrorResponse
 from ...db.models.account_deletion_request import AccountDeletionRequest
 from ...db.models.mobile_user import MobileUser
+from ..mobile_auth.service import MobileAuthService
+from ..mobile_auth_v2.profile_a_credentials import ProfileACredentials
 from ..mobile_profile.dependencies import get_authenticated_mobile_user
 from .dependencies import get_account_deletion_service
 from .schemas import (
@@ -24,6 +28,48 @@ from .service import AccountDeletionService
 router = APIRouter()
 
 
+class DeletionCheckpoint(Protocol):
+    def erase_account(self, user_id: str, session_id: str, generation: int) -> bool:
+        """Record terminal erasure outside the app DB after checking the authorized session."""
+        ...
+
+
+@dataclass(frozen=True)
+class PasswordDeletionRuntime:
+    auth: MobileAuthService
+    credentials: ProfileACredentials
+    checkpoint: DeletionCheckpoint
+
+
+def get_password_deletion_runtime() -> PasswordDeletionRuntime | None:
+    return None
+
+
+def _password_delete(payload, request, user, service, runtime):
+    if runtime is None or not runtime.auth.settings.is_test:
+        raise DomainHTTPException(code='feature_unavailable', status_code=404,
+                                  message='This method of account deletion is unavailable.')
+    if service.session is not runtime.auth.user_repository.db:
+        raise RuntimeError('Profile A deletion requires a single shared database transaction')
+    scheme, _, access = request.headers.get('authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not access:
+        raise runtime.auth.authentication_required_exception()
+    current_user, session = runtime.auth.authenticate_access_context(access)
+    if current_user.id != user.id or session.v2_credential_generation is None:
+        raise runtime.auth.authentication_required_exception()
+    uid, sid, generation = current_user.id, session.id, session.v2_credential_generation
+
+    def current():
+        locked_user, locked_session = runtime.auth.authenticate_access_context(access)
+        return (locked_user.id, locked_session.id, locked_session.v2_credential_generation) == (uid, sid, generation)
+
+    return service.delete_with_password_proof(
+        user=user, confirmation=payload.confirmation, session_id=sid,
+        proof_digest=runtime.credentials.proof_digest(payload.password_reauth_proof.get_secret_value()),
+        session_is_current=current, record_tombstone=lambda: runtime.checkpoint.erase_account(uid, sid, generation),
+    )
+
+
 @router.post(
     '/me/account-deletion',
     response_model=AccountDeletionResponse,
@@ -35,18 +81,23 @@ router = APIRouter()
     },
 )
 def delete_account(
-    payload: AccountDeletionPayload,
+    payload: AccountDeletionPayload, request: Request, response: Response,
     user: MobileUser = Depends(get_authenticated_mobile_user),
     service: AccountDeletionService = Depends(get_account_deletion_service),
+    runtime: PasswordDeletionRuntime | None = Depends(get_password_deletion_runtime),
 ) -> AccountDeletionResponse:
-    outcome = service.delete_with_reauthentication(
-        user=user,
-        clerk_session_token=payload.clerk_session_token,
-        phone_verification_id=payload.phone_verification_id,
-        phone_code=payload.phone_code,
-        confirmation=payload.confirmation,
-        apple_authorization_code=payload.apple_authorization_code,
-    )
+    if payload.password_reauth_proof is not None:
+        response.headers['Cache-Control'] = 'no-store'
+        outcome = _password_delete(payload, request, user, service, runtime)
+    else:
+        outcome = service.delete_with_reauthentication(
+            user=user,
+            clerk_session_token=payload.clerk_session_token,
+            phone_verification_id=payload.phone_verification_id,
+            phone_code=payload.phone_code,
+            confirmation=payload.confirmation,
+            apple_authorization_code=payload.apple_authorization_code,
+        )
     return AccountDeletionResponse(
         status=outcome.status,
         identityDeletion=outcome.identity_deletion,
