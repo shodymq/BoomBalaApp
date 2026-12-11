@@ -66,8 +66,9 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
 
   Future<void> _submit() async {
     setState(() => _touched = true);
-    if (_c.validateNew(_next.text) != null || _repeat.text != _next.text)
+    if (_c.validateNew(_next.text) != null || _repeat.text != _next.text) {
       return;
+    }
     final l = AppL10n.of(context);
     final proof = await showPasswordReauthSheet(
       context,
