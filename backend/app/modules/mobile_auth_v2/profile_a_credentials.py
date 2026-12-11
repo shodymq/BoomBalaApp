@@ -73,6 +73,9 @@ class ProfileACredentials:
     def _digest(self, purpose: str, value: str) -> str:
         return hmac.digest(self._lookup_key, f'auth-v2:{purpose}:{value}'.encode(), 'sha256').hex()
 
+    def client_fingerprint(self, network_address: str) -> str:
+        return self._digest('admission-client', network_address)
+
     def _lookup(self, number: str) -> str:
         # API boundary must supply canonical validated E.164. Do not normalise
         # by silently deleting arbitrary letters or interpreting other markets.

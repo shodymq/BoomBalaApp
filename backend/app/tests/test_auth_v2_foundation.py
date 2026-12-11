@@ -451,6 +451,98 @@ class PostgresTests(TestCase):
                 flow.refresh(MobileRefreshRequest(refresh_token=rotated.refresh_token))
 
     @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
+    def test_profile_a_http_register_login_resume_refresh_and_logout_in_isolation(self):
+        from fastapi.testclient import TestClient
+        from app.db.repositories.mobile_session_repository import MobileSessionRepository
+        from app.db.repositories.mobile_user_repository import MobileUserRepository
+        from app.main import app
+        from app.modules.mobile_auth.dependencies import get_mobile_auth_service
+        from app.modules.mobile_auth.service import MobileAuthService
+        from app.modules.mobile_auth_v2.profile_a_credentials import ProfileACredentials
+        from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
+        from app.modules.mobile_auth_v2.profile_a_router import ProfileARuntime, get_profile_a_runtime
+
+        class FixtureCheckpoint:
+            def __init__(self):
+                self.accounts, self.sessions = {}, set()
+
+            def cohort(self):
+                return VerifiedCohortTransition(None)
+
+            def enroll(self, uid, generation):
+                self.accounts[uid] = TrustedCredentialState(generation, True)
+                return True
+
+            def lookup(self, uid):
+                return self.accounts.get(uid)
+
+            def authorize_new(self, uid, sid, generation):
+                if self.lookup(uid) != TrustedCredentialState(generation, True):
+                    return False
+                self.sessions.add((uid, sid, generation))
+                return True
+
+            def is_current(self, uid, sid, generation):
+                return (uid, sid, generation) in self.sessions
+
+            def revoke(self, uid, sid, generation):
+                self.sessions.discard((uid, sid, generation))
+                return True
+
+        checkpoint = FixtureCheckpoint()
+        limiter = RateLimitService(settings=Settings(app_env='staging', redis_url=REDIS,
+                                                     redis_key_prefix=f'v2-http:{uuid4().hex}'))
+        runtime = ProfileARuntime(ProfileACredentials(engine=self.engine, limiter=limiter, lookup_key=b'q'*32,
+                                                      key_version=1, consent_versions={'fixture'}), checkpoint)
+        settings = Settings(app_env='test', jwt_secret_key='only-isolated-fixtures-not-a-deployment-key')
+
+        def make_service():
+            with Session(self.engine) as db:
+                yield MobileAuthService(user_repository=MobileUserRepository(db),
+                                        session_repository=MobileSessionRepository(db), settings=settings,
+                                        v2_session_authority=checkpoint)
+
+        base = '/api/v1/mobile/auth'
+        secrets = {'phone': f'+7003{int(uuid4().hex[:8], 16) % 10**7:07}',
+                   'password': 'жақсысөзқазақ'}
+        previous = app.dependency_overrides.copy()
+
+        def restore_overrides():
+            app.dependency_overrides.clear()
+            app.dependency_overrides.update(previous)
+
+        self.addCleanup(restore_overrides)
+        app.dependency_overrides[get_mobile_auth_service] = make_service
+        with TestClient(app) as client:
+            denied = client.post(base + '/phone/password/register', json={**secrets, 'consentVersion': 'fixture'})
+            self.assertEqual(denied.status_code, 404)
+            self.assertEqual(checkpoint.accounts, {})
+            app.dependency_overrides[get_profile_a_runtime] = lambda: runtime
+            registered = client.post(base + '/phone/password/register', json={**secrets, 'consentVersion': 'fixture'})
+            self.assertEqual(registered.status_code, 201)
+            self.assertEqual(registered.headers['cache-control'], 'no-store')
+            initial = registered.json()
+            uid = initial['user']['id']
+            self.assertEqual(initial['authState']['phoneStatus'], 'unverified')
+            self.assertIsNone(initial['user']['phone'])
+            self.assertFalse(initial['authState']['capabilities']['submitBirthdayLead'])
+            self.assertTrue(initial['recoveryHandle'])
+            login = client.post(base + '/phone/password/login', json=secrets)
+            self.assertEqual(login.status_code, 200)
+            self.assertEqual(login.json()['user']['id'], uid)
+            resume = client.post(base + '/phone/password/resume', json={
+                'recoveryHandle': initial['recoveryHandle'], 'password': secrets['password'],
+            })
+            self.assertEqual(resume.status_code, 200)
+            self.assertEqual(resume.json()['user']['id'], uid)
+            rotated = client.post(base + '/refresh', json={'refresh_token': resume.json()['refresh_token']})
+            self.assertEqual(rotated.status_code, 200)
+            bearer = {'Authorization': 'Bearer ' + rotated.json()['access_token']}
+            self.assertEqual(client.get(base + '/me', headers=bearer).json()['id'], uid)
+            self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
+
+    @skipUnless(REDIS, 'auth-v2 disposable Redis fixture not configured')
     def test_admission_bounds_workers_and_fails_closed_without_redis(self):
         prefix = f'auth-v2-fixture:{uuid4().hex}'
         def limiter(url):
