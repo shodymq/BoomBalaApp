@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
+import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 
@@ -131,8 +132,8 @@ void main() {
           isTrue);
       expect(m.c.isAuthenticated, isFalse);
       expect(m.c.awaitingRecoveryHandleAck, isTrue);
-      expect(m.c.pendingRecoveryHandle, 'FXHANDLE0000111122223333');
-      expect(m.store.data['fx-user'], 'FXHANDLE0000111122223333');
+      expect(m.c.pendingRecoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3');
+      expect(m.store.data['fx-user'], 'FX7K9M2PQ4R8T0VWXY3Z3');
 
       m.c.confirmRecoveryHandleSaved();
       expect(m.c.isAuthenticated, isTrue);
@@ -187,10 +188,21 @@ void main() {
       final m = _make();
       expect(
           await m.c.resumeWithRecoveryHandle(
-              recoveryHandle: ' AbCd 12​34 ', password: _pw),
+              recoveryHandle: ' abcd-l234 ​efgh 5678j ', password: _pw),
           isTrue);
-      expect(m.repo.log.single, 'resume:AbCd1234');
+      expect(m.repo.log.single, 'resume:ABCD1234EFGH5678J');
       expect(m.c.session!.authState!.phoneStatus, PhoneStatus.absent);
+    });
+
+    test('a key with a wrong check symbol never reaches the network',
+        () async {
+      final m = _make();
+      expect(
+          await m.c.resumeWithRecoveryHandle(
+              recoveryHandle: 'ABCD1234EFGH5678K', password: _pw),
+          isFalse);
+      expect(m.repo.calls, 0);
+      expect(m.c.phonePasswordError!.code, 'validation_error');
     });
 
     test('blank key is refused client-side', () async {
@@ -200,6 +212,41 @@ void main() {
               recoveryHandle: '  ​ ', password: _pw),
           isFalse);
       expect(m.repo.calls, 0);
+    });
+  });
+
+  group('displaced session', () {
+    test('is its own state and clears on the next sign-in step', () async {
+      final m = _make();
+      await m.c.signInWithPhonePassword(phone: _phone, password: _pw);
+      final session = m.c.session!;
+      m.c.onSessionDisplaced(session);
+      m.c.onSessionRevoked(session);
+      expect(m.c.sessionDisplaced, isTrue);
+      expect(m.c.isAuthenticated, isFalse);
+      await m.c.resumeWithRecoveryHandle(
+          recoveryHandle: 'ABCD1234EFGH5678J', password: _pw);
+      expect(m.c.sessionDisplaced, isFalse);
+    });
+
+    test('ignored for a session the controller does not hold', () async {
+      final m = _make();
+      m.c.onSessionDisplaced(v2Session(id: 'someone-else'));
+      expect(m.c.sessionDisplaced, isFalse);
+    });
+  });
+
+  group('sign-out before confirming the key', () {
+    test('revokes the pending session on the server like any logout',
+        () async {
+      final m = _make();
+      MobileAuthSession? loggedOut;
+      m.base.onLogout = (s) => loggedOut = s;
+      await m.c.registerWithPhonePassword(
+          phone: _phone, password: _pw, consentVersion: 'v1');
+      await m.c.logout();
+      expect(loggedOut?.user?.id, 'fx-user');
+      expect(m.base.cleared, isTrue);
     });
   });
 

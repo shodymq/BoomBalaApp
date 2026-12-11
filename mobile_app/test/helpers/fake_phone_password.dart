@@ -32,7 +32,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
     recoveryEnabled: true,
   );
   PhonePasswordException? failWith;
-  String? handleToReturn = 'FXHANDLE0000111122223333';
+  String? handleToReturn = 'FX7K9M2PQ4R8T0VWXY3Z3';
   Completer<void>? gate;
   int calls = 0;
   final log = <String>[];
@@ -73,6 +73,12 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
   }
 
   @override
+  Future<String> rotateRecoveryHandle({required String reauthProof}) async {
+    await _enter('rotate');
+    return handleToReturn ?? 'FX7K9M2PQ4R8T0VWXY3Z3';
+  }
+
+  @override
   Future<MobileAuthSession> resume({
     required String recoveryHandle,
     required String password,
@@ -96,13 +102,16 @@ class MemoryHandleStore implements RecoveryHandleStore {
 /// Minimal base repository for the controller; every other method is unused.
 class NoopAuthRepository extends Fake implements MobileAuthRepository {
   bool cleared = false;
+  void Function(MobileAuthSession)? onLogout;
   @override
   Future<MobileAuthSession?> restoreSession() async => null;
   @override
   Future<void> clearSession() async => cleared = true;
   @override
-  Future<Result<void>> logout(MobileAuthSession session) async =>
-      const Success<void>(null);
+  Future<Result<void>> logout(MobileAuthSession session) async {
+    onLogout?.call(session);
+    return const Success<void>(null);
+  }
 }
 
 class FakeSecretScreen implements SecretScreen {

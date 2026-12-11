@@ -153,4 +153,58 @@ void main() {
     expect(base.copyWith(accessToken: 'x').authState, base.authState);
     expect(base.copyWith(clearAuthState: true).authState, isNull);
   });
+
+  group('user.id is an identifier, never an authorization', () {
+    test('missing tokens are rejected even with a user id', () async {
+      for (final drop in ['accessToken', 'refreshToken', 'verifiedAt']) {
+        final blob = _legacyBlob(phone: null, user: {'id': 'u1'})..remove(drop);
+        final secure = _Secure()..data[_key] = jsonEncode(blob);
+        expect(
+            await MobileAuthSessionStorage(secureStorage: secure)
+                .readSession(),
+            isNull,
+            reason: drop);
+      }
+    });
+
+    test('garbage user objects do not authorize a session', () async {
+      for (final user in <Object?>['x', 5, [], {'id': 5}, {'id': null}, {}]) {
+        final blob = _legacyBlob(phone: null)..['user'] = user;
+        final secure = _Secure()..data[_key] = jsonEncode(blob);
+        expect(
+            await MobileAuthSessionStorage(secureStorage: secure)
+                .readSession(),
+            isNull,
+            reason: '$user');
+      }
+    });
+
+    test('an expired access token still goes through the refresher', () async {
+      final secure = _Secure();
+      final storage = MobileAuthSessionStorage(secureStorage: secure);
+      final expired = v2Unverified().copyWith(
+        accessExpiresAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+      await storage.saveSession(expired);
+      var refreshed = 0;
+      storage.freshnessRefresher = (session) async {
+        refreshed++;
+        expect(session.user!.id, 'u-v2');
+        expect(session.phone, isNull);
+      };
+      final fresh = await storage.readFreshSession();
+      expect(refreshed, 1);
+      expect(fresh!.user!.id, 'u-v2');
+    });
+
+    test('a phone-less session with a different user id is not mixed up',
+        () async {
+      final secure = _Secure();
+      final storage = MobileAuthSessionStorage(secureStorage: secure);
+      final a = v2Unverified();
+      await storage.saveSession(a);
+      final other = a.copyWith(user: const MobileAuthUser(id: 'u-other'));
+      expect(storage.resolveCurrent(other), isNull);
+    });
+  });
 }

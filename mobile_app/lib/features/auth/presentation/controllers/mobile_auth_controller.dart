@@ -70,6 +70,7 @@ class MobileAuthController extends ChangeNotifier {
   // key yet: the session exists in storage, the app does not enter yet.
   MobileAuthSession? _sessionAwaitingHandleAck;
   String? _pendingRecoveryHandle;
+  bool _sessionDisplaced = false;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
@@ -230,6 +231,26 @@ class MobileAuthController extends ChangeNotifier {
 
   bool get awaitingRecoveryHandleAck => _sessionAwaitingHandleAck != null;
 
+  /// Another account verified this number and the server revoked this
+  /// session (`session_displaced`). Shown on the sign-in screen as its own
+  /// state: sign back in with the account key and password.
+  bool get sessionDisplaced => _sessionDisplaced;
+
+  void dismissSessionDisplaced() {
+    if (!_sessionDisplaced) return;
+    _sessionDisplaced = false;
+    notifyListeners();
+  }
+
+  /// Called by the repository right before [onSessionRevoked].
+  void onSessionDisplaced(MobileAuthSession displaced) {
+    final current = _session;
+    if (current == null || current.accessToken != displaced.accessToken) {
+      return;
+    }
+    _sessionDisplaced = true;
+  }
+
   void clearPhonePasswordError() {
     if (_phonePasswordError == null) return;
     _phonePasswordError = null;
@@ -305,7 +326,8 @@ class MobileAuthController extends ChangeNotifier {
   }) {
     return _phonePasswordStep((repo) async {
       final handle = RecoveryHandleFormat.normalizeInput(recoveryHandle);
-      if (handle.isEmpty || !_passwordOk(password)) {
+      // Checked locally (typo catcher) before any request is spent.
+      if (!RecoveryHandleFormat.isValid(handle) || !_passwordOk(password)) {
         throw const PhonePasswordException('validation_error');
       }
       return _Adopt(
@@ -343,6 +365,7 @@ class MobileAuthController extends ChangeNotifier {
     if (isBusy) return false;
     final generation = ++_authOperationGeneration;
     _phonePasswordBusy = true;
+    _sessionDisplaced = false;
     _phonePasswordError = null;
     _errorMessage = null;
     _pendingChallenge = null;
@@ -765,7 +788,9 @@ class MobileAuthController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final session = _session;
+    // A just-registered user who has not confirmed the key yet can still sign
+    // out: the pending session is revoked like any other.
+    final session = _session ?? _sessionAwaitingHandleAck;
     if (session != null && _beforeLogout != null) {
       try {
         await _beforeLogout!(session);

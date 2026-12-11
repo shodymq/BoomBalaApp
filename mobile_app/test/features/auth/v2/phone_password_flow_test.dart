@@ -145,6 +145,17 @@ void main() {
       expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
     });
 
+    testWidgets('no phoneV2 block (older backend): no actions, neutral text',
+        (tester) async {
+      final env = _Env(config: PhoneV2Config.disabled);
+      await _pump(tester, env,
+          step: PhoneV2Step.gateway, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-config-retry')), findsOneWidget);
+    });
+
     testWidgets('Forgot password only informs (recovery is a later change)',
         (tester) async {
       final env = _Env();
@@ -159,7 +170,7 @@ void main() {
   });
 
   group('enter password', () {
-    testWidgets('disabled below 15 chars, one request on double tap',
+    testWidgets('disabled below 12 chars, one request on double tap',
         (tester) async {
       final env = _Env();
       env.repo.gate = Completer<void>();
@@ -269,7 +280,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
-      expect(find.textContaining('Введено: 21 из 15'), findsOneWidget);
+      expect(find.textContaining('Введено: 21 из 12'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
       await tester.pump();
       expect(env.repo.calls, 0, reason: 'consent missing');
@@ -287,7 +298,7 @@ void main() {
 
       // One-time key screen; the app has NOT been entered yet.
       expect(find.byKey(const ValueKey('v2-key-text')), findsOneWidget);
-      expect(find.text('FXHA NDLE 0000 1111 2222 3333'), findsOneWidget);
+      expect(find.text('FX7K-9M2P-Q4R8-T0VW-XY3Z-3'), findsOneWidget);
       expect(env.controller.isAuthenticated, isFalse);
       expect(env.secret.events, contains('secure:true'));
       expect(find.textContaining('ТОТ ЖЕ'), findsOneWidget);
@@ -329,12 +340,28 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('the key screen can always be left via sign-out',
+        (tester) async {
+      var out = 0;
+      await tester.pumpWidget(buildTestApp(
+        child: AccountKeySavePage(
+          handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
+          secretScreen: FakeSecretScreen(),
+          onConfirmed: () {},
+          onSignOut: () => out++,
+        ),
+      ));
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-signout')));
+      await tester.tap(find.byKey(const ValueKey('v2-key-signout')));
+      expect(out, 1);
+    });
+
     testWidgets('secure flag is released when the key screen goes away',
         (tester) async {
       final env = _Env();
       await tester.pumpWidget(buildTestApp(
         child: AccountKeySavePage(
-          handle: 'ABCD1234',
+          handle: 'ABCD1234EFGH5678J',
           secretScreen: env.secret,
           onConfirmed: () {},
         ),
@@ -351,12 +378,12 @@ void main() {
       await _pump(tester, env, step: PhoneV2Step.resume);
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byKey(const ValueKey('v2-handle')), 'AbCd 1234');
+          find.byKey(const ValueKey('v2-handle')), 'abcd-1234 efgh 5678j');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-resume-submit')));
       await tester.pumpAndSettle();
-      expect(env.repo.log.single, 'resume:AbCd1234');
+      expect(env.repo.log.single, 'resume:ABCD1234EFGH5678J');
       expect(env.controller.isAuthenticated, isTrue);
     });
   });
@@ -416,7 +443,7 @@ void main() {
         await tester.pumpWidget(buildTestApp(
           locale: locale,
           child: AccountKeySavePage(
-            handle: 'ABCD1234EFGH5678IJKL9012',
+            handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
             secretScreen: env.secret,
             onConfirmed: () {},
           ),

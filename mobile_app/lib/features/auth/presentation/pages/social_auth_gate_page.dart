@@ -34,6 +34,14 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
 
   MobileAuthController get _auth => ServiceRegistry.mobileAuthController;
 
+  @override
+  void initState() {
+    super.initState();
+    // Public, account-independent flow switches decide whether the V2 entry
+    // exists at all (no `phoneV2` block => hidden).
+    if (_auth.canPhonePassword) _auth.loadPhoneV2Config();
+  }
+
   Future<void> _signInWithGoogle() async {
     await _auth.loginWithClerk(
       providerName: 'Google',
@@ -229,7 +237,20 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 // Auth V2 phone + password: entry exists only behind
                                 // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
                                 // redesign is a separate change.
-                                if (_auth.canPhonePassword) ...[
+                                if (_auth.canPhonePassword &&
+                                    _auth.phoneV2Config.anyFlowEnabled) ...[
+                                  if (_auth.sessionDisplaced) ...[
+                                    const SizedBox(height: SK.s3),
+                                    Text(
+                                      AppL10n.of(context).t(
+                                          'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
+                                          'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.'),
+                                      key: const ValueKey('session-displaced'),
+                                      style: SKTextStyles.body.copyWith(
+                                        color: colors.danger,
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: SK.s3),
                                   BBPillButton(
                                     key: const ValueKey('phone-password-open'),
@@ -249,6 +270,10 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                       .privacyConsentVersion,
                                                   secretScreen:
                                                       PlatformSecretScreen(),
+                                                  initialStep: _auth
+                                                          .sessionDisplaced
+                                                      ? PhoneV2Step.resume
+                                                      : PhoneV2Step.phone,
                                                 ),
                                               ),
                                             ),

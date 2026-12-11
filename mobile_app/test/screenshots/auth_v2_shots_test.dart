@@ -136,7 +136,7 @@ void main() {
         tester,
         v,
         (c, r, s) => AccountKeySavePage(
-          handle: 'DEMOKEY0000111122223333',
+          handle: 'FX7K9M2PQ4R8T0VWXY3Z3',
           secretScreen: s,
           onConfirmed: () {},
         ),

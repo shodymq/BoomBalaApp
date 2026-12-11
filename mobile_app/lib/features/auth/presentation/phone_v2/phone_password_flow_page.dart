@@ -163,6 +163,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         handle: _c.pendingRecoveryHandle!,
         secretScreen: widget.secretScreen,
         onConfirmed: _c.confirmRecoveryHandleSaved,
+        onSignOut: _c.logout,
       );
     }
     switch (_step) {
@@ -421,8 +422,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         _passwordField(l, creating: true, onSubmit: _create),
         const SizedBox(height: SK.s2),
         Text(
-          l.t('Не менее $min символов. Подойдёт фраза из нескольких слов. Менеджер паролей и вставка работают.',
-              'Кемінде $min таңба. Бірнеше сөзден тұратын тіркес жарайды. Құпиясөз менеджері мен қою жұмыс істейді.'),
+          l.t('Не короче $min символов. Правил про цифры и заглавные нет: подойдёт фраза из нескольких слов. Менеджер паролей и вставка работают.',
+              'Кемінде $min таңба. Сан мен бас әріпке талап жоқ: бірнеше сөзден тұратын тіркес жарайды. Құпиясөз менеджері мен қою жұмыс істейді.'),
           style: SKTextStyles.small.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: SK.s1),
@@ -434,6 +435,12 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (len > _config.passwordPolicy.maxLength) ...[
+          const SizedBox(height: SK.s2),
+          PhoneV2ErrorText(l.t(
+              'Пароль слишком длинный: не больше ${_config.passwordPolicy.maxLength} символов.',
+              'Құпиясөз тым ұзын: ${_config.passwordPolicy.maxLength} таңбадан аспауы керек.')),
+        ],
         const SizedBox(height: SK.s4),
         InkWell(
           key: const ValueKey('v2-consent'),
@@ -474,6 +481,11 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   // ---- Resume by account key -------------------------------------------------
 
+  bool get _handleLooksMistyped {
+    final n = RecoveryHandleFormat.normalizeInput(_handle.text);
+    return n.length >= 10 && !RecoveryHandleFormat.isValid(n);
+  }
+
   Widget _buildResume(BuildContext context) {
     final l = AppL10n.of(context);
     final c = SKTheme.of(context).colors;
@@ -483,7 +495,11 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       subtitle: l.t(
           'Ключ вернёт вас в тот же ограниченный аккаунт вместе с паролем. Он не даёт прав на номер телефона.',
           'Кілт сізді құпиясөзбен бірге сол шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді.'),
-      onBack: _c.isBusy ? null : () => _go(PhoneV2Step.gateway),
+      onBack: _c.isBusy
+          ? null
+          : () => _go(_normalizedPhone == null
+              ? PhoneV2Step.phone
+              : PhoneV2Step.gateway),
       children: [
         AppTextField(
           key: const ValueKey('v2-handle'),
@@ -496,6 +512,16 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           enableSuggestions: false,
           onChanged: (_) => setState(() {}),
         ),
+        if (_handleLooksMistyped)
+          Padding(
+            padding: const EdgeInsets.only(top: SK.s2),
+            child: Text(
+              l.t('Проверьте ключ: похоже, где-то опечатка.',
+                  'Кілтті тексеріңіз: қате жіберілген сияқты.'),
+              key: const ValueKey('v2-handle-typo'),
+              style: SKTextStyles.small.copyWith(color: c.danger),
+            ),
+          ),
         const SizedBox(height: SK.s4),
         _passwordField(l, creating: false, onSubmit: _resume),
         if (error != null) error,
@@ -510,8 +536,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-resume-submit'),
           label: l.t('Войти', 'Кіру'),
           busy: _c.isBusy,
-          onPressed: (RecoveryHandleFormat.normalizeInput(_handle.text)
-                      .isNotEmpty &&
+          onPressed: (RecoveryHandleFormat.isValid(
+                      RecoveryHandleFormat.normalizeInput(_handle.text)) &&
                   _passwordValid &&
                   _canSubmit)
               ? _resume
@@ -530,11 +556,15 @@ class AccountKeySavePage extends StatefulWidget {
     required this.handle,
     required this.secretScreen,
     required this.onConfirmed,
+    this.onSignOut,
   });
 
   final String handle;
   final SecretScreen secretScreen;
   final VoidCallback onConfirmed;
+
+  /// Leaving is never blocked by the confirmation (contract §8 B2).
+  final VoidCallback? onSignOut;
 
   @override
   State<AccountKeySavePage> createState() => _AccountKeySavePageState();
@@ -568,8 +598,8 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
       child: PhoneV2Scaffold(
         title: l.t('Сохраните ключ аккаунта', 'Аккаунт кілтін сақтаңыз'),
         subtitle: l.t(
-            'Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона.',
-            'Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді.'),
+            'Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона и не то же самое, что резервный код.',
+            'Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді және резервтік кодпен бірдей емес.'),
         children: [
           Container(
             key: const ValueKey('v2-key-card'),
@@ -658,6 +688,12 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
             label: l.t('Продолжить', 'Жалғастыру'),
             onPressed: _saved ? widget.onConfirmed : null,
           ),
+          if (widget.onSignOut != null)
+            PhoneV2LinkButton(
+              key: const ValueKey('v2-key-signout'),
+              label: l.t('Выйти из аккаунта', 'Аккаунттан шығу'),
+              onPressed: widget.onSignOut,
+            ),
         ],
       ),
     );

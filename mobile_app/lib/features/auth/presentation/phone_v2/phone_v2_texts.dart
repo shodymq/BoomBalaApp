@@ -34,6 +34,14 @@ String phoneV2ErrorText(
     case 'invalid_credentials':
     case 'validation_error':
       return _wrong(l, context);
+    case 'session_displaced':
+      return l.t(
+          'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
+          'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.');
+    case 'reauthentication_required':
+    case 'operation_conflict':
+      return l.t('Войдите снова, чтобы продолжить.',
+          'Жалғастыру үшін қайта кіріңіз.');
     case 'session_storage':
       return l.t(
           'Не удалось безопасно сохранить вход на устройстве. Попробуйте снова.',

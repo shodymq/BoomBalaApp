@@ -1,1 +1,1 @@
-{"enabled":true,"registrationEnabled":false,"loginEnabled":true,"recoveryEnabled":false,"passwordPolicy":{"minLength":15}}
+{"enabled": true, "registrationEnabled": false, "phoneV2": {"registrationEnabled": false, "loginEnabled": true, "resumeEnabled": true, "recoveryEnabled": false, "passwordPolicy": {"minLength": 12, "maxLength": 128}}}

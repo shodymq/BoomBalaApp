@@ -6,7 +6,8 @@ import 'mobile_auth_session.dart';
 ///
 /// Known codes: `invalid_credentials`, `credential_unavailable`,
 /// `validation_error`, `rate_limited`, `auth_temporarily_unavailable`,
-/// `feature_unavailable`, `network`, `session_storage`, `bad_response`.
+/// `feature_unavailable`, `session_displaced`, `network`, `session_storage`,
+/// `bad_response`.
 class PhonePasswordException implements Exception {
   const PhonePasswordException(
     this.code, {
@@ -24,81 +25,104 @@ class PhonePasswordException implements Exception {
   String toString() => 'PhonePasswordException($code)';
 }
 
-/// Password rules. The client enforces only the minimum length (counted in
-/// Unicode code points); there are no composition rules and no trimming.
+/// Password rules. The client enforces only a length range (Unicode code
+/// points, defaults 12..128 from the owner decision); there are no composition
+/// rules, no trimming and no normalization: the string goes to the server
+/// exactly as typed and the server is authoritative.
 ///
-/// PROPOSED field names: the config contract (issue #11, blocker B4) is still
-/// open. Parsing is tolerant so a different final shape only changes this file.
+/// Real values come from `phoneV2.passwordPolicy` in the public config.
 class PasswordPolicy {
-  const PasswordPolicy({this.minLength = defaultMinLength, this.maxLength});
+  const PasswordPolicy({
+    this.minLength = defaultMinLength,
+    this.maxLength = defaultMaxLength,
+  });
 
-  static const defaultMinLength = 15;
+  static const defaultMinLength = 12;
+  static const defaultMaxLength = 128;
 
   final int minLength;
-
-  /// Null = the server did not state a maximum (N3 still open).
-  final int? maxLength;
+  final int maxLength;
 
   static PasswordPolicy parse(Object? raw) {
     if (raw is! Map) return const PasswordPolicy();
     final min = raw['minLength'];
     final max = raw['maxLength'];
-    return PasswordPolicy(
-      // Never let a bad config weaken the floor below the contract minimum.
-      minLength:
-          min is int && min >= defaultMinLength ? min : defaultMinLength,
-      maxLength: max is int && max > 0 ? max : null,
-    );
+    // Never let a bad config weaken the floor below the owner's minimum.
+    final minLength =
+        min is int && min >= defaultMinLength ? min : defaultMinLength;
+    final maxLength = max is int && max >= minLength
+        ? max
+        : (minLength > defaultMaxLength ? minLength : defaultMaxLength);
+    return PasswordPolicy(minLength: minLength, maxLength: maxLength);
   }
 }
 
-/// Global, account-independent flow switches for the Password Gateway.
-/// Every flag defaults to false (hidden) when absent or malformed.
+/// Global, account-independent flow switches for the Password Gateway, read
+/// from the additive `phoneV2` block of `GET /auth/phone/config`:
+/// `phoneV2:{registrationEnabled, loginEnabled, resumeEnabled,
+/// recoveryEnabled, verificationEnabled, passwordReauthEnabled,
+/// otpTransports, passwordPolicy, minClientVersion?}`.
 ///
-/// PROPOSED field names (B4 open): `loginEnabled`, `registrationEnabled`,
-/// `resumeEnabled` (falls back to `loginEnabled`: resume rolls back with
-/// login), `recoveryEnabled`, `verificationEnabled`, `passwordReauthEnabled`,
-/// `passwordPolicy{minLength,maxLength}`.
+/// No `phoneV2` block (older backend) => [present] is false and every V2 entry
+/// point stays hidden. Missing/malformed flags are false. Pausing
+/// registration never hides login/resume.
 class PhoneV2Config {
   const PhoneV2Config({
+    this.present = true,
     this.loginEnabled = false,
     this.registrationEnabled = false,
     this.resumeEnabled = false,
     this.recoveryEnabled = false,
     this.verificationEnabled = false,
     this.passwordReauthEnabled = false,
+    this.otpTransports = const [],
     this.passwordPolicy = const PasswordPolicy(),
+    this.minClientVersion,
   });
 
-  /// Everything off: used when the config can not be loaded.
-  static const disabled = PhoneV2Config();
+  /// Everything off / no block: used when the config can not be loaded.
+  static const disabled = PhoneV2Config(present: false);
 
+  final bool present;
   final bool loginEnabled;
   final bool registrationEnabled;
   final bool resumeEnabled;
   final bool recoveryEnabled;
   final bool verificationEnabled;
   final bool passwordReauthEnabled;
+  final List<String> otpTransports;
   final PasswordPolicy passwordPolicy;
+
+  /// Not enforced client-side yet (needs an agreed comparison at acceptance).
+  final String? minClientVersion;
 
   /// True when the Gateway has anything to offer.
   bool get anyFlowEnabled =>
-      loginEnabled || registrationEnabled || resumeEnabled;
+      present && (loginEnabled || registrationEnabled || resumeEnabled);
 
+  /// [raw] is the whole `/auth/phone/config` body.
   static PhoneV2Config parse(Object? raw) {
     if (raw is! Map) return disabled;
-    bool flag(String key) => raw[key] == true;
+    final block = raw['phoneV2'];
+    if (block is! Map) return disabled;
+    bool flag(String key) => block[key] == true;
     final login = flag('loginEnabled');
+    final transports = block['otpTransports'];
+    final minVersion = block['minClientVersion'];
     return PhoneV2Config(
       loginEnabled: login,
       registrationEnabled: flag('registrationEnabled'),
-      resumeEnabled: raw.containsKey('resumeEnabled')
-          ? flag('resumeEnabled')
-          : login,
+      resumeEnabled:
+          block.containsKey('resumeEnabled') ? flag('resumeEnabled') : login,
       recoveryEnabled: flag('recoveryEnabled'),
       verificationEnabled: flag('verificationEnabled'),
       passwordReauthEnabled: flag('passwordReauthEnabled'),
-      passwordPolicy: PasswordPolicy.parse(raw['passwordPolicy']),
+      otpTransports: transports is List
+          ? List.unmodifiable(transports.whereType<String>())
+          : const [],
+      passwordPolicy: PasswordPolicy.parse(block['passwordPolicy']),
+      minClientVersion:
+          minVersion is String && minVersion.isNotEmpty ? minVersion : null,
     );
   }
 }
@@ -136,4 +160,9 @@ abstract interface class PhonePasswordRepository {
     required String recoveryHandle,
     required String password,
   });
+
+  /// `POST /auth/phone/password/handle/rotate` (bearer + fresh `reauthProof`
+  /// of purpose `handle_rotate`). Returns the new key, shown once. Interface
+  /// only in this change: no screen calls it yet.
+  Future<String> rotateRecoveryHandle({required String reauthProof});
 }

@@ -21,7 +21,7 @@ class _Call {
 }
 
 class _Harness {
-  _Harness(this._respond) {
+  _Harness(this._respond, {String? label, String? platform}) {
     api = ApiClient(
       baseUrl: 'http://test.invalid/api/v1/mobile',
       httpClient: MockClient((request) async {
@@ -40,6 +40,8 @@ class _Harness {
       apiClient: api,
       sessionStorage: storage,
       now: () => DateTime(2026, 5, 1),
+      clientLabel: label,
+      clientPlatform: platform,
     );
   }
 
@@ -85,7 +87,7 @@ void main() {
         'password': 'correct horse battery',
         'consentVersion': 'v1-test',
       });
-      expect(reg.recoveryHandle, 'FXHANDLE-TEST-0000-1111-2222-3333');
+      expect(reg.recoveryHandle, 'FX7K9M2PQ4R8T0VWXY3Z3');
       expect(reg.session.user!.id, 'fx-user-unverified');
       expect(reg.session.phone, isNull);
       expect(reg.session.authState!.phoneStatus, PhoneStatus.unverified);
@@ -98,7 +100,7 @@ void main() {
       final h = _Harness((_) async =>
           _json(201, authV2Fixture('register_201_no_handle')));
       final reg = await h.repo.register(
-          phone: '+77011234567', password: 'p' * 15, consentVersion: 'v');
+          phone: '+77011234567', password: 'p' * 12, consentVersion: 'v');
       expect(reg.recoveryHandle, isNull);
     });
 
@@ -106,7 +108,7 @@ void main() {
       final h = _Harness(
           (_) async => _json(200, authV2Fixture('login_200_verified')));
       final s =
-          await h.repo.login(phone: '+77011234567', password: 'p' * 15);
+          await h.repo.login(phone: '+77011234567', password: 'p' * 12);
       expect(h.calls.single.body!.keys.toSet(), {'phone', 'password'});
       expect(s.authState!.phoneStatus, PhoneStatus.verified);
       expect(s.authState!.capabilities.values['changePhone'], isTrue);
@@ -116,7 +118,7 @@ void main() {
     test('login absent-state session has no phone/email', () async {
       final h = _Harness(
           (_) async => _json(200, authV2Fixture('login_200_absent')));
-      final s = await h.repo.login(phone: '+77011234567', password: 'x' * 15);
+      final s = await h.repo.login(phone: '+77011234567', password: 'x' * 12);
       expect(s.authState!.phoneStatus, PhoneStatus.absent);
       expect(s.phone, isNull);
     });
@@ -124,11 +126,11 @@ void main() {
     test('resume: sends recoveryHandle+password to /resume', () async {
       final h = _Harness(
           (_) async => _json(200, authV2Fixture('resume_200_absent')));
-      final s = await h.repo.resume(recoveryHandle: 'ABCD', password: 'p' * 15);
+      final s = await h.repo.resume(recoveryHandle: 'ABCD', password: 'p' * 12);
       expect(h.calls.single.path, endsWith('/auth/phone/password/resume'));
       expect(h.calls.single.body, {
         'recoveryHandle': 'ABCD',
-        'password': 'p' * 15,
+        'password': 'p' * 12,
       });
       expect(s.user!.id, 'fx-user-resumed');
     });
@@ -137,8 +139,77 @@ void main() {
         () async {
       final h = _Harness((_) async =>
           _json(200, authV2Fixture('login_200_legacy_no_authstate')));
-      final s = await h.repo.login(phone: '+77011234567', password: 'x' * 15);
+      final s = await h.repo.login(phone: '+77011234567', password: 'x' * 12);
       expect(s.authState, isNull);
+    });
+  });
+
+  group('V2 response shapes and headers', () {
+    test('accepts {session: ...} as well as the flat body', () async {
+      final h = _Harness((_) async =>
+          _json(200, authV2Fixture('login_200_envelope_session')));
+      final s = await h.repo.login(phone: '+77011234567', password: 'p' * 12);
+      expect(s.user!.id, 'fx-user-verified');
+      expect(s.authState!.phoneStatus, PhoneStatus.verified);
+      expect((await h.storage.readSession())!.user!.id, 'fx-user-verified');
+    });
+
+    test('reauthenticationRequired is an explicit outcome, nothing stored',
+        () async {
+      final h = _Harness((_) async =>
+          _json(200, authV2Fixture('completion_reauthentication_required')));
+      final e = await _caught(
+          () => h.repo.login(phone: '+7', password: 'p' * 12));
+      expect(e.code, 'reauthentication_required');
+      expect(await h.storage.readSession(), isNull);
+    });
+
+    test('create-session calls send platform/label headers', () async {
+      final headers = <Map<String, String>>[];
+      final h = _Harness((r) async {
+        headers.add(r.headers);
+        return _json(200, authV2Fixture('login_200_absent'));
+      }, label: 'Pixel 7 <script>/x', platform: 'android');
+      await h.repo.login(phone: '+7', password: 'p' * 12);
+      await h.repo.resume(recoveryHandle: 'X', password: 'p' * 12);
+      for (final hd in headers) {
+        expect(hd['X-Client-Platform'], 'android');
+        expect(hd['X-Client-Label'], 'Pixel 7 scriptx');
+      }
+    });
+
+    test('label rules: <=40 chars, allowed set only, empty => omitted', () {
+      expect(ApiPhonePasswordRepository.sanitizeClientLabel('a' * 60)!.length,
+          40);
+      expect(ApiPhonePasswordRepository.sanitizeClientLabel('Моя 😀'), isNull);
+      expect(ApiPhonePasswordRepository.sanitizeClientLabel('A-b_c 1'),
+          'A-b_c 1');
+      expect(ApiPhonePasswordRepository.sanitizeClientLabel(null), isNull);
+    });
+
+    test('session_displaced has its own refresh code in the error map',
+        () async {
+      final h = _Harness((_) async =>
+          _json(401, authV2Fixture('error_session_displaced_401')));
+      final e = await _caught(() => h.repo.login(phone: '+7', password: 'x'));
+      expect(e.code, 'session_displaced');
+    });
+
+    test('rotate interface: bearer + reauthProof, returns the new key',
+        () async {
+      Map<String, String>? seen;
+      final h = _Harness((r) async {
+        seen = r.headers;
+        if (r.url.path.endsWith('/handle/rotate')) {
+          return _json(200, {'recoveryHandle': 'NEWKEY'});
+        }
+        return _json(200, authV2Fixture('login_200_absent'));
+      });
+      await h.repo.login(phone: '+7', password: 'p' * 12);
+      expect(await h.repo.rotateRecoveryHandle(reauthProof: 'proof-1'),
+          'NEWKEY');
+      expect(h.calls.last.body, {'reauthProof': 'proof-1'});
+      expect(seen!['Authorization'], startsWith('Bearer '));
     });
   });
 
@@ -152,7 +223,10 @@ void main() {
       expect(c.loginEnabled && c.registrationEnabled && c.recoveryEnabled,
           isTrue);
       expect(c.verificationEnabled, isFalse);
-      expect(c.passwordPolicy.minLength, 15);
+      expect(c.present, isTrue);
+      expect(c.otpTransports, ['sms']);
+      expect(c.minClientVersion, '1.0.0');
+      expect(c.passwordPolicy.minLength, 12);
       expect(c.passwordPolicy.maxLength, 128);
     });
 
@@ -166,23 +240,44 @@ void main() {
       expect(c.recoveryEnabled, isFalse);
     });
 
-    test('a legacy config (no V2 fields) enables nothing', () async {
+    test('a legacy config (no phoneV2 block) hides V2 entirely', () async {
       final h = _Harness(
           (_) async => _json(200, authV2Fixture('config_legacy_only')));
       final c = await h.repo.config();
       expect(c.loginEnabled, isFalse);
       expect(c.resumeEnabled, isFalse);
       expect(c.recoveryEnabled, isFalse);
-      expect(c.passwordPolicy.minLength, 15);
+      expect(c.present, isFalse);
+      expect(c.anyFlowEnabled, isFalse);
+      expect(c.passwordPolicy.minLength, 12);
+      expect(c.passwordPolicy.maxLength, 128);
     });
 
-    test('a policy can never lower the 15 minimum', () {
-      final c = PhoneV2Config.parse({
-        'loginEnabled': true,
-        'passwordPolicy': {'minLength': 8},
-      });
-      expect(c.passwordPolicy.minLength, 15);
+    test('flags at the top level (outside phoneV2) are ignored', () {
+      final c = PhoneV2Config.parse({'loginEnabled': true});
+      expect(c.loginEnabled, isFalse);
+      expect(c.present, isFalse);
+    });
+
+    test('policy values come from the server; the floor is 12', () {
+      PasswordPolicy p(Object? raw) => PhoneV2Config.parse({
+            'phoneV2': {'loginEnabled': true, 'passwordPolicy': raw},
+          }).passwordPolicy;
+      expect(p({'minLength': 8}).minLength, 12);
+      expect(p({'minLength': 14, 'maxLength': 64}).minLength, 14);
+      expect(p({'minLength': 14, 'maxLength': 64}).maxLength, 64);
+      expect(p({'minLength': 20, 'maxLength': 10}).maxLength, 128);
+      expect(p('junk').minLength, 12);
+      expect(p(null).maxLength, 128);
       expect(PhoneV2Config.parse('junk').anyFlowEnabled, isFalse);
+    });
+
+    test('pausing registration does not hide login/resume', () {
+      final c = PhoneV2Config.parse({
+        'phoneV2': {'registrationEnabled': false, 'loginEnabled': true},
+      });
+      expect(c.anyFlowEnabled, isTrue);
+      expect(c.resumeEnabled, isTrue);
     });
   });
 
@@ -204,7 +299,7 @@ void main() {
         final (status, fixture, code) = entry.value;
         final h = _Harness((_) async => _json(status, authV2Fixture(fixture)));
         final e = await _caught(() =>
-            h.repo.login(phone: '+77011234567', password: 'p' * 15));
+            h.repo.login(phone: '+77011234567', password: 'p' * 12));
         expect(e.code, code);
         expect(e.statusCode, status);
         expect(await h.storage.readSession(), isNull,
@@ -315,7 +410,7 @@ void main() {
         password,
         phone,
         'HANDLE-SECRET',
-        'FXHANDLE',
+        'FX7K9M2P',
         'fx-access',
         'fx-refresh',
       ]) {

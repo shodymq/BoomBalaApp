@@ -123,3 +123,15 @@ class MobileAuthUserDto {
     );
   }
 }
+
+/// V2 completions answer either with the flat `MobileAuthResponse` (+
+/// `authState`) or, for verification/claim-attach/phone-change, with
+/// `{session: MobileAuthResponse + authState}`. Returns the flat map, or null
+/// when the body carries no session (e.g. `reauthenticationRequired`).
+Map<String, dynamic>? unwrapSessionBody(Map<String, dynamic>? body) {
+  if (body == null) return null;
+  final nested = body['session'];
+  if (nested is Map<String, dynamic>) return nested;
+  if (body.containsKey('access_token')) return body;
+  return null;
+}
