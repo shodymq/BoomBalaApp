@@ -89,8 +89,8 @@ void main() {
 
   for (final v in _variants) {
     testWidgets('phone entry ${v.name}', (tester) async {
-      await show(tester, v,
-          (c, r, s) => flow(c, s, PhoneV2Step.phone, phone: ''),
+      await show(
+          tester, v, (c, r, s) => flow(c, s, PhoneV2Step.phone, phone: ''),
           name: '01-phone');
     });
     testWidgets('gateway ${v.name}', (tester) async {
@@ -105,8 +105,8 @@ void main() {
         name: '03-signin-error',
         failWith: const PhonePasswordException('invalid_credentials'),
         after: () async {
-          await tester.enterText(
-              find.byKey(const ValueKey('v2-password')), 'correct horse battery');
+          await tester.enterText(find.byKey(const ValueKey('v2-password')),
+              'correct horse battery');
           await tester.pump();
           await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
           await tester.pumpAndSettle();
@@ -120,8 +120,8 @@ void main() {
         (c, r, s) => flow(c, s, PhoneV2Step.create),
         name: '04-create',
         after: () async {
-          await tester.enterText(
-              find.byKey(const ValueKey('v2-password')), 'blue lemon river sky');
+          await tester.enterText(find.byKey(const ValueKey('v2-password')),
+              'blue lemon river sky');
           await tester.tap(find.byKey(const ValueKey('v2-consent')));
           await tester.pumpAndSettle();
         },

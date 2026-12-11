@@ -45,12 +45,21 @@ void main() {
       addTearDown(tester.view.reset);
       final controller = ProfileController(
         profileRepository: _FakeProfileRepository(profile: _profile),
-        requestHistoryRepository: _FakeRequestHistoryRepository(items: const [], total: 0),
+        requestHistoryRepository:
+            _FakeRequestHistoryRepository(items: const [], total: 0),
       );
       final children = ChildrenController(
         repository: _FakeChildrenRepository(children: [
-          Child(id: 'c1', name: 'Алина', birthDate: DateTime(2020, 3, 14), gender: ChildGender.female),
-          Child(id: 'c2', name: 'Нұрсұлтан', birthDate: DateTime(2017, 11, 2), gender: ChildGender.male),
+          Child(
+              id: 'c1',
+              name: 'Алина',
+              birthDate: DateTime(2020, 3, 14),
+              gender: ChildGender.female),
+          Child(
+              id: 'c2',
+              name: 'Нұрсұлтан',
+              birthDate: DateTime(2017, 11, 2),
+              gender: ChildGender.male),
         ]),
       );
       await tester.pumpWidget(buildTestApp(
@@ -60,10 +69,12 @@ void main() {
           child: ProfilePage(
             controller: controller,
             notificationsController: MobileNotificationsController(
-              repository: const _FakeNotificationSettingsRepository(loadStatus: NotificationPermissionStatus.unknown),
+              repository: const _FakeNotificationSettingsRepository(
+                  loadStatus: NotificationPermissionStatus.unknown),
             ),
             childrenControllerOverride: children,
-            settingsControllerOverride: AppSettingsController(localStorage: LocalStorage()),
+            settingsControllerOverride:
+                AppSettingsController(localStorage: LocalStorage()),
             appVersionOverride: '1.0.0',
           ),
         ),
@@ -190,7 +201,6 @@ class _FakeChildrenRepository implements ChildrenRepository {
   Future<Result<void>> deleteChild(String childId) async =>
       const Success<void>(null);
 }
-
 
 IssuedTicket _ticket(String id, String number, String title, DateTime visitDate,
     {String status = 'issued'}) {
