@@ -74,7 +74,7 @@ class PostgresTests(TestCase):
         cls.engine = create_engine(PG)
         with cls.engine.connect() as connection:
             assert connection.exec_driver_sql('SELECT current_database()').scalar_one().startswith('auth_v2_ci_')
-            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0072')
+            assert connection.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() == os.getenv('AUTH_V2_EXPECTED_REVISION', '20261211_0073')
 
     @classmethod
     def tearDownClass(cls):
@@ -462,6 +462,8 @@ class PostgresTests(TestCase):
         from app.modules.mobile_auth_v2.profile_a_lease import VerifiedCohortTransition
         from app.modules.mobile_auth_v2.profile_a_router import ProfileARuntime, get_profile_a_runtime
 
+        from app.modules.mobile_auth_v2.handle_rotation import get_handle_rotation_checkpoint
+
         class FixtureCheckpoint:
             def __init__(self):
                 self.accounts, self.sessions = {}, set()
@@ -478,13 +480,24 @@ class PostgresTests(TestCase):
                 return self.accounts.get(uid)
 
             def authorize_new(self, uid, sid, generation):
-                if self.lookup(uid) != TrustedCredentialState(generation, True):
+                state = self.lookup(uid)
+                if state is None or not state.active or state.generation != generation:
                     return False
                 self.sessions.add((uid, sid, generation))
                 return True
 
             def is_current(self, uid, sid, generation):
                 return (uid, sid, generation) in self.sessions
+
+            def advance_handle_revision(self, uid, sid, generation, stored_revision):
+                current = self.lookup(uid)
+                if (current is None or not current.active or current.generation != generation
+                        or (uid, sid, generation) not in self.sessions
+                        or current.handle_revision < stored_revision):
+                    return None
+                revision = current.handle_revision + 1
+                self.accounts[uid] = TrustedCredentialState(generation, True, revision)
+                return revision
 
             def revoke(self, uid, sid, generation):
                 self.sessions.discard((uid, sid, generation))
@@ -658,6 +671,52 @@ class PostgresTests(TestCase):
                     break
             self.assertEqual(limited.status_code, 429)
             self.assertEqual(limited.json()['error']['retryAfterSeconds'], int(limited.headers['retry-after']))
+
+
+            rotation_route = base + '/phone/password/handle/rotate'
+            proof_response = client.post(base + '/reauth/password', headers=bearer, json={
+                'purpose': 'handle_rotate', 'password': secrets['password'],
+            })
+            self.assertEqual(proof_response.status_code, 200)
+            body = {'reauthProof': proof_response.json()['reauthProof']}
+            self.assertEqual(client.post(rotation_route, headers=bearer, json=body).status_code, 404)
+            app.dependency_overrides[get_handle_rotation_checkpoint] = lambda: checkpoint
+            with patch.object(checkpoint, 'advance_handle_revision', return_value=None):
+                denied = client.post(rotation_route, headers=bearer, json=body)
+                self.assertEqual(denied.status_code, 503)
+            with Session(self.engine) as db:
+                row = db.get(MobilePhoneCredential, uid)
+                saved = (row.handle_digest, row.handle_revision, row.lease_expires_at)
+            changed = client.post(rotation_route, headers=bearer, json=body)
+            self.assertEqual(changed.status_code, 200, changed.text)
+            self.assertEqual(changed.headers['cache-control'], 'no-store')
+            next_key = changed.json()['recoveryHandle']
+            self.assertNotEqual(next_key, initial['recoveryHandle'])
+            self.assertEqual(client.post(rotation_route, headers=bearer, json=body).status_code, 401)
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
+            resume_body = {'recoveryHandle': next_key, 'password': secrets['password']}
+            self.assertEqual(client.post(base + '/phone/password/resume', json=resume_body).status_code, 200)
+            with Session(self.engine) as db:
+                row = db.get(MobilePhoneCredential, uid)
+                self.assertEqual((row.handle_revision, row.lease_expires_at, row.generation), (2, saved[2], 1))
+                # Restore earlier key data without rewinding the independent floor.
+                row.handle_digest, row.handle_revision = saved[:2]
+                db.commit()
+            self.assertEqual(client.post(base + '/phone/password/resume', json={
+                **resume_body, 'recoveryHandle': initial['recoveryHandle'],
+            }).status_code, 401)
+            self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 200)
+            repeat = client.post(base + '/reauth/password', headers=bearer, json={
+                'purpose': 'handle_rotate', 'password': secrets['password'],
+            })
+            self.assertEqual(repeat.status_code, 200, repeat.text)
+            changed_again = client.post(rotation_route, headers=bearer, json={
+                'reauthProof': repeat.json()['reauthProof'],
+            })
+            self.assertEqual(changed_again.status_code, 200, changed_again.text)
+            self.assertEqual(client.post(base + '/phone/password/resume', json={
+                **resume_body, 'recoveryHandle': changed_again.json()['recoveryHandle'],
+            }).status_code, 200)
 
             self.assertIn(client.post(base + '/logout', headers=bearer).status_code, (200, 204))
             self.assertEqual(client.get(base + '/me', headers=bearer).status_code, 401)
