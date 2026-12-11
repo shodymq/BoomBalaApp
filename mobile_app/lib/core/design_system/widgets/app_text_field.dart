@@ -2,6 +2,7 @@
 // CTA-blue on focus with a 4px soft halo. Optional leading icon + suffix slot.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
@@ -17,6 +18,10 @@ class AppTextField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
   final String? errorText;
+  final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
+  final bool autocorrect;
+  final bool enableSuggestions;
 
   const AppTextField({
     super.key,
@@ -31,6 +36,10 @@ class AppTextField extends StatefulWidget {
     this.onChanged,
     this.focusNode,
     this.errorText,
+    this.inputFormatters,
+    this.autofillHints,
+    this.autocorrect = true,
+    this.enableSuggestions = true,
   });
 
   @override
@@ -101,6 +110,10 @@ class _AppTextFieldState extends State<AppTextField> {
                   keyboardType: widget.keyboardType,
                   textInputAction: widget.textInputAction,
                   onChanged: widget.onChanged,
+                  inputFormatters: widget.inputFormatters,
+                  autofillHints: widget.autofillHints,
+                  autocorrect: widget.autocorrect,
+                  enableSuggestions: widget.enableSuggestions,
                   cursorColor: c.cta,
                   style: SKTextStyles.body.copyWith(
                     color: c.textPrimary,

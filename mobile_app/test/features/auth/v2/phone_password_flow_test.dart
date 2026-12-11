@@ -1,0 +1,429 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
+import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
+import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
+
+import '../../../helpers/fake_phone_password.dart';
+import '../../../helpers/test_app_harness.dart';
+
+const _pw = 'correct horse battery';
+
+class _Env {
+  _Env({PhoneV2Config? config}) {
+    repo.configResult = config ?? repo.configResult;
+    controller = MobileAuthController(
+      repository: NoopAuthRepository(),
+      phonePasswordRepository: repo,
+      recoveryHandleStore: MemoryHandleStore(),
+      phonePasswordAllowed: () => true,
+    );
+  }
+  final repo = FakePhonePasswordRepository();
+  final secret = FakeSecretScreen();
+  late final MobileAuthController controller;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  _Env env, {
+  PhoneV2Step step = PhoneV2Step.phone,
+  String phone = '',
+  Locale locale = const Locale('ru'),
+  Brightness brightness = Brightness.light,
+  Size size = const Size(390, 844),
+  double textScale = 1.0,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+  await tester.pumpWidget(buildTestApp(
+    locale: locale,
+    child: PhonePasswordFlowPage(
+      controller: env.controller,
+      consentVersion: 'v1-test',
+      secretScreen: env.secret,
+      initialStep: step,
+      initialPhone: phone,
+    ),
+  ));
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  group('phone entry', () {
+    testWidgets('mask is applied and Continue needs a valid KZ number',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env);
+      await tester.enterText(find.byKey(const ValueKey('v2-phone')), '7011234');
+      await tester.pump();
+      expect(find.text('+7 (701) 123-4'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsNothing,
+          reason: 'incomplete number must not proceed');
+
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-phone')), '77011234567');
+      await tester.pump();
+      expect(find.text('+7 (701) 123-45-67'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsOneWidget);
+    });
+
+    testWidgets('no network call happens on phone entry', (tester) async {
+      final env = _Env();
+      await _pump(tester, env, phone: '+77011234567');
+      await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+      await tester.pumpAndSettle();
+      expect(env.repo.calls, 0);
+    });
+  });
+
+  group('password gateway', () {
+    testWidgets('all flows on: four actions plus change number',
+        (tester) async {
+      await _pump(tester, _Env(),
+          step: PhoneV2Step.gateway, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      for (final k in [
+        'v2-gateway-signin',
+        'v2-gateway-create',
+        'v2-gateway-forgot',
+        'v2-gateway-resume',
+        'v2-change-phone',
+      ]) {
+        expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+      }
+      expect(find.text('Войти'), findsOneWidget);
+      expect(find.text('Создать аккаунт'), findsOneWidget);
+      expect(find.text('Не помню пароль'), findsOneWidget);
+      expect(find.text('Изменить номер'), findsOneWidget);
+      expect(find.text('Войти по ключу аккаунта'), findsOneWidget);
+    });
+
+    testWidgets('rollback: registration closed hides only Create',
+        (tester) async {
+      await _pump(
+        tester,
+        _Env(
+            config: const PhoneV2Config(
+                loginEnabled: true, resumeEnabled: true)),
+        step: PhoneV2Step.gateway,
+        phone: '+77011234567',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-gateway-forgot')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-gateway-resume')), findsOneWidget);
+    });
+
+    testWidgets('config unavailable: neutral message + retry, no actions',
+        (tester) async {
+      final env = _Env();
+      env.repo.failWith = const PhonePasswordException('network');
+      await _pump(tester, env,
+          step: PhoneV2Step.gateway, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-config-retry')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsNothing);
+      env.repo.failWith = null;
+      await tester.tap(find.byKey(const ValueKey('v2-config-retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
+    });
+
+    testWidgets('Forgot password only informs (recovery is a later change)',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.gateway, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('v2-gateway-forgot')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(env.repo.calls, 0);
+    });
+  });
+
+  group('enter password', () {
+    testWidgets('disabled below 15 chars, one request on double tap',
+        (tester) async {
+      final env = _Env();
+      env.repo.gate = Completer<void>();
+      await _pump(tester, env,
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), 'short');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pump();
+      expect(env.repo.calls, 0);
+
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')),
+          warnIfMissed: false);
+      await tester.pump();
+      expect(env.repo.calls, 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget,
+          reason: 'loading state');
+      env.repo.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(env.controller.isAuthenticated, isTrue);
+    });
+
+    testWidgets('wrong credentials: neutral text, input kept', (tester) async {
+      final env = _Env();
+      env.repo.failWith = const PhonePasswordException('invalid_credentials');
+      await _pump(tester, env,
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      env.repo.failWith = const PhonePasswordException('invalid_credentials');
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Неверный номер или пароль.'), findsOneWidget);
+      final field = tester.widget<TextField>(find.descendant(
+          of: find.byKey(const ValueKey('v2-password')),
+          matching: find.byType(TextField)));
+      expect(field.controller!.text, _pw);
+      expect(field.obscureText, isTrue);
+      expect(field.autofillHints, contains(AutofillHints.password));
+      expect(field.autocorrect, isFalse);
+    });
+
+    testWidgets('network error keeps input and says so', (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      env.repo.failWith = const PhonePasswordException('network');
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Нет соединения'), findsOneWidget);
+    });
+
+    testWidgets('rate limit shows seconds and blocks the button',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      env.repo.failWith =
+          const PhonePasswordException('rate_limited', retryAfterSeconds: 3);
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Повторите через 3 сек'), findsOneWidget);
+      env.repo.failWith = null;
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pump();
+      expect(env.repo.calls, 1, reason: 'cooldown blocks a retry');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+      await tester.pumpAndSettle();
+      expect(env.repo.calls, 2);
+    });
+
+    testWidgets('show/hide password toggle works', (tester) async {
+      await _pump(tester, _Env(),
+          step: PhoneV2Step.signIn, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      TextField field() => tester.widget<TextField>(find.descendant(
+          of: find.byKey(const ValueKey('v2-password')),
+          matching: find.byType(TextField)));
+      expect(field().obscureText, isTrue);
+      await tester.tap(find.byKey(const ValueKey('v2-toggle-password')));
+      await tester.pump();
+      expect(field().obscureText, isFalse);
+    });
+  });
+
+  group('create + account key', () {
+    testWidgets('needs consent; then key screen blocks until confirmed',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.create, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      expect(find.textContaining('Введено: 21 из 15'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pump();
+      expect(env.repo.calls, 0, reason: 'consent missing');
+
+      final field = tester.widget<TextField>(find.descendant(
+          of: find.byKey(const ValueKey('v2-password')),
+          matching: find.byType(TextField)));
+      expect(field.autofillHints, contains(AutofillHints.newPassword));
+
+      await tester.tap(find.byKey(const ValueKey('v2-consent')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      expect(env.repo.log.single, startsWith('register:+7701'));
+
+      // One-time key screen; the app has NOT been entered yet.
+      expect(find.byKey(const ValueKey('v2-key-text')), findsOneWidget);
+      expect(find.text('FXHA NDLE 0000 1111 2222 3333'), findsOneWidget);
+      expect(env.controller.isAuthenticated, isFalse);
+      expect(env.secret.events, contains('secure:true'));
+      expect(find.textContaining('ТОТ ЖЕ'), findsOneWidget);
+
+      // Continue is disabled until the user confirms.
+      await tester.tap(find.byKey(const ValueKey('v2-key-continue')));
+      await tester.pump();
+      expect(env.controller.isAuthenticated, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('v2-key-copy')));
+      await tester.pump();
+      expect(env.secret.events, contains('copy'));
+      await tester.tap(find.byKey(const ValueKey('v2-key-share')));
+      await tester.pump();
+      expect(env.secret.events, contains('share'));
+
+      await tester.tap(find.byKey(const ValueKey('v2-key-saved')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-key-continue')));
+      await tester.pump();
+      expect(env.controller.isAuthenticated, isTrue);
+    });
+
+    testWidgets('credential_unavailable shows the neutral create error',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.create, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      env.repo.failWith = const PhonePasswordException('credential_unavailable');
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.tap(find.byKey(const ValueKey('v2-consent')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'Не удалось создать аккаунт. Попробуйте войти или восстановить пароль.'),
+          findsOneWidget);
+    });
+
+    testWidgets('secure flag is released when the key screen goes away',
+        (tester) async {
+      final env = _Env();
+      await tester.pumpWidget(buildTestApp(
+        child: AccountKeySavePage(
+          handle: 'ABCD1234',
+          secretScreen: env.secret,
+          onConfirmed: () {},
+        ),
+      ));
+      expect(env.secret.events, ['secure:true']);
+      await tester.pumpWidget(buildTestApp(child: const SizedBox()));
+      expect(env.secret.events, ['secure:true', 'secure:false']);
+    });
+  });
+
+  group('resume', () {
+    testWidgets('signs in with a typed key (spaces tolerated)', (tester) async {
+      final env = _Env();
+      await _pump(tester, env, step: PhoneV2Step.resume);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-handle')), 'AbCd 1234');
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-resume-submit')));
+      await tester.pumpAndSettle();
+      expect(env.repo.log.single, 'resume:AbCd1234');
+      expect(env.controller.isAuthenticated, isTrue);
+    });
+  });
+
+  group('layout matrix: RU/KK x light/dark x 320dp x text 1.5', () {
+    for (final step in PhoneV2Step.values) {
+      for (final locale in const [Locale('ru'), Locale('kk')]) {
+        for (final brightness in Brightness.values) {
+          testWidgets(
+              '${step.name} ${locale.languageCode} ${brightness.name} 320dp x1.5',
+              (tester) async {
+            final env = _Env();
+            await _pump(
+              tester,
+              env,
+              step: step,
+              phone: '+77011234567',
+              locale: locale,
+              brightness: brightness,
+              size: const Size(320, 640),
+              textScale: 1.5,
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            // Touch targets: every tappable button/checkbox is >= 48dp tall.
+            for (final key in [
+              'v2-phone-continue',
+              'v2-gateway-signin',
+              'v2-gateway-create',
+              'v2-signin-submit',
+              'v2-create-submit',
+              'v2-resume-submit',
+            ]) {
+              final f = find.byKey(ValueKey(key));
+              if (f.evaluate().isEmpty) continue;
+              expect(tester.getSize(f).height, greaterThanOrEqualTo(48),
+                  reason: key);
+            }
+          });
+        }
+      }
+    }
+
+    for (final locale in const [Locale('ru'), Locale('kk')]) {
+      testWidgets('key screen ${locale.languageCode} 320dp x1.5 dark',
+          (tester) async {
+        final env = _Env();
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearAllTestValues();
+        });
+        await tester.pumpWidget(buildTestApp(
+          locale: locale,
+          child: AccountKeySavePage(
+            handle: 'ABCD1234EFGH5678IJKL9012',
+            secretScreen: env.secret,
+            onConfirmed: () {},
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

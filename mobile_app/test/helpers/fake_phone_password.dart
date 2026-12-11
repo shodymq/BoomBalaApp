@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/features/auth/data/secret_screen.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_repository.dart';
@@ -102,4 +103,16 @@ class NoopAuthRepository extends Fake implements MobileAuthRepository {
   @override
   Future<Result<void>> logout(MobileAuthSession session) async =>
       const Success<void>(null);
+}
+
+class FakeSecretScreen implements SecretScreen {
+  final events = <String>[];
+  @override
+  bool get canShare => true;
+  @override
+  Future<void> setSecure(bool secure) async => events.add('secure:$secure');
+  @override
+  Future<void> copySensitive(String text) async => events.add('copy');
+  @override
+  Future<void> share(String text) async => events.add('share');
 }

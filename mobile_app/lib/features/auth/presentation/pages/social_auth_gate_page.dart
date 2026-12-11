@@ -18,6 +18,8 @@ import '../../data/google_sign_in_gateway.dart';
 import '../controllers/mobile_auth_controller.dart';
 import '../widgets/dev_login_sheet.dart';
 import '../widgets/phone_otp_panel.dart';
+import '../../data/secret_screen.dart';
+import '../phone_v2/phone_password_flow_page.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -220,6 +222,34 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                 verificationId:
                                                     challenge.verificationId,
                                                 code: code,
+                                              ),
+                                            ),
+                                  ),
+                                ],
+                                // Auth V2 phone + password: entry exists only behind
+                                // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
+                                // redesign is a separate change.
+                                if (_auth.canPhonePassword) ...[
+                                  const SizedBox(height: SK.s3),
+                                  BBPillButton(
+                                    key: const ValueKey('phone-password-open'),
+                                    label: AppL10n.of(context).t(
+                                        'Войти по номеру и паролю',
+                                        'Нөмір мен құпиясөз арқылы кіру'),
+                                    icon: Icons.phone_outlined,
+                                    variant: BBButtonVariant.outline,
+                                    onPressed: loading
+                                        ? null
+                                        : () => Navigator.of(context).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    PhonePasswordFlowPage(
+                                                  controller: _auth,
+                                                  consentVersion: AppEnvironment
+                                                      .privacyConsentVersion,
+                                                  secretScreen:
+                                                      PlatformSecretScreen(),
+                                                ),
                                               ),
                                             ),
                                   ),
