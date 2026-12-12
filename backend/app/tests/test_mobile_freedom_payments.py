@@ -1239,6 +1239,24 @@ class MobileFreedomPaymentsEndpointTests(unittest.TestCase):
             404,
         )
 
+    def test_payment_status_is_owner_protected(self) -> None:
+        # Row-level ownership (Round 2): an authenticated user must not read
+        # another user's payment by id, and learns nothing from the refusal.
+        first_auth = self._authenticate_mobile_user('+77071234567')
+        first_headers = {'Authorization': f"Bearer {first_auth['access_token']}"}
+        payment = self._init_payment(first_headers, 'checkout-payment-owner')
+        url = f"/api/v1/mobile/payments/{payment['paymentId']}"
+        own = self.client.get(url, headers=first_headers)
+        self.assertEqual(own.status_code, 200)
+
+        second_auth = self._authenticate_mobile_user('+77071234568')
+        second_headers = {'Authorization': f"Bearer {second_auth['access_token']}"}
+        foreign = self.client.get(url, headers=second_headers)
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(foreign.json()['error']['code'], 'payment_not_found')
+        self.assertNotIn(payment['paymentId'], foreign.text.replace(url, ''))
+        self.assertEqual(self.client.get(url).status_code, 401)
+
     def test_ticket_qr_is_stable_and_owner_protected(self) -> None:
         first_auth = self._authenticate_mobile_user('+77071234567')
         first_headers = {'Authorization': f"Bearer {first_auth['access_token']}"}
