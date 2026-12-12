@@ -14,6 +14,8 @@ export async function executeAuthorizedAdminRequest<T>(
       throw error;
     }
 
+    // A StaleSessionError (logout / account switch mid-refresh) propagates:
+    // never replay the request with whichever session is current now.
     await sessionStore.refreshSession();
     return request(sessionStore.accessToken);
   }
