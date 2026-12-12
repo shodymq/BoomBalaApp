@@ -1,3 +1,5 @@
+import '../../security/domain/account_security.dart';
+
 /// Obligations that postpone the erasure of the account.
 enum AccountDeletionBlocker {
   validTicket,
@@ -63,6 +65,11 @@ abstract interface class AccountDeletionRepository {
     required String verificationId,
     required String code,
   });
+
+  /// Third, mutually exclusive branch (Auth V2): re-confirmed with a fresh
+  /// one-time password proof (purpose `account_deletion`). Works for an
+  /// account whose phone was never verified.
+  Future<AccountDeletionOutcome> deleteAccountWithPassword(ReauthProof proof);
 
   /// Drops the (already server-revoked) local sign-in. Called only when the
   /// user leaves the confirmation screen: clearing it earlier would flip the

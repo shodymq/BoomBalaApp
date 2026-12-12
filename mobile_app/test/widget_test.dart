@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/bootstrap/star_kids_bootstrap_app.dart';
 import 'package:star_kids_mobile/app/app.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
 
 void main() {
@@ -16,7 +17,24 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    AppEnvironment.googleConfiguredTestOverride = true;
+    addTearDown(() => AppEnvironment.googleConfiguredTestOverride = null);
     await ServiceRegistry.mobileAuthController.logout();
+  });
+
+  testWidgets('Welcome: no Google config => no Google button, no dead buttons',
+      (tester) async {
+    AppEnvironment.googleConfiguredTestOverride = false;
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const StarKidsApp());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sign-in-google')), findsNothing);
+    expect(find.byKey(const ValueKey('phone-password-open')), findsNothing,
+        reason: 'phone entry only behind the V2 flag + loginEnabled');
+    expect(find.byKey(const ValueKey('legal-privacy')), findsNothing,
+        reason: 'no URL configured => no link');
   });
 
   testWidgets('unauthenticated app opens social auth gate', (

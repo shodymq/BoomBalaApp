@@ -16,6 +16,8 @@ import '../../auth/domain/phone_auth.dart';
 import '../../auth/presentation/widgets/phone_otp_panel.dart';
 import '../../auth/data/google_clerk_session_token_requester.dart';
 import '../../auth/data/google_sign_in_gateway.dart';
+import '../../security/domain/account_security.dart';
+import '../../security/presentation/widgets/password_reauth_sheet.dart';
 import '../domain/account_deletion_repository.dart';
 
 typedef SessionTokenRequest = Future<String> Function(BuildContext context);
@@ -43,6 +45,8 @@ class AccountDeletionPage extends StatefulWidget {
     this.phoneAccountRepository,
     this.hasPhoneIdentity,
     this.hasProviderIdentity,
+    this.requestPasswordProof,
+    this.passwordAvailable,
   });
 
   final AccountDeletionRepository? repository;
@@ -57,6 +61,14 @@ class AccountDeletionPage extends StatefulWidget {
   /// Test overrides; by default read from the signed-in session.
   final bool? hasPhoneIdentity;
   final bool? hasProviderIdentity;
+
+  /// Auth V2: asks for the password and returns a one-time proof (purpose
+  /// `account_deletion`), or null when cancelled. Defaults to the shared sheet.
+  final Future<ReauthProof?> Function(BuildContext context)?
+      requestPasswordProof;
+
+  /// Test override; by default from the signed-in session's capabilities.
+  final bool? passwordAvailable;
 
   @override
   State<AccountDeletionPage> createState() => _AccountDeletionPageState();
@@ -97,7 +109,69 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     if (override != null) return override;
     final session = ServiceRegistry.mobileAuthController.session;
     final email = session?.email ?? session?.user?.email;
-    return email?.isNotEmpty == true || !_hasPhone;
+    return email?.isNotEmpty == true || (!_hasPhone && !_hasPassword);
+  }
+
+  /// Third branch: the account has a V2 password and the server says it can
+  /// confirm deletion with it. Never requires a verified phone.
+  bool get _hasPassword {
+    final override = widget.passwordAvailable;
+    if (override != null) return override;
+    if (!AppEnvironment.phonePasswordV2Enabled) return false;
+    if (ServiceRegistry.accountSecurityRepository == null) return false;
+    final state = ServiceRegistry.mobileAuthController.session?.authState;
+    // Password confirmation needs the server's password re-auth switch too.
+    return state != null &&
+        state.hasPassword &&
+        state.canDeleteWithPassword &&
+        ServiceRegistry
+            .mobileAuthController.phoneV2Config.passwordReauthEnabled;
+  }
+
+  Future<void> _runPassword() async {
+    if (!_understood || _phase == _Phase.working) return;
+    final l = AppL10n.of(context);
+    final request = widget.requestPasswordProof ??
+        (ctx) => showPasswordReauthSheet(
+              ctx,
+              repository: ServiceRegistry.accountSecurityRepository!,
+              purpose: ReauthPurpose.accountDeletion,
+              title: l.t('Подтвердите удаление', 'Жоюды растаңыз'),
+              explanation: l.t(
+                  'Введите пароль, чтобы подтвердить, что это вы. Это последний шаг.',
+                  'Бұл сіз екеніңізді растау үшін құпиясөзді енгізіңіз. Бұл соңғы қадам.'),
+            );
+    final proof = await request(context);
+    if (proof == null || !mounted) return;
+    setState(() {
+      _phase = _Phase.working;
+      _error = null;
+      _blockers = const [];
+    });
+    try {
+      final outcome = await _repo.deleteAccountWithPassword(proof);
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.done;
+        _identityPending = outcome.identityDeletionPending;
+        _scheduled = outcome.scheduled;
+        _scheduledFor = outcome.blockers;
+        _appleUnconfirmed = outcome.appleRevocationUnconfirmed;
+      });
+    } on AccountDeletionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.form;
+        _error = e.message;
+        _blockers = e.blockers;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.form;
+        _error = 'Не удалось подтвердить личность. Попробуйте снова.';
+      });
+    }
   }
 
   Future<void> _runPhone() async {
@@ -393,6 +467,14 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
             ),
           const SizedBox(height: SKSpacing.x3),
+        ],
+        if (_hasPassword) ...[
+          PrimaryButton(
+            key: const ValueKey('deletion-password'),
+            label: l.t('Подтвердить паролем', 'Құпиясөзбен растау'),
+            onPressed: (_understood && !working) ? _runPassword : null,
+          ),
+          if (_hasPhone || _hasProvider) const SizedBox(height: SKSpacing.x3),
         ],
         if (_hasPhone) ...[
           PrimaryButton(

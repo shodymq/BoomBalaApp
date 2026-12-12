@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,8 +12,19 @@ import 'bb_brand.dart';
 /// Background: c.bg (existing cream token — not changed).
 /// Logo: StarKidsBrandLogo at 100 px — static, no spinner.
 /// Loader: lightweight glass pill with 3 pulsing dots below the subtitle.
+///
+/// [slowHint] is shown under the loader once [slowHintAfter] has passed with
+/// the splash still on screen (e.g. a cold Android Keystore read that takes
+/// many seconds). It only informs: it never changes or cancels the restore.
 class SkSplashView extends StatefulWidget {
-  const SkSplashView({super.key});
+  const SkSplashView({
+    super.key,
+    this.slowHint,
+    this.slowHintAfter = const Duration(seconds: 8),
+  });
+
+  final String? slowHint;
+  final Duration slowHintAfter;
 
   @override
   State<SkSplashView> createState() => _SkSplashViewState();
@@ -22,10 +34,17 @@ class _SkSplashViewState extends State<SkSplashView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _dotsController;
   bool _visible = false;
+  bool _showHint = false;
+  Timer? _hintTimer;
 
   @override
   void initState() {
     super.initState();
+    if (widget.slowHint != null) {
+      _hintTimer = Timer(widget.slowHintAfter, () {
+        if (mounted) setState(() => _showHint = true);
+      });
+    }
     _dotsController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
@@ -44,6 +63,7 @@ class _SkSplashViewState extends State<SkSplashView>
 
   @override
   void dispose() {
+    _hintTimer?.cancel();
     _dotsController.dispose();
     super.dispose();
   }
@@ -94,6 +114,18 @@ class _SkSplashViewState extends State<SkSplashView>
                     ),
                     const SizedBox(height: 28),
                     _GlassLoadingPill(controller: _dotsController),
+                    if (_showHint && widget.slowHint != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.slowHint!,
+                        key: const ValueKey('splash-slow-hint'),
+                        textAlign: TextAlign.center,
+                        style: SKTextStyles.body.copyWith(
+                          color: c.onSlabMuted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

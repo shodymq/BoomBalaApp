@@ -1,0 +1,1 @@
+{"hasPassword": true, "signInMethods": {"identities": [{"id": "idn-1", "method": "google", "createdAt": "2026-03-01T10:00:00Z"}], "phone": "+77011234567", "phoneSignIn": true}, "recoveryCodes": {"remainingCount": 2, "issuedAt": "2026-04-01T09:30:00Z"}}

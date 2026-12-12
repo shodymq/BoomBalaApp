@@ -1,13 +1,19 @@
+import '../../../security/domain/account_security.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/result.dart';
+import '../../domain/auth_state.dart';
 import '../../domain/dev_login_repository.dart';
+import '../../domain/kz_phone.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
+import '../../domain/password_rules.dart';
 import '../../domain/phone_auth.dart';
+import '../../domain/phone_password_auth.dart';
+import '../../domain/recovery_handle.dart';
 
 enum MobileAuthStatus {
   idle,
@@ -17,6 +23,16 @@ enum MobileAuthStatus {
   authenticated,
   unauthenticated,
   error,
+}
+
+/// Why the user landed on the sign-in screen without asking for it. Shown as a
+/// plain sentence (Auth V2 builds only); never a technical error.
+enum SessionEndReason {
+  none,
+  expired,
+  displaced,
+  reauthenticationRequired,
+  passwordChanged
 }
 
 class MobileAuthCancelledException implements Exception {
@@ -32,11 +48,19 @@ class MobileAuthFlowException implements Exception {
 class MobileAuthController extends ChangeNotifier {
   MobileAuthController({
     required MobileAuthRepository repository,
-    Duration restoreTimeout = const Duration(seconds: 2),
+    // Must outlast the storage read bound (25 s): a slower cold-start
+    // Keystore read must not be mistaken for "no session" (FL-P1-03).
+    Duration restoreTimeout = const Duration(seconds: 28),
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
     bool Function()? phoneSignInAllowed,
-  })  : _devLoginAllowed = devLoginAllowed ?? _never,
+    PhonePasswordRepository? phonePasswordRepository,
+    RecoveryHandleStore? recoveryHandleStore,
+    bool Function()? phonePasswordAllowed,
+  })  : _phonePassword = phonePasswordRepository,
+        _handleStore = recoveryHandleStore,
+        _phonePasswordAllowed = phonePasswordAllowed ?? _never,
+        _devLoginAllowed = devLoginAllowed ?? _never,
         _phoneSignInAllowed = phoneSignInAllowed ?? _never,
         _repository = repository,
         _restoreTimeout = restoreTimeout,
@@ -48,6 +72,20 @@ class MobileAuthController extends ChangeNotifier {
   static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
+  // Auth V2 phone + password. Extends this controller (no second controller,
+  // no second session store); inert unless the flag AND a repository exist.
+  final PhonePasswordRepository? _phonePassword;
+  final RecoveryHandleStore? _handleStore;
+  final bool Function() _phonePasswordAllowed;
+  PhoneV2Config _phoneV2Config = PhoneV2Config.disabled;
+  PhonePasswordException? _phonePasswordError;
+  bool _phonePasswordBusy = false;
+  // Registration succeeded but the user has not confirmed saving the account
+  // key yet: the session exists in storage, the app does not enter yet.
+  MobileAuthSession? _sessionAwaitingHandleAck;
+  String? _pendingRecoveryHandle;
+  bool _sessionDisplaced = false;
+  SessionEndReason _sessionEndReason = SessionEndReason.none;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
   MobileAuthStatus _status = MobileAuthStatus.idle;
   MobileAuthSession? _session;
@@ -81,10 +119,10 @@ class MobileAuthController extends ChangeNotifier {
   bool get isRestoringSession =>
       _isRestoringSession &&
       _session == null &&
-      (_status == MobileAuthStatus.idle ||
-          _status == MobileAuthStatus.loading);
+      (_status == MobileAuthStatus.idle || _status == MobileAuthStatus.loading);
 
   bool get isBusy =>
+      _phonePasswordBusy ||
       _status == MobileAuthStatus.loading ||
       _status == MobileAuthStatus.verifying ||
       _isRefreshingProfile ||
@@ -188,6 +226,395 @@ class MobileAuthController extends ChangeNotifier {
       _errorMessage = 'Не удалось войти через $providerName. Попробуйте снова.';
       _status = MobileAuthStatus.error;
       notifyListeners();
+    }
+  }
+
+  // ---- Auth V2: phone + password -------------------------------------------
+
+  bool get canPhonePassword =>
+      _phonePasswordAllowed() && _phonePassword != null;
+
+  PhoneV2Config get phoneV2Config => _phoneV2Config;
+
+  /// Last failed phone-password step (code only; the UI picks neutral text).
+  PhonePasswordException? get phonePasswordError => _phonePasswordError;
+
+  /// The account key to show once, right after registration.
+  String? get pendingRecoveryHandle => _pendingRecoveryHandle;
+
+  bool get awaitingRecoveryHandleAck => _sessionAwaitingHandleAck != null;
+
+  /// Another account verified this number and the server revoked this
+  /// session (`session_displaced`). Shown on the sign-in screen as its own
+  /// state: sign back in with the account key and password.
+  bool get sessionDisplaced => _sessionDisplaced;
+
+  SessionEndReason get sessionEndReason => _sessionEndReason;
+
+  /// A server-issued replacement pair of the same account (already persisted
+  /// by the storage): swap it in without any screen change.
+  void adoptReplacementSession(MobileAuthSession session) {
+    if (_session == null && _sessionAwaitingHandleAck == null) return;
+    if (_sessionAwaitingHandleAck != null) {
+      _sessionAwaitingHandleAck = session;
+    } else {
+      _session = session;
+    }
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  /// The server said "sign in again" (`reauthenticationRequired`): clear the
+  /// local session and go to the Gateway with a clear sentence.
+  Future<void> endSession(SessionEndReason reason) async {
+    _authOperationGeneration++;
+    try {
+      await _repository.clearSession();
+    } catch (_) {}
+    _isRestoringSession = false;
+    _session = null;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _pendingChallenge = null;
+    _sessionEndReason = reason;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
+  }
+
+  /// After a mutation with an unknown outcome (timeout, lost response): ONE
+  /// bounded sync (`/auth/me` or a single refresh) through the normal
+  /// coordinator. A confirmed 401 ends the session; offline keeps it.
+  bool _passwordChangeUnknown = false;
+
+  /// A password-change answer was lost. ONE bounded sync decides: still valid
+  /// -> the change did not happen; a confirmed 401 -> the old password is gone,
+  /// the Gateway says "sign in with the new password". Never repeats the change.
+  Future<void> reconcileAfterPasswordChange() async {
+    _passwordChangeUnknown = true;
+    try {
+      await reconcileSession();
+    } finally {
+      _passwordChangeUnknown = false;
+    }
+  }
+
+  Future<void> reconcileSession() async {
+    final session = _session;
+    if (session == null) return;
+    final result = await _repository.syncSession(session);
+    if (result is Success<MobileAuthSession?>) {
+      final synced = result.data;
+      if (synced != null) {
+        _session = synced;
+        notifyListeners();
+      }
+    }
+  }
+
+  void dismissSessionDisplaced() {
+    if (!_sessionDisplaced) return;
+    _sessionDisplaced = false;
+    _sessionEndReason = SessionEndReason.none;
+    notifyListeners();
+  }
+
+  /// Called by the repository right before [onSessionRevoked].
+  void onSessionDisplaced(MobileAuthSession displaced) {
+    final current = _session;
+    if (current == null || current.accessToken != displaced.accessToken) {
+      return;
+    }
+    _sessionDisplaced = true;
+    _sessionEndReason = SessionEndReason.displaced;
+  }
+
+  void clearPhonePasswordError() {
+    if (_phonePasswordError == null) return;
+    _phonePasswordError = null;
+    notifyListeners();
+  }
+
+  /// Loads the global, account-independent flow switches. On failure every
+  /// flow stays hidden (fail closed) and the error code is reported.
+  Future<void> loadPhoneV2Config() async {
+    final repo = _phonePassword;
+    if (!canPhonePassword || repo == null) return;
+    try {
+      _phoneV2Config = await repo.config();
+      _phonePasswordError = null;
+    } on PhonePasswordException catch (e) {
+      _phoneV2Config = PhoneV2Config.disabled;
+      _phonePasswordError = e;
+    } catch (_) {
+      _phoneV2Config = PhoneV2Config.disabled;
+      _phonePasswordError = const PhonePasswordException('network');
+    }
+    notifyListeners();
+  }
+
+  Future<bool> signInWithPhonePassword({
+    required String phone,
+    required String password,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final normalized = normalizeKzMobile(phone);
+      if (normalized == null || !_passwordOk(password)) {
+        throw const PhonePasswordException('validation_error');
+      }
+      return _Adopt(await repo.login(phone: normalized, password: password));
+    });
+  }
+
+  Future<bool> registerWithPhonePassword({
+    required String phone,
+    required String password,
+    required String consentVersion,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final normalized = normalizeKzMobile(phone);
+      if (normalized == null ||
+          !_passwordOk(password) ||
+          consentVersion.trim().isEmpty) {
+        throw const PhonePasswordException('validation_error');
+      }
+      final result = await repo.register(
+        phone: normalized,
+        password: password,
+        consentVersion: consentVersion,
+      );
+      final handle = result.recoveryHandle;
+      if (handle == null) return _Adopt(result.session);
+      // Keep a local copy first; only then hold the app back for the ack.
+      final userId = result.session.user?.id;
+      if (userId != null) {
+        try {
+          await _handleStore?.save(userId, handle);
+          await _handleStore?.setUnconfirmed(userId, true);
+        } catch (_) {
+          // The on-screen copy below is still shown; the user must save it.
+        }
+      }
+      return _Adopt(result.session, handle: handle);
+    });
+  }
+
+  Future<bool> resumeWithRecoveryHandle({
+    required String recoveryHandle,
+    required String password,
+  }) {
+    return _phonePasswordStep((repo) async {
+      final handle = RecoveryHandleFormat.normalizeInput(recoveryHandle);
+      // Checked locally (typo catcher) before any request is spent.
+      if (!RecoveryHandleFormat.isValid(handle) || !_passwordOk(password)) {
+        throw const PhonePasswordException('validation_error');
+      }
+      return _Adopt(
+        await repo.resume(recoveryHandle: handle, password: password),
+      );
+    });
+  }
+
+  /// Applies the outcome of a session-replacing operation (password change,
+  /// verification...): the pair is already stored; either swap it in or, when
+  /// the server asked for it, go back to the Gateway.
+  Future<void> applyBundleResult(BundleResult result) async {
+    final session = result.session;
+    if (session != null) {
+      adoptReplacementSession(session);
+    } else if (result.reauthenticationRequired) {
+      await endSession(SessionEndReason.reauthenticationRequired);
+    }
+  }
+
+  /// Caches a fresh server `authState` (capabilities, phone status) after a
+  /// confirmed operation, in memory; the storage already holds it.
+  void applyAuthState(AuthState state) {
+    final current = _session;
+    if (current == null) return;
+    _session = current.copyWith(authState: state);
+    notifyListeners();
+  }
+
+  /// A brand-new session obtained outside the Gateway (recovery, claim create);
+  /// the storage already holds it as a new sign-in.
+  void adoptSignedInSession(MobileAuthSession session) {
+    _authOperationGeneration++;
+    _session = session;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _sessionEndReason = SessionEndReason.none;
+    _phonePasswordError = null;
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  bool _keyRotationBusy = false;
+  PhonePasswordException? _keyRotationError;
+  PhonePasswordException? get keyRotationError => _keyRotationError;
+  bool get keyRotationBusy => _keyRotationBusy;
+
+  /// Issues a NEW account key (`handle_rotate` proof). Returns the plaintext
+  /// key for the one-time protected screen, or null on failure
+  /// ([keyRotationError]). The local copy is replaced only after the server
+  /// answered; a lost answer is never retried automatically.
+  Future<String?> rotateAccountKey(ReauthProof proof) async {
+    final repo = _phonePassword;
+    final session = _session;
+    if (!canPhonePassword || repo == null || session == null) {
+      _keyRotationError = const PhonePasswordException('feature_unavailable');
+      notifyListeners();
+      return null;
+    }
+    if (_keyRotationBusy) return null;
+    _keyRotationBusy = true;
+    _keyRotationError = null;
+    notifyListeners();
+    try {
+      final String value;
+      try {
+        value = proof.consume(ReauthPurpose.handleRotate, DateTime.now());
+      } on AccountSecurityException {
+        throw const PhonePasswordException('reauthentication_required');
+      }
+      final handle = await repo.rotateRecoveryHandle(reauthProof: value);
+      final userId = session.user?.id;
+      if (userId != null) {
+        try {
+          await _handleStore?.save(userId, handle);
+          await _handleStore?.setUnconfirmed(userId, true);
+        } catch (_) {
+          // The on-screen copy is still shown; the user must save it.
+        }
+      }
+      _keyRotationBusy = false;
+      notifyListeners();
+      return handle;
+    } on PhonePasswordException catch (e) {
+      _keyRotationBusy = false;
+      _keyRotationError = e;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      _keyRotationBusy = false;
+      _keyRotationError = const PhonePasswordException('network');
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// The user confirmed the account key is saved: let the app proceed (the
+  /// existing onboarding/consent gate then runs as for any sign-in).
+  void confirmRecoveryHandleSaved() {
+    final session = _sessionAwaitingHandleAck;
+    if (session == null) return;
+    _clearUnconfirmed(session.user?.id);
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
+    _session = session;
+    _status = MobileAuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  bool _keyUnconfirmed = false;
+
+  /// True when the account was registered (or its key re-issued) but the user
+  /// never confirmed saving the key. Survives a killed app (flag only).
+  bool get keyUnconfirmed => _keyUnconfirmed;
+
+  Future<void> refreshKeyUnconfirmed() async {
+    final id = (_session ?? _sessionAwaitingHandleAck)?.user?.id;
+    var value = false;
+    if (id != null) {
+      try {
+        value = await _handleStore?.isUnconfirmed(id) ?? false;
+      } catch (_) {}
+    }
+    if (value != _keyUnconfirmed) {
+      _keyUnconfirmed = value;
+      notifyListeners();
+    }
+  }
+
+  /// The locally kept copy of the key, for showing it again. Null if none.
+  Future<String?> readStoredAccountKey() async {
+    final id = _session?.user?.id;
+    if (id == null) return null;
+    try {
+      return await _handleStore?.read(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The user confirmed (again) that the key is saved.
+  Future<void> acknowledgeAccountKeySaved() async {
+    await _clearUnconfirmed(_session?.user?.id);
+    if (_keyUnconfirmed) {
+      _keyUnconfirmed = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _clearUnconfirmed(String? id) async {
+    if (id == null) return;
+    try {
+      await _handleStore?.setUnconfirmed(id, false);
+    } catch (_) {}
+  }
+
+  bool _passwordOk(String password) =>
+      PasswordRules.validate(password, _phoneV2Config.passwordPolicy) == null;
+
+  /// One step at a time: a second tap while busy is ignored (no second
+  /// request, no second Argon2 hash). Never retried automatically.
+  Future<bool> _phonePasswordStep(
+    Future<_Adopt> Function(PhonePasswordRepository repo) run,
+  ) async {
+    final repo = _phonePassword;
+    if (!canPhonePassword || repo == null) {
+      _phonePasswordError = const PhonePasswordException('feature_unavailable');
+      notifyListeners();
+      return false;
+    }
+    if (isBusy) return false;
+    final generation = ++_authOperationGeneration;
+    _phonePasswordBusy = true;
+    _sessionDisplaced = false;
+    _sessionEndReason = SessionEndReason.none;
+    _phonePasswordError = null;
+    _errorMessage = null;
+    _pendingChallenge = null;
+    _isRestoringSession = false;
+    _status = MobileAuthStatus.loading;
+    notifyListeners();
+    try {
+      final adopted = await run(repo);
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      if (adopted.handle != null) {
+        _sessionAwaitingHandleAck = adopted.session;
+        _pendingRecoveryHandle = adopted.handle;
+        _status = MobileAuthStatus.unauthenticated;
+      } else {
+        _session = adopted.session;
+        _status = MobileAuthStatus.authenticated;
+      }
+      notifyListeners();
+      return true;
+    } on PhonePasswordException catch (e) {
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      _phonePasswordError = e;
+      _status = MobileAuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      if (generation != _authOperationGeneration) return false;
+      _phonePasswordBusy = false;
+      _phonePasswordError = const PhonePasswordException('network');
+      _status = MobileAuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
     }
   }
 
@@ -508,6 +935,11 @@ class MobileAuthController extends ChangeNotifier {
     _isRestoringSession = false;
     _session = null;
     _pendingChallenge = null;
+    if (_sessionEndReason != SessionEndReason.displaced) {
+      _sessionEndReason = _passwordChangeUnknown
+          ? SessionEndReason.passwordChanged
+          : SessionEndReason.expired;
+    }
     _status = MobileAuthStatus.unauthenticated;
     notifyListeners();
   }
@@ -516,6 +948,12 @@ class MobileAuthController extends ChangeNotifier {
   /// authentication state without a logout call (the session no longer exists).
   Future<void> onAccountDeleted() async {
     _authOperationGeneration++;
+    final deletedId = _session?.user?.id;
+    if (deletedId != null) {
+      try {
+        await _handleStore?.delete(deletedId);
+      } catch (_) {}
+    }
     await _repository.clearSession();
     _isRestoringSession = false;
     _session = null;
@@ -570,7 +1008,9 @@ class MobileAuthController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final session = _session;
+    // A just-registered user who has not confirmed the key yet can still sign
+    // out: the pending session is revoked like any other.
+    final session = _session ?? _sessionAwaitingHandleAck;
     if (session != null && _beforeLogout != null) {
       try {
         await _beforeLogout!(session);
@@ -596,6 +1036,8 @@ class MobileAuthController extends ChangeNotifier {
       // Storage failure must not keep the user signed in on screen.
     }
     _authOperationGeneration++;
+    _sessionAwaitingHandleAck = null;
+    _pendingRecoveryHandle = null;
     // A definite signed-out state: a bootstrap still in flight is superseded.
     _isRestoringSession = false;
     _session = null;
@@ -778,4 +1220,11 @@ class MobileAuthController extends ChangeNotifier {
   String _normalizeEmail(String value) {
     return value.trim().toLowerCase();
   }
+}
+
+class _Adopt {
+  const _Adopt(this.session, {this.handle});
+
+  final MobileAuthSession session;
+  final String? handle;
 }

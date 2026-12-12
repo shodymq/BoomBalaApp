@@ -5,8 +5,11 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../../debug/secure_storage_diagnostics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/auth_state.dart';
 import '../domain/mobile_auth_session.dart';
 import '../domain/mobile_auth_user.dart';
 
@@ -80,18 +83,21 @@ class MobileAuthSessionStorage {
     FlutterSecureStorage? secureStorage,
     bool? allowMemoryFallback,
     Duration? platformTimeout,
+    Duration? readTimeout,
     List<Duration>? retryDelays,
   })  : _secureStorage = secureStorage,
         _allowMemoryFallback = allowMemoryFallback,
         _timeoutOverride = platformTimeout,
+        _readTimeoutOverride = readTimeout,
         _retryDelaysOverride = retryDelays;
 
   final Duration? _timeoutOverride;
+  final Duration? _readTimeoutOverride;
   final List<Duration>? _retryDelaysOverride;
   FlutterSecureStorage? _secureStorage;
 
   FlutterSecureStorage get _platformStorage =>
-      _secureStorage ??= const FlutterSecureStorage();
+      _secureStorage ??= platformSecureStorage();
 
   /// In-memory stand-in for the platform storage exists only under
   /// `flutter test` (no platform channel responder). Never in an app build.
@@ -201,6 +207,51 @@ class MobileAuthSessionStorage {
         uncertain: true,
       );
     });
+  }
+
+  /// Replaces the stored bundle with the server-issued replacement pair of the
+  /// SAME account (V2 verification / phone change / password change).
+  ///
+  /// * [epochAtRequest] is [epoch] read BEFORE the request was sent. If a
+  ///   logout, a sign-in, or another replacement happened meanwhile the answer
+  ///   is stale and is dropped ([SessionSupersededException]), so a late
+  ///   response of an older session never overwrites a newer bundle.
+  /// * The epoch is bumped (like a new sign-in), so an in-flight refresh of the
+  ///   OLD pair is superseded and can neither overwrite nor undo the new one;
+  ///   every write is serialized by the storage queue.
+  /// * The server already revoked the old pair, so on a failed disk write the
+  ///   new session is kept in memory and re-persisted by the next read.
+  Future<void> applyBundle(
+    MobileAuthSession session, {
+    required int epochAtRequest,
+  }) async {
+    if (epochAtRequest != _epoch) throw const SessionSupersededException();
+    final current = _latest?.user?.id;
+    final incoming = session.user?.id;
+    if (current != null && incoming != null && current != incoming) {
+      throw const SessionSupersededException();
+    }
+    _epoch++;
+    _rotatedOut.clear();
+    await saveSession(session, expectedEpoch: _epoch, retainOnFailure: true);
+  }
+
+  /// Caches a fresh server `authState` into the stored session WITHOUT touching
+  /// the token pair or bumping the epoch. A stale answer (logout / sign-in /
+  /// replacement meanwhile) is dropped.
+  Future<MobileAuthSession> updateAuthState(
+    AuthState authState, {
+    required int epochAtRequest,
+  }) async {
+    if (epochAtRequest != _epoch) throw const SessionSupersededException();
+    final current = await readSession();
+    if (current == null || epochAtRequest != _epoch) {
+      throw const SessionSupersededException();
+    }
+    final next = current.copyWith(authState: authState);
+    await saveSession(next,
+        expectedEpoch: epochAtRequest, retainOnFailure: true);
+    return next;
   }
 
   /// Set once at startup by the app: refreshes an (almost) expired session.
@@ -453,7 +504,7 @@ class MobileAuthSessionStorage {
     try {
       return await _platformStorage
           .read(key: _secureSessionKey)
-          .timeout(_platformTimeout);
+          .timeout(_readTimeout);
     } on MissingPluginException {
       return _memoryFallbackAllowed ? _testFallbackValue : null;
     } on TimeoutException {
@@ -482,6 +533,20 @@ class MobileAuthSessionStorage {
           ? const Duration(milliseconds: 100)
           : const Duration(seconds: 2));
 
+  /// FL-P1-03 (Android): the FIRST secure-storage read after a cold start (the
+  /// process was killed) initialises the Keystore-backed cipher and measured
+  /// 2.7-3.4 s on the emulator, past the 2 s write/delete bound. A read that is
+  /// abandoned at 2 s returns "no session" and the user lands on the sign-in
+  /// gate with a perfectly good session on disk. Reads are idempotent and the
+  /// splash covers the wait, so they get a generous bound (25 s; measured 1.1-4.1 s normally, one 18 s outlier on a CPU-contended emulator); writes/deletes keep
+  /// the short one (their lost-response reconciliation is built around it).
+  Duration get _readTimeout =>
+      _readTimeoutOverride ??
+      _timeoutOverride ??
+      (_isFlutterTest
+          ? const Duration(milliseconds: 100)
+          : const Duration(seconds: 25));
+
   static bool get _isFlutterTest {
     if (kIsWeb) return false;
     try {
@@ -508,6 +573,9 @@ class MobileAuthSessionStorage {
       'accessExpiresAt': session.accessExpiresAt?.toIso8601String(),
       'refreshExpiresAt': session.refreshExpiresAt?.toIso8601String(),
       'verifiedAt': session.verifiedAt.toIso8601String(),
+      // Optional cache (Auth V2). Not a source of truth: overwritten by every
+      // sign-in, refresh and /auth/me. Old builds ignore the unknown key.
+      if (session.authState != null) 'authState': session.authState!.toJson(),
     };
   }
 
@@ -523,7 +591,14 @@ class MobileAuthSessionStorage {
       final accessExpiresAtRaw = json['accessExpiresAt'] as String?;
       final refreshExpiresAtRaw = json['refreshExpiresAt'] as String?;
       final verifiedAtRaw = json['verifiedAt'] as String?;
-      if ((phone == null && email == null) ||
+      // A V2 session in the `unverified` state has neither phone nor email,
+      // so the account is identified by `user.id` (B8). A session is valid
+      // with a user id OR a phone OR an email.
+      final userJsonForId = json['user'];
+      final userId =
+          userJsonForId is Map<String, dynamic> ? userJsonForId['id'] : null;
+      final hasUserId = userId is String && userId.isNotEmpty;
+      if ((!hasUserId && phone == null && email == null) ||
           accessToken == null ||
           refreshToken == null ||
           verifiedAtRaw == null) {
@@ -536,7 +611,7 @@ class MobileAuthSessionStorage {
         final id = userJson['id'] as String?;
         final userPhone = userJson['phone'] as String?;
         final userEmail = userJson['email'] as String?;
-        if (id != null && (userPhone != null || userEmail != null)) {
+        if (id != null && id.isNotEmpty) {
           user = MobileAuthUser(id: id, phone: userPhone, email: userEmail);
         }
       }
@@ -554,6 +629,7 @@ class MobileAuthSessionStorage {
             ? null
             : DateTime.parse(refreshExpiresAtRaw),
         verifiedAt: DateTime.parse(verifiedAtRaw),
+        authState: AuthState.tryParse(json['authState']),
       );
     } catch (_) {
       return null;

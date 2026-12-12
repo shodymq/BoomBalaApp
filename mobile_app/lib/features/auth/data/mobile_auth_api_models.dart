@@ -1,3 +1,4 @@
+import '../domain/auth_state.dart';
 import '../domain/mobile_auth_user.dart';
 import '../domain/mobile_auth_session.dart';
 import '../domain/otp_challenge.dart';
@@ -43,6 +44,7 @@ class TokenResponseDto {
     required this.expiresInSeconds,
     required this.refreshExpiresInSeconds,
     required this.user,
+    this.authState,
   });
 
   final String accessToken;
@@ -51,6 +53,10 @@ class TokenResponseDto {
   final int expiresInSeconds;
   final int refreshExpiresInSeconds;
   final MobileAuthUserDto user;
+
+  /// camelCase (Auth V2); tokens above stay snake_case. Null when the server
+  /// omits it or sends garbage.
+  final AuthState? authState;
 
   factory TokenResponseDto.fromJson(Map<String, dynamic> json) {
     return TokenResponseDto(
@@ -61,6 +67,7 @@ class TokenResponseDto {
       refreshExpiresInSeconds:
           (json['refresh_expires_in_seconds'] as int?) ?? 0,
       user: MobileAuthUserDto.fromJson(json['user'] as Map<String, dynamic>),
+      authState: AuthState.tryParse(json['authState']),
     );
   }
 
@@ -84,6 +91,7 @@ class TokenResponseDto {
       accessExpiresAt: accessExpiresAt,
       refreshExpiresAt: refreshExpiresAt,
       verifiedAt: verifiedAt,
+      authState: authState,
     );
   }
 }
@@ -114,4 +122,16 @@ class MobileAuthUserDto {
       email: email,
     );
   }
+}
+
+/// V2 completions answer either with the flat `MobileAuthResponse` (+
+/// `authState`) or, for verification/claim-attach/phone-change, with
+/// `{session: MobileAuthResponse + authState}`. Returns the flat map, or null
+/// when the body carries no session (e.g. `reauthenticationRequired`).
+Map<String, dynamic>? unwrapSessionBody(Map<String, dynamic>? body) {
+  if (body == null) return null;
+  final nested = body['session'];
+  if (nested is Map<String, dynamic>) return nested;
+  if (body.containsKey('access_token')) return body;
+  return null;
 }
