@@ -136,6 +136,41 @@ void main() {
   );
 
   test(
+    'FL-UX-02: the app stays blocked until the server confirms onboarding',
+    () async {
+      final authRepository = _FakeAuthRepository(_session('user-a'));
+      final auth = MobileAuthController(repository: authRepository);
+      final onboardingRepository = _FakeOnboardingRepository(
+        profile: const UserProfile(id: 'user-a'),
+      )..failure = 'offline';
+      final onboarding = OnboardingController(
+        authController: auth,
+        repository: onboardingRepository,
+      );
+
+      // Before any profile read, and after a failed one, the gate is closed.
+      expect(onboarding.blocksApp, isTrue);
+      await auth.loginWithEmail(email: 'a@example.com', password: 'password');
+      await _settle();
+      expect(onboarding.status, OnboardingStatus.error);
+      expect(onboarding.isRequired, isFalse);
+      expect(onboarding.blocksApp, isTrue);
+
+      // Online, account not onboarded: still blocked (onboarding page).
+      onboardingRepository.failure = null;
+      await onboarding.retry();
+      expect(onboarding.status, OnboardingStatus.required);
+      expect(onboarding.blocksApp, isTrue);
+
+      // Only a confirmed-complete profile opens the app.
+      onboardingRepository.profile =
+          const UserProfile(id: 'user-a', onboardingCompleted: true);
+      await onboarding.retry();
+      expect(onboarding.blocksApp, isFalse);
+    },
+  );
+
+  test(
     'logout clears onboarding state and the next account uses server state',
     () async {
       final authRepository = _FakeAuthRepository(_session('user-a'));
