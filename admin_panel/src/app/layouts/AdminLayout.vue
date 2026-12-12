@@ -103,8 +103,11 @@ const roleLabel = computed(() => {
 
 async function handleLogout() {
   closeSidebar();
-  sessionStore.signOut();
+  // Local state is cleared synchronously; the server revoke finishes in the
+  // background and must not hold the operator on a signed-in screen.
+  const revocation = sessionStore.signOut();
   await router.replace({ name: 'login' });
+  await revocation;
 }
 
 function toggleSidebar() {

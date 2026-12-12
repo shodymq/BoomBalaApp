@@ -36,3 +36,18 @@ export function fetchCurrentAdminUser(accessToken: string): Promise<AdminCurrent
     },
   });
 }
+
+/**
+ * Revokes the server-side session behind this access token (SEC-R1-03).
+ * After a 204 both the access and the refresh token are rejected.
+ */
+export function logoutAdmin(accessToken: string, signal?: AbortSignal): Promise<void> {
+  return httpClient<void>({
+    path: `${ADMIN_AUTH_BASE_PATH}/logout`,
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    signal,
+  });
+}

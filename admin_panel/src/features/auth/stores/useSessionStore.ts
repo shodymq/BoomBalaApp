@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import {
   fetchCurrentAdminUser,
   loginAdmin,
+  logoutAdmin,
   refreshAdminSession,
 } from '@/features/auth/api/adminAuthApi';
 import {
@@ -17,6 +18,10 @@ import type {
   AdminCurrentUser,
 } from '@/features/auth/types';
 import { HttpError } from '@/shared/api/httpClient';
+
+const LOGOUT_REVOKE_TIMEOUT_MS = 5000;
+const LOGOUT_NOT_CONFIRMED_MESSAGE =
+  'Вы вышли на этом устройстве, но сервер не подтвердил завершение сессии. Она закроется автоматически по истечении срока.';
 
 export const useSessionStore = defineStore('session', () => {
   const accessToken = ref('');
@@ -70,10 +75,37 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  function signOut() {
+  /**
+   * SEC-R1-03: local sign-out is immediate and never blocked by the network,
+   * but the server session is revoked too, so a copied token stops working.
+   * Resolves true when the server confirmed (or the token was already
+   * invalid); false when it could not be reached - then the tokens simply
+   * expire on their own and the operator is told so.
+   */
+  async function signOut(): Promise<boolean> {
+    const tokenToRevoke = accessToken.value;
     errorMessage.value = '';
     clearSession();
     isReady.value = true;
+
+    if (!tokenToRevoke) {
+      return true;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LOGOUT_REVOKE_TIMEOUT_MS);
+    try {
+      await logoutAdmin(tokenToRevoke, controller.signal);
+      return true;
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        return true;
+      }
+      errorMessage.value = LOGOUT_NOT_CONFIRMED_MESSAGE;
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function refreshSession() {
