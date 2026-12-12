@@ -8,7 +8,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
-    "check:api-paths": "node scripts/check-api-paths.mjs"
+    "check:api-paths": "node scripts/check-api-paths.mjs",
+    "test": "node --test tests/session-store.test.mjs"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.8",
