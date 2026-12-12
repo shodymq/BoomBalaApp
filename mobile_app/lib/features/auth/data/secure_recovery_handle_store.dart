@@ -1,11 +1,13 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../debug/secure_storage_diagnostics.dart';
+
 import '../domain/recovery_handle.dart';
 
 /// Keychain/Keystore-backed [RecoveryHandleStore]. Never logs.
 class SecureRecoveryHandleStore implements RecoveryHandleStore {
   SecureRecoveryHandleStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+      : _storage = storage ?? platformSecureStorage();
 
   final FlutterSecureStorage _storage;
 

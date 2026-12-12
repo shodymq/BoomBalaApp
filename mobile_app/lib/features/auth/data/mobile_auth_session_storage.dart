@@ -5,6 +5,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../../debug/secure_storage_diagnostics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/auth_state.dart';
@@ -81,18 +83,21 @@ class MobileAuthSessionStorage {
     FlutterSecureStorage? secureStorage,
     bool? allowMemoryFallback,
     Duration? platformTimeout,
+    Duration? readTimeout,
     List<Duration>? retryDelays,
   })  : _secureStorage = secureStorage,
         _allowMemoryFallback = allowMemoryFallback,
         _timeoutOverride = platformTimeout,
+        _readTimeoutOverride = readTimeout,
         _retryDelaysOverride = retryDelays;
 
   final Duration? _timeoutOverride;
+  final Duration? _readTimeoutOverride;
   final List<Duration>? _retryDelaysOverride;
   FlutterSecureStorage? _secureStorage;
 
   FlutterSecureStorage get _platformStorage =>
-      _secureStorage ??= const FlutterSecureStorage();
+      _secureStorage ??= platformSecureStorage();
 
   /// In-memory stand-in for the platform storage exists only under
   /// `flutter test` (no platform channel responder). Never in an app build.
@@ -244,7 +249,8 @@ class MobileAuthSessionStorage {
       throw const SessionSupersededException();
     }
     final next = current.copyWith(authState: authState);
-    await saveSession(next, expectedEpoch: epochAtRequest, retainOnFailure: true);
+    await saveSession(next,
+        expectedEpoch: epochAtRequest, retainOnFailure: true);
     return next;
   }
 
@@ -498,7 +504,7 @@ class MobileAuthSessionStorage {
     try {
       return await _platformStorage
           .read(key: _secureSessionKey)
-          .timeout(_platformTimeout);
+          .timeout(_readTimeout);
     } on MissingPluginException {
       return _memoryFallbackAllowed ? _testFallbackValue : null;
     } on TimeoutException {
@@ -526,6 +532,20 @@ class MobileAuthSessionStorage {
       (_isFlutterTest
           ? const Duration(milliseconds: 100)
           : const Duration(seconds: 2));
+
+  /// FL-P1-03 (Android): the FIRST secure-storage read after a cold start (the
+  /// process was killed) initialises the Keystore-backed cipher and measured
+  /// 2.7-3.4 s on the emulator, past the 2 s write/delete bound. A read that is
+  /// abandoned at 2 s returns "no session" and the user lands on the sign-in
+  /// gate with a perfectly good session on disk. Reads are idempotent and the
+  /// splash covers the wait, so they get a generous bound (25 s; measured 1.1-4.1 s normally, one 18 s outlier on a CPU-contended emulator); writes/deletes keep
+  /// the short one (their lost-response reconciliation is built around it).
+  Duration get _readTimeout =>
+      _readTimeoutOverride ??
+      _timeoutOverride ??
+      (_isFlutterTest
+          ? const Duration(milliseconds: 100)
+          : const Duration(seconds: 25));
 
   static bool get _isFlutterTest {
     if (kIsWeb) return false;

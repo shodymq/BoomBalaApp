@@ -48,7 +48,9 @@ class MobileAuthFlowException implements Exception {
 class MobileAuthController extends ChangeNotifier {
   MobileAuthController({
     required MobileAuthRepository repository,
-    Duration restoreTimeout = const Duration(seconds: 2),
+    // Must outlast the storage read bound (25 s): a slower cold-start
+    // Keystore read must not be mistaken for "no session" (FL-P1-03).
+    Duration restoreTimeout = const Duration(seconds: 28),
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
     bool Function()? phoneSignInAllowed,
