@@ -220,7 +220,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
       case OnboardingStatus.submitting:
         return const OnboardingPage();
       case OnboardingStatus.error:
-        return const _OnboardingLoadErrorPage();
+        return const OnboardingLoadErrorPage();
       case OnboardingStatus.idle:
       case OnboardingStatus.loading:
       case OnboardingStatus.complete:
@@ -267,8 +267,9 @@ AuthGateView authGateViewFor(MobileAuthController controller) {
 
 /// The profile read that decides onboarding/consent failed: no way into the
 /// app, only retry or sign out (FL-UX-02).
-class _OnboardingLoadErrorPage extends StatelessWidget {
-  const _OnboardingLoadErrorPage();
+@visibleForTesting
+class OnboardingLoadErrorPage extends StatelessWidget {
+  const OnboardingLoadErrorPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -281,13 +282,16 @@ class _OnboardingLoadErrorPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                kk
-                    ? 'Профильді жүктеу мүмкін болмады. Байланысты тексеріп, қайталаңыз.'
-                    : 'Не удалось загрузить профиль. Проверьте соединение и повторите.',
-                key: const ValueKey('onboarding-load-error'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  kk
+                      ? 'Профильді жүктеу мүмкін болмады. Байланысты тексеріп, қайталаңыз.'
+                      : 'Не удалось загрузить профиль. Проверьте соединение и повторите.',
+                  key: const ValueKey('onboarding-load-error'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
               const SizedBox(height: 24),
               FilledButton(
