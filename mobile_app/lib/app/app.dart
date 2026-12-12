@@ -254,6 +254,13 @@ class _AuthGateLoadingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SkSplashView();
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    return SkSplashView(
+        slowHint: kk ? kSecureStorageSlowHintKk : kSecureStorageSlowHintRu);
   }
 }
+
+/// Shown after ~8 s of session restore (FL-P1-03: a cold Keystore can take
+/// that long). The wait is bounded by the 28 s restore timeout.
+const kSecureStorageSlowHintRu = 'Проверяем защищённое хранилище…';
+const kSecureStorageSlowHintKk = 'Қорғалған сақтағышты тексеріп жатырмыз…';

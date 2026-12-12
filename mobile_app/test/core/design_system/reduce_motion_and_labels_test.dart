@@ -18,6 +18,7 @@ Widget _host({required bool reduce, required Widget child}) => MaterialApp(
     );
 
 void main() {
+  slowHintTests();
   testWidgets('splash dots hold still under Reduce Motion', (tester) async {
     await tester.pumpWidget(_host(reduce: true, child: const SkSplashView()));
     await tester.pumpAndSettle();
@@ -47,5 +48,26 @@ void main() {
     ));
     expect(find.byTooltip('Уменьшить'), findsOneWidget);
     expect(find.byTooltip('Увеличить'), findsOneWidget);
+  });
+}
+
+void slowHintTests() {
+  testWidgets('slow hint appears only after the delay and never blocks',
+      (tester) async {
+    await tester.pumpWidget(_host(
+      reduce: false,
+      child: const SkSplashView(slowHint: 'Проверяем защищённое хранилище…'),
+    ));
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.byKey(const ValueKey('splash-slow-hint')), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byKey(const ValueKey('splash-slow-hint')), findsOneWidget);
+    expect(find.text('Проверяем защищённое хранилище…'), findsOneWidget);
+  });
+
+  testWidgets('no hint when none is configured', (tester) async {
+    await tester.pumpWidget(_host(reduce: false, child: const SkSplashView()));
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.byKey(const ValueKey('splash-slow-hint')), findsNothing);
   });
 }
