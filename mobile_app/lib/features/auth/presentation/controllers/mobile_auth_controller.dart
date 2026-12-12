@@ -45,12 +45,15 @@ class MobileAuthFlowException implements Exception {
   final String message;
 }
 
+/// Must outlast [kSessionReadTimeout]; see FL-P1-03.
+const Duration kSessionRestoreTimeout = Duration(seconds: 28);
+
 class MobileAuthController extends ChangeNotifier {
   MobileAuthController({
     required MobileAuthRepository repository,
     // Must outlast the storage read bound (25 s): a slower cold-start
     // Keystore read must not be mistaken for "no session" (FL-P1-03).
-    Duration restoreTimeout = const Duration(seconds: 28),
+    Duration restoreTimeout = kSessionRestoreTimeout,
     Duration syncTimeout = const Duration(seconds: 8),
     bool Function()? devLoginAllowed,
     bool Function()? phoneSignInAllowed,

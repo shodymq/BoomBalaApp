@@ -85,6 +85,10 @@ import '../config/app_environment.dart';
 
 typedef PaymentUrlLauncher = Future<bool> Function(String url);
 
+/// Startup bound for the auth restore step: strictly above the controller
+/// restore timeout (28 s) which is strictly above the storage read (25 s).
+const Duration kAuthBootstrapStepTimeout = Duration(seconds: 30);
+
 abstract final class ServiceRegistry {
   static final apiClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
   static final localStorage = LocalStorage();
@@ -319,7 +323,14 @@ abstract final class ServiceRegistry {
       '[BOOT] app settings load',
       appSettingsController.load,
     );
-    await _runStartupStep('[AUTH] bootstrap', mobileAuthController.bootstrap);
+    // M-05: the auth step is bounded by the restore timeout, not the generic
+    // 8 s, so non-critical services never start while a slow (cold Keystore)
+    // session restore is still deciding who the user is.
+    await _runStartupStep(
+      '[AUTH] bootstrap',
+      mobileAuthController.bootstrap,
+      timeout: kAuthBootstrapStepTimeout,
+    );
     debugPrint('[BOOT] ServiceRegistry init completed');
     unawaited(_bootstrapNonCriticalServices());
   }
@@ -341,11 +352,12 @@ abstract final class ServiceRegistry {
 
   static Future<void> _runStartupStep(
     String label,
-    Future<void> Function() step,
-  ) async {
+    Future<void> Function() step, {
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
     debugPrint('$label started');
     try {
-      await step().timeout(const Duration(seconds: 8));
+      await step().timeout(timeout);
       debugPrint('$label completed');
     } catch (error) {
       debugPrint('$label failed: $error');

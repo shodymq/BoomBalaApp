@@ -18,6 +18,9 @@ import '../domain/mobile_auth_user.dart';
 /// The session may still be usable in this process (see
 /// [MobileAuthSessionStorage.readSession]); callers must not report a
 /// successful sign-in or refresh to the user as durable.
+/// Bound for a secure-storage session read (FL-P1-03: cold Keystore).
+const Duration kSessionReadTimeout = Duration(seconds: 25);
+
 class SessionPersistenceException implements Exception {
   const SessionPersistenceException(this.message, {this.uncertain = false});
 
@@ -545,7 +548,7 @@ class MobileAuthSessionStorage {
       _timeoutOverride ??
       (_isFlutterTest
           ? const Duration(milliseconds: 100)
-          : const Duration(seconds: 25));
+          : kSessionReadTimeout);
 
   static bool get _isFlutterTest {
     if (kIsWeb) return false;
