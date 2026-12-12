@@ -34,6 +34,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
   PhonePasswordException? failWith;
   String? handleToReturn = 'FX7K9M2PQ4R8T0VWXY3Z3A5B6C5';
   Completer<void>? gate;
+  Completer<void>? configGate;
   int calls = 0;
   final log = <String>[];
 
@@ -46,6 +47,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
 
   @override
   Future<PhoneV2Config> config() async {
+    if (configGate != null) await configGate!.future;
     if (failWith != null) throw failWith!;
     return configResult;
   }

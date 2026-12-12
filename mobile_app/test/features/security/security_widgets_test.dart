@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/core/design_system/widgets/primary_button.dart';
@@ -817,6 +818,74 @@ void main() {
       await tester.tap(_k('deletion-password'));
       await tester.pumpAndSettle();
       expect(_k('deletion-error'), findsOneWidget);
+      expect(_k('deletion-password'), findsOneWidget);
+    });
+  });
+
+  group('deletion after cold start (FL-UX-01)', () {
+    // After a restart the session comes from storage and the sign-in screen
+    // (which reads the V2 switches) never ran, so the controller still holds
+    // the fail-closed default config.
+    Future<_Env> coldStart({bool configFails = false}) async {
+      final env = _Env();
+      await env.signIn(capabilities: {'deleteWithPassword': true});
+      expect(env.auth.phoneV2Config.passwordReauthEnabled, isFalse);
+      if (configFails) {
+        env.phoneRepo.failWith = const PhonePasswordException('network');
+      } else {
+        env.phoneRepo.configResult = env.config;
+      }
+      return env;
+    }
+
+    Future<void> pumpCold(WidgetTester tester, _Env env, _FakeDelRepo repo) =>
+        _pump(
+          tester,
+          AccountDeletionPage(
+            repository: repo,
+            authController: env.auth,
+            passwordFlowWired: true,
+            hasPhoneIdentity: false,
+            requestPasswordProof: (_) async => ReauthProof(
+                value: 'p',
+                purpose: ReauthPurpose.accountDeletion,
+                expiresAt: DateTime.now().add(const Duration(minutes: 5))),
+          ),
+          size: const Size(390, 1400),
+        );
+
+    testWidgets('password account gets the password option, never Google/Apple',
+        (tester) async {
+      final env = await coldStart();
+      final repo = _FakeDelRepo();
+      env.phoneRepo.configGate = Completer<void>(); // config read stays pending
+      await pumpCold(tester, env, repo);
+      expect(_k('deletion-config-loading'), findsOneWidget);
+      expect(_k('deletion-google'), findsNothing);
+      expect(_k('deletion-password'), findsNothing);
+      env.phoneRepo.configGate!.complete();
+      await tester.pumpAndSettle();
+      expect(_k('deletion-password'), findsOneWidget);
+      expect(_k('deletion-google'), findsNothing);
+      await tester.tap(_k('deletion-understood'));
+      await tester.pump();
+      await tester.tap(_k('deletion-password'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['password']);
+      expect(_k('deletion-done'), findsOneWidget);
+    });
+
+    testWidgets('config read fails: retry, not a wrong provider screen',
+        (tester) async {
+      final env = await coldStart(configFails: true);
+      await pumpCold(tester, env, _FakeDelRepo());
+      await tester.pumpAndSettle();
+      expect(_k('deletion-config-error'), findsOneWidget);
+      expect(_k('deletion-google'), findsNothing);
+      env.phoneRepo.failWith = null;
+      env.phoneRepo.configResult = env.config;
+      await tester.tap(_k('deletion-config-retry'));
+      await tester.pumpAndSettle();
       expect(_k('deletion-password'), findsOneWidget);
     });
   });

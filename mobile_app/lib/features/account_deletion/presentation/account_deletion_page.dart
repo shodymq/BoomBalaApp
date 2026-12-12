@@ -15,6 +15,7 @@ import '../../auth/data/apple_clerk_session_token_requester.dart';
 import '../../auth/domain/phone_auth.dart';
 import '../../auth/presentation/widgets/phone_otp_panel.dart';
 import '../../auth/data/google_clerk_session_token_requester.dart';
+import '../../auth/presentation/controllers/mobile_auth_controller.dart';
 import '../../auth/data/google_sign_in_gateway.dart';
 import '../../security/domain/account_security.dart';
 import '../../security/presentation/widgets/password_reauth_sheet.dart';
@@ -47,6 +48,8 @@ class AccountDeletionPage extends StatefulWidget {
     this.hasProviderIdentity,
     this.requestPasswordProof,
     this.passwordAvailable,
+    this.authController,
+    this.passwordFlowWired,
   });
 
   final AccountDeletionRepository? repository;
@@ -70,11 +73,21 @@ class AccountDeletionPage extends StatefulWidget {
   /// Test override; by default from the signed-in session's capabilities.
   final bool? passwordAvailable;
 
+  /// Tests only: the auth controller and whether the V2 password flow is
+  /// wired (flag on and repositories present). Default to the real wiring.
+  final MobileAuthController? authController;
+  final bool? passwordFlowWired;
+
   @override
   State<AccountDeletionPage> createState() => _AccountDeletionPageState();
 }
 
 enum _Phase { form, working, done }
+
+/// The server's V2 switches are global and are not persisted, so after a cold
+/// start (session restored from storage, sign-in screen never shown) they are
+/// still the fail-closed default until read again.
+enum _ConfigState { ready, loading, failed }
 
 class _AccountDeletionPageState extends State<AccountDeletionPage> {
   final _google = NativeGoogleClerkSessionTokenRequester();
@@ -87,6 +100,47 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   var _scheduled = false;
   var _appleUnconfirmed = false;
   List<AccountDeletionBlocker> _scheduledFor = const [];
+  var _config = _ConfigState.ready;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_needsConfigLoad) _loadConfig();
+  }
+
+  /// A password account whose V2 switches were not read in this process.
+  /// Without the read it would be offered only Google/Apple, which it cannot
+  /// use (FL-UX-01).
+  MobileAuthController get _auth =>
+      widget.authController ?? ServiceRegistry.mobileAuthController;
+
+  bool get _passwordFlowWired =>
+      widget.passwordFlowWired ??
+      (AppEnvironment.phonePasswordV2Enabled &&
+          ServiceRegistry.accountSecurityRepository != null);
+
+  bool get _needsConfigLoad {
+    if (widget.passwordAvailable != null) return false;
+    if (!_passwordFlowWired) return false;
+    final auth = _auth;
+    final state = auth.session?.authState;
+    return state != null &&
+        state.hasPassword &&
+        state.canDeleteWithPassword &&
+        !auth.phoneV2Config.passwordReauthEnabled;
+  }
+
+  Future<void> _loadConfig() async {
+    setState(() => _config = _ConfigState.loading);
+    final auth = _auth;
+    await auth.loadPhoneV2Config();
+    if (!mounted) return;
+    setState(() {
+      _config = auth.phonePasswordError != null
+          ? _ConfigState.failed
+          : _ConfigState.ready;
+    });
+  }
 
   AccountDeletionRepository get _repo =>
       widget.repository ?? ServiceRegistry.accountDeletionRepository;
@@ -98,7 +152,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     final override = widget.hasPhoneIdentity;
     if (override != null) return override;
     if (!AppEnvironment.whatsappOtpEnabled) return false;
-    final session = ServiceRegistry.mobileAuthController.session;
+    final session = _auth.session;
     return (session?.phone ?? session?.user?.phone)?.isNotEmpty == true;
   }
 
@@ -107,7 +161,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   bool get _hasProvider {
     final override = widget.hasProviderIdentity;
     if (override != null) return override;
-    final session = ServiceRegistry.mobileAuthController.session;
+    final session = _auth.session;
     final email = session?.email ?? session?.user?.email;
     return email?.isNotEmpty == true || (!_hasPhone && !_hasPassword);
   }
@@ -117,15 +171,13 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   bool get _hasPassword {
     final override = widget.passwordAvailable;
     if (override != null) return override;
-    if (!AppEnvironment.phonePasswordV2Enabled) return false;
-    if (ServiceRegistry.accountSecurityRepository == null) return false;
-    final state = ServiceRegistry.mobileAuthController.session?.authState;
+    if (!_passwordFlowWired) return false;
+    final state = _auth.session?.authState;
     // Password confirmation needs the server's password re-auth switch too.
     return state != null &&
         state.hasPassword &&
         state.canDeleteWithPassword &&
-        ServiceRegistry
-            .mobileAuthController.phoneV2Config.passwordReauthEnabled;
+        _auth.phoneV2Config.passwordReauthEnabled;
   }
 
   Future<void> _runPassword() async {
@@ -468,46 +520,72 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             ),
           const SizedBox(height: SKSpacing.x3),
         ],
-        if (_hasPassword) ...[
-          PrimaryButton(
-            key: const ValueKey('deletion-password'),
-            label: l.t('Подтвердить паролем', 'Құпиясөзбен растау'),
-            onPressed: (_understood && !working) ? _runPassword : null,
+        if (_config == _ConfigState.loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: SKSpacing.x4),
+            child: Center(
+              child: CircularProgressIndicator(
+                key: ValueKey('deletion-config-loading'),
+              ),
+            ),
+          )
+        else if (_config == _ConfigState.failed) ...[
+          Text(
+            l.t('Не удалось проверить способ подтверждения. Проверьте соединение и повторите.',
+                'Растау әдісін тексеру мүмкін болмады. Байланысты тексеріп, қайталаңыз.'),
+            key: const ValueKey('deletion-config-error'),
+            style: text.bodyMedium?.copyWith(color: danger),
           ),
-          if (_hasPhone || _hasProvider) const SizedBox(height: SKSpacing.x3),
-        ],
-        if (_hasPhone) ...[
-          PrimaryButton(
-            key: const ValueKey('deletion-phone'),
-            label: l.t(
-                'Подтвердить кодом WhatsApp', 'WhatsApp коды арқылы растау'),
-            onPressed: (_understood && !working) ? _runPhone : null,
-          ),
-          if (_hasProvider) const SizedBox(height: SKSpacing.x3),
-        ],
-        if (_hasProvider)
-          PrimaryButton(
-            key: const ValueKey('deletion-google'),
-            label: l.t('Подтвердить через Google', 'Google арқылы растау'),
-            onPressed: (_understood && !working)
-                ? () => _run(
-                    widget.requestGoogleToken ?? (ctx) => _google.request(ctx))
-                : null,
-          ),
-        if (_hasProvider && _showApple) ...[
           const SizedBox(height: SKSpacing.x3),
           SecondaryButton(
-            key: const ValueKey('deletion-apple'),
-            label: l.t('Подтвердить через Apple', 'Apple арқылы растау'),
+            key: const ValueKey('deletion-config-retry'),
+            label: l.t('Повторить', 'Қайталау'),
             fullWidth: true,
-            onPressed: (_understood && !working)
-                ? () => _run(
-                      widget.requestAppleToken ?? (ctx) => _apple.request(ctx),
-                      takeAppleCode: widget.takeAppleAuthorizationCode ??
-                          _apple.takeAuthorizationCode,
-                    )
-                : null,
+            onPressed: _loadConfig,
           ),
+        ] else ...[
+          if (_hasPassword) ...[
+            PrimaryButton(
+              key: const ValueKey('deletion-password'),
+              label: l.t('Подтвердить паролем', 'Құпиясөзбен растау'),
+              onPressed: (_understood && !working) ? _runPassword : null,
+            ),
+            if (_hasPhone || _hasProvider) const SizedBox(height: SKSpacing.x3),
+          ],
+          if (_hasPhone) ...[
+            PrimaryButton(
+              key: const ValueKey('deletion-phone'),
+              label: l.t(
+                  'Подтвердить кодом WhatsApp', 'WhatsApp коды арқылы растау'),
+              onPressed: (_understood && !working) ? _runPhone : null,
+            ),
+            if (_hasProvider) const SizedBox(height: SKSpacing.x3),
+          ],
+          if (_hasProvider)
+            PrimaryButton(
+              key: const ValueKey('deletion-google'),
+              label: l.t('Подтвердить через Google', 'Google арқылы растау'),
+              onPressed: (_understood && !working)
+                  ? () => _run(widget.requestGoogleToken ??
+                      (ctx) => _google.request(ctx))
+                  : null,
+            ),
+          if (_hasProvider && _showApple) ...[
+            const SizedBox(height: SKSpacing.x3),
+            SecondaryButton(
+              key: const ValueKey('deletion-apple'),
+              label: l.t('Подтвердить через Apple', 'Apple арқылы растау'),
+              fullWidth: true,
+              onPressed: (_understood && !working)
+                  ? () => _run(
+                        widget.requestAppleToken ??
+                            (ctx) => _apple.request(ctx),
+                        takeAppleCode: widget.takeAppleAuthorizationCode ??
+                            _apple.takeAuthorizationCode,
+                      )
+                  : null,
+            ),
+          ],
         ],
         if (working)
           const Padding(

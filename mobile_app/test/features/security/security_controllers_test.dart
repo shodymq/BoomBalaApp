@@ -309,8 +309,8 @@ void main() {
   group('revoking a session that is already gone', () {
     test('session_not_found counts as done and refreshes', () async {
       final repo = FakeAccountSecurityRepository()
-        ..failWith =
-            const AccountSecurityException('session_not_found', statusCode: 404);
+        ..failWith = const AccountSecurityException('session_not_found',
+            statusCode: 404);
       final c = SecurityCenterController(
           repository: repo, endLocalSession: () async {});
       await c.load();
