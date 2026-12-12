@@ -8,6 +8,7 @@ import 'app/bootstrap/star_kids_bootstrap_app.dart';
 import 'app/config/app_environment.dart';
 import 'app/di/service_registry.dart';
 import 'app/router/notification_navigation_coordinator.dart';
+import 'core/logging/error_boundaries.dart';
 import 'firebase_options.dart';
 
 /// FCM background message handler.  Must be a top-level function.
@@ -21,6 +22,7 @@ Future<void> _onBackgroundMessage(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureErrorBoundaries();
   debugPrint('[BOOT] main started');
 
   // Production/release builds must carry an approved, externally hosted

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 abstract final class ExternalLinkService {
@@ -10,12 +11,25 @@ abstract final class ExternalLinkService {
         Uri.parse('https://wa.me/${_normalizeWhatsAppPhone(phone)}'));
   }
 
-  static Future<bool> openMap(String url) {
-    return _launchUri(Uri.parse(url));
+  static Future<bool> openMap(String url) => openUrl(url);
+
+  /// Opens a web link that came from the server or build configuration.
+  /// Only https links with a host are launched: a malformed value must not
+  /// throw, and `intent:`, `file:`, `sms:` or custom-scheme links from content
+  /// must never reach another app.
+  static Future<bool> openUrl(String url) async {
+    final uri = safeHttpsUri(url);
+    if (uri == null) return false;
+    return _launchUri(uri);
   }
 
-  static Future<bool> openUrl(String url) {
-    return _launchUri(Uri.parse(url));
+  @visibleForTesting
+  static Uri? safeHttpsUri(String url) {
+    final trimmed = url.trim();
+    if (RegExp(r'\s').hasMatch(trimmed)) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
   }
 
   static Future<bool> _launchUri(Uri uri) async {
