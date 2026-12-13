@@ -128,6 +128,13 @@ Future<void> _pump(
 
 Finder _k(String key) => find.byKey(ValueKey(key));
 
+/// At 320dp / 1.5x the page is a lazy list: bring a not-yet-built child on screen.
+Future<void> _scrollTo(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(f, 120,
+      scrollable: find.byType(Scrollable).first, maxScrolls: 60);
+  await tester.pump();
+}
+
 void main() {
   group('PasswordReauthSheet', () {
     Future<void> open(WidgetTester tester, _Env env,
@@ -820,6 +827,132 @@ void main() {
       expect(_k('deletion-error'), findsOneWidget);
       expect(_k('deletion-password'), findsOneWidget);
     });
+  });
+
+  group('320dp / 1.5x text: password change and deletion states', () {
+    ReauthProof proof(ReauthPurpose purpose) => ReauthProof(
+        value: 'p',
+        purpose: purpose,
+        expiresAt: DateTime.now().add(const Duration(minutes: 5)));
+
+    for (final locale in const [Locale('ru'), Locale('kk')]) {
+      for (final dark in [false, true]) {
+        final tag = '${locale.languageCode} / ${dark ? 'dark' : 'light'}';
+
+        testWidgets('password change: form, mismatch and done ($tag)',
+            (tester) async {
+          final env = _Env();
+          await env.signIn(capabilities: {'changePassword': true});
+          await _pump(tester, PasswordChangePage(deps: env.deps()),
+              locale: locale,
+              size: const Size(320, 640),
+              textScale: 1.5,
+              brightness: dark ? Brightness.dark : Brightness.light);
+          expect(tester.takeException(), isNull, reason: 'form');
+          await tester.enterText(_k('pwchange-new'), 'new new new new 1');
+          await tester.enterText(_k('pwchange-repeat'), 'different value 1');
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'mismatch error');
+          await tester.enterText(_k('pwchange-repeat'), 'new new new new 1');
+          await tester.pump();
+          await tester.ensureVisible(_k('pwchange-submit'));
+          await tester.tap(_k('pwchange-submit'));
+          await tester.pumpAndSettle();
+          await tester.enterText(_k('reauth-password'), 'current password 1');
+          await tester.tap(_k('reauth-submit'));
+          await tester.pumpAndSettle();
+          expect(_k('pwchange-done'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'done');
+        });
+
+        testWidgets('deletion: form, blocked and done ($tag)', (tester) async {
+          final repo = _FakeDelRepo();
+          await _pump(
+            tester,
+            AccountDeletionPage(
+              repository: repo,
+              passwordAvailable: true,
+              hasPhoneIdentity: false,
+              hasProviderIdentity: false,
+              requestPasswordProof: (_) async =>
+                  proof(ReauthPurpose.accountDeletion),
+            ),
+            locale: locale,
+            size: const Size(320, 640),
+            textScale: 1.5,
+            brightness: dark ? Brightness.dark : Brightness.light,
+          );
+          expect(tester.takeException(), isNull, reason: 'form');
+          await _scrollTo(tester, _k('deletion-understood'));
+          await tester.tap(_k('deletion-understood'));
+          await tester.pump();
+          repo.error = const AccountDeletionException(
+              'Сейчас аккаунт удалить нельзя.',
+              blockers: [AccountDeletionBlocker.validTicket]);
+          await _scrollTo(tester, _k('deletion-password'));
+          await tester.tap(_k('deletion-password'));
+          await tester.pumpAndSettle();
+          expect(_k('deletion-error'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'blocked');
+          repo.error = null;
+          await _scrollTo(tester, _k('deletion-password'));
+          await tester.tap(_k('deletion-password'));
+          await tester.pumpAndSettle();
+          expect(_k('deletion-done'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'done');
+        });
+
+        testWidgets('deletion after cold start: loading ($tag)',
+            (tester) async {
+          final env = _Env();
+          await env.signIn(capabilities: {'deleteWithPassword': true});
+          env.phoneRepo.configGate = Completer<void>();
+          env.phoneRepo.configResult = env.config;
+          Future<void> pumpCold() => _pump(
+                tester,
+                AccountDeletionPage(
+                  repository: _FakeDelRepo(),
+                  authController: env.auth,
+                  passwordFlowWired: true,
+                  hasPhoneIdentity: false,
+                ),
+                locale: locale,
+                size: const Size(320, 640),
+                textScale: 1.5,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              );
+          await pumpCold();
+          await _scrollTo(tester, _k('deletion-config-loading'));
+          expect(tester.takeException(), isNull, reason: 'loading');
+          env.phoneRepo.configGate!.complete();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'loaded');
+        });
+
+        testWidgets('deletion after cold start: config read failed ($tag)',
+            (tester) async {
+          final env = _Env();
+          await env.signIn(capabilities: {'deleteWithPassword': true});
+          env.phoneRepo.failWith = const PhonePasswordException('network');
+          await _pump(
+            tester,
+            AccountDeletionPage(
+              repository: _FakeDelRepo(),
+              authController: env.auth,
+              passwordFlowWired: true,
+              hasPhoneIdentity: false,
+            ),
+            locale: locale,
+            size: const Size(320, 640),
+            textScale: 1.5,
+            brightness: dark ? Brightness.dark : Brightness.light,
+          );
+          await tester.pumpAndSettle();
+          await _scrollTo(tester, _k('deletion-config-retry'));
+          expect(tester.takeException(), isNull, reason: 'failed');
+        });
+      }
+    }
   });
 
   group('deletion after cold start (FL-UX-01)', () {
