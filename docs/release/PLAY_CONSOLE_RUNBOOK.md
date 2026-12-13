@@ -13,6 +13,14 @@ Fixed identifiers: Android package `kz.boombala.app`. The app signs in with Goog
 - Play account type: **organization** accounts are exempt from the 12-testers/14-days rule; **personal** accounts created after 13 Nov 2023 need a closed test with at least 12 testers opted in for 14 continuous days before production access. For a 31 Dec 2026 demo from a personal account, closed testing must start by about 10 Dec.
 - Production API host (HTTPS) and the hosted privacy policy URL must exist (see `PRIVACY_AND_DELETION_REQUIREMENTS.md`). Without them the release build refuses to start.
 
+## 0.5 Platform requirements (verified 2026-12-13 against Google's pages; recheck before each upload)
+- **Target API**: new apps and updates must target Android 16 (API 36); the 31 Aug 2026 date has passed ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/11926878)). Flutter 3.44 sets `targetSdk 36`, `minSdk 24`, NDK 28.2.
+- **16 KB page size**: apps with native code targeting Android 15+ must support 16 KB pages on 64-bit devices; updates that do not will be blocked from 1 Feb 2027 ([Android docs](https://developer.android.com/guide/practices/page-sizes)). NDK r28+ and AGP 8.5.1+ (we use 8.11.1) align by default; `extractNativeLibs=false` is set.
+- **Personal accounts created after 13 Nov 2023**: closed test with at least 12 testers opted in for 14 continuous days before production access ([help](https://support.google.com/googleplay/android-developer/answer/14151465)).
+- **versionCode** must exceed the last uploaded code. Set `EXPECT_MIN_VERSION_CODE` to it when building.
+- `scripts/release/build_android_release.sh` now runs `scripts/release/check_android_platform.py` through `verify_release_binary.sh`: targetSdk >= 36, versionCode, 16 KB ELF alignment of arm64-v8a/x86_64 libraries (an APK is also zip-aligned). It was checked against a throwaway-key APK/AAB, `zipalign -c -P 16 4` and three negative fixtures. A real Play upload and a device run remain owner gates.
+- The Firebase file `mobile_app/android/app/google-services.json` lists no Android OAuth client; the Google Android OAuth clients (upload and Play App Signing SHA-1) live in Google Cloud (step 3.5) and must exist before Google sign-in works from a Play build.
+
 ## 1. Upload key (your machine, offline)
 Run once, keep the file and passwords in your password manager and an offline backup. Losing it needs a Play reset request.
 ```bash
