@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:star_kids_mobile/features/security/domain/account_security.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
@@ -233,4 +234,6 @@ class _DelRepo implements AccountDeletionRepository {
   Future<AccountDeletionOutcome> deleteAccount(String t, {String? appleAuthorizationCode}) async => const AccountDeletionOutcome(identityDeletionPending: false);
   @override
   Future<AccountDeletionOutcome> deleteAccountWithPhoneCode({required String verificationId, required String code}) async => const AccountDeletionOutcome(identityDeletionPending: false);
+  @override
+  Future<AccountDeletionOutcome> deleteAccountWithPassword(ReauthProof proof) async => const AccountDeletionOutcome(identityDeletionPending: false);
 }

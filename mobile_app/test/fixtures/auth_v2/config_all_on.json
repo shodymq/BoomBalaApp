@@ -1,0 +1,1 @@
+{"enabled": true, "registrationEnabled": true, "locales": ["ru", "kk"], "phoneV2": {"registrationEnabled": true, "loginEnabled": true, "resumeEnabled": true, "recoveryEnabled": true, "verificationEnabled": false, "passwordReauthEnabled": false, "otpTransports": ["sms"], "passwordPolicy": {"minLength": 12, "maxLength": 128}, "minClientVersion": "1.0.0"}}

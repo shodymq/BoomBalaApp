@@ -17,6 +17,7 @@ import '../core/design_system/widgets/sk_splash_view.dart';
 import '../features/auth/presentation/controllers/mobile_auth_controller.dart';
 import '../features/auth/domain/mobile_auth_session.dart';
 import '../features/auth/presentation/pages/social_auth_gate_page.dart';
+import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/tickets/domain/ticket_purchase.dart';
 import '../features/tickets/presentation/controllers/payment_return_coordinator.dart';
@@ -135,6 +136,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
         final gateView = authGateViewFor(authController);
         final isBootstrapping = gateView == AuthGateView.restoring;
         final isAuthenticated = gateView == AuthGateView.app;
+        final onboardingActive = isAuthenticated && onboarding.blocksApp;
         debugPrint(
           '[APP] rendering '
           '${isAuthenticated ? 'home' : isBootstrapping ? 'loading' : 'auth'}',
@@ -143,7 +145,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
         return MaterialApp(
           key: ValueKey(
             isAuthenticated
-                ? 'authenticated-app-${onboarding.isRequired}'
+                ? 'authenticated-app-$onboardingActive'
                 : 'auth-gate',
           ),
           title: 'Boom Bala',
@@ -153,7 +155,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
           // auth/loading route and leave it visible after a successful OTP.
           navigatorKey: _navigatorKeys.forState(
             authenticated: isAuthenticated,
-            onboardingRequired: onboarding.isRequired,
+            onboardingRequired: onboardingActive,
           ),
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
@@ -166,7 +168,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
               if (navigator != null) {
                 NotificationNavigationCoordinator.instance.attach(
                   navigator: navigator,
-                  authenticated: isAuthenticated && !onboarding.isRequired,
+                  authenticated: isAuthenticated && !onboardingActive,
                   scaffoldMessenger:
                       StarKidsApp.scaffoldMessengerKey.currentState,
                 );
@@ -200,16 +202,30 @@ class _StarKidsAppState extends State<StarKidsApp> {
               ? isBootstrapping
                   ? const _AuthGateLoadingPage()
                   : const SocialAuthGatePage()
-              : onboarding.isRequired
-                  ? const OnboardingPage()
+              : onboardingActive
+                  ? _onboardingGatePage(onboarding)
                   : null,
-          initialRoute: isAuthenticated && !onboarding.isRequired
+          initialRoute: isAuthenticated && !onboardingActive
               ? _authenticatedInitialRoute(requestedLaunchRoute)
               : null,
           onGenerateRoute: isAuthenticated ? AppRouter.onGenerateRoute : null,
         );
       },
     );
+  }
+
+  Widget _onboardingGatePage(OnboardingController onboarding) {
+    switch (onboarding.status) {
+      case OnboardingStatus.required:
+      case OnboardingStatus.submitting:
+        return const OnboardingPage();
+      case OnboardingStatus.error:
+        return const OnboardingLoadErrorPage();
+      case OnboardingStatus.idle:
+      case OnboardingStatus.loading:
+      case OnboardingStatus.complete:
+        return const _AuthGateLoadingPage();
+    }
   }
 
   String _authenticatedInitialRoute(String requestedRoute) {
@@ -249,11 +265,66 @@ AuthGateView authGateViewFor(MobileAuthController controller) {
       : AuthGateView.signIn;
 }
 
+/// The profile read that decides onboarding/consent failed: no way into the
+/// app, only retry or sign out (FL-UX-02).
+@visibleForTesting
+class OnboardingLoadErrorPage extends StatelessWidget {
+  const OnboardingLoadErrorPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  kk
+                      ? 'Профильді жүктеу мүмкін болмады. Байланысты тексеріп, қайталаңыз.'
+                      : 'Не удалось загрузить профиль. Проверьте соединение и повторите.',
+                  key: const ValueKey('onboarding-load-error'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const ValueKey('onboarding-load-retry'),
+                onPressed: ServiceRegistry.onboardingController.retry,
+                child: Text(kk ? 'Қайталау' : 'Повторить'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const ValueKey('onboarding-load-logout'),
+                onPressed: ServiceRegistry.mobileAuthController.logout,
+                child: Text(kk ? 'Аккаунттан шығу' : 'Выйти из аккаунта'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AuthGateLoadingPage extends StatelessWidget {
   const _AuthGateLoadingPage();
 
   @override
   Widget build(BuildContext context) {
-    return const SkSplashView();
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    return SkSplashView(
+        slowHint: kk ? kSecureStorageSlowHintKk : kSecureStorageSlowHintRu);
   }
 }
+
+/// Shown after ~8 s of session restore (FL-P1-03: a cold Keystore can take
+/// that long). The wait is bounded by the 28 s restore timeout.
+const kSecureStorageSlowHintRu = 'Проверяем защищённое хранилище…';
+const kSecureStorageSlowHintKk = 'Қорғалған сақтағышты тексеріп жатырмыз…';

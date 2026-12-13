@@ -21,7 +21,8 @@ import 'shot_support.dart';
 
 class _Packages implements BirthdayPackageRepository {
   @override
-  Future<List<BirthdayPackage>> listPackages({String? branchId}) async => const [
+  Future<List<BirthdayPackage>> listPackages({String? branchId}) async =>
+      const [
         BirthdayPackage(
           id: 'p1',
           name: 'Тестовый пакет',

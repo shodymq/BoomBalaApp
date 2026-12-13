@@ -33,6 +33,7 @@ import '../../../request_history/domain/request_history_item.dart';
 import '../../../loyalty/presentation/controllers/loyalty_controller.dart';
 import '../../../loyalty/presentation/pages/loyalty_page.dart';
 import '../../../account_deletion/presentation/account_deletion_page.dart';
+import '../../../security/presentation/widgets/security_center_entry.dart';
 import '../../domain/user_profile.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/profile_section_card.dart';
@@ -604,6 +605,11 @@ class _ProfilePageState extends State<ProfilePage> {
             value: _settingsController.isDark ? l.themeDark : l.themeLight,
             onTap: () => _showThemePicker(context),
           ),
+          // Auth V2 only (absent otherwise): the one entry into security.
+          if (AppEnvironment.phonePasswordV2Enabled) ...[
+            const Divider(height: SKSpacing.x4),
+            const SecurityCenterEntry(),
+          ],
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import '../../../core/api/api_client.dart';
 import '../../auth/data/mobile_auth_authorization.dart';
 import '../../auth/data/mobile_auth_session_storage.dart';
+import '../../security/domain/account_security.dart';
 import '../domain/account_deletion_repository.dart';
 
 class ApiAccountDeletionRepository implements AccountDeletionRepository {
@@ -38,6 +39,21 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
     required String code,
   }) {
     return _delete({'phoneVerificationId': verificationId, 'phoneCode': code});
+  }
+
+  @override
+  Future<AccountDeletionOutcome> deleteAccountWithPassword(
+      ReauthProof proof) async {
+    final String value;
+    try {
+      value = proof.consume(ReauthPurpose.accountDeletion, DateTime.now());
+    } on AccountSecurityException {
+      throw const AccountDeletionException(
+        'Подтвердите пароль ещё раз.',
+        reauthenticationFailed: true,
+      );
+    }
+    return await _delete({'passwordReauthProof': value});
   }
 
   Future<AccountDeletionOutcome> _delete(Map<String, dynamic> proof) async {
@@ -78,6 +94,12 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
 
     final error = _error(response);
     final code = error?['code'] as String?;
+    if (code == 'invalid_or_expired_proof' || code == 'reauth_required') {
+      throw const AccountDeletionException(
+        'Подтвердите пароль ещё раз.',
+        reauthenticationFailed: true,
+      );
+    }
     switch (response.statusCode) {
       case 401:
         throw const AccountDeletionException(

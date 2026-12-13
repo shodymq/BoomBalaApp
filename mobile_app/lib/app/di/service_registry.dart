@@ -12,6 +12,13 @@ import '../../features/auth/data/api_mobile_auth_repository.dart';
 import '../../features/auth/data/api_sign_in_methods_repository.dart';
 import '../../features/auth/domain/sign_in_methods.dart';
 import '../../features/auth/data/api_phone_account_repository.dart';
+import '../../features/auth/data/api_phone_password_repository.dart';
+import '../../features/security/data/api_account_security_repository.dart';
+import '../../features/security/data/api_phone_otp_repository.dart';
+import '../../features/security/domain/account_security.dart';
+import '../../features/auth/data/secure_recovery_handle_store.dart';
+import '../../features/auth/domain/phone_password_auth.dart';
+import '../../features/auth/domain/recovery_handle.dart';
 import '../../features/auth/data/mobile_auth_session_storage.dart';
 import '../../features/auth/domain/phone_auth.dart';
 import '../../features/auth/domain/mobile_auth_repository.dart';
@@ -78,6 +85,10 @@ import '../config/app_environment.dart';
 
 typedef PaymentUrlLauncher = Future<bool> Function(String url);
 
+/// Startup bound for the auth restore step: strictly above the controller
+/// restore timeout (28 s) which is strictly above the storage read (25 s).
+const Duration kAuthBootstrapStepTimeout = Duration(seconds: 30);
+
 abstract final class ServiceRegistry {
   static final apiClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
   static final localStorage = LocalStorage();
@@ -87,11 +98,45 @@ abstract final class ServiceRegistry {
   static final mobileAuthSessionStorage = MobileAuthSessionStorage();
   static final MobileAuthRepository mobileAuthRepository =
       ApiMobileAuthRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
+  // Auth V2 phone+password: created only when the build flag is on, so a
+  // default/release build carries no reachable V2 repository.
+  static final PhonePasswordRepository? phonePasswordRepository =
+      AppEnvironment.phonePasswordV2Enabled
+          ? ApiPhonePasswordRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+            )
+          : null;
+  static final RecoveryHandleStore? recoveryHandleStore =
+      AppEnvironment.phonePasswordV2Enabled
+          ? SecureRecoveryHandleStore()
+          : null;
+  // Auth V2 security / OTP repositories: same flag, same storage, no mock.
+  static final AccountSecurityRepository? accountSecurityRepository =
+      AppEnvironment.phonePasswordV2Enabled
+          ? ApiAccountSecurityRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+              onUnauthorized: () => mobileAuthController.reconcileSession(),
+            )
+          : null;
+  static final PhoneOtpRepository? phoneOtpRepository = AppEnvironment
+          .phonePasswordV2Enabled
+      ? ApiPhoneOtpRepository(
+          apiClient: apiClient,
+          sessionStorage: mobileAuthSessionStorage,
+          onUnauthorized: () => mobileAuthController.reconcileSession(),
+          clientPlatform: ApiPhonePasswordRepository.currentClientPlatform(),
+        )
+      : null;
   static final MobileAuthController mobileAuthController = MobileAuthController(
     repository: mobileAuthRepository,
+    phonePasswordRepository: phonePasswordRepository,
+    recoveryHandleStore: recoveryHandleStore,
+    phonePasswordAllowed: () => AppEnvironment.phonePasswordV2Enabled,
     devLoginAllowed: () => AppEnvironment.isDevLoginAvailable,
     phoneSignInAllowed: () => AppEnvironment.whatsappOtpEnabled,
   );
@@ -135,27 +180,27 @@ abstract final class ServiceRegistry {
       ApiTicketConfigRepository(apiClient: apiClient);
   static TicketPurchaseRepository ticketPurchaseRepository =
       ApiTicketPurchaseRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
   static final paymentReturnCoordinator = PaymentReturnCoordinator(
     purchaseRepository: ticketPurchaseRepository,
     localStorage: localStorage,
   );
   static IssuedTicketRepository issuedTicketRepository =
       ApiIssuedTicketRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
   static final PassRepository passRepository = ApiPassRepository(
     apiClient: apiClient,
     sessionStorage: mobileAuthSessionStorage,
   );
   static CurrentVisitRepository currentVisitRepository =
       ApiCurrentVisitRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
   static PaymentUrlLauncher paymentUrlLauncher = ExternalLinkService.openUrl;
   static final ContactLinksRepository contactLinksRepository =
       ApiContactLinksRepository(apiClient: apiClient);
@@ -164,9 +209,9 @@ abstract final class ServiceRegistry {
       PermissionHandlerNotificationPermissionGateway();
   static final NotificationSettingsRepository notificationSettingsRepository =
       DeviceNotificationSettingsRepository(
-        storage: notificationPermissionStorage,
-        permissionGateway: notificationPermissionGateway,
-      );
+    storage: notificationPermissionStorage,
+    permissionGateway: notificationPermissionGateway,
+  );
   static final mobileNotificationsController = MobileNotificationsController(
     repository: notificationSettingsRepository,
   );
@@ -176,9 +221,9 @@ abstract final class ServiceRegistry {
   );
   static final ApiCampaignOpenTracker campaignOpenTracker =
       ApiCampaignOpenTracker(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
   static final pushTokenController = PushTokenController(
     authController: mobileAuthController,
     notificationSettingsRepository: notificationSettingsRepository,
@@ -195,10 +240,10 @@ abstract final class ServiceRegistry {
       ApiPublicContentRepository(apiClient: apiClient);
   static final RequestHistoryRepository requestHistoryRepository =
       ApiRequestHistoryRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-        authRepository: mobileAuthRepository,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+    authRepository: mobileAuthRepository,
+  );
   static final ProfileRepository profileRepository = ApiProfileRepository(
     apiClient: apiClient,
     sessionStorage: mobileAuthSessionStorage,
@@ -206,20 +251,20 @@ abstract final class ServiceRegistry {
   );
   static final CustomerQrRepository customerQrRepository =
       ApiCustomerQrRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-        authRepository: mobileAuthRepository,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+    authRepository: mobileAuthRepository,
+  );
   static final profileController = ProfileController(
     profileRepository: profileRepository,
     requestHistoryRepository: requestHistoryRepository,
   );
   static final OnboardingRepository onboardingRepository =
       ApiOnboardingRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-        authRepository: mobileAuthRepository,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+    authRepository: mobileAuthRepository,
+  );
   static final onboardingController = OnboardingController(
     authController: mobileAuthController,
     repository: onboardingRepository,
@@ -241,16 +286,16 @@ abstract final class ServiceRegistry {
   );
   static final ContactRequestRepository contactRequestRepository =
       ApiContactRequestRepository(
-        apiClient: apiClient,
-        sessionStorage: mobileAuthSessionStorage,
-      );
+    apiClient: apiClient,
+    sessionStorage: mobileAuthSessionStorage,
+  );
   static final birthdayRequestRepository =
       AppEnvironment.useMockBirthdayRequests
-      ? MockBirthdayRequestRepository()
-      : ApiBirthdayRequestRepository(
-          apiClient: apiClient,
-          sessionStorage: mobileAuthSessionStorage,
-        );
+          ? MockBirthdayRequestRepository()
+          : ApiBirthdayRequestRepository(
+              apiClient: apiClient,
+              sessionStorage: mobileAuthSessionStorage,
+            );
 
   static Future<void> bootstrap() async {
     debugPrint('[BOOT] ServiceRegistry init started');
@@ -268,6 +313,8 @@ abstract final class ServiceRegistry {
     final authRepository = mobileAuthRepository;
     if (authRepository is ApiMobileAuthRepository) {
       authRepository.onSessionRevoked = mobileAuthController.onSessionRevoked;
+      authRepository.onSessionDisplaced =
+          mobileAuthController.onSessionDisplaced;
     }
     mobileAuthController.configureLogoutHooks(
       beforeLogout: pushTokenController.prepareForLogout,
@@ -276,7 +323,14 @@ abstract final class ServiceRegistry {
       '[BOOT] app settings load',
       appSettingsController.load,
     );
-    await _runStartupStep('[AUTH] bootstrap', mobileAuthController.bootstrap);
+    // M-05: the auth step is bounded by the restore timeout, not the generic
+    // 8 s, so non-critical services never start while a slow (cold Keystore)
+    // session restore is still deciding who the user is.
+    await _runStartupStep(
+      '[AUTH] bootstrap',
+      mobileAuthController.bootstrap,
+      timeout: kAuthBootstrapStepTimeout,
+    );
     debugPrint('[BOOT] ServiceRegistry init completed');
     unawaited(_bootstrapNonCriticalServices());
   }
@@ -298,11 +352,12 @@ abstract final class ServiceRegistry {
 
   static Future<void> _runStartupStep(
     String label,
-    Future<void> Function() step,
-  ) async {
+    Future<void> Function() step, {
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
     debugPrint('$label started');
     try {
-      await step().timeout(const Duration(seconds: 8));
+      await step().timeout(timeout);
       debugPrint('$label completed');
     } catch (error) {
       debugPrint('$label failed: $error');

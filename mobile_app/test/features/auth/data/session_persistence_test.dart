@@ -59,6 +59,12 @@ class _FakeSecure implements FlutterSecureStorage {
       final b = readScript.isEmpty ? 'ok' : readScript.removeAt(0);
       if (b == 'ok') return Future<String?>.value(data[key]);
       if (b == 'hang') return Completer<String?>().future;
+      if (b.startsWith('slow:')) {
+        // Cold-start Keystore init: the value arrives, but late.
+        final ms = int.parse(b.substring(5));
+        return Future<String?>.delayed(
+            Duration(milliseconds: ms), () => data[key]);
+      }
       _fail(b);
     }
     if (name == #delete) {
@@ -120,6 +126,38 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('storage', () {
+    // FL-P1-03: on Android the first read after a killed process took
+    // 2.7-3.4 s (Keystore cipher init) and the 2 s bound turned a good stored
+    // session into "signed out". Reads now have their own, longer bound.
+    test('a slow cold-start read still restores the stored session', () async {
+      final f = _FakeSecure();
+      await _storage(f).saveSession(_session('r1'));
+      f.readScript.add('slow:60'); // slower than the 20 ms write bound
+      final s = MobileAuthSessionStorage(
+        secureStorage: f,
+        allowMemoryFallback: false,
+        platformTimeout: const Duration(milliseconds: 20),
+        readTimeout: const Duration(milliseconds: 500),
+        retryDelays: const [Duration(milliseconds: 5)],
+      );
+      expect((await s.readSession())!.refreshToken, 'r1');
+    });
+
+    test('a read that never answers gives up (and never deletes)', () async {
+      final f = _FakeSecure();
+      await _storage(f).saveSession(_session('r1'));
+      f.readScript.add('hang');
+      final s = MobileAuthSessionStorage(
+        secureStorage: f,
+        allowMemoryFallback: false,
+        platformTimeout: const Duration(milliseconds: 20),
+        readTimeout: const Duration(milliseconds: 80),
+        retryDelays: const [Duration(milliseconds: 5)],
+      );
+      expect(await s.readSession(), isNull);
+      expect(f.data.values.single, contains('r1'));
+    });
+
     test('secure write success is confirmed and restorable', () async {
       final f = _FakeSecure();
       final s = _storage(f);
