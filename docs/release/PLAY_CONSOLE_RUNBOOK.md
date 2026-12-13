@@ -13,6 +13,14 @@ Fixed identifiers: Android package `kz.boombala.app`. The app signs in with Goog
 - Play account type: **organization** accounts are exempt from the 12-testers/14-days rule; **personal** accounts created after 13 Nov 2023 need a closed test with at least 12 testers opted in for 14 continuous days before production access. For a 31 Dec 2026 demo from a personal account, closed testing must start by about 10 Dec.
 - Production API host (HTTPS) and the hosted privacy policy URL must exist (see `PRIVACY_AND_DELETION_REQUIREMENTS.md`). Without them the release build refuses to start.
 
+## 0.5 Platform requirements (verified 2026-12-13 against Google's pages; recheck before each upload)
+- **Target API**: new apps and updates must target Android 16 (API 36); the 31 Aug 2026 date has passed ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/11926878)). Flutter 3.44 sets `targetSdk 36`, `minSdk 24`, NDK 28.2.
+- **16 KB page size**: apps with native code targeting Android 15+ must support 16 KB pages on 64-bit devices; updates that do not will be blocked from 1 Feb 2027 ([Android docs](https://developer.android.com/guide/practices/page-sizes)). NDK r28+ and AGP 8.5.1+ (we use 8.11.1) align by default; `extractNativeLibs=false` is set.
+- **Personal accounts created after 13 Nov 2023**: closed test with at least 12 testers opted in for 14 continuous days before production access ([help](https://support.google.com/googleplay/android-developer/answer/14151465)).
+- **versionCode** must exceed the last uploaded code. Set `EXPECT_MIN_VERSION_CODE` to it when building.
+- `scripts/release/build_android_release.sh` now runs `scripts/release/check_android_platform.py` through `verify_release_binary.sh`: targetSdk >= 36, versionCode, 16 KB ELF alignment of arm64-v8a/x86_64 libraries (an APK is also zip-aligned). It was checked against a throwaway-key APK/AAB, `zipalign -c -P 16 4` and three negative fixtures. A real Play upload and a device run remain owner gates.
+- The Firebase file `mobile_app/android/app/google-services.json` lists no Android OAuth client; the Google Android OAuth clients (upload and Play App Signing SHA-1) live in Google Cloud (step 3.5) and must exist before Google sign-in works from a Play build.
+
 ## 1. Upload key (your machine, offline)
 Run once, keep the file and passwords in your password manager and an offline backup. Losing it needs a Play reset request.
 ```bash
@@ -80,3 +88,18 @@ Create a Closed testing track, add at least 12 testers (a Google Group works), p
 
 ## Owner minimum (what only you can do)
 1. Play developer account (organization preferred) and app record. 2. Generate and back up the upload key. 3. Google Cloud: consent screen to production, Web client, Android clients with both SHA-1. 4. Clerk production: Google connection with custom credentials, native Android app, publishable key. 5. Provide HTTPS API host, hosted privacy and deletion pages, approved consent version, support contact. 6. Create tester list and a synthetic review account. 7. Approve catalog and Kazakh text. 8. Give go/no-go for production rollout.
+
+## Status checklist (2026-12-13; update in place, do not copy elsewhere)
+| Item | State | Owner |
+|---|---|---|
+| targetSdk 36, minSdk 24, NDK 28 16 KB alignment | verified on throwaway-key APK/AAB (PR #73) | done |
+| Release script refuses placeholders, http, debug cert, wrong upload SHA-256 | in `build_android_release.sh` | done |
+| versionCode above last Play upload (`EXPECT_MIN_VERSION_CODE`) | pubspec is `0.1.0+1`; bump before each upload | engineering |
+| Upload key + Play App Signing, upload cert SHA-256 recorded | not created | owner |
+| Google OAuth Android clients (upload + Play signing SHA-1), Web client ID | not created | owner |
+| Clerk production instance, `pk_live_` key, `check_auth_config.py` clean | not created | owner |
+| Privacy policy URL, consent version, data-safety form, content rating | not provided | owner/Legal |
+| Account deletion URL for Play (web path) | depends on backend deletion PRs | owner/Jarvis |
+| Closed test 12 testers x 14 days (personal account) or organization account | undecided | owner |
+| Physical-device acceptance FL-P1-03 | protocol ready: `qa-evidence-auth-v2/ANDROID_DEVICE_ACCEPTANCE.md` on PR #62 | needs a phone |
+| Production signing, upload, rollout | not started | owner gate |

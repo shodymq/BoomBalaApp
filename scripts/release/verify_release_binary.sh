@@ -14,7 +14,9 @@
 #   - no payment-provider strings (online payments are off in V1);
 #   - production: Clerk key is pk_live_ for a non-development host, no pk_test_,
 #     the API URL is the expected https one and not a staging host;
-#   - Android: application id, no debuggable flag, dangerous permissions;
+#   - Android: application id, no debuggable flag, dangerous permissions,
+#     targetSdk >= 36, versionCode (> EXPECT_MIN_VERSION_CODE when set) and
+#     16 KB page-size alignment of 64-bit native libraries;
 #   - iOS: bundle id, production entitlements, no get-task-allow, no local
 #     networking ATS exception, Google return URL scheme, privacy manifest.
 set -euo pipefail
@@ -141,6 +143,13 @@ PYX
   done
   if grep -q 'AD_ID' <<<"$perms"; then bad "AD_ID permission present (Play ads declaration says no ads)"; fi
   ok "permission review done"
+  # targetSdk >= 36, versionCode (> EXPECT_MIN_VERSION_CODE when given) and Google Play's
+  # 16 KB page-size rule for 64-bit native libraries (see check_android_platform.py).
+  if python3 -I "$(dirname "$0")/check_android_platform.py" "$artifact" > "$tmp/platform.txt" 2>&1; then
+    sed 's/^/      /' "$tmp/platform.txt"; ok "targetSdk / versionCode / 16 KB page size"
+  else
+    sed 's/^/      /' "$tmp/platform.txt" >&2; bad "android platform checks failed (targetSdk / versionCode / 16 KB page size)"
+  fi
 else
   plist="$app/Info.plist"
   pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null; }
