@@ -207,4 +207,17 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// WCAG 2.4.2: each screen gets its own document title (screen readers and the tab strip announce it).
+const APP_TITLE = 'Boom Bala Admin';
+const titleByName = new Map<string, string>(
+  [...primaryNavigationItems, ...secondaryNavigationItems].map((item) => [item.name, item.label]),
+);
+titleByName.set('login', 'Вход');
+titleByName.set('dashboard', 'Дашборд');
+
+router.afterEach((to) => {
+  const label = typeof to.name === 'string' ? titleByName.get(to.name) : undefined;
+  document.title = label ? `${label} — ${APP_TITLE}` : APP_TITLE;
+});
+
 export default router;
