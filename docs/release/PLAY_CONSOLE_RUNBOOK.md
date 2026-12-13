@@ -88,3 +88,18 @@ Create a Closed testing track, add at least 12 testers (a Google Group works), p
 
 ## Owner minimum (what only you can do)
 1. Play developer account (organization preferred) and app record. 2. Generate and back up the upload key. 3. Google Cloud: consent screen to production, Web client, Android clients with both SHA-1. 4. Clerk production: Google connection with custom credentials, native Android app, publishable key. 5. Provide HTTPS API host, hosted privacy and deletion pages, approved consent version, support contact. 6. Create tester list and a synthetic review account. 7. Approve catalog and Kazakh text. 8. Give go/no-go for production rollout.
+
+## Status checklist (2026-12-13; update in place, do not copy elsewhere)
+| Item | State | Owner |
+|---|---|---|
+| targetSdk 36, minSdk 24, NDK 28 16 KB alignment | verified on throwaway-key APK/AAB (PR #73) | done |
+| Release script refuses placeholders, http, debug cert, wrong upload SHA-256 | in `build_android_release.sh` | done |
+| versionCode above last Play upload (`EXPECT_MIN_VERSION_CODE`) | pubspec is `0.1.0+1`; bump before each upload | engineering |
+| Upload key + Play App Signing, upload cert SHA-256 recorded | not created | owner |
+| Google OAuth Android clients (upload + Play signing SHA-1), Web client ID | not created | owner |
+| Clerk production instance, `pk_live_` key, `check_auth_config.py` clean | not created | owner |
+| Privacy policy URL, consent version, data-safety form, content rating | not provided | owner/Legal |
+| Account deletion URL for Play (web path) | depends on backend deletion PRs | owner/Jarvis |
+| Closed test 12 testers x 14 days (personal account) or organization account | undecided | owner |
+| Physical-device acceptance FL-P1-03 | protocol ready: `qa-evidence-auth-v2/ANDROID_DEVICE_ACCEPTANCE.md` on PR #62 | needs a phone |
+| Production signing, upload, rollout | not started | owner gate |
