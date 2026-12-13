@@ -29,8 +29,8 @@
     </article>
 
     <form class="admin-list-record" @submit.prevent="create">
-      <input v-model.trim="form.title" class="admin-control" placeholder="Заголовок" maxlength="100" required />
-      <textarea v-model.trim="form.body" class="admin-control" placeholder="Текст сообщения" maxlength="500" required />
+      <input v-model.trim="form.title" class="admin-control" aria-label="Заголовок" placeholder="Заголовок" maxlength="100" required />
+      <textarea v-model.trim="form.body" class="admin-control" aria-label="Текст сообщения" placeholder="Текст сообщения" maxlength="500" required />
       <select v-model="form.audience_mode" class="admin-control" aria-label="Аудитория">
         <option value="all">Все пользователи</option>
         <option value="birthday">Скоро день рождения ребёнка</option>
@@ -56,7 +56,7 @@
       </select>
       <label v-if="form.mode === 'scheduled'" class="admin-field">
         <span>Дата и время, Asia/Almaty</span>
-        <input v-model="form.scheduled_at" class="admin-control" type="datetime-local" required />
+        <input v-model="form.scheduled_at" class="admin-control" type="datetime-local" aria-label="Дата и время отправки" required />
       </label>
 
       <div v-if="canSubmit" class="admin-list-record" aria-label="Предпросмотр уведомления">
