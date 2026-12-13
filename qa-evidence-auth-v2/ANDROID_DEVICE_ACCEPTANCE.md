@@ -118,3 +118,14 @@ Do not paste screenshots of the key.
 
 ## Emulator result (not a physical device)
 Fixed build (25 s read / 28 s restore), backend 0a1bc296: 20/20 attempts kept the session after kill at +0/+2.5/+6/+12 s (first read 0.9-4.1 s, 0 timeouts). Before the fix on 112e440: 5/8 lost with data intact on disk. Emulator Keystore is not proof: run the table above on a real phone.
+
+## 6. Added 2026-12-13: release-build and platform checks on the same phone
+
+Run after section 3 (the Keystore matrix needs the debug build; these need the release build).
+
+1. Build the release APK with a throwaway key (never the real upload key) using the dart-defines in `docs/release/RELEASE_BUILD_RUN.md`, then
+   `python3 -I scripts/release/check_android_platform.py <apk>` must print `RESULT: PASS` (targetSdk 36, versionCode, 16 KB aligned 64-bit libraries). Script lives on PR shodymq/BoomBalaApp#73.
+2. On the phone: `adb shell getconf PAGE_SIZE` (4096 or 16384). If an Android 15+ device offers developer option "Boot with 16 KB page size", boot it once and repeat sections 2-3 for the "+2 s" row: the app must start and keep the session.
+3. Release build only: no `SSDIAG` lines in logcat, `adb shell dumpsys package kz.boombala.app | grep -E "versionCode|targetSdk|flags"` shows no `DEBUGGABLE`, and `run-as` is refused.
+4. Google sign-in (needs the owner's Google OAuth Android client with the SHA-1 of the signing key in use): record success or the exact error code. Not testable with a throwaway key; owner gate.
+5. Record result per device in `docs/release/DEVICE_QA_MATRIX.md`.
