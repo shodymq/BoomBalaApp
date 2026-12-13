@@ -129,3 +129,27 @@ Run after section 3 (the Keystore matrix needs the debug build; these need the r
 3. Release build only: no `SSDIAG` lines in logcat, `adb shell dumpsys package kz.boombala.app | grep -E "versionCode|targetSdk|flags"` shows no `DEBUGGABLE`, and `run-as` is refused.
 4. Google sign-in (needs the owner's Google OAuth Android client with the SHA-1 of the signing key in use): record success or the exact error code. Not testable with a throwaway key; owner gate.
 5. Record result per device in `docs/release/DEVICE_QA_MATRIX.md`.
+
+## 7. Added 2026-12-14: dedicated test device only, and never touch existing installs
+
+Run this protocol **only on a phone that is handed over for testing**. It is not run on anyone's own phone.
+
+Pre-flight on the phone, before any install (write the output into the evidence folder):
+
+```bash
+adb devices -l                                   # exactly one device, the dedicated one
+adb shell pm list packages | grep -i -E "boombala|bala"   # is kz.boombala.app already there?
+adb shell dumpsys package kz.boombala.app | grep -E "versionName|versionCode|flags=|signatures|firstInstallTime|lastUpdateTime"
+adb shell pm list users                          # note secondary users / work profile
+```
+
+Rules:
+1. If `kz.boombala.app` is **not** installed: proceed with section 1.
+2. If it **is** installed: stop. Do not run `adb uninstall`, `pm clear`, `pm uninstall`, `adb install -r -d`, or a "clear data" from Settings. A debug APK signed with a different key would require an uninstall, which erases that app's data. Ask the device owner whether it is a test install they are happy to lose, and write the answer down. A same-signature `adb install -r` upgrade is the only update path that is allowed without asking.
+3. Never log in with a personal number, personal Google account or a real child's data. Fictional numbers and the disposable backend only (see the scope at the top).
+4. Do not enable or test push, payments, OTP/SMS or the child module in this run: they are OFF in the candidate and not part of FL-P1-03.
+5. When done, leave the phone as found: remove the test build only if the owner of the phone says so, and say in the evidence what was left installed.
+
+Result sheet to hand back (no secrets): device model, Android version, patch level, lock-screen type, page size, `adb shell getprop ro.product.manufacturer`, pre-flight output, the section 3 table, section 6 results, the build SHA-256 and the candidate commit.
+
+FL-P1-03 stays **open** until that sheet exists for at least one physical phone.
