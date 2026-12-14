@@ -12,6 +12,7 @@
 #   ANDROID_UPLOAD_CERT_SHA256    the upload certificate SHA-256 the owner recorded when the key was
 #                                 created (AA:BB:... or plain hex). The built bundle must be signed by exactly it.
 # Optional: MOBILE_REQUEST_FORMS_ENABLED=true (default false; needs LEAD_INTAKE_ACCEPTANCE_REF, see docs/release/REQUEST_FORMS_ENABLEMENT.md)
+# Optional: EXPECT_MIN_VERSION_CODE=<last versionCode uploaded to Play>; the build fails unless pubspec's versionCode is greater.
 # Optional: MOBILE_FIREBASE_ENABLED=true (only with the approved production Firebase/FCM setup; default off)
 set -euo pipefail
 set +x
