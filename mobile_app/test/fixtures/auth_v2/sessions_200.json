@@ -1,0 +1,1 @@
+{"items": [{"sessionId": "s-current", "current": true, "createdAt": "2026-05-01T08:00:00Z", "lastUsedAt": "2026-05-02T08:00:00Z", "expiresAt": "2026-06-01T08:00:00Z", "platform": "android", "label": "Pixel 8"}, {"sessionId": "s-other", "current": false, "createdAt": "2026-04-01T08:00:00Z", "lastUsedAt": "2026-04-20T08:00:00Z", "expiresAt": "2026-05-20T08:00:00Z"}]}

@@ -10,8 +10,7 @@ class RootNavigatorKeys {
 
   /// The main app navigator (used by notification deep links).
   final GlobalKey<NavigatorState> app;
-  final GlobalKey<NavigatorState> unauthenticated =
-      GlobalKey<NavigatorState>();
+  final GlobalKey<NavigatorState> unauthenticated = GlobalKey<NavigatorState>();
   final GlobalKey<NavigatorState> onboarding = GlobalKey<NavigatorState>();
 
   GlobalKey<NavigatorState> forState({

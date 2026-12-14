@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
+import '../domain/auth_state.dart';
 import '../domain/dev_login_repository.dart';
 import '../domain/mobile_auth_repository.dart';
 import '../domain/mobile_auth_session.dart';
@@ -27,6 +28,10 @@ class ApiMobileAuthRepository
   /// request history, customer QR) reach this path on a 401, so the UI must
   /// be told to leave the signed-in shell.
   void Function(MobileAuthSession revoked)? onSessionRevoked;
+
+  /// Called (before [onSessionRevoked]) when the refresh was refused with the
+  /// V2 `session_displaced` code, so the UI can say why.
+  void Function(MobileAuthSession displaced)? onSessionDisplaced;
 
   @override
   Future<Result<MobileAuthSession>> registerWithEmail({
@@ -311,6 +316,11 @@ class ApiMobileAuthRepository
             user: currentUser,
             phone: currentUser.phone,
             email: currentUser.email,
+            // /auth/me carries the fresh authState (Auth V2); when absent the
+            // cached hint is kept (older backend).
+            authState: AuthState.tryParse(
+              currentUserResponse.jsonBody?['authState'],
+            ),
           );
           await _sessionStorage.saveSession(
             updatedSession,
@@ -331,6 +341,7 @@ class ApiMobileAuthRepository
             // is retained in memory by the storage; report it honestly.
             return const Failure<MobileAuthSession?>(_persistFailureMessage);
           case _RefreshKind.unauthorized:
+          case _RefreshKind.displaced:
             // Only a refresh token that is STILL the current one may end the
             // session; a stale token's 401 must not destroy a newer session.
             final now = _sessionStorage.resolveCurrent(session);
@@ -340,6 +351,9 @@ class ApiMobileAuthRepository
               return const Failure<MobileAuthSession?>(_supersededMessage);
             }
             await _sessionStorage.clearSession();
+            if (outcome.kind == _RefreshKind.displaced) {
+              onSessionDisplaced?.call(session);
+            }
             onSessionRevoked?.call(session);
             return const Success<MobileAuthSession?>(null);
           case _RefreshKind.superseded:
@@ -393,6 +407,7 @@ class ApiMobileAuthRepository
         case _RefreshKind.superseded:
           return const Failure<MobileAuthSession>(_supersededMessage);
         case _RefreshKind.unauthorized:
+        case _RefreshKind.displaced:
           final now = await _sessionStorage.readSession();
           if (now == null ||
               now.refreshToken != token ||
@@ -400,6 +415,9 @@ class ApiMobileAuthRepository
             return const Failure<MobileAuthSession>(_supersededMessage);
           }
           await _sessionStorage.clearSession();
+          if (outcome.kind == _RefreshKind.displaced) {
+            onSessionDisplaced?.call(now);
+          }
           return const Failure<MobileAuthSession>(
             'Сессия больше не действительна. Войдите снова.',
           );
@@ -460,6 +478,12 @@ class ApiMobileAuthRepository
       }
     }
     if (response.statusCode == 401) {
+      // Auth V2: another account verified this number; the server tells a
+      // previously valid but revoked refresh token apart by this one code.
+      final error = response.jsonBody?['error'];
+      if (error is Map && error['code'] == 'session_displaced') {
+        return const _RefreshOutcome(_RefreshKind.displaced);
+      }
       return const _RefreshOutcome(_RefreshKind.unauthorized);
     }
     return const _RefreshOutcome(_RefreshKind.failed);
@@ -607,7 +631,14 @@ class ApiMobileAuthRepository
   }
 }
 
-enum _RefreshKind { persisted, notPersisted, unauthorized, superseded, failed }
+enum _RefreshKind {
+  persisted,
+  notPersisted,
+  unauthorized,
+  displaced,
+  superseded,
+  failed,
+}
 
 class _RefreshOutcome {
   const _RefreshOutcome(this.kind, [this.session]);

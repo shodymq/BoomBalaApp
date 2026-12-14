@@ -1,0 +1,1 @@
+{"access_token":"fx-access-5","refresh_token":"fx-refresh-5","token_type":"bearer","expires_in_seconds":900,"refresh_expires_in_seconds":2592000,"user":{"id":"fx-user-resumed"},"authState":{"phoneStatus":"absent","hasPassword":true,"capabilities":{"verifyPhone":true}}}

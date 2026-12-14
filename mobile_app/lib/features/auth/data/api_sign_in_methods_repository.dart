@@ -83,8 +83,11 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
     return response;
   }
 
-  static SignInMethods _parse(ApiClientResponse response) {
-    final body = response.jsonBody;
+  static SignInMethods _parse(ApiClientResponse response) =>
+      parseBody(response.jsonBody);
+
+  /// Parses the existing sign-in-methods DTO (also embedded in `/me/security`).
+  static SignInMethods parseBody(Map<String, dynamic>? body) {
     final raw = body?['identities'];
     if (raw is! List) throw const SignInMethodsException('bad_response');
     final identities = <SignInIdentity>[];

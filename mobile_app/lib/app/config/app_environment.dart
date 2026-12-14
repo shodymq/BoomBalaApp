@@ -161,7 +161,18 @@ abstract final class AppEnvironment {
     defaultValue: '',
   );
 
-  static bool get hasGoogleSignInConfig => isGoogleSignInConfigured(
+  static bool? _googleConfiguredTestOverride;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set googleConfiguredTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _googleConfiguredTestOverride = value;
+  }
+
+  static bool get hasGoogleSignInConfig =>
+      _googleConfiguredTestOverride ??
+      isGoogleSignInConfigured(
         platform: defaultTargetPlatform,
         serverClientId: googleServerClientId,
         iosClientId: googleIosClientId,
@@ -204,6 +215,27 @@ abstract final class AppEnvironment {
     _whatsappOtpTestOverride = value;
   }
 
+  /// Auth V2 phone + password. OFF by default and never switched on by a
+  /// release build on its own: it needs
+  /// `--dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED=true`, and the server has
+  /// its own per-flow flags (see PhoneV2Config).
+  static const _phonePasswordV2Requested = bool.fromEnvironment(
+    'MOBILE_PHONE_PASSWORD_V2_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _phonePasswordV2TestOverride;
+
+  static bool get phonePasswordV2Enabled =>
+      _phonePasswordV2TestOverride ?? _phonePasswordV2Requested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set phonePasswordV2TestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _phonePasswordV2TestOverride = value;
+  }
+
   static const _useMockBirthdayRequests = bool.fromEnvironment(
     'MOBILE_USE_MOCK_BIRTHDAY_REQUESTS',
     defaultValue: false,
@@ -229,6 +261,12 @@ abstract final class AppEnvironment {
 
   static const privacyPolicyUrl = String.fromEnvironment(
     'MOBILE_PRIVACY_POLICY_URL',
+    defaultValue: '',
+  );
+
+  /// Optional link to the terms of use shown on the Welcome screen.
+  static const termsUrl = String.fromEnvironment(
+    'MOBILE_TERMS_URL',
     defaultValue: '',
   );
 

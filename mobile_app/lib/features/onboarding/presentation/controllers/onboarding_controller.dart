@@ -38,6 +38,12 @@ class OnboardingController extends ChangeNotifier {
   OnboardingCompletion? get completion => _completion;
   bool get isRequired => _status == OnboardingStatus.required;
   bool get isComplete => _status == OnboardingStatus.complete;
+
+  /// FL-UX-02: the app (and push registration) may open only once the server
+  /// has confirmed onboarding/consent is complete. Idle, loading and error
+  /// are NOT completion: treating them as "not required" let a new account
+  /// reach Home without consent while the profile read was pending or failed.
+  bool get blocksApp => _status != OnboardingStatus.complete;
   bool get isLoading => _status == OnboardingStatus.loading;
   bool get isSubmitting => _status == OnboardingStatus.submitting;
 
