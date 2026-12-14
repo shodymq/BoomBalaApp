@@ -325,6 +325,11 @@ abstract final class AppEnvironment {
       configuredUrl: privacyPolicyUrl,
       consentVersion: privacyConsentVersion,
     );
+    validateSignInMethods(
+      environment: appEnv,
+      social: socialAuthEnabled,
+      phonePassword: phonePasswordV2Enabled,
+    );
     validateChildConsentVersion(
       environment: appEnv,
       releaseMode: kReleaseMode,
@@ -388,6 +393,21 @@ abstract final class AppEnvironment {
         placeholderMarkers.any(normalizedVersion.contains)) {
       throw StateError(
         'MOBILE_PRIVACY_CONSENT_VERSION must be an approved version in production.',
+      );
+    }
+  }
+
+  /// A store build with no sign-in method would be unusable.
+  static void validateSignInMethods({
+    required String environment,
+    required bool social,
+    required bool phonePassword,
+  }) {
+    final e = environment.trim().toLowerCase();
+    if ((e == 'production' || e == 'staging') && !social && !phonePassword) {
+      throw StateError(
+        'No sign-in method is enabled: set MOBILE_PHONE_PASSWORD_V2_ENABLED=true '
+        'or MOBILE_SOCIAL_AUTH_ENABLED=true.',
       );
     }
   }

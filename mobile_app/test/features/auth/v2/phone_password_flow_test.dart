@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
@@ -163,8 +164,34 @@ void main() {
             const PhoneV2Config(loginEnabled: true, resumeEnabled: true),
       }.entries) {
         testWidgets(
+            'Option A: recovery info never mentions Google/Apple (${locale.languageCode}, ${cfg.key})',
+            (tester) async {
+          AppEnvironment.socialAuthTestOverride = false;
+          addTearDown(() => AppEnvironment.socialAuthTestOverride = null);
+          final env = _Env(config: cfg.value);
+          await _pump(tester, env,
+              step: PhoneV2Step.gateway,
+              phone: '+77011234567',
+              locale: locale,
+              size: const Size(320, 640),
+              textScale: 1.5);
+          await tester.pumpAndSettle();
+          final forgot = find.byKey(const ValueKey('v2-gateway-forgot'));
+          await tester.ensureVisible(forgot);
+          await tester.tap(forgot);
+          await tester.pumpAndSettle();
+          final text = tester
+              .widget<Text>(find.byKey(const ValueKey('v2-recovery-info')))
+              .data!;
+          expect(text, isNot(contains('Google')));
+          expect(text, isNot(contains('Apple')));
+          expect(tester.takeException(), isNull);
+        });
+        testWidgets(
             'no-OTP: forgot is always there and honest (${locale.languageCode}, ${cfg.key})',
             (tester) async {
+          AppEnvironment.socialAuthTestOverride = true;
+          addTearDown(() => AppEnvironment.socialAuthTestOverride = null);
           final env = _Env(config: cfg.value);
           await _pump(tester, env,
               step: PhoneV2Step.gateway,

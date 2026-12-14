@@ -459,8 +459,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               const SizedBox(height: SKSpacing.x2),
               Text(
                 l.t(
-                  '• имя, телефон, e-mail, фото\n• дети и их даты рождения\n• данные в заявках на праздник и обращениях\n• токены push-уведомлений, все входы на всех устройствах\n• вход через Google/Apple в Boom Bala',
-                  '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер\n• Boom Bala-ға Google/Apple арқылы кіру',
+                  '• имя, телефон, e-mail, фото\n• дети и их даты рождения\n• данные в заявках на праздник и обращениях\n• токены push-уведомлений, все входы на всех устройствах'
+                      '${AppEnvironment.socialAuthEnabled ? '\n• вход через Google/Apple в Boom Bala' : ''}',
+                  '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер'
+                      '${AppEnvironment.socialAuthEnabled ? '\n• Boom Bala-ға Google/Apple арқылы кіру' : ''}',
                 ),
                 style: text.bodyMedium,
               ),

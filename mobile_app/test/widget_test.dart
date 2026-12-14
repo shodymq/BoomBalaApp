@@ -74,6 +74,31 @@ void main() {
     expect(AppEnvironment.hasGoogleSignInConfig, isFalse);
   });
 
+  testWidgets(
+      'Option A (V1): unauthenticated app opens the gate without any social entry',
+      (tester) async {
+    AppEnvironment.socialAuthTestOverride = false;
+    AppEnvironment.googleConfiguredTestOverride = null;
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const StarKidsApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BBLogo), findsOneWidget);
+    expect(find.text('Продолжить с Google'), findsNothing);
+    expect(find.byKey(const ValueKey('sign-in-google')), findsNothing);
+    expect(find.byKey(const ValueKey('sign-in-apple')), findsNothing);
+    expect(find.text('Номер телефона'), findsNothing);
+    expect(find.text('Код подтверждения'), findsNothing);
+    expect(
+      find.text('Социальный вход пока не настроен для этого окружения.'),
+      findsNothing,
+    );
+    expect(find.byType(ClerkAuth), findsNothing);
+  });
+
   testWidgets('unauthenticated app opens social auth gate', (
     WidgetTester tester,
   ) async {

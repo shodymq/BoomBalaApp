@@ -44,4 +44,20 @@ void main() {
           version: 'v1-pending-legal');
     });
   });
+
+  group('sign-in method guard', () {
+    void v(String env, bool social, bool phone) =>
+        AppEnvironment.validateSignInMethods(
+            environment: env, social: social, phonePassword: phone);
+    test('a production build with no sign-in method is refused', () {
+      expect(() => v('production', false, false), throwsStateError);
+      expect(() => v('staging', false, false), throwsStateError);
+    });
+    test('Option A (phone+password) and social-only pass; development is free',
+        () {
+      v('production', false, true);
+      v('production', true, false);
+      v('development', false, false);
+    });
+  });
 }

@@ -35,6 +35,11 @@ else
   MOBILE_CLERK_PUBLISHABLE_KEY=""; MOBILE_GOOGLE_SERVER_CLIENT_ID=""
 fi
 export EXPECT_SOCIAL_AUTH="$social"
+# Phone + password (Auth V2) is the sign-in method of Option A: on by default when
+# social is off, and a build with neither method is refused (nobody could sign in).
+phone_v2="${MOBILE_PHONE_PASSWORD_V2_ENABLED:-$([[ "$social" == "false" ]] && echo true || echo false)}"
+[[ "$phone_v2" == "true" || "$phone_v2" == "false" ]] || { echo "MOBILE_PHONE_PASSWORD_V2_ENABLED must be exactly true or false" >&2; exit 2; }
+if [[ "$social" == "false" && "$phone_v2" != "true" ]]; then echo "Option A needs MOBILE_PHONE_PASSWORD_V2_ENABLED=true (no other sign-in method)" >&2; exit 2; fi
 
 missing=0
 for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION \
@@ -99,6 +104,7 @@ flutter build appbundle --release \
   --dart-define=MOBILE_TERMS_URL="${MOBILE_TERMS_URL:-}" \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
   --dart-define=MOBILE_SOCIAL_AUTH_ENABLED="$social" \
+  --dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED="$phone_v2" \
   --dart-define=MOBILE_CLERK_PUBLISHABLE_KEY="$MOBILE_CLERK_PUBLISHABLE_KEY" \
   --dart-define=MOBILE_GOOGLE_SERVER_CLIENT_ID="$MOBILE_GOOGLE_SERVER_CLIENT_ID" \
   --dart-define=MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}" \
