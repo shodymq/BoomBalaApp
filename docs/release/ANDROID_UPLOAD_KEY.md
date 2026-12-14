@@ -73,6 +73,10 @@ installed from Play are signed with it, not with the upload key.
 
 ## 5. Build the AAB on this Mac
 
+**Easiest way (added 2026-12-14):** `scripts/release/owner_build_android.sh production` does the
+steps below for you: hidden password prompt, fingerprint shown from the keystore for you to confirm,
+build, verification, evidence file. It never uploads. The manual commands remain for reference.
+
 The secrets are entered into the shell for this one session only, not into
 files:
 
