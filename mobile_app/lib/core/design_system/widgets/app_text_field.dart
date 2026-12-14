@@ -149,8 +149,8 @@ class _AppTextFieldState extends State<AppTextField> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.error_outline_rounded,
-                  size: 14, color: c.danger),
+              child:
+                  Icon(Icons.error_outline_rounded, size: 14, color: c.danger),
             ),
             const SizedBox(width: 4),
             // Long (e.g. Kazakh, large text) messages wrap instead of overflowing.

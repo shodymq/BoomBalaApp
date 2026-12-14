@@ -5,124 +5,82 @@
 // / StarKidsShadows / SK remain unchanged for backward compatibility.
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 // ── Typography ──────────────────────────────────────────────────────────────
 //
-// Brand pairing from boombala.kz: Nunito (display, nav, buttons, prices)
-// + Onest (body). Both ship Cyrillic. Resolved through google_fonts, as the
-// app already did; bundling the font files is a tracked follow-up.
+// Play Hub Polish (design handoff 2026-12-10): Onest 400 / 500 / 700 for every
+// style. Onest is bundled as a variable font (assets/fonts/, SIL OFL 1.1), so
+// nothing is downloaded at runtime and google_fonts is no longer used.
+// Onest lacks the Kazakh-specific Cyrillic letters (Ә Ғ Қ Ң Ө Ұ Ү Һ І), so
+// every style falls back to bundled Nunito Regular, which has them.
 
 abstract final class SKTypography {
-  /// Registered google_fonts family names (e.g. `Nunito_900`), usable in raw
-  /// `TextStyle(fontFamily: ...)`. Bundled Geist/Fraunces have no Cyrillic.
-  static String get display =>
-      GoogleFonts.nunito(fontWeight: FontWeight.w900).fontFamily!;
-  static String get body => GoogleFonts.onest().fontFamily!;
-  static String get mono => body;
-  static List<String> get bodyFallback =>
-      [GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!];
+  static const family = 'Onest';
+  static const fallbackFamily = 'Nunito';
+
+  /// Raw `fontFamily` for call sites that build a `TextStyle` by hand; set
+  /// `fontWeight` (400 / 500 / 700) next to it.
+  static const display = family;
+  static const body = family;
+  static const mono = family;
+  static const bodyFallback = [fallbackFamily];
 }
 
-/// Text style helpers — getters so Google Fonts can resolve lazily.
-/// Colors are NOT baked in; always call [copyWith(color: c.textPrimary)].
+/// Text style helpers. Colors are NOT baked in; always call
+/// `copyWith(color: c.textPrimary)`.
 abstract final class SKTextStyles {
-  // Display — Nunito 900 (site H1/H2), tight tracking
-  static TextStyle get d1 => GoogleFonts.nunito(
-        fontSize: 40,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -1.0,
-        height: 1.04,
-      );
-  static TextStyle get d2 => GoogleFonts.nunito(
-        fontSize: 32,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.8,
-        height: 1.06,
-      );
-  static TextStyle get d3 => GoogleFonts.nunito(
-        fontSize: 26,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.5,
-        height: 1.1,
-      );
-  static TextStyle get h1 => GoogleFonts.nunito(
-        fontSize: 22,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.3,
-        height: 1.15,
-      );
-  static TextStyle get h2 => GoogleFonts.nunito(
-        fontSize: 19,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.2,
-        height: 1.2,
-      );
-  static TextStyle get h3 => GoogleFonts.nunito(
-        fontSize: 17,
-        fontWeight: FontWeight.w800,
-        height: 1.25,
+  static const _fb = SKTypography.bodyFallback;
+
+  static TextStyle _t(
+    double size,
+    FontWeight weight, {
+    double height = 1.3,
+    double letterSpacing = 0,
+    List<FontFeature>? features,
+  }) =>
+      TextStyle(
+        fontFamily: SKTypography.family,
+        fontFamilyFallback: _fb,
+        fontSize: size,
+        fontWeight: weight,
+        height: height,
+        letterSpacing: letterSpacing,
+        fontFeatures: features,
       );
 
-  /// Buttons, nav labels, badges, prices: Nunito 800.
-  static TextStyle get button => GoogleFonts.nunito(
-        fontSize: 17,
-        fontWeight: FontWeight.w800,
-        height: 1.1,
-      );
-  static TextStyle get nav => GoogleFonts.nunito(
-        fontSize: 12,
-        fontWeight: FontWeight.w800,
-        height: 1.1,
-      );
+  // Display / headings: Onest 700.
+  static TextStyle get d1 =>
+      _t(40, FontWeight.w700, height: 1.04, letterSpacing: -1.0);
+  static TextStyle get d2 =>
+      _t(32, FontWeight.w700, height: 1.06, letterSpacing: -0.8);
+  static TextStyle get d3 =>
+      _t(26, FontWeight.w700, height: 1.1, letterSpacing: -0.5);
+  static TextStyle get h1 =>
+      _t(22, FontWeight.w700, height: 1.15, letterSpacing: -0.3);
+  static TextStyle get h2 =>
+      _t(19, FontWeight.w700, height: 1.2, letterSpacing: -0.2);
+  static TextStyle get h3 => _t(17, FontWeight.w700, height: 1.25);
 
-  /// Uppercase eyebrow, tracking .14em like the site hero label.
-  static TextStyle get eyebrow => GoogleFonts.nunito(
-        fontSize: 13,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.8,
-        height: 1.25,
-      );
-  static TextStyle get price => GoogleFonts.nunito(
-        fontSize: 28,
-        fontWeight: FontWeight.w900,
-        height: 1.05,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+  /// Buttons, nav labels, badges, prices: Onest 700 (labels 500 where quiet).
+  static TextStyle get button => _t(17, FontWeight.w700, height: 1.1);
+  static TextStyle get nav => _t(12, FontWeight.w500, height: 1.1);
 
-  /// Onest lacks the Kazakh-specific Cyrillic letters (Ә Ғ Қ Ң Ө Ұ Ү Һ І),
-  /// so every body style falls back to Nunito Regular, which has them.
-  static List<String> get bodyFallback =>
-      [GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!];
+  /// Uppercase eyebrow.
+  static TextStyle get eyebrow =>
+      _t(12, FontWeight.w700, height: 1.25, letterSpacing: 1.4);
+  static TextStyle get price => _t(26, FontWeight.w700,
+      height: 1.05, features: const [FontFeature.tabularFigures()]);
 
-  // Body — Onest
-  static TextStyle get bodyL => GoogleFonts.onest(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        height: 1.5,
-      ).copyWith(fontFamilyFallback: bodyFallback);
-  static TextStyle get body => GoogleFonts.onest(
-        fontSize: 15,
-        fontWeight: FontWeight.w400,
-        height: 1.5,
-      ).copyWith(fontFamilyFallback: bodyFallback);
-  static TextStyle get small => GoogleFonts.onest(
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
-        height: 1.4,
-      ).copyWith(fontFamilyFallback: bodyFallback);
-  static TextStyle get micro => GoogleFonts.onest(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
-      ).copyWith(fontFamilyFallback: bodyFallback);
-
-  static TextStyle get mono => GoogleFonts.onest(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.5,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ).copyWith(fontFamilyFallback: bodyFallback);
+  // Body: Onest 400 / 500.
+  static TextStyle get bodyL => _t(16, FontWeight.w400, height: 1.5);
+  static TextStyle get body => _t(15, FontWeight.w400, height: 1.5);
+  static TextStyle get small => _t(13, FontWeight.w400, height: 1.4);
+  static TextStyle get micro =>
+      _t(12, FontWeight.w500, height: 1.3, letterSpacing: 0.3);
+  static TextStyle get mono => _t(12, FontWeight.w500,
+      height: 1.3,
+      letterSpacing: 0.4,
+      features: const [FontFeature.tabularFigures()]);
 }
 
 // ── Spacing (4-pt scale) ────────────────────────────────────────────────────
@@ -139,7 +97,7 @@ abstract final class SKSpacing {
   static const x10 = 40.0;
   static const x12 = 48.0;
   static const gutter = 16.0;
-  static const tapTarget = 44.0; // a11y minimum
+  static const tapTarget = 48.0; // a11y minimum (Play Hub handoff)
 }
 
 // ── Radius ──────────────────────────────────────────────────────────────────
@@ -151,6 +109,12 @@ abstract final class SKRadius {
   static const lg = 24.0; // cards (site rounded-3xl)
   static const xl = 32.0; // hero cards, sheets (site rounded-[2rem])
   static const pill = 9999.0;
+
+  // Play Hub Polish handoff radii.
+  static const control = 13.0;
+  static const button = 15.0;
+  static const card = 22.0;
+  static const nav = 26.0;
 }
 
 // ── Shadows / elevation ─────────────────────────────────────────────────────

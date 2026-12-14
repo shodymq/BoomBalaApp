@@ -291,7 +291,6 @@ class ProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
-
   Future<void> retry() async {
     await load();
   }

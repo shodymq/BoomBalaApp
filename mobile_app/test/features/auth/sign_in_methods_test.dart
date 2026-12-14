@@ -66,7 +66,8 @@ class _Storage extends MobileAuthSessionStorage {
 
 void main() {
   test('domain mirrors the last-method guard', () {
-    const one = SignInMethods(identities: [SignInIdentity(id: 'a', method: 'google')]);
+    const one =
+        SignInMethods(identities: [SignInIdentity(id: 'a', method: 'google')]);
     expect(one.canUnlink('a'), isFalse);
     const withPhone = SignInMethods(
       identities: [SignInIdentity(id: 'a', method: 'google')],
@@ -77,7 +78,8 @@ void main() {
     expect(withPhone.canUnlink('missing'), isFalse);
   });
 
-  test('controller links, refuses to remove the last method, reports conflicts', () async {
+  test('controller links, refuses to remove the last method, reports conflicts',
+      () async {
     final repo = _FakeRepo();
     final c = SignInMethodsController(repository: repo);
     await c.load();
@@ -111,7 +113,11 @@ void main() {
     final client = MockClient((request) async {
       requests.add(request);
       if (request.url.path.endsWith('/unlink')) {
-        return http.Response(jsonEncode({'error': {'code': 'last_sign_in_method'}}), 409);
+        return http.Response(
+            jsonEncode({
+              'error': {'code': 'last_sign_in_method'}
+            }),
+            409);
       }
       return http.Response(jsonEncode(_two), 200);
     });
@@ -123,7 +129,8 @@ void main() {
       verifiedAt: DateTime(2026, 1, 1),
     ));
     final repo = ApiSignInMethodsRepository(
-      apiClient: ApiClient(baseUrl: 'https://api.test/api/v1/mobile', httpClient: client),
+      apiClient: ApiClient(
+          baseUrl: 'https://api.test/api/v1/mobile', httpClient: client),
       sessionStorage: storage,
     );
 
@@ -133,13 +140,19 @@ void main() {
 
     await repo.linkClerk('fresh-token');
     expect(requests.last.url.path, '/api/v1/mobile/me/sign-in-methods/clerk');
-    expect(jsonDecode(requests.last.body), {'clerkSessionToken': 'fresh-token'});
+    expect(
+        jsonDecode(requests.last.body), {'clerkSessionToken': 'fresh-token'});
     expect(requests.last.headers['Authorization'], 'Bearer acc');
 
     await expectLater(
-      repo.unlink('i2', const SignInProof.phone(phoneVerificationId: 'v', phoneCode: '123456')),
-      throwsA(isA<SignInMethodsException>().having((e) => e.code, 'code', 'last_sign_in_method')),
+      repo.unlink(
+          'i2',
+          const SignInProof.phone(
+              phoneVerificationId: 'v', phoneCode: '123456')),
+      throwsA(isA<SignInMethodsException>()
+          .having((e) => e.code, 'code', 'last_sign_in_method')),
     );
-    expect(jsonDecode(requests.last.body), {'phoneVerificationId': 'v', 'phoneCode': '123456'});
+    expect(jsonDecode(requests.last.body),
+        {'phoneVerificationId': 'v', 'phoneCode': '123456'});
   });
 }

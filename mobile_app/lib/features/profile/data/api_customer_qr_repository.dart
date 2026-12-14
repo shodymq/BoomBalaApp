@@ -12,9 +12,9 @@ class ApiCustomerQrRepository implements CustomerQrRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required MobileAuthRepository authRepository,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage,
-       _authRepository = authRepository;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage,
+        _authRepository = authRepository;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;

@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Screenshot harness (widget-test render, not a device). Nunito/Onest come
-/// from the bundled google_fonts/ assets, so type matches the app.
+/// Screenshot harness (widget-test render, not a device). Onest/Nunito come
+/// from the bundled assets/fonts/ files, so type matches the app.
 final shotKey = GlobalKey();
 const shotDir =
     String.fromEnvironment('SHOT_DIR', defaultValue: '/tmp/bb_shots');
@@ -32,6 +32,14 @@ Future<void> loadShotFonts() async {
   }
 
   await alias('Roboto', 'Roboto-Regular.ttf');
+  // App fonts (flutter test runs with asset fonts disabled).
+  for (final f in const {
+    'Onest': 'assets/fonts/Onest-VariableFont_wght.ttf',
+    'Nunito': 'assets/fonts/Nunito-Regular.ttf',
+  }.entries) {
+    final l = FontLoader(f.key)..addFont(_bytes(f.value));
+    await l.load();
+  }
 }
 
 Future<void> shot(WidgetTester tester, String name) async {

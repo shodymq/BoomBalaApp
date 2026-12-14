@@ -391,18 +391,28 @@ void main() {
       expect(find.textContaining('перестанет работать'), findsOneWidget);
 
       // Continue is disabled until the user confirms.
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-continue')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-continue')));
       await tester.pump();
       expect(env.controller.isAuthenticated, isFalse);
 
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-copy')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-copy')));
       await tester.pump();
       expect(env.secret.events, contains('copy'));
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-share')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-share')));
       await tester.pump();
       expect(env.secret.events, contains('share'));
 
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-saved')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-saved')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-continue')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-continue')));
       await tester.pump();
@@ -464,8 +474,8 @@ void main() {
       final env = _Env();
       await _pump(tester, env, step: PhoneV2Step.resume);
       await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const ValueKey('v2-handle')), 'fx7k9-m2pq4 r8t0v wxy3z 3a5b6-c5');
+      await tester.enterText(find.byKey(const ValueKey('v2-handle')),
+          'fx7k9-m2pq4 r8t0v wxy3z 3a5b6-c5');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-resume-submit')));

@@ -36,19 +36,24 @@ class GlassBottomNav extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final bottomInset = mq.padding.bottom;
 
-    // Site header language: solid paper surface with a hairline `line` edge.
-    // Bars keep a fixed height, so labels follow system text size only up to 1.15x.
+    // Play Hub Polish: a surface bar with rounded top corners and a hairline
+    // edge. The selected item lifts out of the bar in a purple disc. Labels
+    // follow the system text size up to 1.3x (the bar has a fixed height and
+    // each label scales down to fit instead of clipping).
     return MediaQuery(
-      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.3)),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.bg,
+          color: c.elevated,
           border: Border(top: BorderSide(color: c.hairline)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(SKRadius.nav),
+          ),
         ),
         child: Padding(
           padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottomInset),
           child: SizedBox(
-            height: 64,
+            height: 68,
             child: Row(
               children: items
                   .map(
@@ -85,54 +90,69 @@ class _NavBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    final color = active ? c.accent : c.textSecondary;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final labelColor = active ? c.accent : c.inactive;
     return Semantics(
       button: true,
       selected: active,
       label: item.label,
+      excludeSemantics: true,
       child: InkResponse(
+        key: ValueKey('nav-${item.id}'),
         onTap: onTap,
         radius: 36,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: SKMotion.fast,
-              curve: SKMotion.curve,
-              width: 56,
-              height: 30,
-              decoration: BoxDecoration(
-                color: active ? c.accentSoft : Colors.transparent,
-                borderRadius: BorderRadius.circular(SKRadius.pill),
-              ),
-              child: Icon(item.icon, size: 24, color: color),
-            ),
-            const SizedBox(height: 3),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                item.label,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: SKTextStyles.nav.copyWith(
-                  color: color,
-                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                  fontSize: 11.5,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: SKSpacing.tapTarget),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: SKTextStyles.nav.copyWith(
+                      color: labelColor,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            // Site "active page" mark: short yellow underline.
-            const SizedBox(height: 2),
-            AnimatedContainer(
-              duration: SKMotion.fast,
-              width: active ? 18 : 0,
-              height: 3,
-              decoration: BoxDecoration(
-                color: c.sun,
-                borderRadius: BorderRadius.circular(3),
+              // Icon: inline when idle, lifted into a purple disc when
+              // selected. Reduced motion keeps position and scale fixed.
+              AnimatedPositioned(
+                duration: reduced ? Duration.zero : SKMotion.base,
+                curve: SKMotion.curve,
+                top: active ? -10 : 8,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: reduced ? Duration.zero : SKMotion.base,
+                    curve: SKMotion.curve,
+                    width: active ? 44 : 28,
+                    height: active ? 44 : 28,
+                    decoration: BoxDecoration(
+                      color: active ? c.cta : Colors.transparent,
+                      shape: BoxShape.circle,
+                      border: active
+                          ? Border.all(color: c.elevated, width: 3)
+                          : null,
+                    ),
+                    child: Icon(
+                      item.icon,
+                      size: 24,
+                      color: active ? c.onSlab : c.inactive,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

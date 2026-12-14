@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/config/app_environment.dart';
 import '../../core/design_system/motion/bb_motion.dart';
 import '../../core/design_system/widgets/glass_bottom_nav.dart';
 import '../../core/l10n/app_l10n.dart';
@@ -19,22 +20,31 @@ class StarKidsRootNavigation extends StatefulWidget {
 }
 
 class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
+  /// MVP: Главная / Цены / Праздники / Профиль. Tickets and the QR centre
+  /// button belong to the commerce features and appear only when those are
+  /// enabled; their code is kept.
   List<GlassNavItem> _items(AppL10n l) => <GlassNavItem>[
         GlassNavItem(
             id: 'home',
             icon: Icons.home_rounded,
             label: l.t('Главная', 'Басты')),
         GlassNavItem(
-          id: 'tickets',
-          icon: Icons.confirmation_num_rounded,
-          label: l.t('Билеты', 'Билеттер'),
-        ),
-        const GlassNavItem(
-          id: 'actions',
-          icon: Icons.qr_code_rounded,
-          label: 'QR',
-          prominent: true,
-        ),
+            id: 'prices',
+            icon: Icons.sell_rounded,
+            label: l.t('Цены', 'Бағалар')),
+        if (AppEnvironment.onlinePaymentsEnabled) ...[
+          GlassNavItem(
+            id: 'tickets',
+            icon: Icons.confirmation_num_rounded,
+            label: l.t('Билеты', 'Билеттер'),
+          ),
+          const GlassNavItem(
+            id: 'actions',
+            icon: Icons.qr_code_rounded,
+            label: 'QR',
+            prominent: true,
+          ),
+        ],
         GlassNavItem(
             id: 'birthdays',
             icon: Icons.cake_rounded,
@@ -102,6 +112,7 @@ abstract final class RootTabCoordinator {
   static void _start(NavigatorState navigator, String id) {
     final route = switch (id) {
       'home' => AppRoutes.home,
+      'prices' => AppRoutes.prices,
       'tickets' => AppRoutes.tickets,
       'birthdays' => AppRoutes.birthdays,
       'profile' => AppRoutes.profile,

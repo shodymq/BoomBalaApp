@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_environment.dart';
+import '../../features/home/presentation/pages/play_hub_home_page.dart';
+import '../../features/prices_rules/presentation/pages/prices_page.dart';
 import '../../features/birthdays/presentation/pages/birthdays_page.dart';
 import '../../features/branches/presentation/pages/branch_selection_page.dart';
 import '../../features/branches/presentation/pages/branch_details_page.dart';
@@ -33,7 +36,14 @@ abstract final class AppRouter {
       case AppRoutes.branchSelection:
         return _page(const BranchSelectionPage(), settings);
       case AppRoutes.home:
-        return _tab(const HomePage(), settings);
+        // Play Hub MVP Home unless the commerce features are enabled; the
+        // legacy Home (tickets / loyalty / QR) stays in the codebase.
+        return _tab(
+          AppEnvironment.onlinePaymentsEnabled
+              ? const HomePage()
+              : const PlayHubHomePage(),
+          settings,
+        );
       case AppRoutes.branchDetails:
         return _page(const BranchDetailsPage(), settings);
       case AppRoutes.birthdays:
@@ -43,6 +53,8 @@ abstract final class AppRouter {
                 settings,
               )
             : _tab(const BirthdaysPage(), settings);
+      case AppRoutes.prices:
+        return _tab(const PricesPage(), settings);
       case AppRoutes.promotions:
         return _page(const PromotionsPage(), settings);
       case AppRoutes.promotionDetail:

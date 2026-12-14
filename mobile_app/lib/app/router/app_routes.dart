@@ -4,6 +4,7 @@ abstract final class AppRoutes {
   static const branchDetails = '/branches/details';
   static const home = '/home';
   static const birthdays = '/birthdays';
+  static const prices = '/prices';
   static const promotions = '/promotions';
   static const promotionDetail = '/promotions/detail';
   static const tickets = '/tickets';

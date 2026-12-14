@@ -52,8 +52,9 @@ void main() {
   });
 
   test('a plain 401 is just revoked (no displaced notice)', () async {
-    final (repo, events, storage) = await make(
-        () => json(401, {'error': {'code': 'invalid_token'}}));
+    final (repo, events, storage) = await make(() => json(401, {
+          'error': {'code': 'invalid_token'}
+        }));
     await repo.syncSession((await storage.readSession())!);
     expect(events, ['revoked']);
   });

@@ -370,7 +370,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   }
 
   Widget _done(AppL10n l, TextTheme text) {
-    return Padding(
+    // Scrolls: long copy at large text sizes must never overflow.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(SKSpacing.x5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,7 +423,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               style: text.bodyMedium,
             ),
           ],
-          const Spacer(),
+          const SizedBox(height: SKSpacing.x8),
           PrimaryButton(
             label: l.t('Готово', 'Дайын'),
             onPressed: () async {

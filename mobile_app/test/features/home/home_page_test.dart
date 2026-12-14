@@ -319,6 +319,7 @@ void main() {
     await _pumpHome(tester, tickets: const [], childrenController: children);
     await tester.pumpAndSettle();
 
+    await _reveal(tester, find.byKey(const ValueKey('home-children-success')));
     expect(find.byKey(const ValueKey('home-children-success')), findsOneWidget);
     expect(find.text('Алия, Мирас'), findsOneWidget);
     expect(find.textContaining('2 ребёнка'), findsNothing);
@@ -347,6 +348,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _reveal(tester, find.byKey(const ValueKey('home-loyalty-summary')));
     expect(find.byKey(const ValueKey('home-loyalty-summary')), findsOneWidget);
     expect(find.text('1 250 доступно'), findsOneWidget);
     children.dispose();
@@ -365,8 +367,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home-no-tickets')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-loyalty-error')), findsOneWidget);
     expect(find.text('Купить билет'), findsOneWidget);
+    await _reveal(tester, find.byKey(const ValueKey('home-loyalty-error')));
+    expect(find.byKey(const ValueKey('home-loyalty-error')), findsOneWidget);
     children.dispose();
   });
 
@@ -665,12 +668,25 @@ void main() {
       requests: [_request()],
     );
     await tester.pumpAndSettle();
+    await _reveal(tester, find.text('Открыть заявку'));
     await tester.tap(find.text('Открыть заявку'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои заявки'), findsOneWidget);
     children.dispose();
   });
+}
+
+/// Home is a lazy list: bring a section that is below the fold into view.
+Future<void> _reveal(WidgetTester tester, Finder f) async {
+  if (f.evaluate().isNotEmpty) {
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    return;
+  }
+  await tester.scrollUntilVisible(f, 200,
+      scrollable: find.byType(Scrollable).first, maxScrolls: 40);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpHome(

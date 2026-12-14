@@ -1360,25 +1360,27 @@ class _HighlightedDateChip extends StatelessWidget {
         children: [
           Icon(Icons.cake_rounded, size: 16, color: c.cta),
           const SizedBox(width: SKSpacing.x2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
-                  color: c.cta,
-                  fontWeight: FontWeight.w700,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: c.cta,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              Text(
-                value,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: c.cta,
-                  fontWeight: FontWeight.w800,
+                Text(
+                  value,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: c.cta,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

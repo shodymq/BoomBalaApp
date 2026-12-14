@@ -9,9 +9,9 @@ class ApiPricesRulesRepository implements PricesRulesRepository {
   ApiPricesRulesRepository({
     required ApiClient apiClient,
     PricesRulesRepository? fallbackRepository,
-  }) : _apiClient = apiClient,
-       _fallbackRepository =
-           fallbackRepository ?? const SeedPricesRulesRepository();
+  })  : _apiClient = apiClient,
+        _fallbackRepository =
+            fallbackRepository ?? const SeedPricesRulesRepository();
 
   final ApiClient _apiClient;
   final PricesRulesRepository _fallbackRepository;
