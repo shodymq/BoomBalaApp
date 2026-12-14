@@ -40,7 +40,7 @@ class PhonePasswordFlowPage extends StatefulWidget {
   /// block enables it AND lists an OTP transport. Otherwise the honest
   /// "unavailable" dialog is shown (no fake flow).
   final Widget Function(BuildContext context, String phone)?
-  recoveryPageBuilder;
+      recoveryPageBuilder;
 
   final MobileAuthController controller;
   final String consentVersion;
@@ -216,9 +216,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         PhoneV2PrimaryButton(
           key: const ValueKey('v2-phone-continue'),
           label: l.t('Продолжить', 'Жалғастыру'),
-          onPressed: _normalizedPhone == null
-              ? null
-              : () => _go(PhoneV2Step.gateway),
+          onPressed:
+              _normalizedPhone == null ? null : () => _go(PhoneV2Step.gateway),
         ),
       ],
     );
@@ -516,9 +515,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-create-submit'),
           label: l.t('Создать аккаунт', 'Аккаунт құру'),
           busy: _c.isBusy,
-          onPressed: (_passwordValid && _consent && _canSubmit)
-              ? _create
-              : null,
+          onPressed:
+              (_passwordValid && _consent && _canSubmit) ? _create : null,
         ),
       ],
     );
@@ -544,10 +542,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       onBack: _c.isBusy
           ? null
           : () => _go(
-              _normalizedPhone == null
-                  ? PhoneV2Step.phone
-                  : PhoneV2Step.gateway,
-            ),
+                _normalizedPhone == null
+                    ? PhoneV2Step.phone
+                    : PhoneV2Step.gateway,
+              ),
       children: [
         AppTextField(
           key: const ValueKey('v2-handle'),
@@ -588,8 +586,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-resume-submit'),
           label: l.t('Войти', 'Кіру'),
           busy: _c.isBusy,
-          onPressed:
-              (RecoveryHandleFormat.isValid(
+          onPressed: (RecoveryHandleFormat.isValid(
                     RecoveryHandleFormat.normalizeInput(_handle.text),
                   ) &&
                   _passwordValid &&

@@ -15,7 +15,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows an unavailable notice and no form when request forms are off',
+  testWidgets(
+      'shows an unavailable notice and no form when request forms are off',
       (WidgetTester tester) async {
     AppEnvironment.requestFormsTestOverride = false;
     addTearDown(() => AppEnvironment.requestFormsTestOverride = null);
@@ -28,7 +29,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Онлайн-заявки скоро появятся'), findsOneWidget);
+      expect(
+          find.textContaining('Онлайн-заявки скоро появятся'), findsOneWidget);
       expect(find.text('Отправить заявку'), findsNothing);
       expect(find.text('Отправить запрос'), findsNothing);
     }

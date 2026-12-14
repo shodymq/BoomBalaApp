@@ -184,9 +184,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
         ).scale(1).clamp(1.0, 1.8);
         final slabHeight =
             (MediaQuery.sizeOf(context).height * 0.46 / textScale).clamp(
-              200.0,
-              460.0,
-            );
+          200.0,
+          460.0,
+        );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           // Light status-bar content over the violet slab.
           value: SystemUiOverlayStyle.light,
@@ -289,9 +289,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                       'Продолжить с Google',
                                       'Google-мен жалғастыру',
                                     ),
-                                    onPressed: loading
-                                        ? null
-                                        : _signInWithGoogle,
+                                    onPressed:
+                                        loading ? null : _signInWithGoogle,
                                     icon: Icons.account_circle_outlined,
                                   ),
                                 if (Theme.of(context).platform ==
@@ -306,17 +305,15 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                       context,
                                     ).t('Продолжить с Apple', 'Apple-мен кіру'),
                                     height: SKSpacing.tapTarget,
-                                    style:
-                                        Theme.of(context).brightness ==
+                                    style: Theme.of(context).brightness ==
                                             Brightness.dark
                                         ? SignInWithAppleButtonStyle.white
                                         : SignInWithAppleButtonStyle.black,
                                     borderRadius: const BorderRadius.all(
                                       Radius.circular(SKRadius.pill),
                                     ),
-                                    onPressed: loading
-                                        ? null
-                                        : _signInWithApple,
+                                    onPressed:
+                                        loading ? null : _signInWithApple,
                                   ),
                                 ],
                                 // WhatsApp code sign-in: opt-in per build, secondary to
@@ -334,24 +331,24 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     onPressed: loading
                                         ? null
                                         : () => showPhoneOtpSheet(
-                                            context,
-                                            title: AppL10n.of(context).t(
-                                              'Вход по номеру',
-                                              'Нөмір арқылы кіру',
+                                              context,
+                                              title: AppL10n.of(context).t(
+                                                'Вход по номеру',
+                                                'Нөмір арқылы кіру',
+                                              ),
+                                              requestCode: (phone, locale) =>
+                                                  _auth.requestPhoneSignInCode(
+                                                phone: phone,
+                                                locale: locale,
+                                              ),
+                                              verifyCode: (challenge, code) =>
+                                                  _auth.verifyPhoneSignIn(
+                                                phone: challenge.phone,
+                                                verificationId:
+                                                    challenge.verificationId,
+                                                code: code,
+                                              ),
                                             ),
-                                            requestCode: (phone, locale) =>
-                                                _auth.requestPhoneSignInCode(
-                                                  phone: phone,
-                                                  locale: locale,
-                                                ),
-                                            verifyCode: (challenge, code) =>
-                                                _auth.verifyPhoneSignIn(
-                                                  phone: challenge.phone,
-                                                  verificationId:
-                                                      challenge.verificationId,
-                                                  code: code,
-                                                ),
-                                          ),
                                   ),
                                 ],
                                 // Auth V2 phone + password: entry exists only behind
@@ -381,23 +378,23 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     onPressed: loading
                                         ? null
                                         : () => Navigator.of(context).push(
-                                            MaterialPageRoute<void>(
-                                              builder: (_) =>
-                                                  PhonePasswordFlowPage(
-                                                    controller: _auth,
-                                                    consentVersion: AppEnvironment
-                                                        .privacyConsentVersion,
-                                                    secretScreen:
-                                                        PlatformSecretScreen(),
-                                                    recoveryPageBuilder:
-                                                        _recoveryBuilder(),
-                                                    initialStep:
-                                                        _auth.sessionDisplaced
-                                                        ? PhoneV2Step.resume
-                                                        : PhoneV2Step.phone,
-                                                  ),
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    PhonePasswordFlowPage(
+                                                  controller: _auth,
+                                                  consentVersion: AppEnvironment
+                                                      .privacyConsentVersion,
+                                                  secretScreen:
+                                                      PlatformSecretScreen(),
+                                                  recoveryPageBuilder:
+                                                      _recoveryBuilder(),
+                                                  initialStep:
+                                                      _auth.sessionDisplaced
+                                                          ? PhoneV2Step.resume
+                                                          : PhoneV2Step.phone,
+                                                ),
+                                              ),
                                             ),
-                                          ),
                                   ),
                                 ],
                                 _legalLinks(context),
@@ -411,9 +408,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                       onPressed: loading
                                           ? null
                                           : () => showDevLoginSheet(
-                                              context,
-                                              _auth,
-                                            ),
+                                                context,
+                                                _auth,
+                                              ),
                                       child: const Text('Dev-вход (локально)'),
                                     ),
                                   ),

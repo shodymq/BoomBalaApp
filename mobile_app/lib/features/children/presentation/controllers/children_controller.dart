@@ -10,7 +10,7 @@ enum ChildFormStatus { idle, saving, error }
 
 class ChildrenController extends ChangeNotifier {
   ChildrenController({required ChildrenRepository repository})
-    : _repository = repository;
+      : _repository = repository;
 
   final ChildrenRepository _repository;
 
@@ -89,9 +89,8 @@ class ChildrenController extends ChangeNotifier {
     if (!_isCurrentOperation(generation)) return;
     if (result is Success<List<Child>>) {
       _children = result.data;
-      _status = _children.isEmpty
-          ? ChildrenStatus.empty
-          : ChildrenStatus.success;
+      _status =
+          _children.isEmpty ? ChildrenStatus.empty : ChildrenStatus.success;
     } else {
       _errorMessage = (result as Failure<List<Child>>).message;
       _status = ChildrenStatus.error;
@@ -103,6 +102,7 @@ class ChildrenController extends ChangeNotifier {
     required String name,
     required DateTime birthDate,
     required ChildGender gender,
+    String? childConsentVersion,
   }) async {
     final generation = ++_operationGeneration;
     _formStatus = ChildFormStatus.saving;
@@ -114,6 +114,7 @@ class ChildrenController extends ChangeNotifier {
       name: name,
       birthDate: birthDate,
       gender: gender,
+      childConsentVersion: childConsentVersion,
     );
 
     if (!_isCurrentOperation(generation)) return false;
@@ -181,9 +182,8 @@ class ChildrenController extends ChangeNotifier {
     if (!_isCurrentOperation(generation)) return false;
     if (result is Success<void>) {
       _children = _children.where((c) => c.id != childId).toList();
-      _status = _children.isEmpty
-          ? ChildrenStatus.empty
-          : ChildrenStatus.success;
+      _status =
+          _children.isEmpty ? ChildrenStatus.empty : ChildrenStatus.success;
       _formStatus = ChildFormStatus.idle;
       notifyListeners();
       return true;

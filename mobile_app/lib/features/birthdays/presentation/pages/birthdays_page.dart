@@ -120,8 +120,7 @@ class BirthdaysPage extends StatelessWidget {
                           const SizedBox(height: SKSpacing.x3),
                           SizedBox(
                             // Grows with the user's text size so cards never clip.
-                            height:
-                                440 +
+                            height: 440 +
                                 (MediaQuery.textScalerOf(context).scale(1) - 1)
                                         .clamp(0.0, 1.0) *
                                     300,
@@ -145,18 +144,18 @@ class BirthdaysPage extends StatelessWidget {
                                     imagePath: package.imagePath,
                                     isFeatured: package.isFeatured,
                                     compact: true,
-                                    onActionTap:
-                                        !AppEnvironment.requestFormsEnabled
+                                    onActionTap: !AppEnvironment
+                                            .requestFormsEnabled
                                         ? null
                                         : () => Navigator.of(context).pushNamed(
-                                            AppRoutes.requests,
-                                            arguments: RequestPageArgs(
-                                              initialType:
-                                                  RequestType.birthdayRequest,
-                                              initialPackageId: package.id,
-                                              initialPackage: package,
+                                              AppRoutes.requests,
+                                              arguments: RequestPageArgs(
+                                                initialType:
+                                                    RequestType.birthdayRequest,
+                                                initialPackageId: package.id,
+                                                initialPackage: package,
+                                              ),
                                             ),
-                                          ),
                                   ),
                                 );
                               },
@@ -209,18 +208,19 @@ class BirthdaysPage extends StatelessWidget {
                             const StarKidsSectionHeader(title: 'Полезно знать'),
                             const SizedBox(height: SKSpacing.x3),
                             ...data!.contentBlocks.asMap().entries.map(
-                              (entry) => Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: SKSpacing.x3,
+                                  (entry) => Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: SKSpacing.x3,
+                                    ),
+                                    child: StarKidsContentBlockCard(
+                                      revealDelay:
+                                          starKidsStaggerDelay(entry.key),
+                                      title: entry.value.title,
+                                      body: entry.value.body,
+                                      label: entry.value.ctaLabel,
+                                    ),
+                                  ),
                                 ),
-                                child: StarKidsContentBlockCard(
-                                  revealDelay: starKidsStaggerDelay(entry.key),
-                                  title: entry.value.title,
-                                  body: entry.value.body,
-                                  label: entry.value.ctaLabel,
-                                ),
-                              ),
-                            ),
                           ],
                         ],
                       ),
@@ -266,11 +266,10 @@ class BirthdaysPage extends StatelessWidget {
   }
 
   Future<_BirthdaysScreenData> _loadScreenData(String branchId) async {
-    final branchFuture = ServiceRegistry.branchRepository
-        .getBranch(branchId)
-        .catchError(
-          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-        );
+    final branchFuture =
+        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
+              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+            );
     final packagesFuture =
         (packageRepository ?? ServiceRegistry.birthdayPackageRepository)
             .listPackages(branchId: branchId)

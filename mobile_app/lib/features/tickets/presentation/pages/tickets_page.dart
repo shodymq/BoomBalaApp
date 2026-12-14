@@ -178,47 +178,47 @@ class _TicketsPageState extends State<TicketsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    extendBody: true,
-    appBar: GlassAppBar(
-      leading: const SizedBox(width: 44),
-      title: Center(
-        child: Text(
-          AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
-          style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+        extendBody: true,
+        appBar: GlassAppBar(
+          leading: const SizedBox(width: 44),
+          title: Center(
+            child: Text(
+              AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
+              style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            ),
+          ),
+          trailing: const SizedBox(width: 44),
         ),
-      ),
-      trailing: const SizedBox(width: 44),
-    ),
-    bottomNavigationBar: const StarKidsRootNavigation(current: 'tickets'),
-    body: StarKidsCosmicCanvas(
-      child: SafeArea(bottom: false, child: _body(context)),
-    ),
-  );
+        bottomNavigationBar: const StarKidsRootNavigation(current: 'tickets'),
+        body: StarKidsCosmicCanvas(
+          child: SafeArea(bottom: false, child: _body(context)),
+        ),
+      );
 
   Widget _body(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          SKSpacing.x5,
-          SKSpacing.x3,
-          SKSpacing.x5,
-          0,
-        ),
-        child: _SectionToggle(section: _section, onChanged: _selectSection),
-      ),
-      Expanded(
-        child: _section == TicketsSection.tickets
-            ? RefreshIndicator(
-                onRefresh: _loadTickets,
-                child: _ticketsBody(context),
-              )
-            : RefreshIndicator(
-                onRefresh: _loadPasses,
-                child: _passesBody(context),
-              ),
-      ),
-    ],
-  );
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SKSpacing.x5,
+              SKSpacing.x3,
+              SKSpacing.x5,
+              0,
+            ),
+            child: _SectionToggle(section: _section, onChanged: _selectSection),
+          ),
+          Expanded(
+            child: _section == TicketsSection.tickets
+                ? RefreshIndicator(
+                    onRefresh: _loadTickets,
+                    child: _ticketsBody(context),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadPasses,
+                    child: _passesBody(context),
+                  ),
+          ),
+        ],
+      );
 
   Widget _ticketsBody(BuildContext context) {
     if (_ticketsLoading && _tickets.isEmpty) return _loadingList();
@@ -286,15 +286,15 @@ class _TicketsPageState extends State<TicketsPage> {
         ),
         const SizedBox(height: SKSpacing.x4),
         ..._tickets.asMap().entries.map(
-          (entry) => Padding(
-            padding: const EdgeInsets.only(bottom: SKSpacing.x3),
-            child: _IssuedTicketCard(
-              ticket: entry.value,
-              revealDelay: starKidsStaggerDelay(entry.key),
-              onTap: () => _openTicket(entry.value),
+              (entry) => Padding(
+                padding: const EdgeInsets.only(bottom: SKSpacing.x3),
+                child: _IssuedTicketCard(
+                  ticket: entry.value,
+                  revealDelay: starKidsStaggerDelay(entry.key),
+                  onTap: () => _openTicket(entry.value),
+                ),
+              ),
             ),
-          ),
-        ),
       ],
     );
   }
@@ -336,8 +336,8 @@ class _TicketsPageState extends State<TicketsPage> {
           description: !TicketSales.online
               ? 'Абонементы оформляются в центре. Здесь появятся абонементы, выпущенные системой.'
               : _plans.isEmpty
-              ? 'Для выбранного филиала сейчас нет доступных планов.'
-              : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
+                  ? 'Для выбранного филиала сейчас нет доступных планов.'
+                  : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
           action: (_plans.isEmpty || !TicketSales.online)
               ? const SizedBox.shrink()
               : PrimaryButton(
@@ -385,22 +385,22 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   Widget _loadingList() => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    children: const [
-      SizedBox(height: 260),
-      Center(child: CircularProgressIndicator()),
-    ],
-  );
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(height: 260),
+          Center(child: CircularProgressIndicator()),
+        ],
+      );
   Widget _stateList(Widget child) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(
-      SKSpacing.x5,
-      SKSpacing.x6,
-      SKSpacing.x5,
-      120,
-    ),
-    children: [child],
-  );
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          SKSpacing.x5,
+          SKSpacing.x6,
+          SKSpacing.x5,
+          120,
+        ),
+        children: [child],
+      );
 }
 
 /// Pill segmented control (site nav language): grape-100 track, violet thumb.
@@ -689,25 +689,25 @@ class _IssuedTicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StarKidsReveal(
-    delay: revealDelay,
-    child: _Stub(
-      title: ticket.title,
-      status: AppL10n.of(
-        context,
-      ).t(ticket.statusLabels.$1, ticket.statusLabels.$2),
-      positive: ticket.isIssued,
-      number: ticket.ticketNumber,
-      rows: [
-        _StubRow(Icons.location_on_outlined, ticket.branchName),
-        _StubRow(
-          Icons.calendar_today_rounded,
-          _formatTicketDate(ticket.visitDate),
+        delay: revealDelay,
+        child: _Stub(
+          title: ticket.title,
+          status: AppL10n.of(
+            context,
+          ).t(ticket.statusLabels.$1, ticket.statusLabels.$2),
+          positive: ticket.isIssued,
+          number: ticket.ticketNumber,
+          rows: [
+            _StubRow(Icons.location_on_outlined, ticket.branchName),
+            _StubRow(
+              Icons.calendar_today_rounded,
+              _formatTicketDate(ticket.visitDate),
+            ),
+          ],
+          actionLabel: AppL10n.of(context).t('Открыть билет', 'Билетті ашу'),
+          onTap: onTap,
         ),
-      ],
-      actionLabel: AppL10n.of(context).t('Открыть билет', 'Билетті ашу'),
-      onTap: onTap,
-    ),
-  );
+      );
 }
 
 class _PassCard extends StatelessWidget {
@@ -717,21 +717,23 @@ class _PassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Stub(
-    title: pass.planName,
-    status: customerPassStatusLabel(pass.status),
-    positive: pass.isActive,
-    number: null,
-    rows: [
-      _StubRow(Icons.child_care_rounded, 'Ребёнок: ${pass.childName}'),
-      _StubRow(
-        Icons.confirmation_num_outlined,
-        'Осталось: ${pass.remainingVisits} из ${pass.visitLimit}',
-      ),
-      _StubRow(Icons.event_rounded, 'До ${_formatPassDate(pass.expiresAt)}'),
-    ],
-    actionLabel: AppL10n.of(context).t('Открыть абонемент', 'Абонементті ашу'),
-    onTap: onTap,
-  );
+        title: pass.planName,
+        status: customerPassStatusLabel(pass.status),
+        positive: pass.isActive,
+        number: null,
+        rows: [
+          _StubRow(Icons.child_care_rounded, 'Ребёнок: ${pass.childName}'),
+          _StubRow(
+            Icons.confirmation_num_outlined,
+            'Осталось: ${pass.remainingVisits} из ${pass.visitLimit}',
+          ),
+          _StubRow(
+              Icons.event_rounded, 'До ${_formatPassDate(pass.expiresAt)}'),
+        ],
+        actionLabel:
+            AppL10n.of(context).t('Открыть абонемент', 'Абонементті ашу'),
+        onTap: onTap,
+      );
 }
 
 int _compareTickets(IssuedTicket a, IssuedTicket b) {

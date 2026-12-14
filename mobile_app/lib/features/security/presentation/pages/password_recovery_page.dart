@@ -70,42 +70,41 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
     final deps = widget.deps;
     final locale = AppL10n.of(context).t('ru', 'kk');
     _flow?.dispose();
-    final flow =
-        OtpFlowController<MobileAuthSession>(
-          now: deps.now,
-          request: () =>
-              deps.otp.requestRecovery(phone: normalized, locale: locale),
-          complete: (id, code) {
-            if (PasswordRules.validate(
-                      _password.text,
-                      deps.config.passwordPolicy,
-                    ) !=
-                    null ||
-                _password.text != _repeat.text) {
-              throw const AccountSecurityException('validation_error');
-            }
-            final RecoveryProof proof;
-            final token = _clerkToken;
-            final recoveryCode = _recoveryCode.text.trim();
-            if (token != null && token.isNotEmpty) {
-              proof = RecoveryProof.clerk(token);
-            } else if (recoveryCode.isNotEmpty) {
-              proof = RecoveryProof.recoveryCode(recoveryCode);
-            } else {
-              throw const AccountSecurityException(
-                'independent_recovery_required',
-              );
-            }
-            return deps.otp.completeRecovery(
-              challengeId: id,
-              code: code,
-              newPassword: _password.text,
-              recoveryProof: proof,
-            );
-          },
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    final flow = OtpFlowController<MobileAuthSession>(
+      now: deps.now,
+      request: () =>
+          deps.otp.requestRecovery(phone: normalized, locale: locale),
+      complete: (id, code) {
+        if (PasswordRules.validate(
+                  _password.text,
+                  deps.config.passwordPolicy,
+                ) !=
+                null ||
+            _password.text != _repeat.text) {
+          throw const AccountSecurityException('validation_error');
+        }
+        final RecoveryProof proof;
+        final token = _clerkToken;
+        final recoveryCode = _recoveryCode.text.trim();
+        if (token != null && token.isNotEmpty) {
+          proof = RecoveryProof.clerk(token);
+        } else if (recoveryCode.isNotEmpty) {
+          proof = RecoveryProof.recoveryCode(recoveryCode);
+        } else {
+          throw const AccountSecurityException(
+            'independent_recovery_required',
+          );
+        }
+        return deps.otp.completeRecovery(
+          challengeId: id,
+          code: code,
+          newPassword: _password.text,
+          recoveryProof: proof,
+        );
+      },
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     setState(() {
       _inputError = null;
       _flow = flow;
@@ -124,8 +123,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final flow = _flow;
-    final waiting =
-        flow != null &&
+    final waiting = flow != null &&
         (flow.status == OtpFlowStatus.awaitingCode ||
             flow.status == OtpFlowStatus.verifying);
     return PhoneV2Scaffold(
@@ -148,9 +146,8 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
             label: l.t('Номер телефона', 'Телефон нөмірі'),
             keyboardType: TextInputType.phone,
             inputFormatters: const [KzPhoneMaskFormatter()],
-            errorText: _inputError == null
-                ? null
-                : securityErrorText(l, _inputError!),
+            errorText:
+                _inputError == null ? null : securityErrorText(l, _inputError!),
           ),
           const SizedBox(height: SK.s4),
         ] else ...[

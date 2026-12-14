@@ -13,7 +13,10 @@ void main() {
   });
 
   test('other errors keep the caller fallback', () {
-    expect(leadErrorMessage(422, {'error': {'code': 'validation_error'}}),
+    expect(
+        leadErrorMessage(422, {
+          'error': {'code': 'validation_error'}
+        }),
         isNull);
     expect(leadErrorMessage(500, null), isNull);
   });

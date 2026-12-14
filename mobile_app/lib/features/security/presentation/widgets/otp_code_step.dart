@@ -79,8 +79,7 @@ class _OtpCodeStepState<T> extends State<OtpCodeStep<T>> {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final c = SKTheme.of(context).colors;
-    final waiting =
-        _c.status == OtpFlowStatus.awaitingCode ||
+    final waiting = _c.status == OtpFlowStatus.awaitingCode ||
         _c.status == OtpFlowStatus.verifying;
     final error = _c.error;
     final left = _c.secondsUntilResend;

@@ -103,14 +103,14 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
               ),
             )
           : (deadline != null
-                ? Text(
-                    key: const ValueKey('profile-phone-deadline'),
-                    l.t(
-                      'Есть срок подтверждения номера',
-                      'Нөмірді растау мерзімі бар',
-                    ),
-                  )
-                : null),
+              ? Text(
+                  key: const ValueKey('profile-phone-deadline'),
+                  l.t(
+                    'Есть срок подтверждения номера',
+                    'Нөмірді растау мерзімі бар',
+                  ),
+                )
+              : null),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () async {
         final navigator = Navigator.of(context);

@@ -25,11 +25,11 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     DateTime Function()? now,
     String? clientPlatform,
     String? clientLabel,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage,
-       _now = now ?? DateTime.now,
-       _platform = clientPlatform ?? currentClientPlatform(),
-       _label = sanitizeClientLabel(clientLabel);
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage,
+        _now = now ?? DateTime.now,
+        _platform = clientPlatform ?? currentClientPlatform(),
+        _label = sanitizeClientLabel(clientLabel);
 
   final String _platform;
   final String? _label;
@@ -58,9 +58,9 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
 
   /// Not trusted identity: interface metadata only (no IMEI, no IP).
   Map<String, String> _createHeaders() => {
-    'X-Client-Platform': _platform,
-    if (_label != null) 'X-Client-Label': _label,
-  };
+        'X-Client-Platform': _platform,
+        if (_label != null) 'X-Client-Label': _label,
+      };
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -89,11 +89,14 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     required String password,
     required String consentVersion,
   }) async {
-    final response = await _post('$_base/register', {
-      'phone': phone,
-      'password': password,
-      'consentVersion': consentVersion,
-    }, headers: _createHeaders());
+    final response = await _post(
+        '$_base/register',
+        {
+          'phone': phone,
+          'password': password,
+          'consentVersion': consentVersion,
+        },
+        headers: _createHeaders());
     final session = await _adopt(response);
     final handle = response.jsonBody?['recoveryHandle'];
     return PhonePasswordRegistration(
@@ -107,10 +110,13 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     required String phone,
     required String password,
   }) async {
-    final response = await _post('$_base/login', {
-      'phone': phone,
-      'password': password,
-    }, headers: _createHeaders());
+    final response = await _post(
+        '$_base/login',
+        {
+          'phone': phone,
+          'password': password,
+        },
+        headers: _createHeaders());
     return _adopt(response);
   }
 
@@ -119,10 +125,13 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     required String recoveryHandle,
     required String password,
   }) async {
-    final response = await _post('$_base/resume', {
-      'recoveryHandle': recoveryHandle,
-      'password': password,
-    }, headers: _createHeaders());
+    final response = await _post(
+        '$_base/resume',
+        {
+          'recoveryHandle': recoveryHandle,
+          'password': password,
+        },
+        headers: _createHeaders());
     return _adopt(response);
   }
 
@@ -130,9 +139,12 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
   Future<String> rotateRecoveryHandle({required String reauthProof}) async {
     final session = await _sessionStorage.readFreshSession();
     if (session == null) throw const PhonePasswordException('network');
-    final response = await _post('$_base/handle/rotate', {
-      'reauthProof': reauthProof,
-    }, headers: buildMobileAuthAuthorizationHeader(session));
+    final response = await _post(
+        '$_base/handle/rotate',
+        {
+          'reauthProof': reauthProof,
+        },
+        headers: buildMobileAuthAuthorizationHeader(session));
     final handle = response.jsonBody?['recoveryHandle'];
     if (handle is! String || handle.isEmpty) {
       throw const PhonePasswordException('bad_response');

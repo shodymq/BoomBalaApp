@@ -68,13 +68,15 @@ class _FakeNewsRepository implements NewsRepository {
   Future<List<NewsItem>> listNotificationHistory({
     required int limit,
     required int offset,
-  }) async => const [];
+  }) async =>
+      const [];
 
   @override
   Future<List<NewsItem>> listPromotedNews({
     required int limit,
     required int offset,
-  }) async => [_item];
+  }) async =>
+      [_item];
 
   @override
   Future<void> trackNewsEvent({

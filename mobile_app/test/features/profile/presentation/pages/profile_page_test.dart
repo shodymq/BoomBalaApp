@@ -210,6 +210,7 @@ class _FakeChildrenRepository implements ChildrenRepository {
     required String name,
     required DateTime birthDate,
     required ChildGender gender,
+    String? childConsentVersion,
   }) async =>
       const Failure<Child>('not implemented');
 

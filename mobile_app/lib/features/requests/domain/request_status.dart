@@ -21,18 +21,18 @@ enum RequestStatus {
   /// Copy for compact parent-facing surfaces. The persisted enum and the
   /// existing history labels remain unchanged.
   String get userFacingLabel => switch (this) {
-    RequestStatus.newRequest => 'Заявка отправлена',
-    RequestStatus.contacted => 'Менеджер связался',
-    RequestStatus.qualified => 'Детали уточняются',
-    RequestStatus.booked => 'Праздник забронирован',
-    RequestStatus.paid => 'Праздник забронирован',
-    RequestStatus.completed => 'Праздник проведён',
-    RequestStatus.inProgress => 'Заявка в работе',
-    RequestStatus.confirmed => 'Праздник подтверждён',
-    RequestStatus.cancelled => 'Отменено',
-    RequestStatus.lost => 'Не состоялось',
-    RequestStatus.closed => 'Закрыта',
-  };
+        RequestStatus.newRequest => 'Заявка отправлена',
+        RequestStatus.contacted => 'Менеджер связался',
+        RequestStatus.qualified => 'Детали уточняются',
+        RequestStatus.booked => 'Праздник забронирован',
+        RequestStatus.paid => 'Праздник забронирован',
+        RequestStatus.completed => 'Праздник проведён',
+        RequestStatus.inProgress => 'Заявка в работе',
+        RequestStatus.confirmed => 'Праздник подтверждён',
+        RequestStatus.cancelled => 'Отменено',
+        RequestStatus.lost => 'Не состоялось',
+        RequestStatus.closed => 'Закрыта',
+      };
 
   factory RequestStatus.fromApi(String value) {
     switch (value) {

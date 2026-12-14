@@ -31,16 +31,14 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
   @override
   void initState() {
     super.initState();
-    _c =
-        PasswordChangeController(
-          repository: widget.deps.security,
-          policy: widget.deps.config.passwordPolicy,
-          onBundle: (r) => widget.deps.auth.applyBundleResult(r),
-          onOutcomeUnknown: () =>
-              widget.deps.auth.reconcileAfterPasswordChange(),
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    _c = PasswordChangeController(
+      repository: widget.deps.security,
+      policy: widget.deps.config.passwordPolicy,
+      onBundle: (r) => widget.deps.auth.applyBundleResult(r),
+      onOutcomeUnknown: () => widget.deps.auth.reconcileAfterPasswordChange(),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
   }
 
   @override

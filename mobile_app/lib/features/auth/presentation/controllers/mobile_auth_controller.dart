@@ -60,14 +60,14 @@ class MobileAuthController extends ChangeNotifier {
     PhonePasswordRepository? phonePasswordRepository,
     RecoveryHandleStore? recoveryHandleStore,
     bool Function()? phonePasswordAllowed,
-  }) : _phonePassword = phonePasswordRepository,
-       _handleStore = recoveryHandleStore,
-       _phonePasswordAllowed = phonePasswordAllowed ?? _never,
-       _devLoginAllowed = devLoginAllowed ?? _never,
-       _phoneSignInAllowed = phoneSignInAllowed ?? _never,
-       _repository = repository,
-       _restoreTimeout = restoreTimeout,
-       _syncTimeout = syncTimeout;
+  })  : _phonePassword = phonePasswordRepository,
+        _handleStore = recoveryHandleStore,
+        _phonePasswordAllowed = phonePasswordAllowed ?? _never,
+        _devLoginAllowed = devLoginAllowed ?? _never,
+        _phoneSignInAllowed = phoneSignInAllowed ?? _never,
+        _repository = repository,
+        _restoreTimeout = restoreTimeout,
+        _syncTimeout = syncTimeout;
 
   final MobileAuthRepository _repository;
   final bool Function() _devLoginAllowed;
@@ -633,8 +633,8 @@ class MobileAuthController extends ChangeNotifier {
     try {
       debugPrint('[AUTH] session storage read started');
       final restoredSession = await _repository.restoreSession().timeout(
-        _restoreTimeout,
-      );
+            _restoreTimeout,
+          );
       debugPrint(
         '[AUTH] session storage result: hasSession=${restoredSession != null}',
       );
@@ -699,9 +699,8 @@ class MobileAuthController extends ChangeNotifier {
   ) async {
     debugPrint('[AUTH] background current-user sync started');
     try {
-      final syncResult = await _repository
-          .syncSession(restoredSession)
-          .timeout(_syncTimeout);
+      final syncResult =
+          await _repository.syncSession(restoredSession).timeout(_syncTimeout);
 
       // A logout or a fresh login supersedes this background request.
       if (operationGeneration != _authOperationGeneration ||
@@ -903,12 +902,12 @@ class MobileAuthController extends ChangeNotifier {
       throw const PhoneAuthException('phone_auth_disabled');
     }
     final generation = ++_authOperationGeneration;
-    final result = await (repository as PhoneSignInRepository)
-        .verifyPhoneSignIn(
-          phone: phone,
-          verificationId: verificationId,
-          code: code,
-        );
+    final result =
+        await (repository as PhoneSignInRepository).verifyPhoneSignIn(
+      phone: phone,
+      verificationId: verificationId,
+      code: code,
+    );
     if (generation != _authOperationGeneration) return;
     if (result is Success<MobileAuthSession>) {
       _session = result.data;
@@ -1036,7 +1035,7 @@ class MobileAuthController extends ChangeNotifier {
     // message tells the user what happened.
     final serverError = result is Failure<void>
         ? 'Вы вышли на этом устройстве, но сервер не подтвердил выход. '
-              'Сеанс завершится автоматически.'
+            'Сеанс завершится автоматически.'
         : null;
 
     try {
@@ -1110,8 +1109,8 @@ class MobileAuthController extends ChangeNotifier {
     _status = _session != null
         ? MobileAuthStatus.authenticated
         : _pendingChallenge != null
-        ? MobileAuthStatus.otpRequested
-        : MobileAuthStatus.unauthenticated;
+            ? MobileAuthStatus.otpRequested
+            : MobileAuthStatus.unauthenticated;
     notifyListeners();
   }
 

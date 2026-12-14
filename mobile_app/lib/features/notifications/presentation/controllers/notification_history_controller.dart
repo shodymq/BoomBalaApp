@@ -9,9 +9,9 @@ class NotificationHistoryController extends ChangeNotifier {
     required NotificationHistoryRepository repository,
     int pageSize = 10,
     Duration cacheTtl = const Duration(minutes: 3),
-  }) : _repository = repository,
-       _pageSize = pageSize,
-       _cacheTtl = cacheTtl;
+  })  : _repository = repository,
+        _pageSize = pageSize,
+        _cacheTtl = cacheTtl;
 
   final NotificationHistoryRepository _repository;
   final int _pageSize;

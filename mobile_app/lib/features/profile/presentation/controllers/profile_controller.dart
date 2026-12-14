@@ -15,8 +15,8 @@ class ProfileController extends ChangeNotifier {
   ProfileController({
     required ProfileRepository profileRepository,
     required RequestHistoryRepository requestHistoryRepository,
-  }) : _profileRepository = profileRepository,
-       _requestHistoryRepository = requestHistoryRepository;
+  })  : _profileRepository = profileRepository,
+        _requestHistoryRepository = requestHistoryRepository;
 
   final ProfileRepository _profileRepository;
   final RequestHistoryRepository _requestHistoryRepository;

@@ -86,19 +86,19 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
       final rawItems = json['items'];
       final items = rawItems is List
           ? rawItems
-                .whereType<Map<String, dynamic>>()
-                .map(
-                  (item) => VisitHistoryItem(
-                    visitId: item['visitId'] as String,
-                    branchId: item['branchId'] as String,
-                    branchName: item['branchName'] as String,
-                    startedAt: DateTime.parse(item['startedAt'] as String),
-                    endedAt: item['endedAt'] == null
-                        ? null
-                        : DateTime.parse(item['endedAt'] as String),
-                  ),
-                )
-                .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => VisitHistoryItem(
+                  visitId: item['visitId'] as String,
+                  branchId: item['branchId'] as String,
+                  branchName: item['branchName'] as String,
+                  startedAt: DateTime.parse(item['startedAt'] as String),
+                  endedAt: item['endedAt'] == null
+                      ? null
+                      : DateTime.parse(item['endedAt'] as String),
+                ),
+              )
+              .toList(growable: false)
           : const <VisitHistoryItem>[];
       return VisitHistory(
         visitCount: (json['visitCount'] as num?)?.toInt() ?? 0,

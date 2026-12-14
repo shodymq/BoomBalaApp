@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../children/presentation/widgets/guardian_consent_checkbox.dart';
 import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -87,13 +88,11 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _controller = widget.controller ?? ServiceRegistry.profileController;
-    _notificationsController =
-        widget.notificationsController ??
+    _notificationsController = widget.notificationsController ??
         ServiceRegistry.mobileNotificationsController;
     _childrenController =
         widget.childrenControllerOverride ?? ServiceRegistry.childrenController;
-    _settingsController =
-        widget.settingsControllerOverride ??
+    _settingsController = widget.settingsControllerOverride ??
         ServiceRegistry.appSettingsController;
     _loyaltyController =
         widget.loyaltyControllerOverride ?? ServiceRegistry.loyaltyController;
@@ -273,7 +272,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ProfileViewStatus.loading => const ProfileLoadingSkeleton(),
             ProfileViewStatus.error => _buildErrorState(context),
             ProfileViewStatus.empty ||
-            ProfileViewStatus.success => _buildContent(context),
+            ProfileViewStatus.success =>
+              _buildContent(context),
           };
         },
       ),
@@ -329,9 +329,8 @@ class _ProfilePageState extends State<ProfilePage> {
             profile: profile,
             isUploadingAvatar: _controller.isUploadingAvatar,
             onPickAvatar: _pickAndUploadAvatar,
-            onDeleteAvatar: (profile?.hasAvatar ?? false)
-                ? _handleDeleteAvatar
-                : null,
+            onDeleteAvatar:
+                (profile?.hasAvatar ?? false) ? _handleDeleteAvatar : null,
           ),
           const SizedBox(height: SKSpacing.x4),
           _StatRow(
@@ -1509,6 +1508,8 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
   String? _nameError;
   String? _birthDateError;
   String? _genderError;
+  bool _guardianConsent = false;
+  String? _guardianError;
 
   @override
   void initState() {
@@ -1560,6 +1561,13 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
 
   Future<void> _submit(AppL10n l) async {
     if (!_validate(l)) return;
+    if (widget.childToEdit == null && !_guardianConsent) {
+      setState(() => _guardianError = l.t(
+            'Подтвердите согласие, чтобы добавить ребёнка.',
+            'Баланы қосу үшін келісімді растаңыз.',
+          ));
+      return;
+    }
 
     bool success;
     if (widget.childToEdit != null) {
@@ -1574,6 +1582,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
         name: _nameController.text.trim(),
         birthDate: _birthDate!,
         gender: _gender!,
+        childConsentVersion: AppEnvironment.childConsentVersion,
       );
     }
 
@@ -1724,6 +1733,17 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                     widget.controller.clearFormError();
                   }),
                 ),
+                if (!isEditing) ...[
+                  const SizedBox(height: SKSpacing.x3),
+                  GuardianConsentCheckbox(
+                    value: _guardianConsent,
+                    errorText: _guardianError,
+                    onChanged: (v) => setState(() {
+                      _guardianConsent = v;
+                      _guardianError = null;
+                    }),
+                  ),
+                ],
                 if (widget.controller.formError != null) ...[
                   const SizedBox(height: SKSpacing.x3),
                   Container(
@@ -1748,9 +1768,8 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 const SizedBox(height: SKSpacing.x5),
                 PrimaryButton(
                   label: isEditing ? l.save : l.add,
-                  onPressed: widget.controller.isSaving
-                      ? null
-                      : () => _submit(l),
+                  onPressed:
+                      widget.controller.isSaving ? null : () => _submit(l),
                 ),
                 const SizedBox(height: SKSpacing.x2),
                 SecondaryButton(
@@ -1780,8 +1799,8 @@ class _ChildFormAvatar extends StatelessWidget {
     final emoji = gender == ChildGender.female
         ? '👧'
         : gender == ChildGender.male
-        ? '👦'
-        : '🧸';
+            ? '👦'
+            : '🧸';
     final colors = gender == ChildGender.female
         ? const [Color(0xFFD8C7FF), Color(0xFFECE3FF)]
         : const [Color(0xFFD8C7FF), Color(0xFFF5F0FF)];
@@ -1862,9 +1881,8 @@ class _DatePickerField extends StatelessWidget {
                           dateLabel,
                           style: textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: selectedDate == null
-                                ? c.textSecondary
-                                : null,
+                            color:
+                                selectedDate == null ? c.textSecondary : null,
                           ),
                         ),
                       ],
@@ -2460,8 +2478,8 @@ class _StatRow extends StatelessWidget {
                     loyaltyController.account?.availableBalance ?? 0,
                   )
                 : loyaltyController.status == LoyaltyViewStatus.loading
-                ? '…'
-                : '0',
+                    ? '…'
+                    : '0',
             label: 'Бонусы',
           ),
         ],

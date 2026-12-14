@@ -7,7 +7,7 @@ import 'birthday_package_api_models.dart';
 
 class ApiBirthdayPackageRepository implements BirthdayPackageRepository {
   ApiBirthdayPackageRepository({required ApiClient apiClient})
-    : _apiClient = apiClient;
+      : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

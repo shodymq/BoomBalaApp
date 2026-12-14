@@ -136,11 +136,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
         final onboardingActive = isAuthenticated && onboarding.blocksApp;
         debugPrint(
           '[APP] rendering '
-          '${isAuthenticated
-              ? 'home'
-              : isBootstrapping
-              ? 'loading'
-              : 'auth'}',
+          '${isAuthenticated ? 'home' : isBootstrapping ? 'loading' : 'auth'}',
         );
 
         return MaterialApp(
@@ -198,11 +194,11 @@ class _StarKidsAppState extends State<StarKidsApp> {
           ],
           home: !isAuthenticated
               ? isBootstrapping
-                    ? const _AuthGateLoadingPage()
-                    : const SocialAuthGatePage()
+                  ? const _AuthGateLoadingPage()
+                  : const SocialAuthGatePage()
               : onboardingActive
-              ? _onboardingGatePage(onboarding)
-              : null,
+                  ? _onboardingGatePage(onboarding)
+                  : null,
           initialRoute: isAuthenticated && !onboardingActive
               ? _authenticatedInitialRoute(requestedLaunchRoute)
               : null,

@@ -33,8 +33,7 @@ class _RequestHistoryPageState extends State<RequestHistoryPage> {
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _controller =
-        widget.controller ??
+    _controller = widget.controller ??
         RequestHistoryController(
           repository: ServiceRegistry.requestHistoryRepository,
         );
@@ -84,12 +83,12 @@ class _RequestHistoryPageState extends State<RequestHistoryPage> {
             ),
             trailing:
                 _controller.status != RequestHistoryViewStatus.unauthenticated
-                ? GlassIconButton(
-                    icon: Icons.refresh_rounded,
-                    tooltip: 'Обновить',
-                    onPressed: _controller.isLoading ? null : _reload,
-                  )
-                : null,
+                    ? GlassIconButton(
+                        icon: Icons.refresh_rounded,
+                        tooltip: 'Обновить',
+                        onPressed: _controller.isLoading ? null : _reload,
+                      )
+                    : null,
           ),
           body: SafeArea(
             child: Padding(
@@ -138,8 +137,7 @@ class _RequestHistoryPageState extends State<RequestHistoryPage> {
           key: const ValueKey('request-history-error'),
           icon: Icons.cloud_off_rounded,
           title: 'Не удалось загрузить историю',
-          description:
-              _controller.errorMessage ??
+          description: _controller.errorMessage ??
               'Проверьте интернет и попробуйте снова.',
           buttonLabel: 'Повторить',
           onPressed: _reload,
@@ -354,9 +352,9 @@ class _HistoryStatusChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: c.accent,
-          fontWeight: FontWeight.w600,
-        ),
+              color: c.accent,
+              fontWeight: FontWeight.w600,
+            ),
       ),
     );
   }
@@ -382,17 +380,17 @@ class _HistoryStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBStatePanel(
-    title: title,
-    description: description,
-    loading: isLoading,
-    icon: icon,
-    action: buttonLabel != null && onPressed != null
-        ? PrimaryButton(
-            label: buttonLabel!,
-            onPressed: isLoading ? null : onPressed,
-          )
-        : null,
-  );
+        title: title,
+        description: description,
+        loading: isLoading,
+        icon: icon,
+        action: buttonLabel != null && onPressed != null
+            ? PrimaryButton(
+                label: buttonLabel!,
+                onPressed: isLoading ? null : onPressed,
+              )
+            : null,
+      );
 }
 
 // ─── Filter chip rail ─────────────────────────────────────────────────────────

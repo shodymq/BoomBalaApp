@@ -220,11 +220,11 @@ class ContactsMapPage extends StatelessWidget {
                             onPressed: !canOpenMap
                                 ? null
                                 : () => _handleAction(
-                                    context,
-                                    () => ExternalLinkService.openMap(
-                                      contact.mapUrl,
+                                      context,
+                                      () => ExternalLinkService.openMap(
+                                        contact.mapUrl,
+                                      ),
                                     ),
-                                  ),
                           ),
                           callButton: SecondaryButton(
                             label: 'Позвонить',
@@ -233,11 +233,11 @@ class ContactsMapPage extends StatelessWidget {
                             onPressed: !canCall
                                 ? null
                                 : () => _handleAction(
-                                    context,
-                                    () => ExternalLinkService.openPhone(
-                                      contact.phone,
+                                      context,
+                                      () => ExternalLinkService.openPhone(
+                                        contact.phone,
+                                      ),
                                     ),
-                                  ),
                           ),
                         ),
                         const SizedBox(height: SKSpacing.x3),
@@ -248,11 +248,11 @@ class ContactsMapPage extends StatelessWidget {
                           onPressed: !canOpenWhatsApp
                               ? null
                               : () => _handleAction(
-                                  context,
-                                  () => ExternalLinkService.openWhatsApp(
-                                    contact.whatsAppPhone,
+                                    context,
+                                    () => ExternalLinkService.openWhatsApp(
+                                      contact.whatsAppPhone,
+                                    ),
                                   ),
-                                ),
                         ),
                         if (AppEnvironment.requestFormsEnabled) ...[
                           const SizedBox(height: SKSpacing.x5),
@@ -280,7 +280,8 @@ class ContactsMapPage extends StatelessWidget {
                                   label: 'Оставить запрос менеджеру',
                                   icon: Icons.support_agent_rounded,
                                   fullWidth: true,
-                                  onPressed: () => Navigator.of(context).pushNamed(
+                                  onPressed: () =>
+                                      Navigator.of(context).pushNamed(
                                     AppRoutes.requests,
                                     arguments: RequestPageArgs(
                                       initialType: RequestType.contact,
@@ -502,9 +503,8 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
           child: InkWell(
             borderRadius: BorderRadius.circular(SKRadius.pill),
             onTap: widget.enabled ? widget.onTap : null,
-            onTapDown: widget.enabled
-                ? (_) => setState(() => _pressed = true)
-                : null,
+            onTapDown:
+                widget.enabled ? (_) => setState(() => _pressed = true) : null,
             onTapUp: (_) => setState(() => _pressed = false),
             onTapCancel: () => setState(() => _pressed = false),
             splashColor: Colors.white.withValues(alpha: 0.18),

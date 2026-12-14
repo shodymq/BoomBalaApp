@@ -16,7 +16,8 @@ MobileAuthSession _session() => MobileAuthSession(
       verifiedAt: DateTime(2026, 1, 1),
     );
 
-class _DevRepo extends Fake implements MobileAuthRepository, DevLoginRepository {
+class _DevRepo extends Fake
+    implements MobileAuthRepository, DevLoginRepository {
   _DevRepo(this.result);
   final Result<MobileAuthSession> result;
   int calls = 0;

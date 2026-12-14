@@ -13,9 +13,9 @@ class ApiChildrenRepository implements ChildrenRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required MobileAuthRepository authRepository,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage,
-       _authRepository = authRepository;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage,
+        _authRepository = authRepository;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -46,6 +46,7 @@ class ApiChildrenRepository implements ChildrenRepository {
     required String name,
     required DateTime birthDate,
     required ChildGender gender,
+    String? childConsentVersion,
   }) async {
     final body = <String, dynamic>{
       'name': name,
@@ -54,6 +55,11 @@ class ApiChildrenRepository implements ChildrenRepository {
         ChildGender.female => 'female',
         ChildGender.unspecified => 'unspecified',
         ChildGender.male => 'male',
+      },
+      if (childConsentVersion != null) ...{
+        'guardianConfirmed': true,
+        'childConsentAccepted': true,
+        'childConsentVersion': childConsentVersion,
       },
     };
     return _authorized(
@@ -159,8 +165,7 @@ class ApiChildrenRepository implements ChildrenRepository {
     return Failure<T>(fallback);
   }
 
-  String _formatDate(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
+  String _formatDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 }

@@ -268,13 +268,13 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
             children: [
               SecurityNote(switch (phoneStatus) {
                 PhoneStatus.verified => l.t(
-                  'Номер подтверждён${session?.phone != null ? ': ${session!.phone}' : ''}.',
-                  'Нөмір расталды${session?.phone != null ? ': ${session!.phone}' : ''}.',
-                ),
+                    'Номер подтверждён${session?.phone != null ? ': ${session!.phone}' : ''}.',
+                    'Нөмір расталды${session?.phone != null ? ': ${session!.phone}' : ''}.',
+                  ),
                 PhoneStatus.unverified => l.t(
-                  'Номер пока не подтверждён. Это не мешает пользоваться аккаунтом.',
-                  'Нөмір әлі расталмаған. Бұл аккаунтты пайдалануға кедергі емес.',
-                ),
+                    'Номер пока не подтверждён. Это не мешает пользоваться аккаунтом.',
+                    'Нөмір әлі расталмаған. Бұл аккаунтты пайдалануға кедергі емес.',
+                  ),
                 _ => l.t('Номер не привязан.', 'Нөмір байланбаған.'),
               }),
               if (state.canVerifyPhone &&
@@ -393,45 +393,46 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
         switch (_c.sessionsState) {
           SecuritySection.idle ||
           SecuritySection.loading ||
-          SecuritySection.unavailable => const Padding(
-            padding: EdgeInsets.all(SK.s3),
-            child: Center(
-              child: CircularProgressIndicator(
-                key: ValueKey('sec-sessions-loading'),
+          SecuritySection.unavailable =>
+            const Padding(
+              padding: EdgeInsets.all(SK.s3),
+              child: Center(
+                child: CircularProgressIndicator(
+                  key: ValueKey('sec-sessions-loading'),
+                ),
               ),
             ),
-          ),
           SecuritySection.error => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PhoneV2ErrorText(
-                securityErrorText(l, _c.sessionsError ?? 'network'),
-              ),
-              PhoneV2LinkButton(
-                key: const ValueKey('sec-sessions-retry'),
-                label: l.t('Повторить', 'Қайталау'),
-                onPressed: _c.loadSessions,
-              ),
-            ],
-          ),
-          SecuritySection.ready when sessions.isEmpty => SecurityNote(
-            l.t('Нет активных входов.', 'Белсенді кірулер жоқ.'),
-          ),
-          SecuritySection.ready => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final s in sessions) _sessionRow(l, c, s),
-              if (sessions.any((s) => !s.isCurrent))
-                PhoneV2LinkButton(
-                  key: const ValueKey('sec-revoke-others'),
-                  label: l.t(
-                    'Выйти на других устройствах',
-                    'Басқа құрылғылардан шығу',
-                  ),
-                  onPressed: _c.acting ? null : _revokeOthers,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PhoneV2ErrorText(
+                  securityErrorText(l, _c.sessionsError ?? 'network'),
                 ),
-            ],
-          ),
+                PhoneV2LinkButton(
+                  key: const ValueKey('sec-sessions-retry'),
+                  label: l.t('Повторить', 'Қайталау'),
+                  onPressed: _c.loadSessions,
+                ),
+              ],
+            ),
+          SecuritySection.ready when sessions.isEmpty => SecurityNote(
+              l.t('Нет активных входов.', 'Белсенді кірулер жоқ.'),
+            ),
+          SecuritySection.ready => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final s in sessions) _sessionRow(l, c, s),
+                if (sessions.any((s) => !s.isCurrent))
+                  PhoneV2LinkButton(
+                    key: const ValueKey('sec-revoke-others'),
+                    label: l.t(
+                      'Выйти на других устройствах',
+                      'Басқа құрылғылардан шығу',
+                    ),
+                    onPressed: _c.acting ? null : _revokeOthers,
+                  ),
+              ],
+            ),
         },
         if (_c.actionError != null)
           PhoneV2ErrorText(securityErrorText(l, _c.actionError!)),
@@ -487,11 +488,11 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
   }
 
   static String _platformLabel(AppL10n l, String? p) => switch (p) {
-    'android' => 'Android',
-    'ios' => 'iPhone',
-    'web' => l.t('Браузер', 'Браузер'),
-    _ => l.t('Устройство', 'Құрылғы'),
-  };
+        'android' => 'Android',
+        'ios' => 'iPhone',
+        'web' => l.t('Браузер', 'Браузер'),
+        _ => l.t('Устройство', 'Құрылғы'),
+      };
 }
 
 /// Honest hint about the server-declared phone verification deadline; null

@@ -36,8 +36,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _controller =
-        widget.controller ??
+    _controller = widget.controller ??
         NotificationHistoryController(
           repository: ServiceRegistry.notificationHistoryRepository,
           pageSize: 10,
@@ -224,12 +223,13 @@ class _NotificationsStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBStatePanel(
-    title: title,
-    description: description,
-    action: actionLabel != null && onActionTap != null
-        ? PrimaryButton(label: actionLabel!, onPressed: () => onActionTap!())
-        : null,
-  );
+        title: title,
+        description: description,
+        action: actionLabel != null && onActionTap != null
+            ? PrimaryButton(
+                label: actionLabel!, onPressed: () => onActionTap!())
+            : null,
+      );
 }
 
 class _NotificationsInlineErrorCard extends StatelessWidget {

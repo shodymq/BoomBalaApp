@@ -16,9 +16,9 @@ class ApiOnboardingRepository implements OnboardingRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required MobileAuthRepository authRepository,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage,
-       _authRepository = authRepository;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage,
+        _authRepository = authRepository;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -50,6 +50,7 @@ class ApiOnboardingRepository implements OnboardingRepository {
     required String firstName,
     required List<OnboardingChildDraft> children,
     required String privacyConsentVersion,
+    String? childConsentVersion,
   }) async {
     final body = <String, dynamic>{
       'firstName': firstName.trim(),
@@ -67,6 +68,12 @@ class ApiOnboardingRepository implements OnboardingRepository {
       ],
       'privacyConsentAccepted': true,
       'privacyConsentVersion': privacyConsentVersion,
+      // Separate parent/guardian consent, only when children are submitted.
+      if (childConsentVersion != null && children.isNotEmpty) ...{
+        'guardianConfirmed': true,
+        'childConsentAccepted': true,
+        'childConsentVersion': childConsentVersion,
+      },
     };
     return _authorized(
       perform: (session) => _apiClient.postJson(

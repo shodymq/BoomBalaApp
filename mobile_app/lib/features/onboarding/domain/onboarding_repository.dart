@@ -10,6 +10,7 @@ abstract interface class OnboardingRepository {
     required String firstName,
     required List<OnboardingChildDraft> children,
     required String privacyConsentVersion,
+    String? childConsentVersion,
   });
 }
 

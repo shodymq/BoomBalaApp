@@ -79,6 +79,7 @@ ask() { # name, prompt
 ask MOBILE_API_BASE_URL "API base URL (https)"
 ask MOBILE_PRIVACY_POLICY_URL "Hosted privacy policy URL (https)"
 ask MOBILE_PRIVACY_CONSENT_VERSION "Approved consent version (from legal, not a draft)"
+ask MOBILE_CHILD_CONSENT_VERSION "Approved child-data (parent/guardian) consent version (from legal, not a draft)"
 ask MOBILE_CLERK_PUBLISHABLE_KEY "Clerk publishable key (pk_live_... for production)"
 ask MOBILE_GOOGLE_SERVER_CLIENT_ID "Google OAuth Web client ID"
 if [[ -z "${EXPECT_MIN_VERSION_CODE:-}" ]]; then
@@ -89,9 +90,11 @@ export MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}"
 export MOBILE_REQUEST_FORMS_ENABLED="${MOBILE_REQUEST_FORMS_ENABLED:-false}"
 
 # A draft legal package must never reach a store build.
-case "$(printf '%s' "$MOBILE_PRIVACY_CONSENT_VERSION" | tr 'A-Z' 'a-z')" in
-  *draft*|*pending*|*placeholder*|*todo*) echo "consent version looks like a draft/placeholder; legal approval is required first" >&2; exit 2;;
+for cv in "$MOBILE_PRIVACY_CONSENT_VERSION" "$MOBILE_CHILD_CONSENT_VERSION"; do
+case "$(printf '%s' "$cv" | tr 'A-Z' 'a-z')" in
+  *draft*|*pending*|*placeholder*|*todo*|*tbd*) echo "consent version looks like a draft/placeholder; legal approval is required first" >&2; exit 2;;
 esac
+done
 
 # 5. Build and verify. This script never uploads.
 "$root/scripts/release/build_android_release.sh" "$mode"

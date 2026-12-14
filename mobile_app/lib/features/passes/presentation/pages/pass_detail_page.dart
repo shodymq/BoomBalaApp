@@ -103,27 +103,27 @@ class _PassDetailPageState extends State<PassDetailPage> {
           child: _isLoading && pass == null
               ? const Center(child: CircularProgressIndicator())
               : _errorMessage != null && pass == null
-              ? _error(context)
-              : _content(context, pass!),
+                  ? _error(context)
+                  : _content(context, pass!),
         ),
       ),
     );
   }
 
   Widget _error(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(SKSpacing.x5),
-      child: _StateCard(
-        title: 'Не удалось открыть абонемент',
-        description: _errorMessage!,
-        action: SecondaryButton(
-          label: 'Повторить',
-          fullWidth: true,
-          onPressed: _restoreAndRefresh,
+        child: Padding(
+          padding: const EdgeInsets.all(SKSpacing.x5),
+          child: _StateCard(
+            title: 'Не удалось открыть абонемент',
+            description: _errorMessage!,
+            action: SecondaryButton(
+              label: 'Повторить',
+              fullWidth: true,
+              onPressed: _restoreAndRefresh,
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   Widget _content(BuildContext context, CustomerPass pass) {
     final colors = SKTheme.of(context).colors;
@@ -151,10 +151,10 @@ class _PassDetailPageState extends State<PassDetailPage> {
                   Text(
                     customerPassStatusLabel(pass.status),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: pass.isActive
-                          ? colors.success
-                          : colors.textSecondary,
-                    ),
+                          color: pass.isActive
+                              ? colors.success
+                              : colors.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -228,20 +228,20 @@ class _StateCard extends StatelessWidget {
   final Widget action;
   @override
   Widget build(BuildContext context) => SolidCard(
-    padding: const EdgeInsets.all(SKSpacing.x5),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: SKSpacing.x2),
-        Text(description),
-        if (action is! SizedBox) ...[
-          const SizedBox(height: SKSpacing.x4),
-          action,
-        ],
-      ],
-    ),
-  );
+        padding: const EdgeInsets.all(SKSpacing.x5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: SKSpacing.x2),
+            Text(description),
+            if (action is! SizedBox) ...[
+              const SizedBox(height: SKSpacing.x4),
+              action,
+            ],
+          ],
+        ),
+      );
 }
 
 String _formatDate(DateTime value) =>

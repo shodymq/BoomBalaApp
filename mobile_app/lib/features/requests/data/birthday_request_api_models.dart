@@ -136,8 +136,7 @@ class BirthdayRequestApiError {
     }
 
     return BirthdayRequestApiError(
-      message:
-          (json[BirthdayRequestApiContract.message] as String?) ??
+      message: (json[BirthdayRequestApiContract.message] as String?) ??
           'Не удалось отправить заявку. Попробуйте еще раз.',
       fieldErrors: fieldErrors,
     );

@@ -35,8 +35,7 @@ class NotificationNavigationCoordinator {
   }
 
   void handlePayload(Map<String, dynamic> payload) {
-    final destination =
-        NotificationDestination.fromPayload(payload) ??
+    final destination = NotificationDestination.fromPayload(payload) ??
         const NotificationDestination(type: NotificationDestinationType.home);
     _pending = _PendingNotification(
       destination: destination,
@@ -55,8 +54,7 @@ class NotificationNavigationCoordinator {
   }) {
     final normalizedTitle = title?.trim();
     final normalizedBody = body?.trim();
-    final destination =
-        NotificationDestination.fromPayload(payload) ??
+    final destination = NotificationDestination.fromPayload(payload) ??
         const NotificationDestination(type: NotificationDestinationType.home);
     final normalizedPayload = <String, dynamic>{...destination.toPayload()};
     final campaignId = _campaignId(payload);

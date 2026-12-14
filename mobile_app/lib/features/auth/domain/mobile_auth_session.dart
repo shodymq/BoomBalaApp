@@ -57,9 +57,8 @@ class MobileAuthSession {
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
       tokenType: tokenType ?? this.tokenType,
-      accessExpiresAt: clearAccessExpiresAt
-          ? null
-          : accessExpiresAt ?? this.accessExpiresAt,
+      accessExpiresAt:
+          clearAccessExpiresAt ? null : accessExpiresAt ?? this.accessExpiresAt,
       refreshExpiresAt: clearRefreshExpiresAt
           ? null
           : refreshExpiresAt ?? this.refreshExpiresAt,

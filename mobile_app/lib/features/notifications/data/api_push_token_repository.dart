@@ -6,7 +6,7 @@ import '../domain/push_token_repository.dart';
 /// - DELETE /me/notification-device
 class ApiPushTokenRepository implements PushTokenRepository {
   ApiPushTokenRepository({required ApiClient apiClient})
-    : _apiClient = apiClient;
+      : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

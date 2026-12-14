@@ -52,18 +52,17 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     }
     final locale = _localeOf(context);
     _flow?.dispose();
-    final flow =
-        OtpFlowController<AuthState>(
-          now: widget.deps.now,
-          request: () => widget.deps.otp.requestVerification(
-            phone: normalized,
-            locale: locale,
-          ),
-          complete: (id, code) =>
-              widget.deps.otp.completeVerification(challengeId: id, code: code),
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    final flow = OtpFlowController<AuthState>(
+      now: widget.deps.now,
+      request: () => widget.deps.otp.requestVerification(
+        phone: normalized,
+        locale: locale,
+      ),
+      complete: (id, code) =>
+          widget.deps.otp.completeVerification(challengeId: id, code: code),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     setState(() {
       _normalized = normalized;
       _inputError = null;
@@ -110,9 +109,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           keyboardType: TextInputType.phone,
           autofillHints: const [AutofillHints.telephoneNumber],
           inputFormatters: const [KzPhoneMaskFormatter()],
-          errorText: _inputError == null
-              ? null
-              : securityErrorText(l, _inputError!),
+          errorText:
+              _inputError == null ? null : securityErrorText(l, _inputError!),
         ),
         const SizedBox(height: SK.s4),
         if (flow == null)
@@ -254,29 +252,27 @@ class _PhoneClaimPageState extends State<PhoneClaimPage> {
         return;
       }
     }
-    final flow =
-        OtpFlowController<Object>(
-          now: deps.now,
-          request: () =>
-              deps.otp.requestClaim(phone: widget.phone, locale: locale),
-          complete: (id, code) async {
-            if (widget.mode == PhoneClaimMode.attach) {
-              return deps.otp.completeClaimAttach(
-                challengeId: id,
-                code: code,
-                proof: _proof!,
-              );
-            }
-            return deps.otp.completeClaimCreate(
-              challengeId: id,
-              code: code,
-              newPassword: _password.text,
-              consentVersion: deps.consentVersion,
-            );
-          },
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    final flow = OtpFlowController<Object>(
+      now: deps.now,
+      request: () => deps.otp.requestClaim(phone: widget.phone, locale: locale),
+      complete: (id, code) async {
+        if (widget.mode == PhoneClaimMode.attach) {
+          return deps.otp.completeClaimAttach(
+            challengeId: id,
+            code: code,
+            proof: _proof!,
+          );
+        }
+        return deps.otp.completeClaimCreate(
+          challengeId: id,
+          code: code,
+          newPassword: _password.text,
+          consentVersion: deps.consentVersion,
+        );
+      },
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     setState(() {
       _error = null;
       _flow?.dispose();

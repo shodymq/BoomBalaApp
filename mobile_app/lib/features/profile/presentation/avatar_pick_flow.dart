@@ -17,11 +17,11 @@ class AvatarPickResult {
     required String fileName,
     required String contentType,
   }) : this._(
-         AvatarPickOutcome.selected,
-         bytes: bytes,
-         fileName: fileName,
-         contentType: contentType,
-       );
+          AvatarPickOutcome.selected,
+          bytes: bytes,
+          fileName: fileName,
+          contentType: contentType,
+        );
 
   final AvatarPickOutcome outcome;
   final List<int>? bytes;

@@ -89,8 +89,8 @@ void main() {
 
   test('old blob without authState (phone only) still reads', () async {
     final secure = _Secure()..data[_key] = jsonEncode(_legacyBlob());
-    final s = await MobileAuthSessionStorage(secureStorage: secure)
-        .readSession();
+    final s =
+        await MobileAuthSessionStorage(secureStorage: secure).readSession();
     expect(s, isNotNull);
     expect(s!.authState, isNull);
     expect(s.phone, '+77011234567');
@@ -101,8 +101,8 @@ void main() {
     final secure = _Secure()
       ..data[_key] =
           jsonEncode(_legacyBlob(phone: null, email: 'a@b.kz', user: null));
-    final s = await MobileAuthSessionStorage(secureStorage: secure)
-        .readSession();
+    final s =
+        await MobileAuthSessionStorage(secureStorage: secure).readSession();
     expect(s, isNotNull);
     expect(s!.email, 'a@b.kz');
     expect(s.user, isNull);
@@ -111,8 +111,7 @@ void main() {
   test('a blob with no user id, phone or email is still rejected', () async {
     final secure = _Secure()
       ..data[_key] = jsonEncode(_legacyBlob(phone: null, user: null));
-    expect(
-        await MobileAuthSessionStorage(secureStorage: secure).readSession(),
+    expect(await MobileAuthSessionStorage(secureStorage: secure).readSession(),
         isNull);
     final noId = _Secure()
       ..data[_key] = jsonEncode(_legacyBlob(
@@ -121,12 +120,11 @@ void main() {
         isNull);
   });
 
-  test('a corrupt cached authState is ignored, the session survives',
-      () async {
+  test('a corrupt cached authState is ignored, the session survives', () async {
     final blob = _legacyBlob()..['authState'] = 'garbage';
     final secure = _Secure()..data[_key] = jsonEncode(blob);
-    final s = await MobileAuthSessionStorage(secureStorage: secure)
-        .readSession();
+    final s =
+        await MobileAuthSessionStorage(secureStorage: secure).readSession();
     expect(s, isNotNull);
     expect(s!.authState, isNull);
   });
@@ -143,8 +141,8 @@ void main() {
       ),
       verifiedAt: DateTime(2026, 3, 1),
     ));
-    final s = await MobileAuthSessionStorage(secureStorage: secure)
-        .readSession();
+    final s =
+        await MobileAuthSessionStorage(secureStorage: secure).readSession();
     expect(s!.authState!.phoneStatus, PhoneStatus.verified);
   });
 
@@ -160,20 +158,25 @@ void main() {
         final blob = _legacyBlob(phone: null, user: {'id': 'u1'})..remove(drop);
         final secure = _Secure()..data[_key] = jsonEncode(blob);
         expect(
-            await MobileAuthSessionStorage(secureStorage: secure)
-                .readSession(),
+            await MobileAuthSessionStorage(secureStorage: secure).readSession(),
             isNull,
             reason: drop);
       }
     });
 
     test('garbage user objects do not authorize a session', () async {
-      for (final user in <Object?>['x', 5, [], {'id': 5}, {'id': null}, {}]) {
+      for (final user in <Object?>[
+        'x',
+        5,
+        [],
+        {'id': 5},
+        {'id': null},
+        {}
+      ]) {
         final blob = _legacyBlob(phone: null)..['user'] = user;
         final secure = _Secure()..data[_key] = jsonEncode(blob);
         expect(
-            await MobileAuthSessionStorage(secureStorage: secure)
-                .readSession(),
+            await MobileAuthSessionStorage(secureStorage: secure).readSession(),
             isNull,
             reason: '$user');
       }

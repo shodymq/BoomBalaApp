@@ -36,37 +36,37 @@ class _SkButtonState extends State<SkButton> {
     final isDisabled = widget.onPressed == null;
     final (bg, fg, border, shadow) = switch (widget.style) {
       SkButtonStyle.primary => (
-        isDark ? SK.accent : SK.accent2,
-        Colors.white,
-        null,
-        isDisabled ? null : SK.shadowMd,
-      ),
+          isDark ? SK.accent : SK.accent2,
+          Colors.white,
+          null,
+          isDisabled ? null : SK.shadowMd,
+        ),
       SkButtonStyle.accent => (
-        SK.accent,
-        Colors.white,
-        null,
-        isDisabled
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x474D1BA3),
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-      ),
+          SK.accent,
+          Colors.white,
+          null,
+          isDisabled
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x474D1BA3),
+                    blurRadius: 24,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+        ),
       SkButtonStyle.soft => (
-        isDark ? SK.darkBgSoft : SK.bgSoft,
-        isDark ? SK.darkInk : SK.ink,
-        null,
-        null,
-      ),
+          isDark ? SK.darkBgSoft : SK.bgSoft,
+          isDark ? SK.darkInk : SK.ink,
+          null,
+          null,
+        ),
       SkButtonStyle.ghost => (
-        Colors.transparent,
-        isDark ? SK.darkInk : SK.ink,
-        Border.all(color: isDark ? SK.darkLineStrong : SK.lineStrong),
-        null,
-      ),
+          Colors.transparent,
+          isDark ? SK.darkInk : SK.ink,
+          Border.all(color: isDark ? SK.darkLineStrong : SK.lineStrong),
+          null,
+        ),
     };
 
     final child = AnimatedScale(
@@ -82,9 +82,8 @@ class _SkButtonState extends State<SkButton> {
           child: InkWell(
             borderRadius: BorderRadius.circular(SK.rPill),
             onTap: widget.onPressed,
-            onTapDown: isDisabled
-                ? null
-                : (_) => setState(() => _pressed = true),
+            onTapDown:
+                isDisabled ? null : (_) => setState(() => _pressed = true),
             onTapUp: (_) => setState(() => _pressed = false),
             onTapCancel: () => setState(() => _pressed = false),
             splashColor: Colors.white.withValues(alpha: 0.15),
@@ -98,9 +97,8 @@ class _SkButtonState extends State<SkButton> {
                 boxShadow: shadow,
               ),
               child: Row(
-                mainAxisSize: widget.block
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
+                mainAxisSize:
+                    widget.block ? MainAxisSize.max : MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (widget.icon != null && !widget.iconRight) ...[

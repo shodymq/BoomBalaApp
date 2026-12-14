@@ -233,6 +233,7 @@ class _FakeOnboardingRepository implements OnboardingRepository {
     required String firstName,
     required List<OnboardingChildDraft> children,
     required String privacyConsentVersion,
+    String? childConsentVersion,
   }) async {
     if (completionCompleter != null) return completionCompleter!.future;
     lastFirstName = firstName;

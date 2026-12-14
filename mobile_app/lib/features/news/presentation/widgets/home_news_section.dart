@@ -33,8 +33,7 @@ class _HomeNewsSectionState extends State<HomeNewsSection> {
   void initState() {
     super.initState();
     _ownsController = widget.newsController == null;
-    _controller =
-        widget.newsController ??
+    _controller = widget.newsController ??
         NewsFeedController(
           repository: ServiceRegistry.newsRepository,
           feedKind: NewsFeedKind.promotions,

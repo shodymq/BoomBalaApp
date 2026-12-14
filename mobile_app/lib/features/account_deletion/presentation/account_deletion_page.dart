@@ -32,7 +32,8 @@ typedef SessionTokenRequest = Future<String> Function(BuildContext context);
 bool appleReauthAvailable({
   required TargetPlatform platform,
   required bool appleSignInEnabled,
-}) => appleSignInEnabled && platform == TargetPlatform.iOS;
+}) =>
+    appleSignInEnabled && platform == TargetPlatform.iOS;
 
 class AccountDeletionPage extends StatefulWidget {
   const AccountDeletionPage({
@@ -67,7 +68,7 @@ class AccountDeletionPage extends StatefulWidget {
   /// Auth V2: asks for the password and returns a one-time proof (purpose
   /// `account_deletion`), or null when cancelled. Defaults to the shared sheet.
   final Future<ReauthProof?> Function(BuildContext context)?
-  requestPasswordProof;
+      requestPasswordProof;
 
   /// Test override; by default from the signed-in session's capabilities.
   final bool? passwordAvailable;
@@ -182,18 +183,17 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   Future<void> _runPassword() async {
     if (!_understood || _phase == _Phase.working) return;
     final l = AppL10n.of(context);
-    final request =
-        widget.requestPasswordProof ??
+    final request = widget.requestPasswordProof ??
         (ctx) => showPasswordReauthSheet(
-          ctx,
-          repository: ServiceRegistry.accountSecurityRepository!,
-          purpose: ReauthPurpose.accountDeletion,
-          title: l.t('Подтвердите удаление', 'Жоюды растаңыз'),
-          explanation: l.t(
-            'Введите пароль, чтобы подтвердить, что это вы. Это последний шаг.',
-            'Бұл сіз екеніңізді растау үшін құпиясөзді енгізіңіз. Бұл соңғы қадам.',
-          ),
-        );
+              ctx,
+              repository: ServiceRegistry.accountSecurityRepository!,
+              purpose: ReauthPurpose.accountDeletion,
+              title: l.t('Подтвердите удаление', 'Жоюды растаңыз'),
+              explanation: l.t(
+                'Введите пароль, чтобы подтвердить, что это вы. Это последний шаг.',
+                'Бұл сіз екеніңізді растау үшін құпиясөзді енгізіңіз. Бұл соңғы қадам.',
+              ),
+            );
     final proof = await request(context);
     if (proof == null || !mounted) return;
     setState(() {
@@ -330,27 +330,27 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   }
 
   String _blockerText(AppL10n l, AccountDeletionBlocker b) => switch (b) {
-    AccountDeletionBlocker.validTicket => l.t(
-      'Есть действующий билет. Используйте его или обратитесь в центр.',
-      'Жарамды билет бар. Оны пайдаланыңыз немесе орталыққа хабарласыңыз.',
-    ),
-    AccountDeletionBlocker.activePass => l.t(
-      'Есть действующий абонемент.',
-      'Жарамды абонемент бар.',
-    ),
-    AccountDeletionBlocker.paymentInProgress => l.t(
-      'Есть незавершённый платёж.',
-      'Аяқталмаған төлем бар.',
-    ),
-    AccountDeletionBlocker.visitInProgress => l.t(
-      'Сейчас идёт посещение.',
-      'Қазір қонақ болу жүріп жатыр.',
-    ),
-    AccountDeletionBlocker.confirmedBirthday => l.t(
-      'Есть подтверждённый день рождения. Обратитесь к менеджеру.',
-      'Расталған туған күн бар. Менеджерге хабарласыңыз.',
-    ),
-  };
+        AccountDeletionBlocker.validTicket => l.t(
+            'Есть действующий билет. Используйте его или обратитесь в центр.',
+            'Жарамды билет бар. Оны пайдаланыңыз немесе орталыққа хабарласыңыз.',
+          ),
+        AccountDeletionBlocker.activePass => l.t(
+            'Есть действующий абонемент.',
+            'Жарамды абонемент бар.',
+          ),
+        AccountDeletionBlocker.paymentInProgress => l.t(
+            'Есть незавершённый платёж.',
+            'Аяқталмаған төлем бар.',
+          ),
+        AccountDeletionBlocker.visitInProgress => l.t(
+            'Сейчас идёт посещение.',
+            'Қазір қонақ болу жүріп жатыр.',
+          ),
+        AccountDeletionBlocker.confirmedBirthday => l.t(
+            'Есть подтверждённый день рождения. Обратитесь к менеджеру.',
+            'Расталған туған күн бар. Менеджерге хабарласыңыз.',
+          ),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -489,9 +489,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           value: _understood,
-          onChanged: working
-              ? null
-              : (v) => setState(() => _understood = v ?? false),
+          onChanged:
+              working ? null : (v) => setState(() => _understood = v ?? false),
           title: Text(
             l.t(
               'Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
@@ -573,9 +572,9 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               label: l.t('Подтвердить через Google', 'Google арқылы растау'),
               onPressed: (_understood && !working)
                   ? () => _run(
-                      widget.requestGoogleToken ??
-                          (ctx) => _google.request(ctx),
-                    )
+                        widget.requestGoogleToken ??
+                            (ctx) => _google.request(ctx),
+                      )
                   : null,
             ),
           if (_hasProvider && _showApple) ...[
@@ -586,11 +585,11 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               fullWidth: true,
               onPressed: (_understood && !working)
                   ? () => _run(
-                      widget.requestAppleToken ?? (ctx) => _apple.request(ctx),
-                      takeAppleCode:
-                          widget.takeAppleAuthorizationCode ??
-                          _apple.takeAuthorizationCode,
-                    )
+                        widget.requestAppleToken ??
+                            (ctx) => _apple.request(ctx),
+                        takeAppleCode: widget.takeAppleAuthorizationCode ??
+                            _apple.takeAuthorizationCode,
+                      )
                   : null,
             ),
           ],

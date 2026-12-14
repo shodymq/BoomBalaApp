@@ -6,7 +6,7 @@ import 'package:http_parser/http_parser.dart';
 
 class ApiClient {
   ApiClient({required this.baseUrl, http.Client? httpClient})
-    : _httpClient = httpClient ?? http.Client();
+      : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
   final http.Client _httpClient;

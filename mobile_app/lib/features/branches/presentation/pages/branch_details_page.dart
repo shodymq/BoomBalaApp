@@ -46,11 +46,11 @@ class BranchDetailsPage extends StatelessWidget {
               icon: Icons.chat_bubble_rounded,
               onPressed: _hasValue(branch.whatsAppPhone)
                   ? () => _handleAction(
-                      context,
-                      () => ExternalLinkService.openWhatsApp(
-                        branch.whatsAppPhone,
-                      ),
-                    )
+                        context,
+                        () => ExternalLinkService.openWhatsApp(
+                          branch.whatsAppPhone,
+                        ),
+                      )
                   : null,
             ),
           ),
@@ -143,11 +143,11 @@ class BranchDetailsPage extends StatelessWidget {
                             onPressed: !canOpenMap
                                 ? null
                                 : () => _handleAction(
-                                    context,
-                                    () => ExternalLinkService.openMap(
-                                      contactLinks.mapUrl,
+                                      context,
+                                      () => ExternalLinkService.openMap(
+                                        contactLinks.mapUrl,
+                                      ),
                                     ),
-                                  ),
                           ),
                         ),
                         const SizedBox(width: SKSpacing.x3),
@@ -159,11 +159,11 @@ class BranchDetailsPage extends StatelessWidget {
                             onPressed: !canCall
                                 ? null
                                 : () => _handleAction(
-                                    context,
-                                    () => ExternalLinkService.openPhone(
-                                      branchDetail.phone,
+                                      context,
+                                      () => ExternalLinkService.openPhone(
+                                        branchDetail.phone,
+                                      ),
                                     ),
-                                  ),
                           ),
                         ),
                       ],

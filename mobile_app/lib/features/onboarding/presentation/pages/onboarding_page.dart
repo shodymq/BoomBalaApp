@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../children/presentation/widgets/guardian_consent_checkbox.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -39,6 +40,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final List<_ChildFormState> _children = [];
   int _step = 0;
   bool _consentAccepted = false;
+  bool _guardianConsent = false;
   String? _error;
 
   // High-level progress stays fixed even when the family has several
@@ -176,6 +178,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
       return;
     }
 
+    if (_children.isNotEmpty && !_guardianConsent) {
+      setState(
+        () => _error = AppL10n.of(context).t(
+          'Подтвердите согласие родителя или законного представителя.',
+          'Ата-ананың немесе заңды өкілдің келісімін растаңыз.',
+        ),
+      );
+      return;
+    }
+
     final drafts = [
       for (final child in _children)
         OnboardingChildDraft(
@@ -189,6 +201,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
       firstName: _parentNameController.text.trim(),
       children: drafts,
       privacyConsentVersion: _consentVersion,
+      childConsentVersion:
+          _children.isEmpty ? null : AppEnvironment.childConsentVersion,
     );
     if (!mounted) return;
     if (success) {
@@ -206,8 +220,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
     } else {
       setState(
-        () => _error =
-            _controller.errorMessage ??
+        () => _error = _controller.errorMessage ??
             'Не удалось сохранить профиль. Попробуйте ещё раз.',
       );
     }
@@ -587,6 +600,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
           ),
+          if (_children.isNotEmpty)
+            GuardianConsentCheckbox(
+              value: _guardianConsent,
+              onChanged: (v) => setState(() => _guardianConsent = v),
+            ),
         ],
       ),
     );

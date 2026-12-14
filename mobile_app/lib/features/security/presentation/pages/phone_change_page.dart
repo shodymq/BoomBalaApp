@@ -53,23 +53,22 @@ class _PhoneChangePageState extends State<PhoneChangePage> {
     );
     if (proof == null || !mounted) return;
     _proof = proof;
-    final flow =
-        OtpFlowController<SignInMethods>(
-          now: deps.now,
-          request: () => deps.security.requestPhoneChange(
-            newPhone: normalized,
-            locale: locale,
-            proof: proof,
-          ),
-          complete: (id, code) => deps.security.completePhoneChange(
-            phone: normalized,
-            challengeId: id,
-            code: code,
-            proof: proof,
-          ),
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    final flow = OtpFlowController<SignInMethods>(
+      now: deps.now,
+      request: () => deps.security.requestPhoneChange(
+        newPhone: normalized,
+        locale: locale,
+        proof: proof,
+      ),
+      complete: (id, code) => deps.security.completePhoneChange(
+        phone: normalized,
+        challengeId: id,
+        code: code,
+        proof: proof,
+      ),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     setState(() {
       _error = null;
       _flow?.dispose();

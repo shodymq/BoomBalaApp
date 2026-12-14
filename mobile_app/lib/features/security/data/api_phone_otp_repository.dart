@@ -14,13 +14,13 @@ class ApiPhoneOtpRepository implements PhoneOtpRepository {
     Future<void> Function()? onUnauthorized,
     this.clientPlatform = 'other',
     this.clientLabel,
-  }) : _storage = sessionStorage,
-       _http = V2Http(
-         apiClient: apiClient,
-         sessionStorage: sessionStorage,
-         now: now,
-         onUnauthorized: onUnauthorized,
-       );
+  })  : _storage = sessionStorage,
+        _http = V2Http(
+          apiClient: apiClient,
+          sessionStorage: sessionStorage,
+          now: now,
+          onUnauthorized: onUnauthorized,
+        );
 
   final MobileAuthSessionStorage _storage;
   final V2Http _http;
@@ -30,21 +30,22 @@ class ApiPhoneOtpRepository implements PhoneOtpRepository {
   DateTime get _now => _http.now();
 
   Map<String, String> get _createHeaders => {
-    'X-Client-Platform': clientPlatform,
-    if (clientLabel != null && clientLabel!.isNotEmpty)
-      'X-Client-Label': clientLabel!,
-  };
+        'X-Client-Platform': clientPlatform,
+        if (clientLabel != null && clientLabel!.isNotEmpty)
+          'X-Client-Label': clientLabel!,
+      };
 
   @override
   Future<V2OtpChallenge> requestVerification({
     required String phone,
     required String locale,
-  }) async => _http.challengeFrom(
-    await _http.post('/auth/phone/verification/request', {
-      'phone': phone,
-      'locale': locale,
-    }),
-  );
+  }) async =>
+      _http.challengeFrom(
+        await _http.post('/auth/phone/verification/request', {
+          'phone': phone,
+          'locale': locale,
+        }),
+      );
 
   @override
   Future<AuthState> completeVerification({
@@ -79,14 +80,15 @@ class ApiPhoneOtpRepository implements PhoneOtpRepository {
   Future<V2OtpChallenge> requestClaim({
     required String phone,
     required String locale,
-  }) async => _http.challengeFrom(
-    await _http.post(
-      '/auth/phone/claim/request',
-      {'phone': phone, 'locale': locale},
-      authed: false,
-      tryBearer: true,
-    ),
-  );
+  }) async =>
+      _http.challengeFrom(
+        await _http.post(
+          '/auth/phone/claim/request',
+          {'phone': phone, 'locale': locale},
+          authed: false,
+          tryBearer: true,
+        ),
+      );
 
   @override
   Future<AuthState> completeClaimAttach({
@@ -130,12 +132,16 @@ class ApiPhoneOtpRepository implements PhoneOtpRepository {
   Future<V2OtpChallenge> requestRecovery({
     required String phone,
     required String locale,
-  }) async => _http.challengeFrom(
-    await _http.post('/auth/phone/password/recovery/request', {
-      'phone': phone,
-      'locale': locale,
-    }, authed: false),
-  );
+  }) async =>
+      _http.challengeFrom(
+        await _http.post(
+            '/auth/phone/password/recovery/request',
+            {
+              'phone': phone,
+              'locale': locale,
+            },
+            authed: false),
+      );
 
   @override
   Future<MobileAuthSession> completeRecovery({

@@ -39,10 +39,10 @@ class PaymentReturnCoordinator {
     required TicketPurchaseRepository purchaseRepository,
     required LocalStorage localStorage,
     bool Function()? paymentsEnabled,
-  }) : _purchaseRepository = purchaseRepository,
-       _localStorage = localStorage,
-       _paymentsEnabled =
-           paymentsEnabled ?? (() => AppEnvironment.onlinePaymentsEnabled);
+  })  : _purchaseRepository = purchaseRepository,
+        _localStorage = localStorage,
+        _paymentsEnabled =
+            paymentsEnabled ?? (() => AppEnvironment.onlinePaymentsEnabled);
 
   /// With online payments off (release V1) a payment-return link is inert: no
   /// status polling, no navigation, no message. Already issued tickets are

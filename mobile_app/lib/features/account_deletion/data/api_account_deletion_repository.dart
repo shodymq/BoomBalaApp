@@ -9,9 +9,9 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required Future<void> Function() onDeleted,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage,
-       _onDeleted = onDeleted;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage,
+        _onDeleted = onDeleted;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;

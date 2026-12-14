@@ -5,7 +5,8 @@ import 'package:star_kids_mobile/app/root_navigator_keys.dart';
 /// Mirrors the root gate in app.dart: the authenticated MaterialApp is keyed
 /// by the onboarding state and takes its navigator key from RootNavigatorKeys.
 class _RootGateHarness extends StatelessWidget {
-  const _RootGateHarness({required this.keys, required this.onboardingRequired});
+  const _RootGateHarness(
+      {required this.keys, required this.onboardingRequired});
 
   final RootNavigatorKeys keys;
   final ValueNotifier<bool> onboardingRequired;

@@ -7,10 +7,10 @@ String formatVisitCount(int count) {
   final noun = lastDigit == 1 && lastTwoDigits != 11
       ? 'раз'
       : (lastDigit >= 2 &&
-                lastDigit <= 4 &&
-                (lastTwoDigits < 10 || lastTwoDigits >= 20)
-            ? 'раза'
-            : 'раз');
+              lastDigit <= 4 &&
+              (lastTwoDigits < 10 || lastTwoDigits >= 20)
+          ? 'раза'
+          : 'раз');
   return '$normalized $noun';
 }
 

@@ -21,8 +21,8 @@ abstract final class SKTypography {
   static String get body => GoogleFonts.onest().fontFamily!;
   static String get mono => body;
   static List<String> get bodyFallback => [
-    GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!,
-  ];
+        GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!,
+      ];
 }
 
 /// Text style helpers — getters so Google Fonts can resolve lazily.
@@ -30,101 +30,101 @@ abstract final class SKTypography {
 abstract final class SKTextStyles {
   // Display — Nunito 900 (site H1/H2), tight tracking
   static TextStyle get d1 => GoogleFonts.nunito(
-    fontSize: 40,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -1.0,
-    height: 1.04,
-  );
+        fontSize: 40,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -1.0,
+        height: 1.04,
+      );
   static TextStyle get d2 => GoogleFonts.nunito(
-    fontSize: 32,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.8,
-    height: 1.06,
-  );
+        fontSize: 32,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.8,
+        height: 1.06,
+      );
   static TextStyle get d3 => GoogleFonts.nunito(
-    fontSize: 26,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.5,
-    height: 1.1,
-  );
+        fontSize: 26,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.5,
+        height: 1.1,
+      );
   static TextStyle get h1 => GoogleFonts.nunito(
-    fontSize: 22,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.3,
-    height: 1.15,
-  );
+        fontSize: 22,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.3,
+        height: 1.15,
+      );
   static TextStyle get h2 => GoogleFonts.nunito(
-    fontSize: 19,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.2,
-    height: 1.2,
-  );
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+        height: 1.2,
+      );
   static TextStyle get h3 => GoogleFonts.nunito(
-    fontSize: 17,
-    fontWeight: FontWeight.w800,
-    height: 1.25,
-  );
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        height: 1.25,
+      );
 
   /// Buttons, nav labels, badges, prices: Nunito 800.
   static TextStyle get button => GoogleFonts.nunito(
-    fontSize: 17,
-    fontWeight: FontWeight.w800,
-    height: 1.1,
-  );
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
+      );
   static TextStyle get nav => GoogleFonts.nunito(
-    fontSize: 12,
-    fontWeight: FontWeight.w800,
-    height: 1.1,
-  );
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
+      );
 
   /// Uppercase eyebrow, tracking .14em like the site hero label.
   static TextStyle get eyebrow => GoogleFonts.nunito(
-    fontSize: 13,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 1.8,
-    height: 1.25,
-  );
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.8,
+        height: 1.25,
+      );
   static TextStyle get price => GoogleFonts.nunito(
-    fontSize: 28,
-    fontWeight: FontWeight.w900,
-    height: 1.05,
-    fontFeatures: const [FontFeature.tabularFigures()],
-  );
+        fontSize: 28,
+        fontWeight: FontWeight.w900,
+        height: 1.05,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   /// Onest lacks the Kazakh-specific Cyrillic letters (Ә Ғ Қ Ң Ө Ұ Ү Һ І),
   /// so every body style falls back to Nunito Regular, which has them.
   static List<String> get bodyFallback => [
-    GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!,
-  ];
+        GoogleFonts.nunito(fontWeight: FontWeight.w400).fontFamily!,
+      ];
 
   // Body — Onest
   static TextStyle get bodyL => GoogleFonts.onest(
-    fontSize: 16,
-    fontWeight: FontWeight.w400,
-    height: 1.5,
-  ).copyWith(fontFamilyFallback: bodyFallback);
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        height: 1.5,
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get body => GoogleFonts.onest(
-    fontSize: 15,
-    fontWeight: FontWeight.w400,
-    height: 1.5,
-  ).copyWith(fontFamilyFallback: bodyFallback);
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        height: 1.5,
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get small => GoogleFonts.onest(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
-    height: 1.4,
-  ).copyWith(fontFamilyFallback: bodyFallback);
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+      ).copyWith(fontFamilyFallback: bodyFallback);
   static TextStyle get micro => GoogleFonts.onest(
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.4,
-  ).copyWith(fontFamilyFallback: bodyFallback);
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+      ).copyWith(fontFamilyFallback: bodyFallback);
 
   static TextStyle get mono => GoogleFonts.onest(
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.5,
-    fontFeatures: const [FontFeature.tabularFigures()],
-  ).copyWith(fontFamilyFallback: bodyFallback);
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.5,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ).copyWith(fontFamilyFallback: bodyFallback);
 }
 
 // ── Spacing (4-pt scale) ────────────────────────────────────────────────────

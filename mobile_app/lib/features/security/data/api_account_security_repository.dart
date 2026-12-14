@@ -12,13 +12,13 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required MobileAuthSessionStorage sessionStorage,
     DateTime Function()? now,
     Future<void> Function()? onUnauthorized,
-  }) : _storage = sessionStorage,
-       _http = V2Http(
-         apiClient: apiClient,
-         sessionStorage: sessionStorage,
-         now: now,
-         onUnauthorized: onUnauthorized,
-       );
+  })  : _storage = sessionStorage,
+        _http = V2Http(
+          apiClient: apiClient,
+          sessionStorage: sessionStorage,
+          now: now,
+          onUnauthorized: onUnauthorized,
+        );
 
   final MobileAuthSessionStorage _storage;
   final V2Http _http;
@@ -210,14 +210,14 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required String locale,
     required ReauthProof proof,
   }) async {
-    final response = await _http
-        .post('/auth/phone/recovery-codes/rotation/request', {
-          'locale': locale,
-          'passwordReauthProof': proof.peek(
-            ReauthPurpose.recoveryCodeEnroll,
-            _now,
-          ),
-        });
+    final response =
+        await _http.post('/auth/phone/recovery-codes/rotation/request', {
+      'locale': locale,
+      'passwordReauthProof': proof.peek(
+        ReauthPurpose.recoveryCodeEnroll,
+        _now,
+      ),
+    });
     return _http.challengeFrom(response);
   }
 
@@ -227,15 +227,15 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required String code,
     required ReauthProof proof,
   }) async {
-    final response = await _http
-        .post('/auth/phone/recovery-codes/rotation/complete', {
-          'challengeId': challengeId,
-          'code': code,
-          'passwordReauthProof': proof.consume(
-            ReauthPurpose.recoveryCodeEnroll,
-            _now,
-          ),
-        });
+    final response =
+        await _http.post('/auth/phone/recovery-codes/rotation/complete', {
+      'challengeId': challengeId,
+      'code': code,
+      'passwordReauthProof': proof.consume(
+        ReauthPurpose.recoveryCodeEnroll,
+        _now,
+      ),
+    });
     final body = response.jsonBody;
     final raw = body?['recoveryCodes'];
     final remaining = body?['remainingCount'];

@@ -19,7 +19,8 @@ void main() {
 
     test('picker and read failures are handled', () async {
       final pickFail = await pickAndCropAvatar(
-        pickImagePath: () async => throw PlatformException(code: 'photo_access_denied'),
+        pickImagePath: () async =>
+            throw PlatformException(code: 'photo_access_denied'),
         cropImagePath: (_) async => '/tmp/out.jpg',
         readBytes: (_) async => <int>[1],
       );

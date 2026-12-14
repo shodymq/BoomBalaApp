@@ -73,21 +73,22 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _timed(
-    'write',
-    key,
-    () => _inner.write(
-      key: key,
-      value: value,
-      iOptions: iOptions,
-      aOptions: aOptions,
-      lOptions: lOptions,
-      webOptions: webOptions,
-      mOptions: mOptions,
-      wOptions: wOptions,
-    ),
-    (_) => 'ok(len=${value?.length ?? 0})',
-  );
+  }) =>
+      _timed(
+        'write',
+        key,
+        () => _inner.write(
+          key: key,
+          value: value,
+          iOptions: iOptions,
+          aOptions: aOptions,
+          lOptions: lOptions,
+          webOptions: webOptions,
+          mOptions: mOptions,
+          wOptions: wOptions,
+        ),
+        (_) => 'ok(len=${value?.length ?? 0})',
+      );
 
   @override
   Future<String?> read({
@@ -98,20 +99,21 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _timed(
-    'read',
-    key,
-    () => _inner.read(
-      key: key,
-      iOptions: iOptions,
-      aOptions: aOptions,
-      lOptions: lOptions,
-      webOptions: webOptions,
-      mOptions: mOptions,
-      wOptions: wOptions,
-    ),
-    (v) => v == null ? 'absent' : 'present(len=${v.length})',
-  );
+  }) =>
+      _timed(
+        'read',
+        key,
+        () => _inner.read(
+          key: key,
+          iOptions: iOptions,
+          aOptions: aOptions,
+          lOptions: lOptions,
+          webOptions: webOptions,
+          mOptions: mOptions,
+          wOptions: wOptions,
+        ),
+        (v) => v == null ? 'absent' : 'present(len=${v.length})',
+      );
 
   @override
   Future<void> delete({
@@ -122,20 +124,21 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _timed(
-    'delete',
-    key,
-    () => _inner.delete(
-      key: key,
-      iOptions: iOptions,
-      aOptions: aOptions,
-      lOptions: lOptions,
-      webOptions: webOptions,
-      mOptions: mOptions,
-      wOptions: wOptions,
-    ),
-    (_) => 'ok',
-  );
+  }) =>
+      _timed(
+        'delete',
+        key,
+        () => _inner.delete(
+          key: key,
+          iOptions: iOptions,
+          aOptions: aOptions,
+          lOptions: lOptions,
+          webOptions: webOptions,
+          mOptions: mOptions,
+          wOptions: wOptions,
+        ),
+        (_) => 'ok',
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) {

@@ -16,8 +16,8 @@ class SecurityCenterController extends ChangeNotifier {
   SecurityCenterController({
     required AccountSecurityRepository repository,
     required Future<void> Function() endLocalSession,
-  }) : _repository = repository,
-       _endLocalSession = endLocalSession;
+  })  : _repository = repository,
+        _endLocalSession = endLocalSession;
 
   final AccountSecurityRepository _repository;
 

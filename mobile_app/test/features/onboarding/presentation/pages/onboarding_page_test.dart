@@ -138,6 +138,7 @@ class _FakeOnboardingRepository implements OnboardingRepository {
     required String firstName,
     required List<OnboardingChildDraft> children,
     required String privacyConsentVersion,
+    String? childConsentVersion,
   }) async {
     return Success(
       OnboardingCompletion(

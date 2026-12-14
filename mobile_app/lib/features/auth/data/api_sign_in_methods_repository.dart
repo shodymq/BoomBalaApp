@@ -8,8 +8,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
   ApiSignInMethodsRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage;
 
   static const _base = '/me/sign-in-methods';
 
@@ -93,9 +93,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
     }
     if (!response.isSuccess) {
       final error = response.jsonBody?['error'];
-      final code = error is Map<String, dynamic>
-          ? error['code'] as String?
-          : null;
+      final code =
+          error is Map<String, dynamic> ? error['code'] as String? : null;
       throw SignInMethodsException(code ?? 'unknown_${response.statusCode}');
     }
     return response;

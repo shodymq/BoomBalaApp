@@ -22,26 +22,26 @@ class PassPlanDto {
   final bool isActive;
 
   factory PassPlanDto.fromJson(Map<String, dynamic> json) => PassPlanDto(
-    id: '${json['id'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    priceTenge: (json['priceTenge'] as num?)?.toInt() ?? 0,
-    visitLimit: (json['visitLimit'] as num?)?.toInt() ?? 0,
-    validityDays: (json['validityDays'] as num?)?.toInt() ?? 0,
-    dailyLimit: (json['dailyLimit'] as num?)?.toInt() ?? 1,
-    branchId: json['branchId'] as String?,
-    isActive: json['isActive'] as bool? ?? true,
-  );
+        id: '${json['id'] ?? ''}',
+        name: '${json['name'] ?? ''}',
+        priceTenge: (json['priceTenge'] as num?)?.toInt() ?? 0,
+        visitLimit: (json['visitLimit'] as num?)?.toInt() ?? 0,
+        validityDays: (json['validityDays'] as num?)?.toInt() ?? 0,
+        dailyLimit: (json['dailyLimit'] as num?)?.toInt() ?? 1,
+        branchId: json['branchId'] as String?,
+        isActive: json['isActive'] as bool? ?? true,
+      );
 
   PassPlan toDomain() => PassPlan(
-    id: id,
-    name: name,
-    priceTenge: priceTenge,
-    visitLimit: visitLimit,
-    validityDays: validityDays,
-    dailyLimit: dailyLimit,
-    branchId: branchId,
-    isActive: isActive,
-  );
+        id: id,
+        name: name,
+        priceTenge: priceTenge,
+        visitLimit: visitLimit,
+        validityDays: validityDays,
+        dailyLimit: dailyLimit,
+        branchId: branchId,
+        isActive: isActive,
+      );
 }
 
 class CustomerPassDto {
@@ -97,21 +97,21 @@ class CustomerPassDto {
       );
 
   CustomerPass toDomain() => CustomerPass(
-    id: id,
-    childId: childId,
-    childName: childName,
-    passPlanId: passPlanId,
-    planName: planName,
-    priceTenge: priceTenge,
-    visitLimit: visitLimit,
-    validityDays: validityDays,
-    dailyLimit: dailyLimit,
-    branchId: branchId,
-    activatedAt: activatedAt,
-    expiresAt: expiresAt,
-    remainingVisits: remainingVisits,
-    status: status,
-  );
+        id: id,
+        childId: childId,
+        childName: childName,
+        passPlanId: passPlanId,
+        planName: planName,
+        priceTenge: priceTenge,
+        visitLimit: visitLimit,
+        validityDays: validityDays,
+        dailyLimit: dailyLimit,
+        branchId: branchId,
+        activatedAt: activatedAt,
+        expiresAt: expiresAt,
+        remainingVisits: remainingVisits,
+        status: status,
+      );
 }
 
 class PassQuoteDto {
@@ -130,22 +130,22 @@ class PassQuoteDto {
   final String currency;
 
   factory PassQuoteDto.fromJson(Map<String, dynamic> json) => PassQuoteDto(
-    plan: PassPlanDto.fromJson(
-      json['passPlan'] as Map<String, dynamic>? ?? const {},
-    ),
-    childId: '${json['childId'] ?? ''}',
-    branchId: '${json['branchId'] ?? ''}',
-    amountTenge: (json['amountTenge'] as num?)?.toInt() ?? 0,
-    currency: json['currency'] as String? ?? 'KZT',
-  );
+        plan: PassPlanDto.fromJson(
+          json['passPlan'] as Map<String, dynamic>? ?? const {},
+        ),
+        childId: '${json['childId'] ?? ''}',
+        branchId: '${json['branchId'] ?? ''}',
+        amountTenge: (json['amountTenge'] as num?)?.toInt() ?? 0,
+        currency: json['currency'] as String? ?? 'KZT',
+      );
 
   PassQuote toDomain() => PassQuote(
-    plan: plan.toDomain(),
-    childId: childId,
-    branchId: branchId,
-    amountTenge: amountTenge,
-    currency: currency,
-  );
+        plan: plan.toDomain(),
+        childId: childId,
+        branchId: branchId,
+        amountTenge: amountTenge,
+        currency: currency,
+      );
 }
 
 PassPaymentStart passPaymentStartFromJson(Map<String, dynamic> json) =>
@@ -158,8 +158,7 @@ PassPaymentStart passPaymentStartFromJson(Map<String, dynamic> json) =>
       // Pass init reuses FreedomPaymentInitResponse. Its authoritative
       // amount fields are grossAmountTenge/cashAmountTenge; there is no
       // amountTenge field on that response.
-      amountTenge:
-          (json['cashAmountTenge'] as num?)?.toInt() ??
+      amountTenge: (json['cashAmountTenge'] as num?)?.toInt() ??
           (json['grossAmountTenge'] as num?)?.toInt() ??
           0,
     );

@@ -94,8 +94,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _ownsNewsController = widget.newsController == null;
-    _newsController =
-        widget.newsController ??
+    _newsController = widget.newsController ??
         NewsFeedController(
           repository: ServiceRegistry.newsRepository,
           feedKind: NewsFeedKind.promotions,
@@ -109,8 +108,7 @@ class _HomePageState extends State<HomePage> {
     _currentVisitRepository =
         widget.currentVisitRepository ?? ServiceRegistry.currentVisitRepository;
     _ownsRequestHistoryController = widget.requestHistoryController == null;
-    _requestHistoryController =
-        widget.requestHistoryController ??
+    _requestHistoryController = widget.requestHistoryController ??
         RequestHistoryController(
           repository: ServiceRegistry.requestHistoryRepository,
         );
@@ -705,8 +703,8 @@ class _HomePageState extends State<HomePage> {
         }
         final activeLead =
             _requestHistoryController.status == RequestHistoryViewStatus.loaded
-            ? selectActiveBirthdayLead(_requestHistoryController.items)
-            : null;
+                ? selectActiveBirthdayLead(_requestHistoryController.items)
+                : null;
         if (activeLead != null) {
           // The lead card above already represents the active sales funnel;
           // avoid showing a second birthday CTA beside it.
@@ -728,11 +726,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<_HomeContentData> _loadHomeContent(String branchId) async {
-    final branchFuture = ServiceRegistry.branchRepository
-        .getBranch(branchId)
-        .catchError(
-          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-        );
+    final branchFuture =
+        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
+              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+            );
     final promotionsFuture = ServiceRegistry.promotionRepository
         .listPromotions(branchId)
         .catchError((_) => const <PromotionOffer>[]);
@@ -779,8 +776,8 @@ class _BirthdaySalesCard extends StatelessWidget {
     final when = days == null
         ? null
         : days == 0
-        ? l.t('сегодня', 'бүгін')
-        : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
+            ? l.t('сегодня', 'бүгін')
+            : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
     // Site "perks" panel: sun-100 surface, grape text, rounded-[2rem].
     return Container(
       padding: const EdgeInsets.all(SKSpacing.x5),
@@ -1365,9 +1362,7 @@ class _HomePromotions extends StatelessWidget {
       children: [
         const StarKidsSectionHeader(title: 'Для вашей следующей поездки'),
         const SizedBox(height: SKSpacing.x3),
-        ...promotions
-            .take(2)
-            .map(
+        ...promotions.take(2).map(
               (promotion) => Padding(
                 padding: const EdgeInsets.only(bottom: SKSpacing.x3),
                 child: SolidCard(

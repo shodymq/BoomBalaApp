@@ -28,10 +28,10 @@ class IssuedTicket {
   /// Russian and Kazakh labels for the ticket status. Unknown codes fall
   /// back to a neutral label so raw backend values never reach the UI.
   (String, String) get statusLabels => switch (status) {
-    'issued' => ('Действует', 'Жарамды'),
-    'used' => ('Использован', 'Пайдаланылды'),
-    'cancelled' || 'canceled' => ('Отменён', 'Күші жойылды'),
-    'refunded' => ('Возвращён', 'Қайтарылды'),
-    _ => ('Недействителен', 'Жарамсыз'),
-  };
+        'issued' => ('Действует', 'Жарамды'),
+        'used' => ('Использован', 'Пайдаланылды'),
+        'cancelled' || 'canceled' => ('Отменён', 'Күші жойылды'),
+        'refunded' => ('Возвращён', 'Қайтарылды'),
+        _ => ('Недействителен', 'Жарамсыз'),
+      };
 }

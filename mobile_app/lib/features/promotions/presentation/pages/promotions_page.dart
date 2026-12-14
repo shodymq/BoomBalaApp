@@ -97,8 +97,7 @@ class PromotionsPage extends StatelessWidget {
                     );
                   }
 
-                  final data =
-                      snapshot.data ??
+                  final data = snapshot.data ??
                       _PromotionsScreenData(
                         branch: branch,
                         promotions: <PromotionOffer>[],
@@ -151,41 +150,42 @@ class PromotionsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: SKSpacing.x4),
                         ...promotions.asMap().entries.map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: SKSpacing.x4,
-                            ),
-                            child: StarKidsPromoCard(
-                              revealDelay: starKidsStaggerDelay(entry.key),
-                              title: entry.value.title,
-                              description: entry.value.description,
-                              imagePath: entry.value.imagePath,
-                              badgeLabel: entry.value.badgeLabel,
-                              actionLabel: entry.value.ctaLabel,
-                              onTap: () => Navigator.of(context).pushNamed(
-                                AppRoutes.requests,
-                                arguments: const RequestPageArgs(
-                                  initialType: RequestType.birthdayRequest,
+                              (entry) => Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: SKSpacing.x4,
+                                ),
+                                child: StarKidsPromoCard(
+                                  revealDelay: starKidsStaggerDelay(entry.key),
+                                  title: entry.value.title,
+                                  description: entry.value.description,
+                                  imagePath: entry.value.imagePath,
+                                  badgeLabel: entry.value.badgeLabel,
+                                  actionLabel: entry.value.ctaLabel,
+                                  onTap: () => Navigator.of(context).pushNamed(
+                                    AppRoutes.requests,
+                                    arguments: const RequestPageArgs(
+                                      initialType: RequestType.birthdayRequest,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
                         const SizedBox(height: SKSpacing.x4),
                         if (data.contentBlocks.isNotEmpty)
                           ...data.contentBlocks.asMap().entries.map(
-                            (entry) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: SKSpacing.x3,
-                              ),
-                              child: StarKidsContentBlockCard(
-                                revealDelay: starKidsStaggerDelay(entry.key),
-                                title: entry.value.title,
-                                body: entry.value.body,
-                                label: entry.value.ctaLabel,
-                              ),
-                            ),
-                          )
+                                (entry) => Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: SKSpacing.x3,
+                                  ),
+                                  child: StarKidsContentBlockCard(
+                                    revealDelay:
+                                        starKidsStaggerDelay(entry.key),
+                                    title: entry.value.title,
+                                    body: entry.value.body,
+                                    label: entry.value.ctaLabel,
+                                  ),
+                                ),
+                              )
                         else
                           const SizedBox.shrink(),
                       ],
@@ -225,11 +225,10 @@ class PromotionsPage extends StatelessWidget {
   }
 
   Future<_PromotionsScreenData> _loadScreenData(String branchId) async {
-    final branchFuture = ServiceRegistry.branchRepository
-        .getBranch(branchId)
-        .catchError(
-          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-        );
+    final branchFuture =
+        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
+              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+            );
     // A failed promotions request must reach the error state; swallowing it
     // here showed "no active offers" while the device was offline.
     final promotionsFuture =

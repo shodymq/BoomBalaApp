@@ -6,6 +6,7 @@
 #   MOBILE_API_BASE_URL            https URL of the API (see docs/release/RELEASE_BUILD_RUN.md)
 #   MOBILE_PRIVACY_POLICY_URL      https URL of the hosted privacy policy
 #   MOBILE_PRIVACY_CONSENT_VERSION approved consent version, e.g. 2026-12
+#   MOBILE_CHILD_CONSENT_VERSION   approved parent/guardian (children's data) consent version
 #   MOBILE_CLERK_PUBLISHABLE_KEY   pk_live_... (production) or pk_test_... (staging)
 #   MOBILE_GOOGLE_SERVER_CLIENT_ID Google OAuth *Web* client ID (ends .apps.googleusercontent.com)
 #   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -22,7 +23,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root/mobile_app"
 
 missing=0
-for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CLERK_PUBLISHABLE_KEY \
+for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION MOBILE_CLERK_PUBLISHABLE_KEY \
          MOBILE_GOOGLE_SERVER_CLIENT_ID ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
          ANDROID_UPLOAD_CERT_SHA256; do
   [[ -n "${!v:-}" ]] || { echo "missing environment variable: $v" >&2; missing=1; }
@@ -51,9 +52,11 @@ for off in MOBILE_ONLINE_PAYMENTS_ENABLED MOBILE_WHATSAPP_OTP_ENABLED; do
   [[ "${!off:-false}" == "false" ]] || { echo "$off must not be enabled in this release candidate" >&2; exit 2; }
 done
 # Placeholders are refused for the consent version, the Google client ID and the Clerk key.
-case "$(echo "$MOBILE_PRIVACY_CONSENT_VERSION" | tr 'A-Z' 'a-z')" in
-  *pending*|*placeholder*|*todo*|*changeme*|*change_me*|*example*) echo "consent version looks like a placeholder" >&2; exit 2;;
+for cv in "$MOBILE_PRIVACY_CONSENT_VERSION" "$MOBILE_CHILD_CONSENT_VERSION"; do
+case "$(echo "$cv" | tr 'A-Z' 'a-z')" in
+  *pending*|*placeholder*|*todo*|*changeme*|*change_me*|*example*|*draft*|*tbd*) echo "consent version looks like a placeholder or draft" >&2; exit 2;;
 esac
+done
 case "$MOBILE_GOOGLE_SERVER_CLIENT_ID$MOBILE_CLERK_PUBLISHABLE_KEY" in *PLACEHOLDER*|*placeholder*|*xxxx*) echo "placeholder credential refused" >&2; exit 2;; esac
 # Clerk key: pk_live_ for production, pk_test_ for staging; its encoded frontend host must match that kind.
 if [[ "$mode" == "production" ]]; then
@@ -76,6 +79,7 @@ flutter build appbundle --release \
   --dart-define=MOBILE_API_BASE_URL="$MOBILE_API_BASE_URL" \
   --dart-define=MOBILE_PRIVACY_POLICY_URL="$MOBILE_PRIVACY_POLICY_URL" \
   --dart-define=MOBILE_PRIVACY_CONSENT_VERSION="$MOBILE_PRIVACY_CONSENT_VERSION" \
+  --dart-define=MOBILE_CHILD_CONSENT_VERSION="$MOBILE_CHILD_CONSENT_VERSION" \
   --dart-define=MOBILE_TERMS_URL="${MOBILE_TERMS_URL:-}" \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
   --dart-define=MOBILE_CLERK_PUBLISHABLE_KEY="$MOBILE_CLERK_PUBLISHABLE_KEY" \

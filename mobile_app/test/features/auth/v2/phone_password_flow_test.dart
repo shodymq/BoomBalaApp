@@ -464,8 +464,8 @@ void main() {
       final env = _Env();
       await _pump(tester, env, step: PhoneV2Step.resume);
       await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const ValueKey('v2-handle')), 'fx7k9-m2pq4 r8t0v wxy3z 3a5b6-c5');
+      await tester.enterText(find.byKey(const ValueKey('v2-handle')),
+          'fx7k9-m2pq4 r8t0v wxy3z 3a5b6-c5');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-resume-submit')));

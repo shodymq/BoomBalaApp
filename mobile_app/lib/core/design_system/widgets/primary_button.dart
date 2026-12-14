@@ -179,13 +179,13 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBPillButton(
-    label: label,
-    icon: icon,
-    onPressed: onPressed,
-    fullWidth: fullWidth,
-    size: size,
-    variant: tone,
-  );
+        label: label,
+        icon: icon,
+        onPressed: onPressed,
+        fullWidth: fullWidth,
+        size: size,
+        variant: tone,
+      );
 }
 
 /// Outline pill (site `outline` variant).
@@ -205,13 +205,13 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBPillButton(
-    label: label,
-    icon: icon,
-    onPressed: onPressed,
-    fullWidth: fullWidth,
-    size: SKButtonSize.sm,
-    variant: BBButtonVariant.outline,
-  );
+        label: label,
+        icon: icon,
+        onPressed: onPressed,
+        fullWidth: fullWidth,
+        size: SKButtonSize.sm,
+        variant: BBButtonVariant.outline,
+      );
 }
 
 /// Danger-toned button — confirm before executing at the call site.

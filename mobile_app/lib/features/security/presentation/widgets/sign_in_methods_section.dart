@@ -183,9 +183,9 @@ class _SignInMethodsSectionState extends State<SignInMethodsSection> {
   }
 
   static String _methodText(AppL10n l, String m) => switch (m) {
-    'google' => 'Google',
-    'apple' => 'Apple',
-    'phone' || 'whatsapp' => l.t('Телефон', 'Телефон'),
-    _ => l.t('Другой способ', 'Басқа тәсіл'),
-  };
+        'google' => 'Google',
+        'apple' => 'Apple',
+        'phone' || 'whatsapp' => l.t('Телефон', 'Телефон'),
+        _ => l.t('Другой способ', 'Басқа тәсіл'),
+      };
 }

@@ -39,7 +39,7 @@ class SessionPersistenceException implements Exception {
 /// while it was in flight. Nothing from the stale operation is kept.
 class SessionSupersededException extends SessionPersistenceException {
   const SessionSupersededException()
-    : super('The session changed while the operation was in flight.');
+      : super('The session changed while the operation was in flight.');
 }
 
 /// Stores the mobile session in Keychain/Keystore-backed secure storage.
@@ -88,11 +88,11 @@ class MobileAuthSessionStorage {
     Duration? platformTimeout,
     Duration? readTimeout,
     List<Duration>? retryDelays,
-  }) : _secureStorage = secureStorage,
-       _allowMemoryFallback = allowMemoryFallback,
-       _timeoutOverride = platformTimeout,
-       _readTimeoutOverride = readTimeout,
-       _retryDelaysOverride = retryDelays;
+  })  : _secureStorage = secureStorage,
+        _allowMemoryFallback = allowMemoryFallback,
+        _timeoutOverride = platformTimeout,
+        _readTimeoutOverride = readTimeout,
+        _retryDelaysOverride = retryDelays;
 
   final Duration? _timeoutOverride;
   final Duration? _readTimeoutOverride;
@@ -603,9 +603,8 @@ class MobileAuthSessionStorage {
       // so the account is identified by `user.id` (B8). A session is valid
       // with a user id OR a phone OR an email.
       final userJsonForId = json['user'];
-      final userId = userJsonForId is Map<String, dynamic>
-          ? userJsonForId['id']
-          : null;
+      final userId =
+          userJsonForId is Map<String, dynamic> ? userJsonForId['id'] : null;
       final hasUserId = userId is String && userId.isNotEmpty;
       if ((!hasUserId && phone == null && email == null) ||
           accessToken == null ||

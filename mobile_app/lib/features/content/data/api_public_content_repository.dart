@@ -6,7 +6,7 @@ import 'public_content_api_models.dart';
 
 class ApiPublicContentRepository implements PublicContentRepository {
   ApiPublicContentRepository({required ApiClient apiClient})
-    : _apiClient = apiClient;
+      : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

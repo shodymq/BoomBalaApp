@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/firebase_options.dart';
 
 void main() {
-  test('production-shaped Boom Bala options are not treated as placeholders', () {
+  test('production-shaped Boom Bala options are not treated as placeholders',
+      () {
     const options = FirebaseOptions(
       apiKey: 'client-api-key',
       appId: '1:491968637725:android:production',

@@ -3,8 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test(
-      'F-02: AndroidManifest declares UCropActivity required by image_cropper',
+  test('F-02: AndroidManifest declares UCropActivity required by image_cropper',
       () {
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();

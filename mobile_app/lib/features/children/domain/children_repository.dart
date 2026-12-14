@@ -4,10 +4,13 @@ import 'child.dart';
 abstract class ChildrenRepository {
   Future<Result<List<Child>>> fetchChildren();
 
+  /// [childConsentVersion]: the parent/guardian consent the user just gave for
+  /// this child's data (null only for callers that did not collect it).
   Future<Result<Child>> createChild({
     required String name,
     required DateTime birthDate,
     required ChildGender gender,
+    String? childConsentVersion,
   });
 
   Future<Result<Child>> updateChild({

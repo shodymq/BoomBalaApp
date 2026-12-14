@@ -206,11 +206,10 @@ class _MenuPageState extends State<MenuPage> {
   }
 
   Future<_MenuScreenData> _loadScreenData(String branchId) async {
-    final branchFuture = ServiceRegistry.branchRepository
-        .getBranch(branchId)
-        .catchError(
-          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-        );
+    final branchFuture =
+        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
+              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+            );
     final branch = await branchFuture;
     // Await sequentially so an early menu failure cannot become an unhandled
     // Future error while the branch request is still in flight.
@@ -532,14 +531,14 @@ class _MenuStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBStatePanel(
-    title: title,
-    description: description,
-    action: SecondaryButton(
-      label: actionLabel,
-      icon: Icons.swap_horiz_rounded,
-      onPressed: onActionTap,
-    ),
-  );
+        title: title,
+        description: description,
+        action: SecondaryButton(
+          label: actionLabel,
+          icon: Icons.swap_horiz_rounded,
+          onPressed: onActionTap,
+        ),
+      );
 }
 
 class _MenuScreenData {

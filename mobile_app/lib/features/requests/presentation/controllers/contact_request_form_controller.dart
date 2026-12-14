@@ -12,8 +12,8 @@ class ContactRequestFormController extends ChangeNotifier {
   ContactRequestFormController({
     required ContactRequestRepository repository,
     String? initialMessage,
-  }) : _repository = repository,
-       _initialMessage = _normalizeOptionalStatic(initialMessage) {
+  })  : _repository = repository,
+        _initialMessage = _normalizeOptionalStatic(initialMessage) {
     final initialMessageValue = _initialMessage;
     if (initialMessageValue != null) {
       messageController.text = initialMessageValue;

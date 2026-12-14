@@ -244,12 +244,12 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
       _isQuoteLoading = true;
       _quoteErrorMessage = null;
     });
-    final result = await ServiceRegistry.ticketPurchaseRepository
-        .getCheckoutQuote(
-          items: _selectedPaymentItems,
-          visitDate: _selectedDate!,
-          requestedBonusAmount: requested,
-        );
+    final result =
+        await ServiceRegistry.ticketPurchaseRepository.getCheckoutQuote(
+      items: _selectedPaymentItems,
+      visitDate: _selectedDate!,
+      requestedBonusAmount: requested,
+    );
     if (!mounted) return;
     if (requestVersion != _quoteRequestVersion) return;
     if (result is Failure<TicketCheckoutQuote>) {
@@ -299,13 +299,13 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
       _activePayment = null;
     });
 
-    final result = await ServiceRegistry.ticketPurchaseRepository
-        .startFreedomPayment(
-          items: _selectedPaymentItems,
-          visitDate: visitDate,
-          idempotencyKey: _checkoutIdempotencyKey ??= _newIdempotencyKey(),
-          requestedBonusAmount: quote.requestedBonusAmount,
-        );
+    final result =
+        await ServiceRegistry.ticketPurchaseRepository.startFreedomPayment(
+      items: _selectedPaymentItems,
+      visitDate: visitDate,
+      idempotencyKey: _checkoutIdempotencyKey ??= _newIdempotencyKey(),
+      requestedBonusAmount: quote.requestedBonusAmount,
+    );
 
     if (!mounted) {
       return;
@@ -386,8 +386,7 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
 
     setState(() {
       _paymentPhase = _TicketPaymentPhase.opened;
-      _paymentMessage =
-          event.errorMessage ??
+      _paymentMessage = event.errorMessage ??
           switch (event.status?.status) {
             TicketPaymentStatusValue.failed ||
             TicketPaymentStatusValue.canceled ||
@@ -442,8 +441,7 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
         case TicketPaymentStatusValue.canceled:
         case TicketPaymentStatusValue.expired:
           _paymentPhase = _TicketPaymentPhase.failed;
-          _paymentMessage =
-              paymentStatus.failureReason ??
+          _paymentMessage = paymentStatus.failureReason ??
               'Оплата не прошла. Можно попробовать еще раз.';
           break;
         case TicketPaymentStatusValue.created:
@@ -695,10 +693,10 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
                                           ),
                                           Text(
                                             'Доступно ${_formatTenge(quote.availableBonusBalance)} · можно списать ${_formatTenge(quote.maxRedeemableBonus)}',
-                                            style: textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: c.textSecondary,
-                                                ),
+                                            style:
+                                                textTheme.bodySmall?.copyWith(
+                                              color: c.textSecondary,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -750,22 +748,22 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
                       ],
                       PrimaryButton(
                         label: _primaryActionLabel,
-                        onPressed:
-                            _currentStep == _TicketPurchaseStep.selectEntry
+                        onPressed: _currentStep ==
+                                _TicketPurchaseStep.selectEntry
                             ? (_selectedDate == null ||
-                                      _isConfigLoading ||
-                                      _configErrorMessage != null ||
-                                      !_hasAvailableTickets
-                                  ? null
-                                  : _goToNextStep)
+                                    _isConfigLoading ||
+                                    _configErrorMessage != null ||
+                                    !_hasAvailableTickets
+                                ? null
+                                : _goToNextStep)
                             : (_totalAmount == 0 ||
-                                      _quote == null ||
-                                      _isQuoteLoading ||
-                                      _quoteErrorMessage != null ||
-                                      _isPaymentBusy ||
-                                      _paymentPhase == _TicketPaymentPhase.paid
-                                  ? null
-                                  : _startPayment),
+                                    _quote == null ||
+                                    _isQuoteLoading ||
+                                    _quoteErrorMessage != null ||
+                                    _isPaymentBusy ||
+                                    _paymentPhase == _TicketPaymentPhase.paid
+                                ? null
+                                : _startPayment),
                       ),
                       if (_currentStep == _TicketPurchaseStep.chooseTickets &&
                           _activePayment != null &&
@@ -775,9 +773,8 @@ class _TicketPurchaseFlowSheetState extends State<_TicketPurchaseFlowSheet> {
                           label: _paymentPhase == _TicketPaymentPhase.checking
                               ? 'Проверяем статус'
                               : 'Проверить оплату',
-                          onPressed: _isPaymentBusy
-                              ? null
-                              : _checkPaymentStatus,
+                          onPressed:
+                              _isPaymentBusy ? null : _checkPaymentStatus,
                         ),
                       ],
                       if (_currentStep == _TicketPurchaseStep.chooseTickets &&
@@ -880,9 +877,8 @@ class _StepSelectionView extends StatelessWidget {
           StarKidsSelectField(
             key: const ValueKey('ticket-day-select'),
             label: 'День',
-            value: selectedDate == null
-                ? null
-                : _formatTicketDate(selectedDate!),
+            value:
+                selectedDate == null ? null : _formatTicketDate(selectedDate!),
             helperText: 'Выберите дату посещения заранее.',
             leadingIcon: Icons.calendar_today_rounded,
             placeholderText: 'Выберите день посещения',
@@ -1011,11 +1007,9 @@ class _StepTicketsView extends StatelessWidget {
                 children: [
                   Text('Важно знать', style: textTheme.titleMedium),
                   const SizedBox(height: SKSpacing.x3),
-                  for (
-                    var index = 0;
-                    index < ticketConfig!.notes.length;
-                    index++
-                  ) ...[
+                  for (var index = 0;
+                      index < ticketConfig!.notes.length;
+                      index++) ...[
                     _BenefitLine(label: ticketConfig!.notes[index]),
                     if (index < ticketConfig!.notes.length - 1)
                       const SizedBox(height: SKSpacing.x2),
@@ -1366,8 +1360,8 @@ class _MyTicketsBodyState extends State<_MyTicketsBody> {
       _errorMessage = null;
     });
 
-    final result = await ServiceRegistry.ticketPurchaseRepository
-        .listPurchasedTickets();
+    final result =
+        await ServiceRegistry.ticketPurchaseRepository.listPurchasedTickets();
     if (!mounted) {
       return;
     }

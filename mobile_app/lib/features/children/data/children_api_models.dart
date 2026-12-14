@@ -34,7 +34,10 @@ class ChildDto {
     return switch (value) {
       'female' => ChildGender.female,
       'unspecified' => ChildGender.unspecified,
-      _ => ChildGender.male,
+      'male' => ChildGender.male,
+      // Gender is optional: an absent or unknown value is "not specified",
+      // never silently a boy.
+      _ => ChildGender.unspecified,
     };
   }
 }

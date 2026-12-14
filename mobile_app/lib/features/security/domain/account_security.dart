@@ -177,10 +177,10 @@ class RecoveryCodesBatch {
 /// Result of an operation that may replace the session pair.
 class BundleResult {
   const BundleResult.replaced(MobileAuthSession this.session)
-    : reauthenticationRequired = false;
+      : reauthenticationRequired = false;
   const BundleResult.reauthenticationRequired()
-    : session = null,
-      reauthenticationRequired = true;
+      : session = null,
+        reauthenticationRequired = true;
   final MobileAuthSession? session;
   final bool reauthenticationRequired;
 }

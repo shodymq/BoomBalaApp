@@ -105,7 +105,9 @@ void main() {
       test('HTTP $status never yields seed or invented prices', () async {
         final fallback = _CountingFallback();
         final client = MockClient((_) async => http.Response(
-              jsonEncode({'error': {'code': 'not_found'}}),
+              jsonEncode({
+                'error': {'code': 'not_found'}
+              }),
               status,
               headers: {'content-type': 'application/json'},
             ));
@@ -114,13 +116,15 @@ void main() {
           _repo(client, fallback).getForBranch('b1'),
           throwsA(isA<StateError>()),
         );
-        expect(fallback.calls, 0, reason: 'seed data must not be used in a store build');
+        expect(fallback.calls, 0,
+            reason: 'seed data must not be used in a store build');
       });
     }
 
     test('network failure never yields seed prices', () async {
       final fallback = _CountingFallback();
-      final client = MockClient((_) async => throw http.ClientException('offline'));
+      final client =
+          MockClient((_) async => throw http.ClientException('offline'));
 
       await expectLater(
         _repo(client, fallback).getForBranch('b1'),

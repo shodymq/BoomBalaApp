@@ -14,8 +14,8 @@ class OnboardingController extends ChangeNotifier {
   OnboardingController({
     required MobileAuthController authController,
     required OnboardingRepository repository,
-  }) : _authController = authController,
-       _repository = repository {
+  })  : _authController = authController,
+        _repository = repository {
     _authController.addListener(_handleAuthChanged);
     if (_authController.isAuthenticated) {
       unawaited(load());
@@ -69,8 +69,7 @@ class OnboardingController extends ChangeNotifier {
         // Onboarding never becomes incomplete again for the same account, so
         // a later contradicting response must not push a known-registered
         // user back to onboarding.
-        final knownComplete =
-            _completedAccountId != null &&
+        final knownComplete = _completedAccountId != null &&
             _completedAccountId == requestedAccountId;
         _status = profile.onboardingCompleted || knownComplete
             ? OnboardingStatus.complete
@@ -99,6 +98,7 @@ class OnboardingController extends ChangeNotifier {
     required String firstName,
     required List<OnboardingChildDraft> children,
     required String privacyConsentVersion,
+    String? childConsentVersion,
   }) async {
     if (_requestInFlight || !_authController.isAuthenticated) return false;
     final requestedAccountId = _accountId;
@@ -113,6 +113,7 @@ class OnboardingController extends ChangeNotifier {
         firstName: firstName,
         children: children,
         privacyConsentVersion: privacyConsentVersion,
+        childConsentVersion: childConsentVersion,
       );
       if (!_isCurrentOperation(generation, requestedAccountId)) return false;
       if (result is Success<OnboardingCompletion>) {

@@ -66,13 +66,13 @@ abstract final class AppEnvironment {
   /// `development` app environment, against a loopback API host. The server
   /// enforces its own guard (APP_ENV + DEV_LOGIN_ENABLED + allowed CIDR).
   static bool get isDevLoginAvailable => evaluateDevLoginAvailability(
-    releaseMode: kReleaseMode,
-    requested: devLoginRequested,
-    environment: appEnv,
-    apiBaseUrl: _configuredApiBaseUrl.isEmpty
-        ? 'http://localhost:8000/api/v1/mobile'
-        : _configuredApiBaseUrl,
-  );
+        releaseMode: kReleaseMode,
+        requested: devLoginRequested,
+        environment: appEnv,
+        apiBaseUrl: _configuredApiBaseUrl.isEmpty
+            ? 'http://localhost:8000/api/v1/mobile'
+            : _configuredApiBaseUrl,
+      );
 
   static bool evaluateDevLoginAvailability({
     required bool releaseMode,
@@ -281,6 +281,14 @@ abstract final class AppEnvironment {
   static bool get hasDeleteAccountUrl =>
       Uri.tryParse(deleteAccountUrl.trim())?.scheme == 'https';
 
+  /// Version of the separate parent/legal-guardian consent for children's data.
+  /// Approved by legal like the account consent; production refuses a draft or
+  /// placeholder value, the same markers as the backend.
+  static const childConsentVersion = String.fromEnvironment(
+    'MOBILE_CHILD_CONSENT_VERSION',
+    defaultValue: 'v1-pending-legal',
+  );
+
   static const privacyConsentVersion = String.fromEnvironment(
     'MOBILE_PRIVACY_CONSENT_VERSION',
     defaultValue: 'v1-pending-legal',
@@ -294,6 +302,11 @@ abstract final class AppEnvironment {
       releaseMode: kReleaseMode,
       configuredUrl: privacyPolicyUrl,
       consentVersion: privacyConsentVersion,
+    );
+    validateChildConsentVersion(
+      environment: appEnv,
+      releaseMode: kReleaseMode,
+      version: childConsentVersion,
     );
     if (isProduction || appEnv.trim().toLowerCase() == 'staging') {
       if (!hasClerkPublishableKey) {
@@ -319,8 +332,7 @@ abstract final class AppEnvironment {
     if (!releaseMode && normalizedEnvironment != 'production') return;
 
     final uri = Uri.tryParse(configuredUrl.trim());
-    final invalidHost =
-        uri == null ||
+    final invalidHost = uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
         uri.host == 'localhost' ||
@@ -353,6 +365,30 @@ abstract final class AppEnvironment {
         placeholderMarkers.any(normalizedVersion.contains)) {
       throw StateError(
         'MOBILE_PRIVACY_CONSENT_VERSION must be an approved version in production.',
+      );
+    }
+  }
+
+  static void validateChildConsentVersion({
+    required String environment,
+    required bool releaseMode,
+    required String version,
+  }) {
+    if (!releaseMode && environment.trim().toLowerCase() != 'production') {
+      return;
+    }
+    const markers = [
+      'pending',
+      'placeholder',
+      'todo',
+      'draft',
+      'example',
+      'tbd'
+    ];
+    final v = version.trim().toLowerCase();
+    if (v.isEmpty || markers.any(v.contains)) {
+      throw StateError(
+        'MOBILE_CHILD_CONSENT_VERSION must be an approved version in production.',
       );
     }
   }

@@ -125,8 +125,7 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
     if (childrenController.status == ChildrenStatus.error) {
       setState(() {
         _loading = false;
-        _childrenError =
-            childrenController.errorMessage ??
+        _childrenError = childrenController.errorMessage ??
             'Не удалось загрузить детей. Попробуйте ещё раз.';
       });
       return;
@@ -256,15 +255,13 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
     final quote = _quote;
     final branchId = ServiceRegistry.selectedBranchController.selectedBranch.id;
     if (child == null || plan == null || _busy || !_baselineReady) return;
-    final selection =
-        _activeCheckoutSelection ??
+    final selection = _activeCheckoutSelection ??
         _PassCheckoutSelection(
           childId: child.id,
           passPlanId: plan.id,
           branchId: branchId,
         );
-    final currentSelectionMatches =
-        child.id == selection.childId &&
+    final currentSelectionMatches = child.id == selection.childId &&
         plan.id == selection.passPlanId &&
         branchId == selection.branchId;
     if (!currentSelectionMatches ||
@@ -408,8 +405,7 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
     } else if (mounted) {
       setState(() {
         _phase = _PassPaymentPhase.opened;
-        _paymentMessage =
-            event.errorMessage ??
+        _paymentMessage = event.errorMessage ??
             'Платёж ещё обрабатывается. Проверьте оплату ещё раз.';
       });
     }
@@ -622,21 +618,21 @@ class _PassPurchaseFlowSheetState extends State<_PassPurchaseFlowSheet> {
             label: _phase == _PassPaymentPhase.paid
                 ? 'Готово'
                 : _phase == _PassPaymentPhase.opened
-                ? _paymentUrlOpenFailed
-                      ? 'Открыть оплату'
-                      : 'Проверить оплату'
-                : _busy
-                ? 'Проверяем…'
-                : _activeCheckoutSelection != null
-                ? 'Повторить оплату'
-                : 'Перейти к оплате',
+                    ? _paymentUrlOpenFailed
+                        ? 'Открыть оплату'
+                        : 'Проверить оплату'
+                    : _busy
+                        ? 'Проверяем…'
+                        : _activeCheckoutSelection != null
+                            ? 'Повторить оплату'
+                            : 'Перейти к оплате',
             onPressed: _phase == _PassPaymentPhase.paid
                 ? () => Navigator.of(context).pop(true)
                 : _phase == _PassPaymentPhase.opened
-                ? (_paymentUrlOpenFailed
-                      ? _openPaymentUrl
-                      : _checkPaymentStatus)
-                : (_quote == null || _busy ? null : _startPayment),
+                    ? (_paymentUrlOpenFailed
+                        ? _openPaymentUrl
+                        : _checkPaymentStatus)
+                    : (_quote == null || _busy ? null : _startPayment),
           ),
         ],
       ),
@@ -655,25 +651,28 @@ class _PlanCard extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => SolidCard(
-    onTap: onTap,
-    padding: const EdgeInsets.all(SKSpacing.x4),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(plan.name, style: Theme.of(context).textTheme.titleLarge),
-              Text('${plan.visitLimit} посещения · ${plan.validityDays} дней'),
-              if (plan.dailyLimit == 1) const Text('До 1 посещения в день'),
-              Text(_formatTenge(plan.priceTenge)),
-            ],
-          ),
+        onTap: onTap,
+        padding: const EdgeInsets.all(SKSpacing.x4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(plan.name,
+                      style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                      '${plan.visitLimit} посещения · ${plan.validityDays} дней'),
+                  if (plan.dailyLimit == 1) const Text('До 1 посещения в день'),
+                  Text(_formatTenge(plan.priceTenge)),
+                ],
+              ),
+            ),
+            Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off),
+          ],
         ),
-        Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off),
-      ],
-    ),
-  );
+      );
 }
 
 class _LoadErrorCard extends StatelessWidget {
@@ -684,13 +683,14 @@ class _LoadErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(message),
-      const SizedBox(height: SKSpacing.x4),
-      SecondaryButton(label: 'Повторить', fullWidth: true, onPressed: onRetry),
-    ],
-  );
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(message),
+          const SizedBox(height: SKSpacing.x4),
+          SecondaryButton(
+              label: 'Повторить', fullWidth: true, onPressed: onRetry),
+        ],
+      );
 }
 
 String _formatTenge(int value) {
@@ -707,17 +707,17 @@ class _NoChildren extends StatelessWidget {
   final VoidCallback onOpenProfile;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(SKSpacing.x5),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Чтобы оформить абонемент, добавьте ребёнка.',
-          style: Theme.of(context).textTheme.titleLarge,
+        padding: const EdgeInsets.all(SKSpacing.x5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Чтобы оформить абонемент, добавьте ребёнка.',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: SKSpacing.x3),
+            PrimaryButton(label: 'Добавить ребёнка', onPressed: onOpenProfile),
+          ],
         ),
-        const SizedBox(height: SKSpacing.x3),
-        PrimaryButton(label: 'Добавить ребёнка', onPressed: onOpenProfile),
-      ],
-    ),
-  );
+      );
 }

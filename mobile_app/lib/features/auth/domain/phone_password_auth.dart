@@ -48,9 +48,8 @@ class PasswordPolicy {
     final min = raw['minLength'];
     final max = raw['maxLength'];
     // Never let a bad config weaken the floor below the owner's minimum.
-    final minLength = min is int && min >= defaultMinLength
-        ? min
-        : defaultMinLength;
+    final minLength =
+        min is int && min >= defaultMinLength ? min : defaultMinLength;
     final maxLength = max is int && max >= minLength
         ? max
         : (minLength > defaultMaxLength ? minLength : defaultMaxLength);
@@ -113,9 +112,8 @@ class PhoneV2Config {
     return PhoneV2Config(
       loginEnabled: login,
       registrationEnabled: flag('registrationEnabled'),
-      resumeEnabled: block.containsKey('resumeEnabled')
-          ? flag('resumeEnabled')
-          : login,
+      resumeEnabled:
+          block.containsKey('resumeEnabled') ? flag('resumeEnabled') : login,
       recoveryEnabled: flag('recoveryEnabled'),
       verificationEnabled: flag('verificationEnabled'),
       passwordReauthEnabled: flag('passwordReauthEnabled'),
@@ -123,9 +121,8 @@ class PhoneV2Config {
           ? List.unmodifiable(transports.whereType<String>())
           : const [],
       passwordPolicy: PasswordPolicy.parse(block['passwordPolicy']),
-      minClientVersion: minVersion is String && minVersion.isNotEmpty
-          ? minVersion
-          : null,
+      minClientVersion:
+          minVersion is String && minVersion.isNotEmpty ? minVersion : null,
     );
   }
 }

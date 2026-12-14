@@ -25,8 +25,7 @@ Future<void> showTicketPricesSheet(
     builder: (ctx, scroll) => TicketPricesBody(
       scroll: scroll,
       repository: repository ?? ServiceRegistry.ticketConfigRepository,
-      rulesRepository:
-          rulesRepository ??
+      rulesRepository: rulesRepository ??
           ApiPricesRulesRepository(apiClient: ServiceRegistry.apiClient),
     ),
   );
@@ -66,8 +65,8 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
   }
 
   Future<BranchTicketConfig> _load() => widget.repository.getForBranch(
-    ServiceRegistry.selectedBranchController.selectedBranch.id,
-  );
+        ServiceRegistry.selectedBranchController.selectedBranch.id,
+      );
 
   @override
   Widget build(BuildContext context) {

@@ -10,8 +10,8 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
   ApiTicketPurchaseRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;

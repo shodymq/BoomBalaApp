@@ -43,8 +43,7 @@ class StarKidsMediaImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedSource =
-        resolveMediaImageSource(source) ??
+    final resolvedSource = resolveMediaImageSource(source) ??
         resolveMediaImageSource(fallbackSource);
 
     if (resolvedSource == null) {

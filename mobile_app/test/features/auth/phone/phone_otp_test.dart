@@ -32,12 +32,18 @@ MobileAuthSession _session() => MobileAuthSession(
       verifiedAt: DateTime(2026, 1, 1),
     );
 
-class _PhoneRepo extends Fake implements MobileAuthRepository, PhoneSignInRepository {
+class _PhoneRepo extends Fake
+    implements MobileAuthRepository, PhoneSignInRepository {
   PhoneAuthException? failVerify;
   @override
-  Future<OtpChallenge> requestPhoneSignInCode({required String phone, required String locale}) async => _challenge(phone);
+  Future<OtpChallenge> requestPhoneSignInCode(
+          {required String phone, required String locale}) async =>
+      _challenge(phone);
   @override
-  Future<Result<MobileAuthSession>> verifyPhoneSignIn({required String phone, required String verificationId, required String code}) async {
+  Future<Result<MobileAuthSession>> verifyPhoneSignIn(
+      {required String phone,
+      required String verificationId,
+      required String code}) async {
     if (failVerify != null) throw failVerify!;
     return Success(_session());
   }
@@ -48,12 +54,27 @@ class _Plain extends Fake implements MobileAuthRepository {}
 void main() {
   group('normalizeKzMobile (mirror of the backend rules)', () {
     test('accepts common formats', () {
-      for (final raw in ['+7 701 123 45 67', '8 (701) 123-45-67', '87011234567', '77011234567', '7011234567']) {
+      for (final raw in [
+        '+7 701 123 45 67',
+        '8 (701) 123-45-67',
+        '87011234567',
+        '77011234567',
+        '7011234567'
+      ]) {
         expect(normalizeKzMobile(raw), '+77011234567', reason: raw);
       }
     });
     test('rejects foreign, landline and malformed numbers', () {
-      for (final raw in ['+79161234567', '+380501234567', '+77272123456', '+7701123456', '', 'abc', '+77991234567', '+7 701 123 45 6a']) {
+      for (final raw in [
+        '+79161234567',
+        '+380501234567',
+        '+77272123456',
+        '+7701123456',
+        '',
+        'abc',
+        '+77991234567',
+        '+7 701 123 45 6a'
+      ]) {
         expect(normalizeKzMobile(raw), isNull, reason: raw);
       }
     });
@@ -70,54 +91,95 @@ void main() {
 
     test('needs both the build flag and a capable repository', () {
       AppEnvironment.whatsappOtpTestOverride = true;
-      expect(MobileAuthController(repository: _PhoneRepo(), phoneSignInAllowed: () => AppEnvironment.whatsappOtpEnabled).canPhoneSignIn, isTrue);
-      expect(MobileAuthController(repository: _Plain(), phoneSignInAllowed: () => true).canPhoneSignIn, isFalse);
+      expect(
+          MobileAuthController(
+                  repository: _PhoneRepo(),
+                  phoneSignInAllowed: () => AppEnvironment.whatsappOtpEnabled)
+              .canPhoneSignIn,
+          isTrue);
+      expect(
+          MobileAuthController(
+              repository: _Plain(),
+              phoneSignInAllowed: () => true).canPhoneSignIn,
+          isFalse);
     });
 
     test('a disabled controller refuses without touching the network', () {
       final c = MobileAuthController(repository: _PhoneRepo());
-      expect(() => c.requestPhoneSignInCode(phone: '+77011234567', locale: 'ru'), throwsA(isA<PhoneAuthException>()));
+      expect(
+          () => c.requestPhoneSignInCode(phone: '+77011234567', locale: 'ru'),
+          throwsA(isA<PhoneAuthException>()));
     });
 
-    test('verified code becomes a normal session; failures keep the user signed out', () async {
+    test(
+        'verified code becomes a normal session; failures keep the user signed out',
+        () async {
       final repo = _PhoneRepo();
-      final c = MobileAuthController(repository: repo, phoneSignInAllowed: () => true);
+      final c = MobileAuthController(
+          repository: repo, phoneSignInAllowed: () => true);
       repo.failVerify = const PhoneAuthException('invalid_otp');
-      await expectLater(c.verifyPhoneSignIn(phone: '+77011234567', verificationId: 'v', code: '123456'), throwsA(isA<PhoneAuthException>()));
+      await expectLater(
+          c.verifyPhoneSignIn(
+              phone: '+77011234567', verificationId: 'v', code: '123456'),
+          throwsA(isA<PhoneAuthException>()));
       expect(c.isAuthenticated, isFalse);
       repo.failVerify = null;
-      await c.verifyPhoneSignIn(phone: '+77011234567', verificationId: 'v', code: '123456');
+      await c.verifyPhoneSignIn(
+          phone: '+77011234567', verificationId: 'v', code: '123456');
       expect(c.isAuthenticated, isTrue);
       expect(c.status, MobileAuthStatus.authenticated);
     });
   });
 
   group('PhoneOtpPanel', () {
-    Future<void> pump(WidgetTester tester, {required Future<OtpChallenge> Function(String, String) request, required Future<void> Function(OtpChallenge, String) verify, Locale locale = const Locale('ru'), bool askPhone = true, VoidCallback? done}) async {
+    Future<void> pump(WidgetTester tester,
+        {required Future<OtpChallenge> Function(String, String) request,
+        required Future<void> Function(OtpChallenge, String) verify,
+        Locale locale = const Locale('ru'),
+        bool askPhone = true,
+        VoidCallback? done}) async {
       tester.view.physicalSize = const Size(390, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(buildTestApp(
         locale: locale,
-        child: Scaffold(body: SingleChildScrollView(child: PhoneOtpPanel(askPhone: askPhone, requestCode: request, verifyCode: verify, onDone: done ?? () {}))),
+        child: Scaffold(
+            body: SingleChildScrollView(
+                child: PhoneOtpPanel(
+                    askPhone: askPhone,
+                    requestCode: request,
+                    verifyCode: verify,
+                    onDone: done ?? () {}))),
       ));
       await tester.pump();
     }
 
-    testWidgets('invalid number is rejected locally and nothing is requested', (tester) async {
+    testWidgets('invalid number is rejected locally and nothing is requested',
+        (tester) async {
       var requested = 0;
-      await pump(tester, request: (p, l) async { requested++; return _challenge(p); }, verify: (c, code) async {});
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-phone')), '+7 916 123 45 67');
+      await pump(tester, request: (p, l) async {
+        requested++;
+        return _challenge(p);
+      }, verify: (c, code) async {});
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-phone')), '+7 916 123 45 67');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       expect(requested, 0);
       expect(find.byKey(const ValueKey('phone-otp-error')), findsOneWidget);
     });
 
-    testWidgets('valid number sends normalized phone and locale, then asks for the code', (tester) async {
+    testWidgets(
+        'valid number sends normalized phone and locale, then asks for the code',
+        (tester) async {
       String? sentPhone, sentLocale;
-      await pump(tester, locale: const Locale('kk'), request: (p, l) async { sentPhone = p; sentLocale = l; return _challenge(p); }, verify: (c, code) async {});
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-phone')), '8 701 123 45 67');
+      await pump(tester, locale: const Locale('kk'), request: (p, l) async {
+        sentPhone = p;
+        sentLocale = l;
+        return _challenge(p);
+      }, verify: (c, code) async {});
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-phone')), '8 701 123 45 67');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
@@ -127,18 +189,29 @@ void main() {
     });
 
     testWidgets('resend is disabled during the cooldown', (tester) async {
-      await pump(tester, request: (p, l) async => _challenge(p, resend: 30), verify: (c, code) async {});
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
+      await pump(tester,
+          request: (p, l) async => _challenge(p, resend: 30),
+          verify: (c, code) async {});
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
-      final resend = tester.widget<TextButton>(find.byKey(const ValueKey('phone-otp-resend')));
+      final resend = tester
+          .widget<TextButton>(find.byKey(const ValueKey('phone-otp-resend')));
       expect(resend.onPressed, isNull);
       await tester.pump(const Duration(seconds: 31));
-      expect(tester.widget<TextButton>(find.byKey(const ValueKey('phone-otp-resend'))).onPressed, isNotNull);
+      expect(
+          tester
+              .widget<TextButton>(
+                  find.byKey(const ValueKey('phone-otp-resend')))
+              .onPressed,
+          isNotNull);
     });
 
-    testWidgets('wrong code shows a localized error and stays on the code step; right code completes', (tester) async {
+    testWidgets(
+        'wrong code shows a localized error and stays on the code step; right code completes',
+        (tester) async {
       var done = false;
       var attempts = 0;
       await pump(tester,
@@ -148,17 +221,20 @@ void main() {
             attempts++;
             if (code != '123456') throw const PhoneAuthException('invalid_otp');
           });
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-code')), '000000');
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-code')), '000000');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
       expect(find.text('Неверный или просроченный код.'), findsOneWidget);
       expect(done, isFalse);
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-code')), '123456');
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-code')), '123456');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
@@ -167,20 +243,32 @@ void main() {
 
     testWidgets('non-6-digit code never reaches the server', (tester) async {
       var attempts = 0;
-      await pump(tester, request: (p, l) async => _challenge(p), verify: (c, code) async { attempts++; });
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
+      await pump(tester,
+          request: (p, l) async => _challenge(p),
+          verify: (c, code) async {
+            attempts++;
+          });
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-phone')), '+77011234567');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('phone-otp-code')), '12ab');
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-otp-code')), '12ab');
       await tester.tap(find.byKey(const ValueKey('phone-otp-submit')));
       await tester.pump();
       expect(attempts, 0);
     });
 
-    testWidgets('re-authentication variant requests the code by itself (no phone entry)', (tester) async {
+    testWidgets(
+        're-authentication variant requests the code by itself (no phone entry)',
+        (tester) async {
       var requested = 0;
-      await pump(tester, askPhone: false, request: (p, l) async { requested++; expect(p, ''); return _challenge('+77011234567'); }, verify: (c, code) async {});
+      await pump(tester, askPhone: false, request: (p, l) async {
+        requested++;
+        expect(p, '');
+        return _challenge('+77011234567');
+      }, verify: (c, code) async {});
       await tester.pump();
       await tester.pump();
       expect(requested, 1);
@@ -190,7 +278,8 @@ void main() {
   });
 
   group('Account deletion re-authentication choices', () {
-    Future<void> pump(WidgetTester tester, {required bool phone, required bool provider}) async {
+    Future<void> pump(WidgetTester tester,
+        {required bool phone, required bool provider}) async {
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -207,13 +296,16 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('phone-only account sees only the WhatsApp code option', (tester) async {
+    testWidgets('phone-only account sees only the WhatsApp code option',
+        (tester) async {
       await pump(tester, phone: true, provider: false);
       expect(find.byKey(const ValueKey('deletion-phone')), findsOneWidget);
       expect(find.byKey(const ValueKey('deletion-google')), findsNothing);
     });
 
-    testWidgets('Google account keeps Google and does not show the phone option', (tester) async {
+    testWidgets(
+        'Google account keeps Google and does not show the phone option',
+        (tester) async {
       await pump(tester, phone: false, provider: true);
       expect(find.byKey(const ValueKey('deletion-google')), findsOneWidget);
       expect(find.byKey(const ValueKey('deletion-phone')), findsNothing);
@@ -231,9 +323,15 @@ class _DelRepo implements AccountDeletionRepository {
   @override
   Future<void> completeLocalCleanup() async {}
   @override
-  Future<AccountDeletionOutcome> deleteAccount(String t, {String? appleAuthorizationCode}) async => const AccountDeletionOutcome(identityDeletionPending: false);
+  Future<AccountDeletionOutcome> deleteAccount(String t,
+          {String? appleAuthorizationCode}) async =>
+      const AccountDeletionOutcome(identityDeletionPending: false);
   @override
-  Future<AccountDeletionOutcome> deleteAccountWithPhoneCode({required String verificationId, required String code}) async => const AccountDeletionOutcome(identityDeletionPending: false);
+  Future<AccountDeletionOutcome> deleteAccountWithPhoneCode(
+          {required String verificationId, required String code}) async =>
+      const AccountDeletionOutcome(identityDeletionPending: false);
   @override
-  Future<AccountDeletionOutcome> deleteAccountWithPassword(ReauthProof proof) async => const AccountDeletionOutcome(identityDeletionPending: false);
+  Future<AccountDeletionOutcome> deleteAccountWithPassword(
+          ReauthProof proof) async =>
+      const AccountDeletionOutcome(identityDeletionPending: false);
 }

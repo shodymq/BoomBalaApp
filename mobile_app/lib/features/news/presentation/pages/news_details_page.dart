@@ -59,8 +59,7 @@ class _NewsDetailsPageState extends State<NewsDetailsPage> {
     if (item == null) {
       return _NewsDetailsStateScaffold(
         title: _isOffline ? 'Нет соединения' : 'Не удалось открыть новость',
-        description:
-            _errorMessage ??
+        description: _errorMessage ??
             (_isOffline
                 ? 'Последние данные недоступны без сети.'
                 : 'Попробуйте открыть новость еще раз.'),

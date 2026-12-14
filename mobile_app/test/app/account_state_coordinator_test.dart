@@ -151,8 +151,7 @@ void main() {
       coordinator.dispose();
     });
 
-    test('cold-start restore (null -> account) keeps the offline QR cache',
-        () {
+    test('cold-start restore (null -> account) keeps the offline QR cache', () {
       final auth = _IdentityNotifier(null);
       var storageClears = 0;
       final coordinator = AccountStateCoordinator(
@@ -247,6 +246,7 @@ class _EmptyChildrenRepository implements ChildrenRepository {
     required String name,
     required DateTime birthDate,
     required ChildGender gender,
+    String? childConsentVersion,
   }) async =>
       const Failure<Child>('not implemented');
 

@@ -10,8 +10,8 @@ class ApiPhoneAccountRepository implements PhoneAccountRepository {
   ApiPhoneAccountRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  }) : _apiClient = apiClient,
-       _sessionStorage = sessionStorage;
+  })  : _apiClient = apiClient,
+        _sessionStorage = sessionStorage;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -27,10 +27,14 @@ class ApiPhoneAccountRepository implements PhoneAccountRepository {
     required String phone,
     required String locale,
   }) async {
-    final response = await phonePost(_apiClient, '/link/request', {
-      'phone': phone,
-      'locale': locale,
-    }, headers: await _headers());
+    final response = await phonePost(
+        _apiClient,
+        '/link/request',
+        {
+          'phone': phone,
+          'locale': locale,
+        },
+        headers: await _headers());
     if (!response.isSuccess) throw phoneFailure(response);
     return challengeFrom(response, phone: phone);
   }
@@ -41,20 +45,28 @@ class ApiPhoneAccountRepository implements PhoneAccountRepository {
     required String verificationId,
     required String code,
   }) async {
-    final response = await phonePost(_apiClient, '/link/verify', {
-      'phone': phone,
-      'verificationId': verificationId,
-      'code': code,
-    }, headers: await _headers());
+    final response = await phonePost(
+        _apiClient,
+        '/link/verify',
+        {
+          'phone': phone,
+          'verificationId': verificationId,
+          'code': code,
+        },
+        headers: await _headers());
     if (!response.isSuccess) throw phoneFailure(response);
     return (response.jsonBody?['phone'] as String?) ?? phone;
   }
 
   @override
   Future<OtpChallenge> requestReauthCode({required String locale}) async {
-    final response = await phonePost(_apiClient, '/reauth/request', {
-      'locale': locale,
-    }, headers: await _headers());
+    final response = await phonePost(
+        _apiClient,
+        '/reauth/request',
+        {
+          'locale': locale,
+        },
+        headers: await _headers());
     if (!response.isSuccess) throw phoneFailure(response);
     return challengeFrom(response, phone: '');
   }

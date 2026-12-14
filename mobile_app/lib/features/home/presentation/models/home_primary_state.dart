@@ -35,9 +35,10 @@ HomePrimaryContext resolveHomePrimaryState({
   if (hasCheckedInVisit) {
     return const HomePrimaryContext(state: HomePrimaryState.checkedIn);
   }
-  final upcoming =
-      tickets.where((ticket) => isUpcomingIssuedTicket(ticket, today)).toList()
-        ..sort(_compareTickets);
+  final upcoming = tickets
+      .where((ticket) => isUpcomingIssuedTicket(ticket, today))
+      .toList()
+    ..sort(_compareTickets);
   if (upcoming.isNotEmpty) {
     return HomePrimaryContext(
       state: HomePrimaryState.activeTicket,

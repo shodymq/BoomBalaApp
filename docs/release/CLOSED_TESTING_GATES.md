@@ -30,9 +30,35 @@ release script. No new child-data flow is activated. No dev login in the binary.
 
 ## Open decisions that change the build
 
-- Child module ON or OFF for the first candidate (`MOBILE_CHILD_PROFILES_ENABLED`
-  exists on the functional branch only; this RC keeps the current behaviour).
-  OFF removes children's data from Data Safety and from the consent scope.
+- Child module: decided ON for the first RC (owner), subject to approved legal consent
+  and the backend recording it (see the last section).
 - Lazy Clerk initialisation: not done on this branch; it changes the Data Safety
   answer (no network call to Clerk at start for signed-out users).
 - Request forms: stay OFF until the CRM receiver is accepted.
+
+## Child profiles stay ON: consent mechanics (client, this branch)
+
+Decision (owner): child profiles stay enabled in the first RC, subject to approved
+legal consent. Implemented as mechanics only; **the wording is a working text and
+legal must supply the final copy and the version**.
+
+- Separate parent/legal-guardian checkbox (unchecked by default, never merged with the
+  account consent): onboarding (only when children are added) and the profile "add
+  child" sheet. Submission is blocked without it.
+- New build setting `MOBILE_CHILD_CONSENT_VERSION` (draft/placeholder refused at start
+  in production and by both release scripts, like the account consent version).
+- Request fields sent with children (onboarding `/onboarding/complete`, `POST /me/children`):
+  `guardianConfirmed: true`, `childConsentAccepted: true`, `childConsentVersion`.
+- Gender is optional end-to-end: default "not specified"; an absent or unknown server
+  value is no longer read as "male".
+
+**Needs Jarvis (backend not changed by this branch; backend e58838d has no child consent):**
+accept and validate those three fields against an allow-list of approved child-consent
+versions (422 `child_consent_version_not_accepted`), reject children without them,
+store an append-only event (user, child, version, locale, time, idempotency key), and
+return 409 `consent_outdated` / `consentRequired` on a version change. Until then the
+fields are ignored by the server and the evidence is not stored: **do not enable child
+profiles for testers on a backend that does not record the consent.**
+
+Not built yet (needs the server contract): re-consent screen on version change,
+withdrawal of the child consent, per-child consent history in the app.

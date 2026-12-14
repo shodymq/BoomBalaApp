@@ -53,8 +53,8 @@ LoyaltyTransactionPresentation presentLoyaltyTransaction(
   final sign = delta > 0
       ? '+'
       : delta < 0
-      ? '-'
-      : '';
+          ? '-'
+          : '';
   return LoyaltyTransactionPresentation(
     title: transaction.description?.trim().isNotEmpty == true
         ? transaction.description!

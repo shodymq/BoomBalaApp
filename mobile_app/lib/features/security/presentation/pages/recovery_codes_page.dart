@@ -48,21 +48,20 @@ class _RecoveryCodesPageState extends State<RecoveryCodesPage> {
       now: deps.now,
     );
     if (proof == null || !mounted) return;
-    final flow =
-        OtpFlowController<RecoveryCodesBatch>(
-          now: deps.now,
-          request: () => deps.security.requestRecoveryCodesRotation(
-            locale: locale,
-            proof: proof,
-          ),
-          complete: (id, code) => deps.security.completeRecoveryCodesRotation(
-            challengeId: id,
-            code: code,
-            proof: proof,
-          ),
-        )..addListener(() {
-          if (mounted) setState(() {});
-        });
+    final flow = OtpFlowController<RecoveryCodesBatch>(
+      now: deps.now,
+      request: () => deps.security.requestRecoveryCodesRotation(
+        locale: locale,
+        proof: proof,
+      ),
+      complete: (id, code) => deps.security.completeRecoveryCodesRotation(
+        challengeId: id,
+        code: code,
+        proof: proof,
+      ),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     setState(() {
       _flow?.dispose();
       _flow = flow;

@@ -123,22 +123,20 @@ class NotificationDestination {
   }
 
   static NotificationDestination? fromPayload(Map<String, dynamic> payload) {
-    final rawType =
-        (payload['destination_type'] ??
-                payload['destinationType'] ??
-                payload['destination'] ??
-                payload['type'])
-            ?.toString()
-            .trim()
-            .toLowerCase();
-    final id =
-        (payload['destination_id'] ??
-                payload['destinationId'] ??
-                payload['entity_id'] ??
-                payload['entityId'] ??
-                payload['news_id'] ??
-                payload['newsId'])
-            ?.toString();
+    final rawType = (payload['destination_type'] ??
+            payload['destinationType'] ??
+            payload['destination'] ??
+            payload['type'])
+        ?.toString()
+        .trim()
+        .toLowerCase();
+    final id = (payload['destination_id'] ??
+            payload['destinationId'] ??
+            payload['entity_id'] ??
+            payload['entityId'] ??
+            payload['news_id'] ??
+            payload['newsId'])
+        ?.toString();
     final birthdayCycleId = payload['birthdayCycleId']?.toString();
     final childId = payload['birthdayChildId']?.toString();
     final campaignId = payload['campaignId']?.toString();

@@ -274,17 +274,14 @@ class _EmailAuthGatePageState extends State<EmailAuthGatePage>
                                     const SizedBox(height: SK.s3),
                                     Builder(
                                       builder: (context) {
-                                        final remaining =
-                                            _resendAvailableAt
+                                        final remaining = _resendAvailableAt
                                                 ?.difference(DateTime.now())
                                                 .inSeconds ??
                                             0;
-                                        final cooldown = remaining > 0
-                                            ? remaining
-                                            : 0;
+                                        final cooldown =
+                                            remaining > 0 ? remaining : 0;
                                         return TextButton(
-                                          onPressed:
-                                              isLoading ||
+                                          onPressed: isLoading ||
                                                   isVerifying ||
                                                   cooldown > 0
                                               ? null

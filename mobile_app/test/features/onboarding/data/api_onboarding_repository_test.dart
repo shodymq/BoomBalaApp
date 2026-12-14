@@ -11,7 +11,9 @@ import 'package:star_kids_mobile/features/auth/data/api_mobile_auth_repository.d
 import 'package:star_kids_mobile/features/auth/data/mobile_auth_session_storage.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
 import 'package:star_kids_mobile/features/auth/domain/mobile_auth_user.dart';
+import 'package:star_kids_mobile/features/children/domain/child.dart';
 import 'package:star_kids_mobile/features/onboarding/data/api_onboarding_repository.dart';
+import 'package:star_kids_mobile/features/onboarding/domain/onboarding_repository.dart';
 import 'package:star_kids_mobile/features/profile/domain/user_profile.dart';
 
 class _Mem implements FlutterSecureStorage {
@@ -34,6 +36,8 @@ class _Mem implements FlutterSecureStorage {
   }
 }
 
+http.Request? _last;
+
 Future<ApiOnboardingRepository> _repo(http.Response Function() me) async {
   final storage = MobileAuthSessionStorage(
     secureStorage: _Mem(),
@@ -54,7 +58,10 @@ Future<ApiOnboardingRepository> _repo(http.Response Function() me) async {
   );
   final client = ApiClient(
     baseUrl: 'http://x/api',
-    httpClient: MockClient((_) async => me()),
+    httpClient: MockClient((req) async {
+      _last = req;
+      return me();
+    }),
   );
   return ApiOnboardingRepository(
     apiClient: client,
@@ -86,5 +93,42 @@ void main() {
     final result = await repo.fetchProfile();
     expect(result, isA<Success<UserProfile>>());
     expect((result as Success<UserProfile>).data.onboardingCompleted, isTrue);
+  });
+
+  Future<Map<String, dynamic>> submit(
+    List<OnboardingChildDraft> kids, {
+    String? childConsent,
+  }) async {
+    final repo = await _repo(() => http.Response('{}', 422));
+    await repo.complete(
+      firstName: 'Айжан',
+      children: kids,
+      privacyConsentVersion: 'v-approved',
+      childConsentVersion: childConsent,
+    );
+    return jsonDecode(_last!.body) as Map<String, dynamic>;
+  }
+
+  final kid = OnboardingChildDraft(
+    name: 'Али',
+    birthDate: DateTime(2020, 5, 1),
+    gender: ChildGender.unspecified,
+  );
+
+  test('children are sent with the separate guardian consent and its version',
+      () async {
+    final body = await submit([kid], childConsent: 'child-v1');
+    expect(body['childConsentAccepted'], isTrue);
+    expect(body['guardianConfirmed'], isTrue);
+    expect(body['childConsentVersion'], 'child-v1');
+    expect(body['privacyConsentVersion'], 'v-approved');
+    // Gender stays optional and is sent as such.
+    expect((body['children'] as List).single['gender'], 'unspecified');
+  });
+
+  test('no children: no child consent is sent', () async {
+    final body = await submit(const [], childConsent: 'child-v1');
+    expect(body.containsKey('childConsentAccepted'), isFalse);
+    expect(body.containsKey('childConsentVersion'), isFalse);
   });
 }

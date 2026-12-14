@@ -11,7 +11,7 @@ import 'notification_api_models.dart';
 class ApiNotificationHistoryRepository
     implements NotificationHistoryRepository {
   ApiNotificationHistoryRepository({required ApiClient apiClient})
-    : _apiClient = apiClient;
+      : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
