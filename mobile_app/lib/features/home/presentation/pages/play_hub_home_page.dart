@@ -81,7 +81,6 @@ class _PlayHubHomePageState extends State<PlayHubHomePage> {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    final l = AppL10n.of(context);
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(

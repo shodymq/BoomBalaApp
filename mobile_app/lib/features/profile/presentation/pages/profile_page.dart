@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2270,7 +2269,7 @@ class _AvatarFallback extends StatelessWidget {
       child: Center(
         child: Text(
           initials,
-          style: TextStyle(
+          style: const TextStyle(
             fontFamily: SKTypography.display,
             fontSize: 32,
             color: Colors.white,

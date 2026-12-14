@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 

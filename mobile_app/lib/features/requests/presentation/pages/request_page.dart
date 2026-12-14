@@ -14,7 +14,6 @@ import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
 import '../../../../core/design_system/widgets/glass_bottom_sheet.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
-import '../../../../core/design_system/widgets/sk_date_pill_row.dart';
 import '../../../../core/design_system/widgets/sk_guest_stepper.dart';
 import '../../../../core/design_system/widgets/star_kids_bottom_cta_bar.dart';
 import '../../../../core/design_system/widgets/star_kids_input_field.dart';
@@ -727,7 +726,7 @@ class _ContactRequestFormView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: SKSpacing.x2),
-            Text(
+            const Text(
               'Опишите вопрос — перезвоним и поможем без лишних уточнений.',
               style: TextStyle(
                 fontFamily: SKTypography.body,

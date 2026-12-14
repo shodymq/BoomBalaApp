@@ -2,7 +2,6 @@
 // Heavy blur + high opacity so content behind stays partially visible.
 
 import 'package:flutter/material.dart';
-import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 

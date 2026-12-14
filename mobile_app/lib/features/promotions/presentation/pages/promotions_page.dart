@@ -4,7 +4,6 @@ import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/sk_theme.dart';

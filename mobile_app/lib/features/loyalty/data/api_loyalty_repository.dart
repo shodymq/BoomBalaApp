@@ -19,8 +19,9 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
     try {
       final response = await apiClient.getJson('/loyalty/account',
           headers: buildMobileAuthAuthorizationHeader(session));
-      if (!response.isSuccess || response.jsonBody == null)
+      if (!response.isSuccess || response.jsonBody == null) {
         return const Failure('Не удалось загрузить бонусный баланс.');
+      }
       return Success(LoyaltyAccount.fromJson(response.jsonBody!));
     } catch (_) {
       return const Failure('Не удалось загрузить бонусный баланс.');
@@ -37,8 +38,9 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
           '/loyalty/transactions?limit=$limit&offset=$offset',
           headers: buildMobileAuthAuthorizationHeader(session));
       final body = response.jsonBody;
-      if (!response.isSuccess || body == null)
+      if (!response.isSuccess || body == null) {
         return const Failure('Не удалось загрузить историю бонусов.');
+      }
       final items = (body['items'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(LoyaltyTransaction.fromJson)

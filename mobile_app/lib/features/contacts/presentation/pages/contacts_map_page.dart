@@ -131,7 +131,7 @@ class ContactsMapPage extends StatelessWidget {
                               Text(
                                 'Boom Bala · ${branchDetail.shortLabel}'
                                     .toUpperCase(),
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontFamily: SKTypography.mono,
                                   fontSize: 11,
                                   letterSpacing: 1.32,
@@ -511,15 +511,15 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
             onTapCancel: () => setState(() => _pressed = false),
             splashColor: Colors.white.withValues(alpha: 0.18),
             highlightColor: Colors.transparent,
-            child: SizedBox(
+            child: const SizedBox(
               height: 56,
               width: double.infinity,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.chat_bubble_outline,
+                  Icon(Icons.chat_bubble_outline,
                       color: Colors.white, size: 18),
-                  const SizedBox(width: SKSpacing.x2),
+                  SizedBox(width: SKSpacing.x2),
                   Flexible(
                     child: Text(
                       'Написать в WhatsApp',

@@ -11,8 +11,24 @@ import '../../data/api_prices_rules_repository.dart';
 /// "Цены" root tab (Play Hub MVP). Read-only prices and visit rules for the
 /// selected branch, from the same public API as the ticket prices sheet. It
 /// never starts a payment or issues a ticket.
-class PricesPage extends StatelessWidget {
+class PricesPage extends StatefulWidget {
   const PricesPage({super.key});
+
+  @override
+  State<PricesPage> createState() => _PricesPageState();
+}
+
+class _PricesPageState extends State<PricesPage> {
+  // Owned here (not created in build) so it is disposed with the page.
+  final ScrollController _sheetScroll = ScrollController();
+  late final ApiPricesRulesRepository _rulesRepository =
+      ApiPricesRulesRepository(apiClient: ServiceRegistry.apiClient);
+
+  @override
+  void dispose() {
+    _sheetScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +65,9 @@ class PricesPage extends StatelessWidget {
                   ),
                 ),
               TicketPricesBody(
-                scroll: ScrollController(),
+                scroll: _sheetScroll,
                 repository: ServiceRegistry.ticketConfigRepository,
-                rulesRepository: ApiPricesRulesRepository(
-                    apiClient: ServiceRegistry.apiClient),
+                rulesRepository: _rulesRepository,
               ),
             ],
           ),

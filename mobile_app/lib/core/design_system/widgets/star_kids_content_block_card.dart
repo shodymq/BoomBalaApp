@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 import 'star_kids_motion.dart';

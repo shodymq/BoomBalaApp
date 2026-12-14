@@ -120,7 +120,7 @@ class _MenuPageState extends State<MenuPage> {
                                 Text(
                                   '${data.branch.shortLabel} · 11:00 — 23:00'
                                       .toUpperCase(),
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontFamily: SKTypography.mono,
                                     fontSize: 11,
                                     letterSpacing: 1.32,
@@ -342,7 +342,7 @@ class _MenuCategorySection extends StatelessWidget {
                 ),
                 TextSpan(
                   text: ' · ${category.items.length}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: SKTypography.body,
                     fontSize: 13,
                     color: SK.ink3,
