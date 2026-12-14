@@ -79,7 +79,8 @@ class _OtpCodeStepState<T> extends State<OtpCodeStep<T>> {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final c = SKTheme.of(context).colors;
-    final waiting = _c.status == OtpFlowStatus.awaitingCode ||
+    final waiting =
+        _c.status == OtpFlowStatus.awaitingCode ||
         _c.status == OtpFlowStatus.verifying;
     final error = _c.error;
     final left = _c.secondsUntilResend;
@@ -117,8 +118,10 @@ class _OtpCodeStepState<T> extends State<OtpCodeStep<T>> {
           PhoneV2LinkButton(
             key: const ValueKey('otp-resend'),
             label: left > 0
-                ? l.t('Отправить снова через $left с',
-                    '$left с кейін қайта жіберу')
+                ? l.t(
+                    'Отправить снова через $left с',
+                    '$left с кейін қайта жіберу',
+                  )
                 : l.t('Отправить код снова', 'Кодты қайта жіберу'),
             onPressed: _c.canRequest ? _c.requestCode : null,
           ),
@@ -130,8 +133,10 @@ class _OtpCodeStepState<T> extends State<OtpCodeStep<T>> {
             Padding(
               padding: const EdgeInsets.only(top: SK.s2),
               child: Text(
-                l.t('Мы не повторяем действие автоматически.',
-                    'Әрекетті автоматты түрде қайталамаймыз.'),
+                l.t(
+                  'Мы не повторяем действие автоматически.',
+                  'Әрекетті автоматты түрде қайталамаймыз.',
+                ),
                 style: SKTextStyles.small.copyWith(color: c.textSecondary),
               ),
             ),

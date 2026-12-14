@@ -1,10 +1,7 @@
 import '../domain/branch_menu.dart';
 
 class BranchMenuDto {
-  const BranchMenuDto({
-    required this.branchId,
-    required this.categories,
-  });
+  const BranchMenuDto({required this.branchId, required this.categories});
 
   final String branchId;
   final List<MenuCategoryDto> categories;

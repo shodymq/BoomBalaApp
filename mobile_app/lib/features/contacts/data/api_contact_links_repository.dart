@@ -4,9 +4,8 @@ import '../domain/contact_links_repository.dart';
 import 'contact_links_api_models.dart';
 
 class ApiContactLinksRepository implements ContactLinksRepository {
-  ApiContactLinksRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiContactLinksRepository({required ApiClient apiClient})
+    : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

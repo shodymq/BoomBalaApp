@@ -52,9 +52,9 @@ class SKTheme extends InheritedWidget {
     // the display/headline slots below.
     // Only weights bundled under google_fonts/ are requested (no network).
     final base = (dark ? ThemeData.dark() : ThemeData.light()).textTheme.apply(
-          fontFamily: SKTextStyles.body.fontFamily,
-          fontFamilyFallback: SKTextStyles.bodyFallback,
-        );
+      fontFamily: SKTextStyles.body.fontFamily,
+      fontFamilyFallback: SKTextStyles.bodyFallback,
+    );
 
     final tt = base.copyWith(
       displayLarge: SKTextStyles.d1.copyWith(color: c.textPrimary),
@@ -103,11 +103,7 @@ class SKTheme extends InheritedWidget {
         side: BorderSide(color: c.accent, width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
-      dividerTheme: DividerThemeData(
-        color: c.hairline,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) =>
@@ -123,7 +119,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Buttons ──────────────────────────────────────────────────────────
-
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 56)),
@@ -195,7 +190,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── App bar ───────────────────────────────────────────────────────────
-
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
@@ -207,7 +201,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Input ─────────────────────────────────────────────────────────────
-
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.elevated,
@@ -248,7 +241,6 @@ class SKTheme extends InheritedWidget {
       // ── Navigation bar ───────────────────────────────────────────────────
       // GlassBottomNav is the primary nav — this theme keeps Material
       // NavigationBar widgets consistent if used anywhere.
-
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
         backgroundColor: c.elevated,
@@ -275,7 +267,6 @@ class SKTheme extends InheritedWidget {
       // ── Snack bar ─────────────────────────────────────────────────────────
       // c.inverse gives a dark bg in light mode and a warm-white bg in dark;
       // c.bg inverts to a readable text color on both.
-
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.inverse,
@@ -286,7 +277,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Card ──────────────────────────────────────────────────────────────
-
       cardTheme: CardThemeData(
         color: c.elevated,
         margin: EdgeInsets.zero,
@@ -299,7 +289,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Bottom sheet ──────────────────────────────────────────────────────
-
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.elevated,
         modalBackgroundColor: c.elevated,
@@ -313,7 +302,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Dialog ────────────────────────────────────────────────────────────
-
       dialogTheme: DialogThemeData(
         backgroundColor: c.elevated,
         surfaceTintColor: Colors.transparent,
@@ -325,7 +313,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Popup menu ────────────────────────────────────────────────────────
-
       popupMenuTheme: PopupMenuThemeData(
         color: c.elevated,
         surfaceTintColor: Colors.transparent,
@@ -337,7 +324,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Date picker ───────────────────────────────────────────────────────
-
       datePickerTheme: DatePickerThemeData(
         backgroundColor: c.elevated,
         surfaceTintColor: Colors.transparent,
@@ -372,7 +358,6 @@ class SKTheme extends InheritedWidget {
       ),
 
       // ── Misc ──────────────────────────────────────────────────────────────
-
       dividerColor: c.hairline,
       disabledColor: c.textDisabled,
       splashColor: c.accentSoft,

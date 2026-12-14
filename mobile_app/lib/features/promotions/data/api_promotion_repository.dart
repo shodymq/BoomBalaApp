@@ -4,9 +4,8 @@ import '../domain/promotion_repository.dart';
 import 'promotion_api_models.dart';
 
 class ApiPromotionRepository implements PromotionRepository {
-  ApiPromotionRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiPromotionRepository({required ApiClient apiClient})
+    : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

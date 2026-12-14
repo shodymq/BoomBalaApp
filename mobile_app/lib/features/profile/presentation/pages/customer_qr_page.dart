@@ -151,9 +151,7 @@ class _CustomerQrPageState extends State<CustomerQrPage>
                         const SizedBox(height: SKSpacing.x4),
                         Text(
                           'Обновится через ${_formatRemaining(qr.remaining)}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
+                          style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: colors.textSecondary),
                         ),
                       ],

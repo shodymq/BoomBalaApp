@@ -8,8 +8,8 @@ class DeviceNotificationSettingsRepository
   DeviceNotificationSettingsRepository({
     required NotificationPermissionStorage storage,
     required NotificationPermissionGateway permissionGateway,
-  })  : _storage = storage,
-        _permissionGateway = permissionGateway;
+  }) : _storage = storage,
+       _permissionGateway = permissionGateway;
 
   final NotificationPermissionStorage _storage;
   final NotificationPermissionGateway _permissionGateway;
@@ -48,9 +48,10 @@ class DeviceNotificationSettingsRepository
     return switch (deviceStatus) {
       DeviceNotificationPermissionStatus.granted =>
         NotificationPermissionStatus.granted,
-      DeviceNotificationPermissionStatus.denied => hasRequestedPermission
-          ? NotificationPermissionStatus.denied
-          : NotificationPermissionStatus.unknown,
+      DeviceNotificationPermissionStatus.denied =>
+        hasRequestedPermission
+            ? NotificationPermissionStatus.denied
+            : NotificationPermissionStatus.unknown,
       DeviceNotificationPermissionStatus.unavailable =>
         NotificationPermissionStatus.unavailable,
     };

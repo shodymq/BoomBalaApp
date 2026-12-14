@@ -6,10 +6,7 @@ import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
 class StarKidsBottomCtaBar extends StatelessWidget {
-  const StarKidsBottomCtaBar({
-    super.key,
-    required this.child,
-  });
+  const StarKidsBottomCtaBar({super.key, required this.child});
 
   final Widget child;
 
@@ -30,9 +27,7 @@ class StarKidsBottomCtaBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.elevated,
-        border: Border(
-          top: BorderSide(color: c.hairline, width: 0.5),
-        ),
+        border: Border(top: BorderSide(color: c.hairline, width: 0.5)),
       ),
       padding: EdgeInsets.fromLTRB(
         SKSpacing.x5,

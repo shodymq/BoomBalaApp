@@ -51,7 +51,8 @@ class IssuedTicketDto {
       visitDate: _parseDate(json['visitDate']),
       priceTenge: json['priceTenge'] as int? ?? 0,
       status: json['status'] as String? ?? 'issued',
-      issuedAt: _parseDate(json['issuedAt']) ??
+      issuedAt:
+          _parseDate(json['issuedAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }

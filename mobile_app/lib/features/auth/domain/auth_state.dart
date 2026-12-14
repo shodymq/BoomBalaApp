@@ -35,8 +35,8 @@ class AuthCapabilities {
 
   @override
   int get hashCode => Object.hashAllUnordered(
-        values.entries.map((e) => Object.hash(e.key, e.value)),
-      );
+    values.entries.map((e) => Object.hash(e.key, e.value)),
+  );
 
   static bool _mapEquals(Map<String, bool> a, Map<String, bool> b) {
     if (a.length != b.length) return false;
@@ -77,10 +77,12 @@ class AuthState {
     return AuthState(
       phoneStatus: status,
       hasPassword: hasPassword is bool ? hasPassword : false,
-      capabilities: AuthCapabilities.tryParse(raw['capabilities']) ??
+      capabilities:
+          AuthCapabilities.tryParse(raw['capabilities']) ??
           const AuthCapabilities(),
-      phoneVerificationDeadlineAt:
-          parseDeadline(raw['phoneVerificationDeadlineAt']),
+      phoneVerificationDeadlineAt: parseDeadline(
+        raw['phoneVerificationDeadlineAt'],
+      ),
     );
   }
 
@@ -101,13 +103,14 @@ class AuthState {
   }
 
   Map<String, dynamic> toJson() => {
-        'phoneStatus': phoneStatus.name,
-        'hasPassword': hasPassword,
-        'capabilities': capabilities.toJson(),
-        if (phoneVerificationDeadlineAt != null)
-          'phoneVerificationDeadlineAt':
-              phoneVerificationDeadlineAt!.toUtc().toIso8601String(),
-      };
+    'phoneStatus': phoneStatus.name,
+    'hasPassword': hasPassword,
+    'capabilities': capabilities.toJson(),
+    if (phoneVerificationDeadlineAt != null)
+      'phoneVerificationDeadlineAt': phoneVerificationDeadlineAt!
+          .toUtc()
+          .toIso8601String(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -119,5 +122,9 @@ class AuthState {
 
   @override
   int get hashCode => Object.hash(
-      phoneStatus, hasPassword, capabilities, phoneVerificationDeadlineAt);
+    phoneStatus,
+    hasPassword,
+    capabilities,
+    phoneVerificationDeadlineAt,
+  );
 }

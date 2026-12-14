@@ -12,13 +12,13 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required MobileAuthSessionStorage sessionStorage,
     DateTime Function()? now,
     Future<void> Function()? onUnauthorized,
-  })  : _storage = sessionStorage,
-        _http = V2Http(
-          apiClient: apiClient,
-          sessionStorage: sessionStorage,
-          now: now,
-          onUnauthorized: onUnauthorized,
-        );
+  }) : _storage = sessionStorage,
+       _http = V2Http(
+         apiClient: apiClient,
+         sessionStorage: sessionStorage,
+         now: now,
+         onUnauthorized: onUnauthorized,
+       );
 
   final MobileAuthSessionStorage _storage;
   final V2Http _http;
@@ -100,15 +100,17 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
       if (id is! String || id.isEmpty) continue;
       DateTime? date(Object? v) => v is String ? DateTime.tryParse(v) : null;
       String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
-      out.add(DeviceSession(
-        id: id,
-        isCurrent: item['current'] == true,
-        platform: text(item['platform']),
-        label: text(item['label']),
-        createdAt: date(item['createdAt']),
-        lastUsedAt: date(item['lastUsedAt']),
-        expiresAt: date(item['expiresAt']),
-      ));
+      out.add(
+        DeviceSession(
+          id: id,
+          isCurrent: item['current'] == true,
+          platform: text(item['platform']),
+          label: text(item['label']),
+          createdAt: date(item['createdAt']),
+          lastUsedAt: date(item['lastUsedAt']),
+          expiresAt: date(item['expiresAt']),
+        ),
+      );
     }
     return out;
   }
@@ -150,7 +152,9 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
   }
 
   Future<BundleResult> _applyBundle(
-      ApiClientResponse response, int epoch) async {
+    ApiClientResponse response,
+    int epoch,
+  ) async {
     final outcome = parseSessionBundle(response.jsonBody, now: _now);
     if (outcome == null) throw const AccountSecurityException('bad_response');
     try {
@@ -206,11 +210,14 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required String locale,
     required ReauthProof proof,
   }) async {
-    final response =
-        await _http.post('/auth/phone/recovery-codes/rotation/request', {
-      'locale': locale,
-      'passwordReauthProof': proof.peek(ReauthPurpose.recoveryCodeEnroll, _now),
-    });
+    final response = await _http
+        .post('/auth/phone/recovery-codes/rotation/request', {
+          'locale': locale,
+          'passwordReauthProof': proof.peek(
+            ReauthPurpose.recoveryCodeEnroll,
+            _now,
+          ),
+        });
     return _http.challengeFrom(response);
   }
 
@@ -220,13 +227,15 @@ class ApiAccountSecurityRepository implements AccountSecurityRepository {
     required String code,
     required ReauthProof proof,
   }) async {
-    final response =
-        await _http.post('/auth/phone/recovery-codes/rotation/complete', {
-      'challengeId': challengeId,
-      'code': code,
-      'passwordReauthProof':
-          proof.consume(ReauthPurpose.recoveryCodeEnroll, _now),
-    });
+    final response = await _http
+        .post('/auth/phone/recovery-codes/rotation/complete', {
+          'challengeId': challengeId,
+          'code': code,
+          'passwordReauthProof': proof.consume(
+            ReauthPurpose.recoveryCodeEnroll,
+            _now,
+          ),
+        });
     final body = response.jsonBody;
     final raw = body?['recoveryCodes'];
     final remaining = body?['remainingCount'];

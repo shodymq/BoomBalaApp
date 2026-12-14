@@ -86,8 +86,10 @@ class _DevLoginSheetState extends State<_DevLoginSheet> {
   Future<void> _submit() async {
     final parsed = parseDevLoginOutput(_output.text);
     if (_phone.text.trim().isEmpty || parsed == null) {
-      setState(() => _error =
-          'Введите телефон и вставьте вывод issue_dev_login.py (verification_id и credential).');
+      setState(
+        () => _error =
+            'Введите телефон и вставьте вывод issue_dev_login.py (verification_id и credential).',
+      );
       return;
     }
     final navigator = Navigator.of(context);
@@ -150,10 +152,7 @@ class _DevLoginSheetState extends State<_DevLoginSheet> {
             ),
             if (_error != null) ...[
               const SizedBox(height: SKSpacing.x3),
-              Text(
-                _error!,
-                style: SKTextStyles.body.copyWith(color: c.danger),
-              ),
+              Text(_error!, style: SKTextStyles.body.copyWith(color: c.danger)),
             ],
             const SizedBox(height: SKSpacing.x4),
             ListenableBuilder(

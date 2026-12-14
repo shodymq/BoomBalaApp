@@ -59,15 +59,21 @@ class PromotionDetailPage extends StatelessWidget {
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(
-                SKSpacing.x5, SKSpacing.x2, SKSpacing.x5, SKSpacing.x6),
+              SKSpacing.x5,
+              SKSpacing.x2,
+              SKSpacing.x5,
+              SKSpacing.x6,
+            ),
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(SKRadius.xl),
                 child: AspectRatio(
-                    aspectRatio: 19 / 10,
-                    child: StarKidsMediaImage(
-                        source: offer.imagePath,
-                        fallbackSource: 'assets/images/promo_hero.jpg')),
+                  aspectRatio: 19 / 10,
+                  child: StarKidsMediaImage(
+                    source: offer.imagePath,
+                    fallbackSource: 'assets/images/promo_hero.jpg',
+                  ),
+                ),
               ),
               const SizedBox(height: SKSpacing.x5),
               if (offer.badgeLabel.trim().isNotEmpty)
@@ -75,7 +81,9 @@ class PromotionDetailPage extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: SKSpacing.x3, vertical: 6),
+                      horizontal: SKSpacing.x3,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: SKTheme.of(context).colors.sun,
                       borderRadius: BorderRadius.circular(SKRadius.pill),
@@ -83,18 +91,24 @@ class PromotionDetailPage extends StatelessWidget {
                     child: Text(
                       offer.badgeLabel,
                       style: SKTextStyles.nav.copyWith(
-                          color: SKTheme.of(context).colors.onSun,
-                          fontSize: 13),
+                        color: SKTheme.of(context).colors.onSun,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
               const SizedBox(height: SKSpacing.x3),
-              Text(offer.title,
-                  style: SKTextStyles.d3.copyWith(color: SKColors.grape800)),
+              Text(
+                offer.title,
+                style: SKTextStyles.d3.copyWith(color: SKColors.grape800),
+              ),
               const SizedBox(height: SKSpacing.x3),
-              Text(offer.description,
-                  style: SKTextStyles.bodyL.copyWith(
-                      color: SKTheme.of(context).colors.textSecondary)),
+              Text(
+                offer.description,
+                style: SKTextStyles.bodyL.copyWith(
+                  color: SKTheme.of(context).colors.textSecondary,
+                ),
+              ),
               if (AppEnvironment.requestFormsEnabled) ...[
                 const SizedBox(height: SKSpacing.x5),
                 PrimaryButton(
@@ -102,7 +116,8 @@ class PromotionDetailPage extends StatelessWidget {
                   onPressed: () => Navigator.of(context).pushNamed(
                     AppRoutes.requests,
                     arguments: const RequestPageArgs(
-                        initialType: RequestType.birthdayRequest),
+                      initialType: RequestType.birthdayRequest,
+                    ),
                   ),
                 ),
               ],

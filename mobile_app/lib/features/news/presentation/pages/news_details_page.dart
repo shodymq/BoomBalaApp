@@ -15,10 +15,7 @@ import '../models/news_details_page_args.dart';
 import '../widgets/news_image_resolver.dart';
 
 class NewsDetailsPage extends StatefulWidget {
-  const NewsDetailsPage({
-    super.key,
-    this.args,
-  });
+  const NewsDetailsPage({super.key, this.args});
 
   final NewsDetailsPageArgs? args;
 
@@ -62,7 +59,8 @@ class _NewsDetailsPageState extends State<NewsDetailsPage> {
     if (item == null) {
       return _NewsDetailsStateScaffold(
         title: _isOffline ? 'Нет соединения' : 'Не удалось открыть новость',
-        description: _errorMessage ??
+        description:
+            _errorMessage ??
             (_isOffline
                 ? 'Последние данные недоступны без сети.'
                 : 'Попробуйте открыть новость еще раз.'),
@@ -116,10 +114,7 @@ class _NewsDetailsPageState extends State<NewsDetailsPage> {
                     ),
                   ),
                   const SizedBox(height: SKSpacing.x3),
-                  Text(
-                    item.title,
-                    style: textTheme.displaySmall,
-                  ),
+                  Text(item.title, style: textTheme.displaySmall),
                   const SizedBox(height: SKSpacing.x4),
                   Text(
                     (item.description ?? '').trim().isEmpty
@@ -245,10 +240,7 @@ class _NewsDetailsStateScaffold extends StatelessWidget {
               children: [
                 Text(title, style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: SKSpacing.x2),
-                Text(
-                  description,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
+                Text(description, style: Theme.of(context).textTheme.bodyLarge),
                 if (showProgress) ...[
                   const SizedBox(height: SKSpacing.x5),
                   const LinearProgressIndicator(),

@@ -19,57 +19,78 @@ String phoneAuthMessage(AppL10n l, PhoneAuthException e) {
   switch (e.code) {
     case 'invalid_phone':
       return l.t(
-          'Введите казахстанский мобильный номер, например +7 701 123 45 67.',
-          'Қазақстандық ұялы нөмірді енгізіңіз, мысалы +7 701 123 45 67.');
+        'Введите казахстанский мобильный номер, например +7 701 123 45 67.',
+        'Қазақстандық ұялы нөмірді енгізіңіз, мысалы +7 701 123 45 67.',
+      );
     // New messages below are Russian in both locales until a native Kazakh
     // review provides approved translations.
     case 'otp_undeliverable':
-      const undeliverable = 'Не удалось доставить код в WhatsApp. Проверьте номер, '
+      const undeliverable =
+          'Не удалось доставить код в WhatsApp. Проверьте номер, '
           'обновите WhatsApp или войдите через Google.';
       return l.t(undeliverable, undeliverable);
     case 'use_linked_sign_in':
-      const linked = 'Этот номер привязан к аккаунту с входом через Google или '
+      const linked =
+          'Этот номер привязан к аккаунту с входом через Google или '
           'Apple. Войдите тем же способом.';
       return l.t(linked, linked);
     case 'phone_recovery_review_required':
-      const dormant = 'Аккаунтом с этим номером давно не пользовались. Для '
+      const dormant =
+          'Аккаунтом с этим номером давно не пользовались. Для '
           'безопасности восстановите доступ через поддержку.';
       return l.t(dormant, dormant);
     case 'phone_registration_closed':
-      const closed = 'Регистрация по номеру телефона пока недоступна. Войдите '
+      const closed =
+          'Регистрация по номеру телефона пока недоступна. Войдите '
           'через Google или Apple.';
       return l.t(closed, closed);
     case 'invalid_otp':
       return l.t(
-          'Неверный или просроченный код.', 'Код қате немесе мерзімі өткен.');
+        'Неверный или просроченный код.',
+        'Код қате немесе мерзімі өткен.',
+      );
     case 'otp_rate_limited':
-      return l.t('Слишком много запросов. Попробуйте позже.',
-          'Сұрау тым көп. Кейінірек қайталап көріңіз.');
+      return l.t(
+        'Слишком много запросов. Попробуйте позже.',
+        'Сұрау тым көп. Кейінірек қайталап көріңіз.',
+      );
     case 'otp_temporarily_unavailable':
     case 'otp_delivery_failed':
     case 'phone_auth_disabled':
       return l.t(
-          'Код сейчас недоступен. Войдите через Google или попробуйте позже.',
-          'Код қазір қолжетімсіз. Google арқылы кіріңіз немесе кейінірек қайталаңыз.');
+        'Код сейчас недоступен. Войдите через Google или попробуйте позже.',
+        'Код қазір қолжетімсіз. Google арқылы кіріңіз немесе кейінірек қайталаңыз.',
+      );
     case 'phone_already_in_use':
-      return l.t('Этот номер уже используется в другом аккаунте.',
-          'Бұл нөмір басқа аккаунтта қолданылып жатыр.');
+      return l.t(
+        'Этот номер уже используется в другом аккаунте.',
+        'Бұл нөмір басқа аккаунтта қолданылып жатыр.',
+      );
     case 'phone_already_linked':
-      return l.t('К аккаунту уже привязан другой номер.',
-          'Аккаунтқа басқа нөмір байланған.');
+      return l.t(
+        'К аккаунту уже привязан другой номер.',
+        'Аккаунтқа басқа нөмір байланған.',
+      );
     case 'phone_not_verified_owner':
       return l.t(
-          'Этот номер нельзя использовать для входа. Обратитесь в центр.',
-          'Бұл нөмірмен кіруге болмайды. Орталыққа хабарласыңыз.');
+        'Этот номер нельзя использовать для входа. Обратитесь в центр.',
+        'Бұл нөмірмен кіруге болмайды. Орталыққа хабарласыңыз.',
+      );
     case 'reauthentication_failed':
-      return l.t('Подтверждение не удалось. Запросите новый код.',
-          'Растау сәтсіз. Жаңа код сұраңыз.');
+      return l.t(
+        'Подтверждение не удалось. Запросите новый код.',
+        'Растау сәтсіз. Жаңа код сұраңыз.',
+      );
     case 'network':
-      return l.t('Нет связи с сервером. Проверьте интернет.',
-          'Серверге қосылу мүмкін емес. Интернетті тексеріңіз.');
+      return l.t(
+        'Нет связи с сервером. Проверьте интернет.',
+        'Серверге қосылу мүмкін емес. Интернетті тексеріңіз.',
+      );
     default:
-      return l.t('Не удалось выполнить действие. Попробуйте позже.',
-          'Әрекет орындалмады. Кейінірек қайталаңыз.');
+      return l.t(
+        'Не удалось выполнить действие. Попробуйте позже.',
+        'Әрекет орындалмады. Кейінірек қайталаңыз.',
+      );
   }
 }
 
@@ -146,8 +167,12 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
     if (widget.askPhone) {
       final normalized = normalizeKzMobile(_phone.text);
       if (normalized == null) {
-        setState(() => _error =
-            phoneAuthMessage(l, const PhoneAuthException('invalid_phone')));
+        setState(
+          () => _error = phoneAuthMessage(
+            l,
+            const PhoneAuthException('invalid_phone'),
+          ),
+        );
         return;
       }
       phone = normalized;
@@ -175,8 +200,12 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
     if (_busy || challenge == null) return;
     final l = AppL10n.of(context);
     if (!RegExp(r'^\d{6}$').hasMatch(_code.text)) {
-      setState(() => _error = l.t(
-          'Введите 6 цифр из WhatsApp.', 'WhatsApp-тағы 6 санды енгізіңіз.'));
+      setState(
+        () => _error = l.t(
+          'Введите 6 цифр из WhatsApp.',
+          'WhatsApp-тағы 6 санды енгізіңіз.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -205,8 +234,10 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
         if (!codeStep && widget.askPhone) ...[
           Text(
             widget.hint ??
-                l.t('Мы отправим код в WhatsApp на этот номер.',
-                    'Кодты осы нөмірдің WhatsApp-на жібереміз.'),
+                l.t(
+                  'Мы отправим код в WhatsApp на этот номер.',
+                  'Кодты осы нөмірдің WhatsApp-на жібереміз.',
+                ),
             style: SKTextStyles.body.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: SK.s4),
@@ -223,8 +254,10 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
         ] else if (!codeStep) ...[
           Text(
             _autoRequested
-                ? l.t('Отправляем код в WhatsApp…',
-                    'Кодты WhatsApp-қа жібереміз…')
+                ? l.t(
+                    'Отправляем код в WhatsApp…',
+                    'Кодты WhatsApp-қа жібереміз…',
+                  )
                 : '',
             style: SKTextStyles.body.copyWith(color: colors.textSecondary),
           ),
@@ -246,9 +279,11 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
         ],
         if (_error != null) ...[
           const SizedBox(height: SK.s3),
-          Text(_error!,
-              key: const ValueKey('phone-otp-error'),
-              style: SKTextStyles.body.copyWith(color: colors.danger)),
+          Text(
+            _error!,
+            key: const ValueKey('phone-otp-error'),
+            style: SKTextStyles.body.copyWith(color: colors.danger),
+          ),
         ],
         const SizedBox(height: SK.s5),
         PrimaryButton(
@@ -265,10 +300,14 @@ class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
             child: TextButton(
               key: const ValueKey('phone-otp-resend'),
               onPressed: (_busy || _secondsLeft > 0) ? null : _request,
-              child: Text(_secondsLeft > 0
-                  ? l.t('Отправить снова через $_secondsLeft с',
-                      'Қайта жіберу: $_secondsLeft с')
-                  : l.t('Отправить код снова', 'Кодты қайта жіберу')),
+              child: Text(
+                _secondsLeft > 0
+                    ? l.t(
+                        'Отправить снова через $_secondsLeft с',
+                        'Қайта жіберу: $_secondsLeft с',
+                      )
+                    : l.t('Отправить код снова', 'Кодты қайта жіберу'),
+              ),
             ),
           ),
         ],
@@ -282,9 +321,9 @@ Future<void> showPhoneOtpSheet(
   BuildContext context, {
   required String title,
   required Future<OtpChallenge> Function(String phone, String locale)
-      requestCode,
+  requestCode,
   required Future<void> Function(OtpChallenge challenge, String code)
-      verifyCode,
+  verifyCode,
   bool askPhone = true,
   String? submitLabel,
   String? hint,
@@ -310,11 +349,13 @@ Future<void> showPhoneOtpSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: SKTextStyles.d2.copyWith(
-                    color: SKColors.grape800,
-                    fontSize: 24,
-                  )),
+              Text(
+                title,
+                style: SKTextStyles.d2.copyWith(
+                  color: SKColors.grape800,
+                  fontSize: 24,
+                ),
+              ),
               const SizedBox(height: SK.s3),
               PhoneOtpPanel(
                 askPhone: askPhone,

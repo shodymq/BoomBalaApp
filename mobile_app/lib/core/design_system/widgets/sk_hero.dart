@@ -31,8 +31,9 @@ class SkHero extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 380;
-        final resolvedAspectRatio =
-            compact && aspectRatio == 4 / 5 ? 0.92 : aspectRatio;
+        final resolvedAspectRatio = compact && aspectRatio == 4 / 5
+            ? 0.92
+            : aspectRatio;
         final edge = compact ? SK.s4 : SK.s6;
 
         return ClipRRect(

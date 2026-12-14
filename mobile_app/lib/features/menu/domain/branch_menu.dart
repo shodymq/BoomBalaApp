@@ -1,8 +1,5 @@
 class BranchMenu {
-  const BranchMenu({
-    required this.branchId,
-    required this.categories,
-  });
+  const BranchMenu({required this.branchId, required this.categories});
 
   final String branchId;
   final List<MenuCategory> categories;

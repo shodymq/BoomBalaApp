@@ -6,9 +6,8 @@ import '../domain/birthday_package_repository.dart';
 import 'birthday_package_api_models.dart';
 
 class ApiBirthdayPackageRepository implements BirthdayPackageRepository {
-  ApiBirthdayPackageRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiBirthdayPackageRepository({required ApiClient apiClient})
+    : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
@@ -20,8 +19,9 @@ class ApiBirthdayPackageRepository implements BirthdayPackageRepository {
 
   Future<BirthdayPackage?> _fetchPackageFromApi(String packageId) async {
     try {
-      final response =
-          await _apiClient.getJson('/birthday-packages/$packageId');
+      final response = await _apiClient.getJson(
+        '/birthday-packages/$packageId',
+      );
       final json = response.jsonBody;
 
       if (!response.isSuccess || json == null) {
@@ -35,9 +35,7 @@ class ApiBirthdayPackageRepository implements BirthdayPackageRepository {
   }
 
   @override
-  Future<List<BirthdayPackage>> listPackages({
-    String? branchId,
-  }) async {
+  Future<List<BirthdayPackage>> listPackages({String? branchId}) async {
     final suffix = branchId == null
         ? ''
         : '?branch_id=${Uri.encodeQueryComponent(branchId)}';

@@ -41,10 +41,7 @@ class _MenuPageState extends State<MenuPage> {
         return Scaffold(
           appBar: GlassAppBar(
             leading: const NestedBackButton(),
-            title: Text(
-              'Меню',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            title: Text('Меню', style: Theme.of(context).textTheme.titleLarge),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,
               tooltip: 'Сменить филиал',
@@ -73,8 +70,9 @@ class _MenuPageState extends State<MenuPage> {
                     description:
                         'Не удалось загрузить позиции для выбранного филиала. Попробуйте выбрать другой филиал или зайти позже.',
                     actionLabel: 'Сменить филиал',
-                    onActionTap: () => Navigator.of(context)
-                        .pushNamed(AppRoutes.branchSelection),
+                    onActionTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.branchSelection),
                   ),
                 );
               }
@@ -88,8 +86,9 @@ class _MenuPageState extends State<MenuPage> {
                     description:
                         'Для этого филиала еще не опубликованы блюда. Попробуйте открыть другой филиал.',
                     actionLabel: 'Сменить филиал',
-                    onActionTap: () => Navigator.of(context)
-                        .pushNamed(AppRoutes.branchSelection),
+                    onActionTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.branchSelection),
                   ),
                 );
               }
@@ -207,10 +206,11 @@ class _MenuPageState extends State<MenuPage> {
   }
 
   Future<_MenuScreenData> _loadScreenData(String branchId) async {
-    final branchFuture =
-        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
-              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-            );
+    final branchFuture = ServiceRegistry.branchRepository
+        .getBranch(branchId)
+        .catchError(
+          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+        );
     final branch = await branchFuture;
     // Await sequentially so an early menu failure cannot become an unhandled
     // Future error while the branch request is still in flight.
@@ -402,10 +402,7 @@ class _MenuItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.title,
-                  style: textTheme.titleMedium,
-                ),
+                Text(item.title, style: textTheme.titleMedium),
                 const SizedBox(height: SKSpacing.x2),
                 Row(
                   children: [
@@ -441,11 +438,7 @@ class _MenuItemCard extends StatelessWidget {
                         color: isDark ? SK.darkBgSoft : SK.accentSoft,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Icon(
-                        Icons.add,
-                        color: SK.accent,
-                        size: 20,
-                      ),
+                      child: const Icon(Icons.add, color: SK.accent, size: 20),
                     ),
                   ],
                 ),
@@ -539,21 +532,18 @@ class _MenuStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBStatePanel(
-        title: title,
-        description: description,
-        action: SecondaryButton(
-          label: actionLabel,
-          icon: Icons.swap_horiz_rounded,
-          onPressed: onActionTap,
-        ),
-      );
+    title: title,
+    description: description,
+    action: SecondaryButton(
+      label: actionLabel,
+      icon: Icons.swap_horiz_rounded,
+      onPressed: onActionTap,
+    ),
+  );
 }
 
 class _MenuScreenData {
-  const _MenuScreenData({
-    required this.branch,
-    required this.menu,
-  });
+  const _MenuScreenData({required this.branch, required this.menu});
 
   final BranchOption branch;
   final BranchMenu menu;

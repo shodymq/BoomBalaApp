@@ -13,9 +13,9 @@ class ApiChildrenRepository implements ChildrenRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required MobileAuthRepository authRepository,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage,
-        _authRepository = authRepository;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage,
+       _authRepository = authRepository;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -159,7 +159,8 @@ class ApiChildrenRepository implements ChildrenRepository {
     return Failure<T>(fallback);
   }
 
-  String _formatDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+  String _formatDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 }

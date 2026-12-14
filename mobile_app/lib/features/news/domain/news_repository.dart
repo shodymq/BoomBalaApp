@@ -1,9 +1,6 @@
 import 'news_item.dart';
 
-enum NewsEventType {
-  click,
-  view,
-}
+enum NewsEventType { click, view }
 
 abstract interface class NewsRepository {
   Future<List<NewsItem>> listPromotedNews({

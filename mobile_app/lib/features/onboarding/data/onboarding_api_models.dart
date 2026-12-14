@@ -19,16 +19,15 @@ class OnboardingCompletionDto {
       ),
       children: rawChildren is List
           ? rawChildren
-              .whereType<Map<String, dynamic>>()
-              .map(ChildDto.fromJson)
-              .toList(growable: false)
+                .whereType<Map<String, dynamic>>()
+                .map(ChildDto.fromJson)
+                .toList(growable: false)
           : const [],
     );
   }
 
   OnboardingCompletion toDomain() => OnboardingCompletion(
-        profile: profile.toDomain(),
-        children:
-            children.map((child) => child.toDomain()).toList(growable: false),
-      );
+    profile: profile.toDomain(),
+    children: children.map((child) => child.toDomain()).toList(growable: false),
+  );
 }

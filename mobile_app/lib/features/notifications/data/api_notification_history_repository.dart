@@ -10,9 +10,8 @@ import 'notification_api_models.dart';
 
 class ApiNotificationHistoryRepository
     implements NotificationHistoryRepository {
-  ApiNotificationHistoryRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiNotificationHistoryRepository({required ApiClient apiClient})
+    : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
@@ -66,10 +65,7 @@ class NotificationApiException implements Exception {
 }
 
 class NotificationNetworkException extends NotificationApiException {
-  const NotificationNetworkException(
-    super.message, [
-    this.cause,
-  ]);
+  const NotificationNetworkException(super.message, [this.cause]);
 
   final Object? cause;
 }

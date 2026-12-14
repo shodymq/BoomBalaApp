@@ -9,9 +9,9 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
     required Future<void> Function() onDeleted,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage,
-        _onDeleted = onDeleted;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage,
+       _onDeleted = onDeleted;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -43,7 +43,8 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
 
   @override
   Future<AccountDeletionOutcome> deleteAccountWithPassword(
-      ReauthProof proof) async {
+    ReauthProof proof,
+  ) async {
     final String value;
     try {
       value = proof.consume(ReauthPurpose.accountDeletion, DateTime.now());
@@ -65,10 +66,7 @@ class ApiAccountDeletionRepository implements AccountDeletionRepository {
     try {
       response = await _apiClient.postJson(
         '/me/account-deletion',
-        body: {
-          ...proof,
-          'confirmation': 'DELETE',
-        },
+        body: {...proof, 'confirmation': 'DELETE'},
         headers: buildMobileAuthAuthorizationHeader(session),
       );
     } catch (_) {

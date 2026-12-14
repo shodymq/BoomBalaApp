@@ -78,17 +78,17 @@ class TicketCheckoutQuoteDto {
   }
 
   TicketCheckoutQuote toDomain() => TicketCheckoutQuote(
-        subtotalTenge: subtotalTenge,
-        bonusBalance: bonusBalance,
-        availableBonusBalance: availableBonusBalance,
-        maxRedemptionPercent: maxRedemptionPercent,
-        maxRedeemableBonus: maxRedeemableBonus,
-        requestedBonusAmount: requestedBonusAmount,
-        payableTenge: payableTenge,
-        bonusSpendingEnabled: bonusSpendingEnabled,
-        cashbackEnabled: cashbackEnabled,
-        expectedCashback: expectedCashback,
-      );
+    subtotalTenge: subtotalTenge,
+    bonusBalance: bonusBalance,
+    availableBonusBalance: availableBonusBalance,
+    maxRedemptionPercent: maxRedemptionPercent,
+    maxRedeemableBonus: maxRedeemableBonus,
+    requestedBonusAmount: requestedBonusAmount,
+    payableTenge: payableTenge,
+    bonusSpendingEnabled: bonusSpendingEnabled,
+    cashbackEnabled: cashbackEnabled,
+    expectedCashback: expectedCashback,
+  );
 }
 
 class TicketPaymentStatusDto {

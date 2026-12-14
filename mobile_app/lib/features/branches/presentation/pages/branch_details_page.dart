@@ -46,11 +46,11 @@ class BranchDetailsPage extends StatelessWidget {
               icon: Icons.chat_bubble_rounded,
               onPressed: _hasValue(branch.whatsAppPhone)
                   ? () => _handleAction(
-                        context,
-                        () => ExternalLinkService.openWhatsApp(
-                          branch.whatsAppPhone,
-                        ),
-                      )
+                      context,
+                      () => ExternalLinkService.openWhatsApp(
+                        branch.whatsAppPhone,
+                      ),
+                    )
                   : null,
             ),
           ),
@@ -143,11 +143,11 @@ class BranchDetailsPage extends StatelessWidget {
                             onPressed: !canOpenMap
                                 ? null
                                 : () => _handleAction(
-                                      context,
-                                      () => ExternalLinkService.openMap(
-                                        contactLinks.mapUrl,
-                                      ),
+                                    context,
+                                    () => ExternalLinkService.openMap(
+                                      contactLinks.mapUrl,
                                     ),
+                                  ),
                           ),
                         ),
                         const SizedBox(width: SKSpacing.x3),
@@ -159,11 +159,11 @@ class BranchDetailsPage extends StatelessWidget {
                             onPressed: !canCall
                                 ? null
                                 : () => _handleAction(
-                                      context,
-                                      () => ExternalLinkService.openPhone(
-                                        branchDetail.phone,
-                                      ),
+                                    context,
+                                    () => ExternalLinkService.openPhone(
+                                      branchDetail.phone,
                                     ),
+                                  ),
                           ),
                         ),
                       ],
@@ -320,10 +320,7 @@ class BranchDetailsPage extends StatelessWidget {
 }
 
 class _ResponsiveDetailActions extends StatelessWidget {
-  const _ResponsiveDetailActions({
-    required this.first,
-    required this.second,
-  });
+  const _ResponsiveDetailActions({required this.first, required this.second});
 
   final Widget first;
   final Widget second;
@@ -381,9 +378,7 @@ class _FacilityChips extends StatelessWidget {
               ),
               child: Text(
                 facility,
-                style: textTheme.labelMedium?.copyWith(
-                  color: c.textPrimary,
-                ),
+                style: textTheme.labelMedium?.copyWith(color: c.textPrimary),
               ),
             ),
           )
@@ -413,11 +408,7 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 24,
-            color: c.cta,
-          ),
+          Icon(icon, size: 24, color: c.cta),
           const SizedBox(width: SKSpacing.x2),
           Expanded(
             child: Column(

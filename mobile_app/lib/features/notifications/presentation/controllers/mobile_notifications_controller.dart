@@ -41,9 +41,7 @@ class MobileNotificationsController extends ChangeNotifier
     await refreshStatus();
   }
 
-  Future<void> refreshStatus({
-    bool showLoading = true,
-  }) async {
+  Future<void> refreshStatus({bool showLoading = true}) async {
     if (_isRequestingPermission || _isOpeningSettings) {
       return;
     }

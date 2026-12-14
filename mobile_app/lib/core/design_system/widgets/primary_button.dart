@@ -143,7 +143,10 @@ class _BBPillButtonState extends State<BBPillButton> {
                 ),
               ),
             // Non-positioned child sizes the stack (works with IntrinsicWidth).
-            Padding(padding: EdgeInsets.only(bottom: edge), child: face),
+            Padding(
+              padding: EdgeInsets.only(bottom: edge),
+              child: face,
+            ),
           ],
         ),
       ),
@@ -176,13 +179,13 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBPillButton(
-        label: label,
-        icon: icon,
-        onPressed: onPressed,
-        fullWidth: fullWidth,
-        size: size,
-        variant: tone,
-      );
+    label: label,
+    icon: icon,
+    onPressed: onPressed,
+    fullWidth: fullWidth,
+    size: size,
+    variant: tone,
+  );
 }
 
 /// Outline pill (site `outline` variant).
@@ -202,13 +205,13 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBPillButton(
-        label: label,
-        icon: icon,
-        onPressed: onPressed,
-        fullWidth: fullWidth,
-        size: SKButtonSize.sm,
-        variant: BBButtonVariant.outline,
-      );
+    label: label,
+    icon: icon,
+    onPressed: onPressed,
+    fullWidth: fullWidth,
+    size: SKButtonSize.sm,
+    variant: BBButtonVariant.outline,
+  );
 }
 
 /// Danger-toned button — confirm before executing at the call site.

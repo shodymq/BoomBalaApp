@@ -17,8 +17,13 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
     final session = await sessionStorage.readFreshSession();
     if (session == null) return const Failure('Пользователь не авторизован.');
     try {
-      final response = await apiClient.getJson('/loyalty/account', headers: buildMobileAuthAuthorizationHeader(session));
-      if (!response.isSuccess || response.jsonBody == null) return const Failure('Не удалось загрузить бонусный баланс.');
+      final response = await apiClient.getJson(
+        '/loyalty/account',
+        headers: buildMobileAuthAuthorizationHeader(session),
+      );
+      if (!response.isSuccess || response.jsonBody == null) {
+        return const Failure('Не удалось загрузить бонусный баланс.');
+      }
       return Success(LoyaltyAccount.fromJson(response.jsonBody!));
     } catch (_) {
       return const Failure('Не удалось загрузить бонусный баланс.');
@@ -26,14 +31,25 @@ class ApiLoyaltyRepository implements LoyaltyRepository {
   }
 
   @override
-  Future<Result<List<LoyaltyTransaction>>> fetchTransactions({int limit = 20, int offset = 0}) async {
+  Future<Result<List<LoyaltyTransaction>>> fetchTransactions({
+    int limit = 20,
+    int offset = 0,
+  }) async {
     final session = await sessionStorage.readFreshSession();
     if (session == null) return const Failure('Пользователь не авторизован.');
     try {
-      final response = await apiClient.getJson('/loyalty/transactions?limit=$limit&offset=$offset', headers: buildMobileAuthAuthorizationHeader(session));
+      final response = await apiClient.getJson(
+        '/loyalty/transactions?limit=$limit&offset=$offset',
+        headers: buildMobileAuthAuthorizationHeader(session),
+      );
       final body = response.jsonBody;
-      if (!response.isSuccess || body == null) return const Failure('Не удалось загрузить историю бонусов.');
-      final items = (body['items'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().map(LoyaltyTransaction.fromJson).toList(growable: false);
+      if (!response.isSuccess || body == null) {
+        return const Failure('Не удалось загрузить историю бонусов.');
+      }
+      final items = (body['items'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(LoyaltyTransaction.fromJson)
+          .toList(growable: false);
       return Success(items);
     } catch (_) {
       return const Failure('Не удалось загрузить историю бонусов.');

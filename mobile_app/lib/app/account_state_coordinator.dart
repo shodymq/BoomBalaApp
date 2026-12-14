@@ -22,13 +22,13 @@ class AccountStateCoordinator {
     required ChildrenController childrenController,
     LoyaltyController? loyaltyController,
     Future<void> Function()? clearAccountStorage,
-  })  : _authListenable = authListenable,
-        _loyaltyController = loyaltyController,
-        _clearAccountStorage = clearAccountStorage,
-        _readIdentity = readIdentity,
-        _profileController = profileController,
-        _childrenController = childrenController,
-        _lastIdentity = readIdentity() {
+  }) : _authListenable = authListenable,
+       _loyaltyController = loyaltyController,
+       _clearAccountStorage = clearAccountStorage,
+       _readIdentity = readIdentity,
+       _profileController = profileController,
+       _childrenController = childrenController,
+       _lastIdentity = readIdentity() {
     _authListenable.addListener(_handleAuthChanged);
   }
 

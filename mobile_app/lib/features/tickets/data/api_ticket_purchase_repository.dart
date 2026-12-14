@@ -10,8 +10,8 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
   ApiTicketPurchaseRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -25,17 +25,20 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
     final session = await _sessionStorage.readSession();
     if (session == null) {
       return const Failure<TicketCheckoutQuote>(
-          'Войдите в аккаунт, чтобы использовать бонусы.');
+        'Войдите в аккаунт, чтобы использовать бонусы.',
+      );
     }
     try {
       final response = await _apiClient.postJson(
         '/payments/quote',
         body: {
           'ticketItems': items
-              .map((item) => {
-                    'ticketItemId': item.ticketItemId,
-                    'quantity': item.quantity,
-                  })
+              .map(
+                (item) => {
+                  'ticketItemId': item.ticketItemId,
+                  'quantity': item.quantity,
+                },
+              )
               .toList(),
           'visitDate': _formatDate(visitDate),
           'requestedBonusAmount': requestedBonusAmount,
@@ -50,7 +53,8 @@ class ApiTicketPurchaseRepository implements TicketPurchaseRepository {
       return Failure<TicketCheckoutQuote>(_paymentErrorMessage(response));
     } catch (_) {
       return const Failure<TicketCheckoutQuote>(
-          'Не удалось пересчитать сумму заказа.');
+        'Не удалось пересчитать сумму заказа.',
+      );
     }
   }
 

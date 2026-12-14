@@ -39,7 +39,7 @@ class SessionPersistenceException implements Exception {
 /// while it was in flight. Nothing from the stale operation is kept.
 class SessionSupersededException extends SessionPersistenceException {
   const SessionSupersededException()
-      : super('The session changed while the operation was in flight.');
+    : super('The session changed while the operation was in flight.');
 }
 
 /// Stores the mobile session in Keychain/Keystore-backed secure storage.
@@ -88,11 +88,11 @@ class MobileAuthSessionStorage {
     Duration? platformTimeout,
     Duration? readTimeout,
     List<Duration>? retryDelays,
-  })  : _secureStorage = secureStorage,
-        _allowMemoryFallback = allowMemoryFallback,
-        _timeoutOverride = platformTimeout,
-        _readTimeoutOverride = readTimeout,
-        _retryDelaysOverride = retryDelays;
+  }) : _secureStorage = secureStorage,
+       _allowMemoryFallback = allowMemoryFallback,
+       _timeoutOverride = platformTimeout,
+       _readTimeoutOverride = readTimeout,
+       _retryDelaysOverride = retryDelays;
 
   final Duration? _timeoutOverride;
   final Duration? _readTimeoutOverride;
@@ -252,8 +252,11 @@ class MobileAuthSessionStorage {
       throw const SessionSupersededException();
     }
     final next = current.copyWith(authState: authState);
-    await saveSession(next,
-        expectedEpoch: epochAtRequest, retainOnFailure: true);
+    await saveSession(
+      next,
+      expectedEpoch: epochAtRequest,
+      retainOnFailure: true,
+    );
     return next;
   }
 
@@ -427,10 +430,12 @@ class MobileAuthSessionStorage {
       } on TimeoutException {
         // Dart stops waiting but the native call cannot be cancelled: it may
         // still land later, over a newer session. Reconcile when it does.
-        unawaited(native.then<void>(
-          (_) => _locked<void>(() => _reconcileLateWrite(value)),
-          onError: (Object _) {},
-        ));
+        unawaited(
+          native.then<void>(
+            (_) => _locked<void>(() => _reconcileLateWrite(value)),
+            onError: (Object _) {},
+          ),
+        );
         if (await _readBackEquals(value)) return true;
       } on PlatformException {
         if (await _readBackEquals(value)) return true;
@@ -598,8 +603,9 @@ class MobileAuthSessionStorage {
       // so the account is identified by `user.id` (B8). A session is valid
       // with a user id OR a phone OR an email.
       final userJsonForId = json['user'];
-      final userId =
-          userJsonForId is Map<String, dynamic> ? userJsonForId['id'] : null;
+      final userId = userJsonForId is Map<String, dynamic>
+          ? userJsonForId['id']
+          : null;
       final hasUserId = userId is String && userId.isNotEmpty;
       if ((!hasUserId && phone == null && email == null) ||
           accessToken == null ||

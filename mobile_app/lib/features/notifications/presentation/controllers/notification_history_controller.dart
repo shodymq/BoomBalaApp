@@ -9,9 +9,9 @@ class NotificationHistoryController extends ChangeNotifier {
     required NotificationHistoryRepository repository,
     int pageSize = 10,
     Duration cacheTtl = const Duration(minutes: 3),
-  })  : _repository = repository,
-        _pageSize = pageSize,
-        _cacheTtl = cacheTtl;
+  }) : _repository = repository,
+       _pageSize = pageSize,
+       _cacheTtl = cacheTtl;
 
   final NotificationHistoryRepository _repository;
   final int _pageSize;
@@ -92,10 +92,7 @@ class NotificationHistoryController extends ChangeNotifier {
         limit: _pageSize,
         offset: _items.length,
       );
-      _items = _deduplicateItems(<AppNotification>[
-        ..._items,
-        ...nextItems,
-      ]);
+      _items = _deduplicateItems(<AppNotification>[..._items, ...nextItems]);
       _hasMore = nextItems.length == _pageSize;
       _isOffline = false;
       _errorMessage = null;
@@ -111,9 +108,7 @@ class NotificationHistoryController extends ChangeNotifier {
     }
   }
 
-  Future<void> _refresh({
-    required bool useValidCache,
-  }) async {
+  Future<void> _refresh({required bool useValidCache}) async {
     if (_isLoading || _isLoadingMore) {
       return;
     }

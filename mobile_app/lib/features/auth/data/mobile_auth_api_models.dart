@@ -71,9 +71,7 @@ class TokenResponseDto {
     );
   }
 
-  MobileAuthSession toDomain({
-    required DateTime verifiedAt,
-  }) {
+  MobileAuthSession toDomain({required DateTime verifiedAt}) {
     final accessExpiresAt = expiresInSeconds > 0
         ? verifiedAt.add(Duration(seconds: expiresInSeconds))
         : null;
@@ -97,11 +95,7 @@ class TokenResponseDto {
 }
 
 class MobileAuthUserDto {
-  const MobileAuthUserDto({
-    required this.id,
-    this.phone,
-    this.email,
-  });
+  const MobileAuthUserDto({required this.id, this.phone, this.email});
 
   final String id;
   final String? phone;
@@ -116,11 +110,7 @@ class MobileAuthUserDto {
   }
 
   MobileAuthUser toDomain() {
-    return MobileAuthUser(
-      id: id,
-      phone: phone,
-      email: email,
-    );
+    return MobileAuthUser(id: id, phone: phone, email: email);
   }
 }
 

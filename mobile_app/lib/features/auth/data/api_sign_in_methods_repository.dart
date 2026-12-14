@@ -8,8 +8,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
   ApiSignInMethodsRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage;
 
   static const _base = '/me/sign-in-methods';
 
@@ -25,27 +25,37 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
   @override
   Future<SignInMethods> list() async {
     final headers = await _headers();
-    return _parse(await _call(() => _apiClient.getJson(_base, headers: headers)));
+    return _parse(
+      await _call(() => _apiClient.getJson(_base, headers: headers)),
+    );
   }
 
   @override
   Future<SignInMethods> linkClerk(String freshClerkSessionToken) async {
     final headers = await _headers();
-    return _parse(await _call(() => _apiClient.postJson(
+    return _parse(
+      await _call(
+        () => _apiClient.postJson(
           '$_base/clerk',
           body: {'clerkSessionToken': freshClerkSessionToken},
           headers: headers,
-        )));
+        ),
+      ),
+    );
   }
 
   @override
   Future<SignInMethods> unlink(String identityId, SignInProof proof) async {
     final headers = await _headers();
-    return _parse(await _call(() => _apiClient.postJson(
+    return _parse(
+      await _call(
+        () => _apiClient.postJson(
           '$_base/${Uri.encodeComponent(identityId)}/unlink',
           body: proof.toJson(),
           headers: headers,
-        )));
+        ),
+      ),
+    );
   }
 
   @override
@@ -56,7 +66,9 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
     required String freshClerkSessionToken,
   }) async {
     final headers = await _headers();
-    return _parse(await _call(() => _apiClient.postJson(
+    return _parse(
+      await _call(
+        () => _apiClient.postJson(
           '$_base/phone/change',
           body: {
             'phone': phone,
@@ -65,10 +77,14 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
             'clerkSessionToken': freshClerkSessionToken,
           },
           headers: headers,
-        )));
+        ),
+      ),
+    );
   }
 
-  Future<ApiClientResponse> _call(Future<ApiClientResponse> Function() send) async {
+  Future<ApiClientResponse> _call(
+    Future<ApiClientResponse> Function() send,
+  ) async {
     final ApiClientResponse response;
     try {
       response = await send();
@@ -77,7 +93,9 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
     }
     if (!response.isSuccess) {
       final error = response.jsonBody?['error'];
-      final code = error is Map<String, dynamic> ? error['code'] as String? : null;
+      final code = error is Map<String, dynamic>
+          ? error['code'] as String?
+          : null;
       throw SignInMethodsException(code ?? 'unknown_${response.statusCode}');
     }
     return response;
@@ -97,11 +115,13 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
       final method = item['method'];
       if (id is! String || method is! String) continue;
       final created = item['createdAt'];
-      identities.add(SignInIdentity(
-        id: id,
-        method: method,
-        createdAt: created is String ? DateTime.tryParse(created) : null,
-      ));
+      identities.add(
+        SignInIdentity(
+          id: id,
+          method: method,
+          createdAt: created is String ? DateTime.tryParse(created) : null,
+        ),
+      );
     }
     final phone = body?['phone'];
     return SignInMethods(

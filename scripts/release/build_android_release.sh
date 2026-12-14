@@ -29,7 +29,7 @@ for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VE
 done
 [[ $missing -eq 0 ]] || exit 2
 [[ -f "$ANDROID_KEYSTORE_PATH" ]] || { echo "keystore file not found" >&2; exit 2; }
-for u in "$MOBILE_API_BASE_URL" "$MOBILE_PRIVACY_POLICY_URL"; do
+for u in "$MOBILE_API_BASE_URL" "$MOBILE_PRIVACY_POLICY_URL" ${MOBILE_TERMS_URL:+"$MOBILE_TERMS_URL"} ${MOBILE_DELETE_ACCOUNT_URL:+"$MOBILE_DELETE_ACCOUNT_URL"}; do
   [[ "$u" == https://* ]] || { echo "URLs must be https" >&2; exit 2; }
   case "$u" in *example*|*localhost*|*127.0.0.1*|*invalid*|*PLACEHOLDER*) echo "placeholder or local URL refused" >&2; exit 2;; esac
 done
@@ -76,6 +76,8 @@ flutter build appbundle --release \
   --dart-define=MOBILE_API_BASE_URL="$MOBILE_API_BASE_URL" \
   --dart-define=MOBILE_PRIVACY_POLICY_URL="$MOBILE_PRIVACY_POLICY_URL" \
   --dart-define=MOBILE_PRIVACY_CONSENT_VERSION="$MOBILE_PRIVACY_CONSENT_VERSION" \
+  --dart-define=MOBILE_TERMS_URL="${MOBILE_TERMS_URL:-}" \
+  --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
   --dart-define=MOBILE_CLERK_PUBLISHABLE_KEY="$MOBILE_CLERK_PUBLISHABLE_KEY" \
   --dart-define=MOBILE_GOOGLE_SERVER_CLIENT_ID="$MOBILE_GOOGLE_SERVER_CLIENT_ID" \
   --dart-define=MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}" \

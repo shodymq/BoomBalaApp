@@ -40,7 +40,7 @@ class PhonePasswordFlowPage extends StatefulWidget {
   /// block enables it AND lists an OTP transport. Otherwise the honest
   /// "unavailable" dialog is shown (no fake flow).
   final Widget Function(BuildContext context, String phone)?
-      recoveryPageBuilder;
+  recoveryPageBuilder;
 
   final MobileAuthController controller;
   final String consentVersion;
@@ -194,8 +194,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     final l = AppL10n.of(context);
     return PhoneV2Scaffold(
       title: l.t('Ваш номер телефона', 'Телефон нөміріңіз'),
-      subtitle: l.t('Номер казахстанского оператора.',
-          'Қазақстан операторының нөмірі.'),
+      subtitle: l.t(
+        'Номер казахстанского оператора.',
+        'Қазақстан операторының нөмірі.',
+      ),
       onBack: () => Navigator.of(context).maybePop(),
       children: [
         AppTextField(
@@ -258,12 +260,14 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         if (!_configLoaded)
           const Center(child: CircularProgressIndicator())
         else if (unavailable) ...[
-          PhoneV2ErrorText(phoneV2ErrorText(
-            l,
-            _c.phonePasswordError ??
-                const PhonePasswordException('feature_unavailable'),
-            PhoneV2Context.login,
-          )),
+          PhoneV2ErrorText(
+            phoneV2ErrorText(
+              l,
+              _c.phonePasswordError ??
+                  const PhonePasswordException('feature_unavailable'),
+              PhoneV2Context.login,
+            ),
+          ),
           const SizedBox(height: SK.s3),
           PhoneV2PrimaryButton(
             key: const ValueKey('v2-config-retry'),
@@ -334,8 +338,9 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         content: Text(
           key: const ValueKey('v2-recovery-info'),
           l.t(
-              'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
-              'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nЕгер Google немесе Apple арқылы кірген болсаңыз, сол тәсілді қолданыңыз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.'),
+            'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
+            'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nЕгер Google немесе Apple арқылы кірген болсаңыз, сол тәсілді қолданыңыз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.',
+          ),
         ),
         actions: [
           TextButton(
@@ -454,8 +459,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         _passwordField(l, creating: true, onSubmit: _create),
         const SizedBox(height: SK.s2),
         Text(
-          l.t('Не короче $min символов. Правил про цифры и заглавные нет: подойдёт фраза из нескольких слов. Менеджер паролей и вставка работают.',
-              'Кемінде $min таңба. Сан мен бас әріпке талап жоқ: бірнеше сөзден тұратын тіркес жарайды. Құпиясөз менеджері мен қою жұмыс істейді.'),
+          l.t(
+            'Не короче $min символов. Правил про цифры и заглавные нет: подойдёт фраза из нескольких слов. Менеджер паролей и вставка работают.',
+            'Кемінде $min таңба. Сан мен бас әріпке талап жоқ: бірнеше сөзден тұратын тіркес жарайды. Құпиясөз менеджері мен қою жұмыс істейді.',
+          ),
           style: SKTextStyles.small.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: SK.s1),
@@ -469,9 +476,12 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         ),
         if (len > _config.passwordPolicy.maxLength) ...[
           const SizedBox(height: SK.s2),
-          PhoneV2ErrorText(l.t(
+          PhoneV2ErrorText(
+            l.t(
               'Пароль слишком длинный: не больше ${_config.passwordPolicy.maxLength} символов.',
-              'Құпиясөз тым ұзын: ${_config.passwordPolicy.maxLength} таңбадан аспауы керек.')),
+              'Құпиясөз тым ұзын: ${_config.passwordPolicy.maxLength} таңбадан аспауы керек.',
+            ),
+          ),
         ],
         const SizedBox(height: SK.s4),
         InkWell(
@@ -489,8 +499,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
                 ),
                 Expanded(
                   child: Text(
-                    l.t('Я согласен(на) на обработку персональных данных',
-                        'Жеке деректерді өңдеуге келісемін'),
+                    l.t(
+                      'Я согласен(на) на обработку персональных данных',
+                      'Жеке деректерді өңдеуге келісемін',
+                    ),
                     style: SKTextStyles.body.copyWith(color: c.textPrimary),
                   ),
                 ),
@@ -504,8 +516,9 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-create-submit'),
           label: l.t('Создать аккаунт', 'Аккаунт құру'),
           busy: _c.isBusy,
-          onPressed:
-              (_passwordValid && _consent && _canSubmit) ? _create : null,
+          onPressed: (_passwordValid && _consent && _canSubmit)
+              ? _create
+              : null,
         ),
       ],
     );
@@ -525,13 +538,16 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     return PhoneV2Scaffold(
       title: l.t('Вход по ключу аккаунта', 'Аккаунт кілтімен кіру'),
       subtitle: l.t(
-          'Ключ вернёт вас в тот же ограниченный аккаунт вместе с паролем. Он не даёт прав на номер телефона.',
-          'Кілт сізді құпиясөзбен бірге сол шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді.'),
+        'Ключ вернёт вас в тот же ограниченный аккаунт вместе с паролем. Он не даёт прав на номер телефона.',
+        'Кілт сізді құпиясөзбен бірге сол шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді.',
+      ),
       onBack: _c.isBusy
           ? null
-          : () => _go(_normalizedPhone == null
-              ? PhoneV2Step.phone
-              : PhoneV2Step.gateway),
+          : () => _go(
+              _normalizedPhone == null
+                  ? PhoneV2Step.phone
+                  : PhoneV2Step.gateway,
+            ),
       children: [
         AppTextField(
           key: const ValueKey('v2-handle'),
@@ -548,8 +564,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           Padding(
             padding: const EdgeInsets.only(top: SK.s2),
             child: Text(
-              l.t('Проверьте ключ: похоже, где-то опечатка.',
-                  'Кілтті тексеріңіз: қате жіберілген сияқты.'),
+              l.t(
+                'Проверьте ключ: похоже, где-то опечатка.',
+                'Кілтті тексеріңіз: қате жіберілген сияқты.',
+              ),
               key: const ValueKey('v2-handle-typo'),
               style: SKTextStyles.small.copyWith(color: c.danger),
             ),
@@ -559,8 +577,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         if (error != null) error,
         const SizedBox(height: SK.s2),
         Text(
-          l.t('Нет ни ключа, ни пароля? Тогда вернуть этот аккаунт нельзя. Войдите через Google или создайте новый.',
-              'Кілт те, құпиясөз де жоқ па? Онда бұл аккаунтты қайтару мүмкін емес. Google арқылы кіріңіз немесе жаңасын құрыңыз.'),
+          l.t(
+            'Нет ни ключа, ни пароля? Тогда вернуть этот аккаунт нельзя. Войдите через Google или создайте новый.',
+            'Кілт те, құпиясөз де жоқ па? Онда бұл аккаунтты қайтару мүмкін емес. Google арқылы кіріңіз немесе жаңасын құрыңыз.',
+          ),
           style: SKTextStyles.small.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: SK.s4),
@@ -568,8 +588,10 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-resume-submit'),
           label: l.t('Войти', 'Кіру'),
           busy: _c.isBusy,
-          onPressed: (RecoveryHandleFormat.isValid(
-                      RecoveryHandleFormat.normalizeInput(_handle.text)) &&
+          onPressed:
+              (RecoveryHandleFormat.isValid(
+                    RecoveryHandleFormat.normalizeInput(_handle.text),
+                  ) &&
                   _passwordValid &&
                   _canSubmit)
               ? _resume
@@ -630,8 +652,9 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
       child: PhoneV2Scaffold(
         title: l.t('Сохраните ключ аккаунта', 'Аккаунт кілтін сақтаңыз'),
         subtitle: l.t(
-            'Сохраните ключ: он понадобится, если вход по номеру перестанет работать. Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона и не то же самое, что резервный код.',
-            'Кілтті сақтаңыз: нөмір арқылы кіру жұмыс істемей қалса, ол қажет болады. Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді және резервтік кодпен бірдей емес.'),
+          'Сохраните ключ: он понадобится, если вход по номеру перестанет работать. Мы покажем его только один раз. Ключ вместе с паролем вернёт вас в ТОТ ЖЕ ограниченный аккаунт, если вы потеряете доступ. Он не даёт прав на номер телефона и не то же самое, что резервный код.',
+          'Кілтті сақтаңыз: нөмір арқылы кіру жұмыс істемей қалса, ол қажет болады. Біз оны тек бір рет көрсетеміз. Қолжетімділік жоғалса, кілт құпиясөзбен бірге сізді СОЛ шектеулі аккаунтқа қайтарады. Ол телефон нөміріне құқық бермейді және резервтік кодпен бірдей емес.',
+        ),
         children: [
           Container(
             key: const ValueKey('v2-key-card'),
@@ -656,8 +679,10 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
           ),
           const SizedBox(height: SK.s3),
           Text(
-            l.t('Запишите на бумаге или сохраните в менеджере паролей. При удалении приложения ключ на телефоне не сохранится.',
-                'Қағазға жазып қойыңыз немесе құпиясөз менеджеріне сақтаңыз. Қолданба жойылса, телефондағы кілт сақталмайды.'),
+            l.t(
+              'Запишите на бумаге или сохраните в менеджере паролей. При удалении приложения ключ на телефоне не сохранится.',
+              'Қағазға жазып қойыңыз немесе құпиясөз менеджеріне сақтаңыз. Қолданба жойылса, телефондағы кілт сақталмайды.',
+            ),
             style: SKTextStyles.body.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: SK.s4),
@@ -676,8 +701,10 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
             Padding(
               padding: const EdgeInsets.only(top: SK.s2),
               child: Text(
-                l.t('Буфер обмена будет очищен через минуту.',
-                    'Буфер бір минуттан кейін тазаланады.'),
+                l.t(
+                  'Буфер обмена будет очищен через минуту.',
+                  'Буфер бір минуттан кейін тазаланады.',
+                ),
                 style: SKTextStyles.small.copyWith(color: c.textSecondary),
               ),
             ),
@@ -705,8 +732,10 @@ class _AccountKeySavePageState extends State<AccountKeySavePage> {
                   ),
                   Expanded(
                     child: Text(
-                      l.t('Я сохранил(а) ключ аккаунта в надёжном месте',
-                          'Мен аккаунт кілтін сенімді жерге сақтадым'),
+                      l.t(
+                        'Я сохранил(а) ключ аккаунта в надёжном месте',
+                        'Мен аккаунт кілтін сенімді жерге сақтадым',
+                      ),
                       style: SKTextStyles.body.copyWith(color: c.textPrimary),
                     ),
                   ),

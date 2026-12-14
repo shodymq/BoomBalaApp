@@ -53,19 +53,23 @@ class _PhoneChangePageState extends State<PhoneChangePage> {
     );
     if (proof == null || !mounted) return;
     _proof = proof;
-    final flow = OtpFlowController<SignInMethods>(
-      now: deps.now,
-      request: () => deps.security.requestPhoneChange(
-          newPhone: normalized, locale: locale, proof: proof),
-      complete: (id, code) => deps.security.completePhoneChange(
-        phone: normalized,
-        challengeId: id,
-        code: code,
-        proof: proof,
-      ),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    final flow =
+        OtpFlowController<SignInMethods>(
+          now: deps.now,
+          request: () => deps.security.requestPhoneChange(
+            newPhone: normalized,
+            locale: locale,
+            proof: proof,
+          ),
+          complete: (id, code) => deps.security.completePhoneChange(
+            phone: normalized,
+            challengeId: id,
+            code: code,
+            proof: proof,
+          ),
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
     setState(() {
       _error = null;
       _flow?.dispose();
@@ -96,8 +100,9 @@ class _PhoneChangePageState extends State<PhoneChangePage> {
     return PhoneV2Scaffold(
       title: l.t('Изменить номер', 'Нөмірді өзгерту'),
       subtitle: l.t(
-          'Введите новый номер. Мы попросим пароль, а код придёт на НОВЫЙ номер.',
-          'Жаңа нөмірді енгізіңіз. Құпиясөз сұраймыз, ал код ЖАҢА нөмірге келеді.'),
+        'Введите новый номер. Мы попросим пароль, а код придёт на НОВЫЙ номер.',
+        'Жаңа нөмірді енгізіңіз. Құпиясөз сұраймыз, ал код ЖАҢА нөмірге келеді.',
+      ),
       onBack: () => Navigator.of(context).pop(),
       children: [
         AppTextField(

@@ -71,8 +71,9 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
   AuthState? get _state => _deps.auth.session?.authState;
 
   Future<void> _push(Widget page) async {
-    await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => page));
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => page));
     if (mounted) _c.load();
   }
 
@@ -84,8 +85,9 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
       now: _deps.now,
       title: AppL10n.of(context).t('Новый ключ аккаунта', 'Жаңа аккаунт кілті'),
       explanation: AppL10n.of(context).t(
-          'Старый ключ перестанет работать. Подтвердите пароль, и мы покажем новый ключ один раз.',
-          'Ескі кілт жұмыс істемейді. Құпиясөзді растаңыз, біз жаңа кілтті бір рет көрсетеміз.'),
+        'Старый ключ перестанет работать. Подтвердите пароль, и мы покажем новый ключ один раз.',
+        'Ескі кілт жұмыс істемейді. Құпиясөзді растаңыз, біз жаңа кілтті бір рет көрсетеміз.',
+      ),
     );
     if (proof == null || !mounted) return;
     final handle = await _deps.auth.rotateAccountKey(proof);
@@ -93,30 +95,37 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
     if (handle == null) {
       final e = _deps.auth.keyRotationError;
       final l = AppL10n.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e?.code == 'network'
-            ? l.t(
-                'Ответ не получен: ключ мог измениться. Выпустите новый ключ ещё раз — прежний мог перестать работать.',
-                'Жауап алынбады: кілт өзгерген болуы мүмкін. Жаңа кілтті қайта шығарыңыз — бұрынғысы жұмыс істемеуі мүмкін.')
-            : securityErrorText(l, e?.code ?? 'unknown')),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e?.code == 'network'
+                ? l.t(
+                    'Ответ не получен: ключ мог измениться. Выпустите новый ключ ещё раз — прежний мог перестать работать.',
+                    'Жауап алынбады: кілт өзгерген болуы мүмкін. Жаңа кілтті қайта шығарыңыз — бұрынғысы жұмыс істемеуі мүмкін.',
+                  )
+                : securityErrorText(l, e?.code ?? 'unknown'),
+          ),
+        ),
+      );
       return;
     }
     _deps.auth.refreshKeyUnconfirmed();
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (ctx) => AccountKeySavePage(
-        handle: handle,
-        secretScreen: _deps.secretScreen,
-        onConfirmed: () {
-          _deps.auth.acknowledgeAccountKeySaved();
-          Navigator.of(ctx).pop();
-        },
-        onSignOut: () {
-          Navigator.of(ctx).pop();
-          _deps.auth.logout();
-        },
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (ctx) => AccountKeySavePage(
+          handle: handle,
+          secretScreen: _deps.secretScreen,
+          onConfirmed: () {
+            _deps.auth.acknowledgeAccountKeySaved();
+            Navigator.of(ctx).pop();
+          },
+          onSignOut: () {
+            Navigator.of(ctx).pop();
+            _deps.auth.logout();
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// Only what the SERVER sent, and only while it is still ahead of us.
@@ -126,16 +135,18 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
   Future<void> _showStoredKey() async {
     final handle = await _deps.auth.readStoredAccountKey();
     if (handle == null || !mounted) return;
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (ctx) => AccountKeySavePage(
-        handle: handle,
-        secretScreen: _deps.secretScreen,
-        onConfirmed: () {
-          _deps.auth.acknowledgeAccountKeySaved();
-          Navigator.of(ctx).pop();
-        },
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (ctx) => AccountKeySavePage(
+          handle: handle,
+          secretScreen: _deps.secretScreen,
+          onConfirmed: () {
+            _deps.auth.acknowledgeAccountKeySaved();
+            Navigator.of(ctx).pop();
+          },
+        ),
       ),
-    ));
+    );
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
@@ -169,10 +180,14 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
           ? l.t('Выйти на этом устройстве?', 'Осы құрылғыдан шығу керек пе?')
           : l.t('Завершить этот вход?', 'Осы кіруді аяқтау керек пе?'),
       s.isCurrent
-          ? l.t('Вы выйдете из аккаунта на этом устройстве.',
-              'Осы құрылғыда аккаунттан шығасыз.')
-          : l.t('Это устройство потеряет доступ к аккаунту.',
-              'Бұл құрылғы аккаунтқа қолжетімділікті жоғалтады.'),
+          ? l.t(
+              'Вы выйдете из аккаунта на этом устройстве.',
+              'Осы құрылғыда аккаунттан шығасыз.',
+            )
+          : l.t(
+              'Это устройство потеряет доступ к аккаунту.',
+              'Бұл құрылғы аккаунтқа қолжетімділікті жоғалтады.',
+            ),
       l.t('Выйти', 'Шығу'),
     );
     if (ok) await _c.revokeSession(s);
@@ -182,8 +197,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
     final l = AppL10n.of(context);
     final ok = await _confirm(
       l.t('Выйти на других устройствах?', 'Басқа құрылғылардан шығу керек пе?'),
-      l.t('Все остальные входы будут завершены. Это устройство останется в аккаунте.',
-          'Қалған барлық кірулер аяқталады. Бұл құрылғы аккаунтта қалады.'),
+      l.t(
+        'Все остальные входы будут завершены. Это устройство останется в аккаунте.',
+        'Қалған барлық кірулер аяқталады. Бұл құрылғы аккаунтта қалады.',
+      ),
       l.t('Выйти', 'Шығу'),
     );
     if (!ok || !mounted) return;
@@ -219,10 +236,13 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
             title: l.t('Ключ аккаунта', 'Аккаунт кілті'),
             children: [
               Text(
-                  key: const ValueKey('sec-key-unconfirmed'),
-                  l.t('Вы не подтвердили сохранение ключа. Без ключа и пароля вернуться в аккаунт после выхода или переустановки нельзя.',
-                      'Кілтті сақтағаныңызды растамадыңыз. Кілтсіз және құпиясөзсіз шыққаннан немесе қайта орнатқаннан кейін аккаунтқа оралу мүмкін емес.'),
-                  style: SKTextStyles.body.copyWith(color: c.danger)),
+                key: const ValueKey('sec-key-unconfirmed'),
+                l.t(
+                  'Вы не подтвердили сохранение ключа. Без ключа и пароля вернуться в аккаунт после выхода или переустановки нельзя.',
+                  'Кілтті сақтағаныңызды растамадыңыз. Кілтсіз және құпиясөзсіз шыққаннан немесе қайта орнатқаннан кейін аккаунтқа оралу мүмкін емес.',
+                ),
+                style: SKTextStyles.body.copyWith(color: c.danger),
+              ),
               PhoneV2PrimaryButton(
                 key: const ValueKey('sec-key-show'),
                 label: l.t('Показать ключ', 'Кілтті көрсету'),
@@ -234,9 +254,11 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
           SecuritySectionCard(
             title: l.t('Срок подтверждения номера', 'Нөмірді растау мерзімі'),
             children: [
-              Text(_deadlineText(l)!,
-                  key: const ValueKey('sec-phone-deadline'),
-                  style: SKTextStyles.body.copyWith(color: c.textPrimary)),
+              Text(
+                _deadlineText(l)!,
+                key: const ValueKey('sec-phone-deadline'),
+                style: SKTextStyles.body.copyWith(color: c.textPrimary),
+              ),
             ],
           ),
         if (phoneStatus != null &&
@@ -246,11 +268,13 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
             children: [
               SecurityNote(switch (phoneStatus) {
                 PhoneStatus.verified => l.t(
-                    'Номер подтверждён${session?.phone != null ? ': ${session!.phone}' : ''}.',
-                    'Нөмір расталды${session?.phone != null ? ': ${session!.phone}' : ''}.'),
+                  'Номер подтверждён${session?.phone != null ? ': ${session!.phone}' : ''}.',
+                  'Нөмір расталды${session?.phone != null ? ': ${session!.phone}' : ''}.',
+                ),
                 PhoneStatus.unverified => l.t(
-                    'Номер пока не подтверждён. Это не мешает пользоваться аккаунтом.',
-                    'Нөмір әлі расталмаған. Бұл аккаунтты пайдалануға кедергі емес.'),
+                  'Номер пока не подтверждён. Это не мешает пользоваться аккаунтом.',
+                  'Нөмір әлі расталмаған. Бұл аккаунтты пайдалануға кедергі емес.',
+                ),
                 _ => l.t('Номер не привязан.', 'Нөмір байланбаған.'),
               }),
               if (state.canVerifyPhone &&
@@ -285,9 +309,12 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
                   onPressed: () => _push(PasswordChangePage(deps: _deps)),
                 ),
               if (_deps.auth.canPhonePassword && _reauth) ...[
-                SecurityNote(l.t(
+                SecurityNote(
+                  l.t(
                     'Ключ аккаунта вместе с паролем возвращает вас в этот же аккаунт. Если ключ потерян и вы вышли из аккаунта, автоматически вернуть доступ нельзя — выпустите новый ключ, пока вы в аккаунте.',
-                    'Аккаунт кілті құпиясөзбен бірге сізді осы аккаунтқа қайтарады. Кілт жоғалып, аккаунттан шықсаңыз, қолжетімділікті автоматты түрде қайтару мүмкін емес — аккаунттағы кезде жаңа кілт шығарыңыз.')),
+                    'Аккаунт кілті құпиясөзбен бірге сізді осы аккаунтқа қайтарады. Кілт жоғалып, аккаунттан шықсаңыз, қолжетімділікті автоматты түрде қайтару мүмкін емес — аккаунттағы кезде жаңа кілт шығарыңыз.',
+                  ),
+                ),
                 PhoneV2PrimaryButton(
                   key: const ValueKey('sec-reissue-key'),
                   variant: BBButtonVariant.outline,
@@ -310,15 +337,19 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
           SecuritySectionCard(
             title: l.t('Резервные коды', 'Резервтік кодтар'),
             children: [
-              SecurityNote(l.t(
+              SecurityNote(
+                l.t(
                   'Осталось кодов: ${snapshot.recoveryCodes?.remainingCount ?? 0}.',
-                  'Қалған кодтар: ${snapshot.recoveryCodes?.remainingCount ?? 0}.')),
+                  'Қалған кодтар: ${snapshot.recoveryCodes?.remainingCount ?? 0}.',
+                ),
+              ),
               PhoneV2PrimaryButton(
                 key: const ValueKey('sec-recovery-codes'),
                 variant: BBButtonVariant.outline,
                 label: l.t('Управлять кодами', 'Кодтарды басқару'),
-                onPressed: () => _push(RecoveryCodesPage(
-                    deps: _deps, info: snapshot.recoveryCodes)),
+                onPressed: () => _push(
+                  RecoveryCodesPage(deps: _deps, info: snapshot.recoveryCodes),
+                ),
               ),
             ],
           ),
@@ -347,7 +378,8 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: SK.s3),
             child: PhoneV2ErrorText(
-                securityErrorText(l, _c.securityError ?? 'network')),
+              securityErrorText(l, _c.securityError ?? 'network'),
+            ),
           ),
       ],
     );
@@ -361,40 +393,45 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
         switch (_c.sessionsState) {
           SecuritySection.idle ||
           SecuritySection.loading ||
-          SecuritySection.unavailable =>
-            const Padding(
-              padding: EdgeInsets.all(SK.s3),
-              child: Center(
-                  child: CircularProgressIndicator(
-                      key: ValueKey('sec-sessions-loading'))),
+          SecuritySection.unavailable => const Padding(
+            padding: EdgeInsets.all(SK.s3),
+            child: Center(
+              child: CircularProgressIndicator(
+                key: ValueKey('sec-sessions-loading'),
+              ),
             ),
+          ),
           SecuritySection.error => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PhoneV2ErrorText(
-                    securityErrorText(l, _c.sessionsError ?? 'network')),
-                PhoneV2LinkButton(
-                  key: const ValueKey('sec-sessions-retry'),
-                  label: l.t('Повторить', 'Қайталау'),
-                  onPressed: _c.loadSessions,
-                ),
-              ],
-            ),
-          SecuritySection.ready when sessions.isEmpty =>
-            SecurityNote(l.t('Нет активных входов.', 'Белсенді кірулер жоқ.')),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PhoneV2ErrorText(
+                securityErrorText(l, _c.sessionsError ?? 'network'),
+              ),
+              PhoneV2LinkButton(
+                key: const ValueKey('sec-sessions-retry'),
+                label: l.t('Повторить', 'Қайталау'),
+                onPressed: _c.loadSessions,
+              ),
+            ],
+          ),
+          SecuritySection.ready when sessions.isEmpty => SecurityNote(
+            l.t('Нет активных входов.', 'Белсенді кірулер жоқ.'),
+          ),
           SecuritySection.ready => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final s in sessions) _sessionRow(l, c, s),
-                if (sessions.any((s) => !s.isCurrent))
-                  PhoneV2LinkButton(
-                    key: const ValueKey('sec-revoke-others'),
-                    label: l.t('Выйти на других устройствах',
-                        'Басқа құрылғылардан шығу'),
-                    onPressed: _c.acting ? null : _revokeOthers,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final s in sessions) _sessionRow(l, c, s),
+              if (sessions.any((s) => !s.isCurrent))
+                PhoneV2LinkButton(
+                  key: const ValueKey('sec-revoke-others'),
+                  label: l.t(
+                    'Выйти на других устройствах',
+                    'Басқа құрылғылардан шығу',
                   ),
-              ],
-            ),
+                  onPressed: _c.acting ? null : _revokeOthers,
+                ),
+            ],
+          ),
         },
         if (_c.actionError != null)
           PhoneV2ErrorText(securityErrorText(l, _c.actionError!)),
@@ -422,8 +459,10 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
                 ),
                 if (used != null)
                   Text(
-                    l.t('Последний вход: ${_date(used)}',
-                        'Соңғы кіру: ${_date(used)}'),
+                    l.t(
+                      'Последний вход: ${_date(used)}',
+                      'Соңғы кіру: ${_date(used)}',
+                    ),
                     style: SKTextStyles.small.copyWith(color: c.textSecondary),
                   ),
               ],
@@ -448,11 +487,11 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
   }
 
   static String _platformLabel(AppL10n l, String? p) => switch (p) {
-        'android' => 'Android',
-        'ios' => 'iPhone',
-        'web' => l.t('Браузер', 'Браузер'),
-        _ => l.t('Устройство', 'Құрылғы'),
-      };
+    'android' => 'Android',
+    'ios' => 'iPhone',
+    'web' => l.t('Браузер', 'Браузер'),
+    _ => l.t('Устройство', 'Құрылғы'),
+  };
 }
 
 /// Honest hint about the server-declared phone verification deadline; null
@@ -465,6 +504,7 @@ String? phoneDeadlineText(AppL10n l, AuthState? state, DateTime now) {
   String two(int n) => n.toString().padLeft(2, '0');
   final date = '${two(x.day)}.${two(x.month)}.${x.year}';
   return l.t(
-      'Подтвердите номер до $date, иначе вход по номеру и паролю перестанет работать. Вход по ключу аккаунта и паролю останется.',
-      'Нөмірді $date дейін растаңыз, әйтпесе нөмір мен құпиясөз арқылы кіру тоқтайды. Аккаунт кілті мен құпиясөз арқылы кіру сақталады.');
+    'Подтвердите номер до $date, иначе вход по номеру и паролю перестанет работать. Вход по ключу аккаунта и паролю останется.',
+    'Нөмірді $date дейін растаңыз, әйтпесе нөмір мен құпиясөз арқылы кіру тоқтайды. Аккаунт кілті мен құпиясөз арқылы кіру сақталады.',
+  );
 }

@@ -28,9 +28,9 @@ class ClerkAuthStateAppleSignInOperations
 
   @override
   Future<void> idTokenSignIn(String token) => _authState.idTokenSignIn(
-        provider: clerk.IdTokenProvider.apple,
-        token: token,
-      );
+    provider: clerk.IdTokenProvider.apple,
+    token: token,
+  );
 
   @override
   List<clerk.Field> get missingSignUpFields =>
@@ -74,12 +74,13 @@ class NativeAppleClerkSessionTokenRequester {
   NativeAppleClerkSessionTokenRequester({
     ClerkAppleSignInOperations Function(BuildContext)? operationsFactory,
     bool? configurationOverride,
-  })  : _operationsFactory = operationsFactory ??
-            ((context) => ClerkAuthStateAppleSignInOperations(
-                  ClerkAuth.of(context, listen: false),
-                )),
-        _isConfigured =
-            configurationOverride ?? AppEnvironment.hasClerkPublishableKey;
+  }) : _operationsFactory =
+           operationsFactory ??
+           ((context) => ClerkAuthStateAppleSignInOperations(
+             ClerkAuth.of(context, listen: false),
+           )),
+       _isConfigured =
+           configurationOverride ?? AppEnvironment.hasClerkPublishableKey;
 
   final ClerkAppleSignInOperations Function(BuildContext) _operationsFactory;
   final bool _isConfigured;

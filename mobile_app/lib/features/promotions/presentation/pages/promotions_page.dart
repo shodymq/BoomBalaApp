@@ -52,8 +52,9 @@ class PromotionsPage extends StatelessWidget {
             ),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,
-              tooltip:
-                  AppL10n.of(context).t('Сменить филиал', 'Филиалды ауыстыру'),
+              tooltip: AppL10n.of(
+                context,
+              ).t('Сменить филиал', 'Филиалды ауыстыру'),
               onPressed: () =>
                   Navigator.of(context).pushNamed(AppRoutes.branchSelection),
             ),
@@ -78,14 +79,17 @@ class PromotionsPage extends StatelessWidget {
                     return StarKidsContentSwitcher(
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-error'),
-                        title: AppL10n.of(context).t('Акции пока недоступны',
-                            'Акциялар әзірге қолжетімсіз'),
+                        title: AppL10n.of(context).t(
+                          'Акции пока недоступны',
+                          'Акциялар әзірге қолжетімсіз',
+                        ),
                         description: AppL10n.of(context).t(
                           'Не удалось загрузить предложения. Попробуйте открыть экран позже.',
                           'Ұсыныстар жүктелмеді. Экранды кейінірек ашып көріңіз.',
                         ),
-                        actionLabel: AppL10n.of(context).t(
-                            'Выбрать другой филиал', 'Басқа филиалды таңдау'),
+                        actionLabel: AppL10n.of(
+                          context,
+                        ).t('Выбрать другой филиал', 'Басқа филиалды таңдау'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
@@ -93,7 +97,8 @@ class PromotionsPage extends StatelessWidget {
                     );
                   }
 
-                  final data = snapshot.data ??
+                  final data =
+                      snapshot.data ??
                       _PromotionsScreenData(
                         branch: branch,
                         promotions: <PromotionOffer>[],
@@ -105,14 +110,16 @@ class PromotionsPage extends StatelessWidget {
                       child: _PromotionsStateView(
                         key: const ValueKey('promotions-empty'),
                         title: AppL10n.of(context).t(
-                            'Скоро появятся новые предложения',
-                            'Жаңа ұсыныстар жақын арада пайда болады'),
+                          'Скоро появятся новые предложения',
+                          'Жаңа ұсыныстар жақын арада пайда болады',
+                        ),
                         description: AppL10n.of(context).t(
                           'Для выбранного филиала сейчас нет активных предложений.',
                           'Таңдалған филиал үшін қазір белсенді ұсыныстар жоқ.',
                         ),
-                        actionLabel: AppL10n.of(context)
-                            .t('Сменить филиал', 'Филиалды ауыстыру'),
+                        actionLabel: AppL10n.of(
+                          context,
+                        ).t('Сменить филиал', 'Филиалды ауыстыру'),
                         onActionTap: () => Navigator.of(
                           context,
                         ).pushNamed(AppRoutes.branchSelection),
@@ -138,47 +145,47 @@ class PromotionsPage extends StatelessWidget {
                             '${data.branch.shortLabel} үшін ұсыныстар',
                           ),
                           description: AppL10n.of(context).t(
-                              'Действующие предложения выбранного филиала.',
-                              'Таңдалған филиалдың қолданыстағы ұсыныстары.'),
+                            'Действующие предложения выбранного филиала.',
+                            'Таңдалған филиалдың қолданыстағы ұсыныстары.',
+                          ),
                         ),
                         const SizedBox(height: SKSpacing.x4),
                         ...promotions.asMap().entries.map(
-                              (entry) => Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: SKSpacing.x4,
-                                ),
-                                child: StarKidsPromoCard(
-                                  revealDelay: starKidsStaggerDelay(entry.key),
-                                  title: entry.value.title,
-                                  description: entry.value.description,
-                                  imagePath: entry.value.imagePath,
-                                  badgeLabel: entry.value.badgeLabel,
-                                  actionLabel: entry.value.ctaLabel,
-                                  onTap: () => Navigator.of(context).pushNamed(
-                                    AppRoutes.requests,
-                                    arguments: const RequestPageArgs(
-                                      initialType: RequestType.birthdayRequest,
-                                    ),
-                                  ),
+                          (entry) => Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: SKSpacing.x4,
+                            ),
+                            child: StarKidsPromoCard(
+                              revealDelay: starKidsStaggerDelay(entry.key),
+                              title: entry.value.title,
+                              description: entry.value.description,
+                              imagePath: entry.value.imagePath,
+                              badgeLabel: entry.value.badgeLabel,
+                              actionLabel: entry.value.ctaLabel,
+                              onTap: () => Navigator.of(context).pushNamed(
+                                AppRoutes.requests,
+                                arguments: const RequestPageArgs(
+                                  initialType: RequestType.birthdayRequest,
                                 ),
                               ),
                             ),
+                          ),
+                        ),
                         const SizedBox(height: SKSpacing.x4),
                         if (data.contentBlocks.isNotEmpty)
                           ...data.contentBlocks.asMap().entries.map(
-                                (entry) => Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: SKSpacing.x3,
-                                  ),
-                                  child: StarKidsContentBlockCard(
-                                    revealDelay:
-                                        starKidsStaggerDelay(entry.key),
-                                    title: entry.value.title,
-                                    body: entry.value.body,
-                                    label: entry.value.ctaLabel,
-                                  ),
-                                ),
-                              )
+                            (entry) => Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: SKSpacing.x3,
+                              ),
+                              child: StarKidsContentBlockCard(
+                                revealDelay: starKidsStaggerDelay(entry.key),
+                                title: entry.value.title,
+                                body: entry.value.body,
+                                label: entry.value.ctaLabel,
+                              ),
+                            ),
+                          )
                         else
                           const SizedBox.shrink(),
                       ],
@@ -191,8 +198,9 @@ class PromotionsPage extends StatelessWidget {
                 child: SafeArea(
                   top: false,
                   child: GlassFloatingButton(
-                    label: AppL10n.of(context)
-                        .t('Заявка на праздник', 'Мереке өтінімі'),
+                    label: AppL10n.of(
+                      context,
+                    ).t('Заявка на праздник', 'Мереке өтінімі'),
                     icon: Icons.chat_bubble_rounded,
                     margin: const EdgeInsets.fromLTRB(
                       SKSpacing.gutter,
@@ -217,10 +225,11 @@ class PromotionsPage extends StatelessWidget {
   }
 
   Future<_PromotionsScreenData> _loadScreenData(String branchId) async {
-    final branchFuture =
-        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
-              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-            );
+    final branchFuture = ServiceRegistry.branchRepository
+        .getBranch(branchId)
+        .catchError(
+          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+        );
     // A failed promotions request must reach the error state; swallowing it
     // here showed "no active offers" while the device was offline.
     final promotionsFuture =
@@ -232,8 +241,11 @@ class PromotionsPage extends StatelessWidget {
 
     // Wait on all three together so a failing request is never left
     // unobserved while an earlier one is still pending.
-    final (branch, promotions, contentBlocks) =
-        await (branchFuture, promotionsFuture, contentBlocksFuture).wait;
+    final (branch, promotions, contentBlocks) = await (
+      branchFuture,
+      promotionsFuture,
+      contentBlocksFuture,
+    ).wait;
     ServiceRegistry.selectedBranchController.syncSelectedBranch(branch);
 
     return _PromotionsScreenData(
@@ -310,8 +322,10 @@ class _PromotionsHero extends StatelessWidget {
                       MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.1,
                         child: Text(
-                          AppL10n.of(context).t('Предложения для вашего визита',
-                              'Келуіңізге арналған ұсыныстар'),
+                          AppL10n.of(context).t(
+                            'Предложения для вашего визита',
+                            'Келуіңізге арналған ұсыныстар',
+                          ),
                           style: SKTextStyles.d3.copyWith(color: c.onSlab),
                         ),
                       ),

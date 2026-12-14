@@ -10,8 +10,10 @@ import '../domain/current_visit.dart';
 import '../domain/current_visit_repository.dart';
 
 class ApiCurrentVisitRepository implements CurrentVisitRepository {
-  ApiCurrentVisitRepository(
-      {required this.apiClient, required this.sessionStorage});
+  ApiCurrentVisitRepository({
+    required this.apiClient,
+    required this.sessionStorage,
+  });
 
   final ApiClient apiClient;
   final MobileAuthSessionStorage sessionStorage;
@@ -27,7 +29,8 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
       );
       if (!response.isSuccess) {
         throw const CurrentVisitApiException(
-            'Не удалось проверить текущий визит.');
+          'Не удалось проверить текущий визит.',
+        );
       }
       final json = response.jsonBody;
       if (json == null) return null;
@@ -40,16 +43,24 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
       );
     } on TimeoutException catch (error) {
       throw CurrentVisitNetworkException(
-          'Не удалось проверить текущий визит.', error);
+        'Не удалось проверить текущий визит.',
+        error,
+      );
     } on SocketException catch (error) {
       throw CurrentVisitNetworkException(
-          'Не удалось проверить текущий визит.', error);
+        'Не удалось проверить текущий визит.',
+        error,
+      );
     } on HttpException catch (error) {
       throw CurrentVisitNetworkException(
-          'Не удалось проверить текущий визит.', error);
+        'Не удалось проверить текущий визит.',
+        error,
+      );
     } on ClientException catch (error) {
       throw CurrentVisitNetworkException(
-          'Не удалось проверить текущий визит.', error);
+        'Не удалось проверить текущий визит.',
+        error,
+      );
     }
   }
 
@@ -75,19 +86,19 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
       final rawItems = json['items'];
       final items = rawItems is List
           ? rawItems
-              .whereType<Map<String, dynamic>>()
-              .map(
-                (item) => VisitHistoryItem(
-                  visitId: item['visitId'] as String,
-                  branchId: item['branchId'] as String,
-                  branchName: item['branchName'] as String,
-                  startedAt: DateTime.parse(item['startedAt'] as String),
-                  endedAt: item['endedAt'] == null
-                      ? null
-                      : DateTime.parse(item['endedAt'] as String),
-                ),
-              )
-              .toList(growable: false)
+                .whereType<Map<String, dynamic>>()
+                .map(
+                  (item) => VisitHistoryItem(
+                    visitId: item['visitId'] as String,
+                    branchId: item['branchId'] as String,
+                    branchName: item['branchName'] as String,
+                    startedAt: DateTime.parse(item['startedAt'] as String),
+                    endedAt: item['endedAt'] == null
+                        ? null
+                        : DateTime.parse(item['endedAt'] as String),
+                  ),
+                )
+                .toList(growable: false)
           : const <VisitHistoryItem>[];
       return VisitHistory(
         visitCount: (json['visitCount'] as num?)?.toInt() ?? 0,

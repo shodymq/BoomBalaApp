@@ -119,21 +119,24 @@ class _GlassIconButtonState extends State<GlassIconButton> {
     );
 
     if (!widget.dot) return btn;
-    return Stack(clipBehavior: Clip.none, children: [
-      btn,
-      Positioned(
-        right: 10,
-        top: 10,
-        child: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: c.sun,
-            shape: BoxShape.circle,
-            border: Border.all(color: c.elevated, width: 2),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        btn,
+        Positioned(
+          right: 10,
+          top: 10,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: c.sun,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.elevated, width: 2),
+            ),
           ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }

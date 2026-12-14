@@ -35,9 +35,7 @@ class _SkCardState extends State<SkCard> {
         decoration: BoxDecoration(
           color: isDark ? SK.darkBgElev : SK.bgElev,
           borderRadius: BorderRadius.circular(SK.rLg),
-          border: Border.all(
-            color: isDark ? SK.darkLine : SK.line,
-          ),
+          border: Border.all(color: isDark ? SK.darkLine : SK.line),
           boxShadow: widget.elevated && !isDark ? SK.shadowMd : null,
         ),
         child: widget.onTap == null

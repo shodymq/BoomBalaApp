@@ -32,7 +32,8 @@ class SkDatePillRow extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: SKSpacing.x2),
         itemBuilder: (context, i) {
           final date = dates[i];
-          final isSelected = selectedDate != null &&
+          final isSelected =
+              selectedDate != null &&
               date.year == selectedDate!.year &&
               date.month == selectedDate!.month &&
               date.day == selectedDate!.day;
@@ -47,9 +48,7 @@ class SkDatePillRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected ? c.cta : c.elevated,
                 borderRadius: BorderRadius.circular(SKRadius.md),
-                border: Border.all(
-                  color: isSelected ? c.cta : c.hairline,
-                ),
+                border: Border.all(color: isSelected ? c.cta : c.hairline),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

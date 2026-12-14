@@ -13,8 +13,8 @@ class PasswordChangeController extends ChangeNotifier {
     required this.policy,
     required void Function(BundleResult) onBundle,
     this.onOutcomeUnknown,
-  })  : _repository = repository,
-        _onBundle = onBundle;
+  }) : _repository = repository,
+       _onBundle = onBundle;
 
   /// The answer was lost: the app does ONE bounded refresh/`/auth/me`; the
   /// mutation is never repeated.

@@ -15,8 +15,8 @@ class ProfileController extends ChangeNotifier {
   ProfileController({
     required ProfileRepository profileRepository,
     required RequestHistoryRepository requestHistoryRepository,
-  })  : _profileRepository = profileRepository,
-        _requestHistoryRepository = requestHistoryRepository;
+  }) : _profileRepository = profileRepository,
+       _requestHistoryRepository = requestHistoryRepository;
 
   final ProfileRepository _profileRepository;
   final RequestHistoryRepository _requestHistoryRepository;
@@ -290,7 +290,6 @@ class ProfileController extends ChangeNotifier {
     _lastNameDraft = value;
     notifyListeners();
   }
-
 
   Future<void> retry() async {
     await load();

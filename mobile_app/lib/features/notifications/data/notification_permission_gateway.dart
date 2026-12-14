@@ -1,8 +1,4 @@
-enum DeviceNotificationPermissionStatus {
-  granted,
-  denied,
-  unavailable,
-}
+enum DeviceNotificationPermissionStatus { granted, denied, unavailable }
 
 abstract class NotificationPermissionGateway {
   Future<DeviceNotificationPermissionStatus> getStatus();

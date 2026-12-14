@@ -29,13 +29,13 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
     bool Function()? registrationAllowed,
     Listenable? registrationGateListenable,
     bool providerReady = true,
-  })  : _authController = authController,
-        _notificationSettingsRepository = notificationSettingsRepository,
-        _fcmTokenGateway = fcmTokenGateway,
-        _pushTokenRepository = pushTokenRepository,
-        _registrationAllowed = registrationAllowed ?? (() => true),
-        _registrationGateListenable = registrationGateListenable,
-        _providerReady = providerReady;
+  }) : _authController = authController,
+       _notificationSettingsRepository = notificationSettingsRepository,
+       _fcmTokenGateway = fcmTokenGateway,
+       _pushTokenRepository = pushTokenRepository,
+       _registrationAllowed = registrationAllowed ?? (() => true),
+       _registrationGateListenable = registrationGateListenable,
+       _providerReady = providerReady;
 
   final MobileAuthController _authController;
   final NotificationSettingsRepository _notificationSettingsRepository;
@@ -251,8 +251,8 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
       final generation = _accountGeneration;
       final identity = _accountIdentity;
 
-      var permissionStatus =
-          await _notificationSettingsRepository.loadPermissionStatus();
+      var permissionStatus = await _notificationSettingsRepository
+          .loadPermissionStatus();
 
       if (!_isCurrentAccount(generation, identity)) {
         _reconciliationPending = true;
@@ -260,8 +260,8 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
       }
 
       if (permissionStatus == NotificationPermissionStatus.unknown) {
-        permissionStatus =
-            await _notificationSettingsRepository.requestPermission();
+        permissionStatus = await _notificationSettingsRepository
+            .requestPermission();
       }
 
       if (!_isCurrentAccount(generation, identity)) {
@@ -345,8 +345,7 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _tokenRegistrationInFlight = true;
     try {
-      final resolvedToken =
-          _authController.session?.accessToken ?? accessToken;
+      final resolvedToken = _authController.session?.accessToken ?? accessToken;
       if (resolvedToken == null) {
         _setStatus(PushRegistrationStatus.unauthenticated);
         return;
@@ -354,15 +353,16 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
 
       _setStatus(PushRegistrationStatus.registering);
 
-      var resolvedPermissionStatus = permissionStatus ??
+      var resolvedPermissionStatus =
+          permissionStatus ??
           await _notificationSettingsRepository.loadPermissionStatus();
       if (!_isCurrentAccount(generation, identity)) {
         _reconciliationPending = true;
         return;
       }
       if (resolvedPermissionStatus == NotificationPermissionStatus.unknown) {
-        resolvedPermissionStatus =
-            await _notificationSettingsRepository.requestPermission();
+        resolvedPermissionStatus = await _notificationSettingsRepository
+            .requestPermission();
       }
       if (!_isCurrentAccount(generation, identity)) {
         _reconciliationPending = true;

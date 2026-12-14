@@ -15,10 +15,7 @@ import '../models/news_details_page_args.dart';
 import 'news_image_resolver.dart';
 
 class HomeNewsSection extends StatefulWidget {
-  const HomeNewsSection({
-    super.key,
-    this.newsController,
-  });
+  const HomeNewsSection({super.key, this.newsController});
 
   final NewsFeedController? newsController;
 
@@ -36,7 +33,8 @@ class _HomeNewsSectionState extends State<HomeNewsSection> {
   void initState() {
     super.initState();
     _ownsController = widget.newsController == null;
-    _controller = widget.newsController ??
+    _controller =
+        widget.newsController ??
         NewsFeedController(
           repository: ServiceRegistry.newsRepository,
           feedKind: NewsFeedKind.promotions,
@@ -146,12 +144,7 @@ class _HomeNewsSectionState extends State<HomeNewsSection> {
 
       for (final url in urls) {
         if (_preloadedUrls.add(url)) {
-          unawaited(
-            precacheImage(
-              CachedNetworkImageProvider(url),
-              context,
-            ),
-          );
+          unawaited(precacheImage(CachedNetworkImageProvider(url), context));
         }
       }
     });
@@ -159,10 +152,7 @@ class _HomeNewsSectionState extends State<HomeNewsSection> {
 }
 
 class _NewsInlineInfoCard extends StatelessWidget {
-  const _NewsInlineInfoCard({
-    required this.title,
-    required this.description,
-  });
+  const _NewsInlineInfoCard({required this.title, required this.description});
 
   final String title;
   final String description;
@@ -192,10 +182,7 @@ class _NewsInlineInfoCard extends StatelessWidget {
 }
 
 class _HomeNewsCard extends StatelessWidget {
-  const _HomeNewsCard({
-    required this.item,
-    required this.onTap,
-  });
+  const _HomeNewsCard({required this.item, required this.onTap});
 
   final NewsItem item;
   final VoidCallback onTap;

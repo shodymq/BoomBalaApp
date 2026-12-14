@@ -68,9 +68,7 @@ class _SheetShell extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: c.elevated,
-              border: Border(
-                bottom: BorderSide(color: c.hairline, width: 0.5),
-              ),
+              border: Border(bottom: BorderSide(color: c.hairline, width: 0.5)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,9 +140,7 @@ class _SheetShell extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 color: c.elevated,
-                border: Border(
-                  top: BorderSide(color: c.hairline, width: 0.5),
-                ),
+                border: Border(top: BorderSide(color: c.hairline, width: 0.5)),
               ),
               padding: const EdgeInsets.fromLTRB(
                 SKSpacing.x4,
@@ -176,11 +172,7 @@ class _CloseBtn extends StatelessWidget {
           child: SizedBox(
             width: 30,
             height: 30,
-            child: Icon(
-              Icons.close_rounded,
-              size: 16,
-              color: c.textSecondary,
-            ),
+            child: Icon(Icons.close_rounded, size: 16, color: c.textSecondary),
           ),
         ),
       ),

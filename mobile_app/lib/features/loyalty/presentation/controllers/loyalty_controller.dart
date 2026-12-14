@@ -9,7 +9,7 @@ enum LoyaltyViewStatus { idle, loading, success, error }
 
 class LoyaltyController extends ChangeNotifier {
   LoyaltyController({required LoyaltyRepository repository, this.pageSize = 20})
-      : _repository = repository;
+    : _repository = repository;
   final LoyaltyRepository _repository;
   final int pageSize;
   LoyaltyViewStatus _status = LoyaltyViewStatus.idle;

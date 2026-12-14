@@ -5,9 +5,8 @@ import '../domain/public_faq_item.dart';
 import 'public_content_api_models.dart';
 
 class ApiPublicContentRepository implements PublicContentRepository {
-  ApiPublicContentRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiPublicContentRepository({required ApiClient apiClient})
+    : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
@@ -17,8 +16,9 @@ class ApiPublicContentRepository implements PublicContentRepository {
   }) async {
     try {
       final encodedSurface = Uri.encodeQueryComponent(surface);
-      final response =
-          await _apiClient.getJson('/content-blocks?surface=$encodedSurface');
+      final response = await _apiClient.getJson(
+        '/content-blocks?surface=$encodedSurface',
+      );
       final jsonList = response.jsonListBody;
 
       if (!response.isSuccess || jsonList == null) {

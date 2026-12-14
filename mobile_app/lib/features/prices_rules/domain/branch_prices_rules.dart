@@ -113,10 +113,7 @@ class BirthdayPackageOffer {
 }
 
 class BirthdayPackageFeature {
-  const BirthdayPackageFeature({
-    required this.title,
-    this.details,
-  });
+  const BirthdayPackageFeature({required this.title, this.details});
 
   final String title;
   final String? details;

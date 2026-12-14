@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import '../motion/bb_motion.dart';
 
 class SkFade extends StatelessWidget {
-  const SkFade({
-    super.key,
-    required this.child,
-    this.delayMs = 0,
-  });
+  const SkFade({super.key, required this.child, this.delayMs = 0});
 
   final Widget child;
   final int delayMs;

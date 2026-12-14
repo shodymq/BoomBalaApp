@@ -44,4 +44,3 @@ extension BranchOptionPlaceholder on BranchOption {
     shortLabel: 'Boom Bala',
   );
 }
-

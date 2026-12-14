@@ -30,9 +30,9 @@ class ClerkAuthStateGoogleSignInOperations
 
   @override
   Future<void> idTokenSignIn(String token) => _authState.idTokenSignIn(
-        provider: clerk.IdTokenProvider.google,
-        token: token,
-      );
+    provider: clerk.IdTokenProvider.google,
+    token: token,
+  );
 
   @override
   List<clerk.Field> get missingSignUpFields =>
@@ -66,18 +66,21 @@ class NativeGoogleClerkSessionTokenRequester
     GoogleSignInGateway? googleGateway,
     ClerkGoogleSignInOperations Function(BuildContext)? operationsFactory,
     bool? configurationOverride,
-  })  : _googleGateway = googleGateway ??
-            NativeGoogleSignInGateway(
-              serverClientId: AppEnvironment.googleServerClientId,
-              clientId: AppEnvironment.googleIosClientId,
-            ),
-        _operationsFactory = operationsFactory ??
-            ((context) => ClerkAuthStateGoogleSignInOperations(
-                  ClerkAuth.of(context, listen: false),
-                )),
-        _isConfigured = configurationOverride ??
-            (AppEnvironment.hasClerkPublishableKey &&
-                AppEnvironment.hasGoogleSignInConfig);
+  }) : _googleGateway =
+           googleGateway ??
+           NativeGoogleSignInGateway(
+             serverClientId: AppEnvironment.googleServerClientId,
+             clientId: AppEnvironment.googleIosClientId,
+           ),
+       _operationsFactory =
+           operationsFactory ??
+           ((context) => ClerkAuthStateGoogleSignInOperations(
+             ClerkAuth.of(context, listen: false),
+           )),
+       _isConfigured =
+           configurationOverride ??
+           (AppEnvironment.hasClerkPublishableKey &&
+               AppEnvironment.hasGoogleSignInConfig);
 
   final GoogleSignInGateway _googleGateway;
   final ClerkGoogleSignInOperations Function(BuildContext) _operationsFactory;
@@ -111,20 +114,19 @@ class NativeGoogleClerkSessionTokenRequester
       }
 
       final name = _splitDisplayName(identity.displayName);
-      final firstName =
-          missingFields.contains(clerk.Field.firstName) ? name.first : null;
-      final lastName =
-          missingFields.contains(clerk.Field.lastName) ? name.last : null;
+      final firstName = missingFields.contains(clerk.Field.firstName)
+          ? name.first
+          : null;
+      final lastName = missingFields.contains(clerk.Field.lastName)
+          ? name.last
+          : null;
       if (missingFields.contains(clerk.Field.firstName) && firstName == null ||
           missingFields.contains(clerk.Field.lastName) && lastName == null) {
         throw const GoogleAuthConfigurationException(
           'Google profile does not provide required name fields.',
         );
       }
-      await operations.completeSignUp(
-        firstName: firstName,
-        lastName: lastName,
-      );
+      await operations.completeSignUp(firstName: firstName, lastName: lastName);
     }
 
     if (!operations.isSignedIn) {
@@ -138,7 +140,8 @@ class NativeGoogleClerkSessionTokenRequester
   }
 
   static ({String? first, String? last}) _splitDisplayName(String? value) {
-    final parts = value
+    final parts =
+        value
             ?.trim()
             .split(RegExp(r'\s+'))
             .where((part) => part.isNotEmpty)

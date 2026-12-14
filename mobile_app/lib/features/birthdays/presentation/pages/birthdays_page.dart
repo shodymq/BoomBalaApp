@@ -52,8 +52,9 @@ class BirthdaysPage extends StatelessWidget {
                   Navigator.of(context).pushNamed(AppRoutes.branchSelection),
             ),
           ),
-          bottomNavigationBar:
-              const StarKidsRootNavigation(current: 'birthdays'),
+          bottomNavigationBar: const StarKidsRootNavigation(
+            current: 'birthdays',
+          ),
           // The CTA is docked in the layout (not floated over the list), so
           // the last card, price and text can always scroll fully into view.
           body: Column(
@@ -119,7 +120,8 @@ class BirthdaysPage extends StatelessWidget {
                           const SizedBox(height: SKSpacing.x3),
                           SizedBox(
                             // Grows with the user's text size so cards never clip.
-                            height: 440 +
+                            height:
+                                440 +
                                 (MediaQuery.textScalerOf(context).scale(1) - 1)
                                         .clamp(0.0, 1.0) *
                                     300,
@@ -127,9 +129,8 @@ class BirthdaysPage extends StatelessWidget {
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
                               itemCount: packages.length,
-                              separatorBuilder: (_, __) => const SizedBox(
-                                width: SKSpacing.x3,
-                              ),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: SKSpacing.x3),
                               itemBuilder: (context, index) {
                                 final package = packages[index];
                                 return SizedBox(
@@ -144,18 +145,18 @@ class BirthdaysPage extends StatelessWidget {
                                     imagePath: package.imagePath,
                                     isFeatured: package.isFeatured,
                                     compact: true,
-                                    onActionTap: !AppEnvironment
-                                            .requestFormsEnabled
+                                    onActionTap:
+                                        !AppEnvironment.requestFormsEnabled
                                         ? null
                                         : () => Navigator.of(context).pushNamed(
-                                              AppRoutes.requests,
-                                              arguments: RequestPageArgs(
-                                                initialType:
-                                                    RequestType.birthdayRequest,
-                                                initialPackageId: package.id,
-                                                initialPackage: package,
-                                              ),
+                                            AppRoutes.requests,
+                                            arguments: RequestPageArgs(
+                                              initialType:
+                                                  RequestType.birthdayRequest,
+                                              initialPackageId: package.id,
+                                              initialPackage: package,
                                             ),
+                                          ),
                                   ),
                                 );
                               },
@@ -163,59 +164,63 @@ class BirthdaysPage extends StatelessWidget {
                           ),
                           const SizedBox(height: SKSpacing.x6),
                           StarKidsSectionHeader(
-                            title: AppL10n.of(context).t(
-                                'Как это работает', 'Бұл қалай жұмыс істейді'),
+                            title: AppL10n.of(
+                              context,
+                            ).t('Как это работает', 'Бұл қалай жұмыс істейді'),
                           ),
                           const SizedBox(height: SKSpacing.x4),
                           Column(
                             children: [
                               _IncludedRow(
                                 icon: Icons.looks_one_rounded,
-                                title: AppL10n.of(context)
-                                    .t('Выберите пакет', 'Пакетті таңдаңыз'),
+                                title: AppL10n.of(
+                                  context,
+                                ).t('Выберите пакет', 'Пакетті таңдаңыз'),
                                 subtitle: AppL10n.of(context).t(
-                                    'Состав и условия указаны в карточке',
-                                    'Құрамы мен шарттары картада көрсетілген'),
+                                  'Состав и условия указаны в карточке',
+                                  'Құрамы мен шарттары картада көрсетілген',
+                                ),
                               ),
                               _IncludedRow(
                                 icon: Icons.looks_two_rounded,
-                                title: AppL10n.of(context)
-                                    .t('Оставьте заявку', 'Өтінім қалдырыңыз'),
+                                title: AppL10n.of(
+                                  context,
+                                ).t('Оставьте заявку', 'Өтінім қалдырыңыз'),
                                 subtitle: AppL10n.of(context).t(
-                                    'Дата и желаемое время, без оплаты',
-                                    'Күні мен қалаған уақыты, төлемсіз'),
+                                  'Дата и желаемое время, без оплаты',
+                                  'Күні мен қалаған уақыты, төлемсіз',
+                                ),
                               ),
                               _IncludedRow(
                                 icon: Icons.looks_3_rounded,
                                 title: AppL10n.of(context).t(
-                                    'Менеджер свяжется',
-                                    'Менеджер хабарласады'),
+                                  'Менеджер свяжется',
+                                  'Менеджер хабарласады',
+                                ),
                                 subtitle: AppL10n.of(context).t(
-                                    'Подтвердит наличие даты и условия. Заявка не является бронью',
-                                    'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес'),
+                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
+                                  'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес',
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: SKSpacing.x5),
                           if (data?.contentBlocks.isNotEmpty == true) ...[
-                            const StarKidsSectionHeader(
-                              title: 'Полезно знать',
-                            ),
+                            const StarKidsSectionHeader(title: 'Полезно знать'),
                             const SizedBox(height: SKSpacing.x3),
                             ...data!.contentBlocks.asMap().entries.map(
-                                  (entry) => Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: SKSpacing.x3,
-                                    ),
-                                    child: StarKidsContentBlockCard(
-                                      revealDelay:
-                                          starKidsStaggerDelay(entry.key),
-                                      title: entry.value.title,
-                                      body: entry.value.body,
-                                      label: entry.value.ctaLabel,
-                                    ),
-                                  ),
+                              (entry) => Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: SKSpacing.x3,
                                 ),
+                                child: StarKidsContentBlockCard(
+                                  revealDelay: starKidsStaggerDelay(entry.key),
+                                  title: entry.value.title,
+                                  body: entry.value.body,
+                                  label: entry.value.ctaLabel,
+                                ),
+                              ),
+                            ),
                           ],
                         ],
                       ),
@@ -235,8 +240,9 @@ class BirthdaysPage extends StatelessWidget {
                     ),
                   ),
                   child: GlassFloatingButton(
-                    label: AppL10n.of(context)
-                        .t('Оставить заявку', 'Өтінім қалдыру'),
+                    label: AppL10n.of(
+                      context,
+                    ).t('Оставить заявку', 'Өтінім қалдыру'),
                     icon: Icons.arrow_forward_rounded,
                     margin: const EdgeInsets.fromLTRB(
                       SKSpacing.gutter,
@@ -260,10 +266,11 @@ class BirthdaysPage extends StatelessWidget {
   }
 
   Future<_BirthdaysScreenData> _loadScreenData(String branchId) async {
-    final branchFuture =
-        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
-              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-            );
+    final branchFuture = ServiceRegistry.branchRepository
+        .getBranch(branchId)
+        .catchError(
+          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+        );
     final packagesFuture =
         (packageRepository ?? ServiceRegistry.birthdayPackageRepository)
             .listPackages(branchId: branchId)
@@ -326,9 +333,7 @@ class _IncludedRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: SKTextStyles.small.copyWith(
-                    color: c.textSecondary,
-                  ),
+                  style: SKTextStyles.small.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
@@ -468,16 +473,21 @@ class _BirthdayHero extends StatelessWidget {
                         maxScaleFactor: 1.1,
                         child: Text.rich(
                           TextSpan(
-                            style: SKTextStyles.d3
-                                .copyWith(color: c.onSlab, fontSize: 24),
+                            style: SKTextStyles.d3.copyWith(
+                              color: c.onSlab,
+                              fontSize: 24,
+                            ),
                             children: [
                               TextSpan(
-                                  text: AppL10n.of(context).t(
-                                      'Праздник, который дети ',
-                                      'Балалар ұмытпайтын ')),
+                                text: AppL10n.of(context).t(
+                                  'Праздник, который дети ',
+                                  'Балалар ұмытпайтын ',
+                                ),
+                              ),
                               TextSpan(
-                                text:
-                                    AppL10n.of(context).t('запомнят', 'мереке'),
+                                text: AppL10n.of(
+                                  context,
+                                ).t('запомнят', 'мереке'),
                                 style: TextStyle(
                                   color: c.sun,
                                   decoration: TextDecoration.underline,
@@ -493,11 +503,10 @@ class _BirthdayHero extends StatelessWidget {
                       const SizedBox(height: SKSpacing.x3),
                       Text(
                         AppL10n.of(context).t(
-                            'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
-                            'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.'),
-                        style: SKTextStyles.body.copyWith(
-                          color: c.onSlabMuted,
+                          'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
+                          'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.',
                         ),
+                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
                       ),
                     ],
                   ),

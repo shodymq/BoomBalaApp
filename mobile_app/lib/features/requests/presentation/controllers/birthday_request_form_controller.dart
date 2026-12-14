@@ -23,12 +23,12 @@ class BirthdayRequestFormController extends ChangeNotifier {
     DateTime? initialPreferredDate,
     this.sourceCampaignId,
     this.birthdayCycleId,
-  })  : _repository = repository,
-        _packageRepository = packageRepository,
-        _selectedPackageId = initialPackage?.id ?? initialPackageId,
-        _selectedPackage = initialPackage,
-        _initialChildId = initialChildId,
-        _desiredDate = initialPreferredDate {
+  }) : _repository = repository,
+       _packageRepository = packageRepository,
+       _selectedPackageId = initialPackage?.id ?? initialPackageId,
+       _selectedPackage = initialPackage,
+       _initialChildId = initialChildId,
+       _desiredDate = initialPreferredDate {
     guestCountController.text = '10';
     if (initialPackage != null) {
       _applySuggestedGuests(initialPackage);
@@ -87,8 +87,9 @@ class BirthdayRequestFormController extends ChangeNotifier {
 
   void selectInitialChild(Iterable<Child> children) {
     if (_selectedChild != null || _initialChildId == null) return;
-    final match =
-        children.where((child) => child.id == _initialChildId).toList();
+    final match = children
+        .where((child) => child.id == _initialChildId)
+        .toList();
     if (match.isNotEmpty) {
       _selectedChild = match.first;
       notifyListeners();
@@ -206,8 +207,9 @@ class BirthdayRequestFormController extends ChangeNotifier {
   }
 
   void resetForm({bool preserveSelectedPackage = false}) {
-    final preservedPackageId =
-        preserveSelectedPackage ? _selectedPackageId : null;
+    final preservedPackageId = preserveSelectedPackage
+        ? _selectedPackageId
+        : null;
     final preservedPackage = preserveSelectedPackage ? _selectedPackage : null;
 
     nameController.clear();

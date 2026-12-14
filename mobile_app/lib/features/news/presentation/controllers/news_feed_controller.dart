@@ -6,10 +6,7 @@ import '../../data/api_news_repository.dart';
 import '../../domain/news_item.dart';
 import '../../domain/news_repository.dart';
 
-enum NewsFeedKind {
-  promotions,
-  notifications,
-}
+enum NewsFeedKind { promotions, notifications }
 
 class NewsFeedController extends ChangeNotifier {
   NewsFeedController({
@@ -17,9 +14,9 @@ class NewsFeedController extends ChangeNotifier {
     this.feedKind = NewsFeedKind.promotions,
     int pageSize = 10,
     Duration cacheTtl = const Duration(minutes: 3),
-  })  : _repository = repository,
-        _pageSize = pageSize,
-        _cacheTtl = cacheTtl;
+  }) : _repository = repository,
+       _pageSize = pageSize,
+       _cacheTtl = cacheTtl;
 
   final NewsRepository _repository;
   final int _pageSize;
@@ -98,10 +95,7 @@ class NewsFeedController extends ChangeNotifier {
 
     try {
       final nextItems = await _loadPage(offset: _items.length);
-      _items = _deduplicateItems(<NewsItem>[
-        ..._items,
-        ...nextItems,
-      ]);
+      _items = _deduplicateItems(<NewsItem>[..._items, ...nextItems]);
       _hasMore = nextItems.length == _pageSize;
       _isOffline = false;
       _errorMessage = null;
@@ -128,15 +122,10 @@ class NewsFeedController extends ChangeNotifier {
     }
   }
 
-  Future<List<NewsItem>> _loadPage({
-    required int offset,
-  }) {
+  Future<List<NewsItem>> _loadPage({required int offset}) {
     switch (feedKind) {
       case NewsFeedKind.promotions:
-        return _repository.listPromotedNews(
-          limit: _pageSize,
-          offset: offset,
-        );
+        return _repository.listPromotedNews(limit: _pageSize, offset: offset);
       case NewsFeedKind.notifications:
         return _repository.listNotificationHistory(
           limit: _pageSize,
@@ -145,9 +134,7 @@ class NewsFeedController extends ChangeNotifier {
     }
   }
 
-  Future<void> _refresh({
-    required bool useValidCache,
-  }) async {
+  Future<void> _refresh({required bool useValidCache}) async {
     if (_isLoading || _isLoadingMore) {
       return;
     }

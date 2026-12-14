@@ -87,11 +87,13 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _controller = widget.controller ?? ServiceRegistry.profileController;
-    _notificationsController = widget.notificationsController ??
+    _notificationsController =
+        widget.notificationsController ??
         ServiceRegistry.mobileNotificationsController;
     _childrenController =
         widget.childrenControllerOverride ?? ServiceRegistry.childrenController;
-    _settingsController = widget.settingsControllerOverride ??
+    _settingsController =
+        widget.settingsControllerOverride ??
         ServiceRegistry.appSettingsController;
     _loyaltyController =
         widget.loyaltyControllerOverride ?? ServiceRegistry.loyaltyController;
@@ -178,8 +180,9 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _pickAndUploadAvatar() async {
     final result = await pickAndCropAvatar(
       pickImagePath: () async {
-        final picked =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+        );
         return picked?.path;
       },
       cropImagePath: (sourcePath) async {
@@ -192,10 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
               cropStyle: CropStyle.circle,
               lockAspectRatio: true,
             ),
-            IOSUiSettings(
-              title: 'Обрезать фото',
-              aspectRatioLockEnabled: true,
-            ),
+            IOSUiSettings(title: 'Обрезать фото', aspectRatioLockEnabled: true),
           ],
         );
         return cropped?.path;
@@ -273,8 +273,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ProfileViewStatus.loading => const ProfileLoadingSkeleton(),
             ProfileViewStatus.error => _buildErrorState(context),
             ProfileViewStatus.empty ||
-            ProfileViewStatus.success =>
-              _buildContent(context),
+            ProfileViewStatus.success => _buildContent(context),
           };
         },
       ),
@@ -330,8 +329,9 @@ class _ProfilePageState extends State<ProfilePage> {
             profile: profile,
             isUploadingAvatar: _controller.isUploadingAvatar,
             onPickAvatar: _pickAndUploadAvatar,
-            onDeleteAvatar:
-                (profile?.hasAvatar ?? false) ? _handleDeleteAvatar : null,
+            onDeleteAvatar: (profile?.hasAvatar ?? false)
+                ? _handleDeleteAvatar
+                : null,
           ),
           const SizedBox(height: SKSpacing.x4),
           _StatRow(
@@ -701,8 +701,9 @@ class _ProfilePageState extends State<ProfilePage> {
               context,
               title: l.t('Привязать номер', 'Нөмірді байлау'),
               hint: l.t(
-                  'Мы отправим код в WhatsApp. После подтверждения номер будет привязан к этому аккаунту.',
-                  'Кодты WhatsApp-қа жібереміз. Растағаннан кейін нөмір осы аккаунтқа байланады.'),
+                'Мы отправим код в WhatsApp. После подтверждения номер будет привязан к этому аккаунту.',
+                'Кодты WhatsApp-қа жібереміз. Растағаннан кейін нөмір осы аккаунтқа байланады.',
+              ),
               requestCode: (phone, locale) => ServiceRegistry
                   .phoneAccountRepository
                   .requestLinkCode(phone: phone, locale: locale),
@@ -1082,8 +1083,9 @@ class _ChildrenEmptyState extends StatelessWidget {
                           const SizedBox(height: SKSpacing.x3),
                           Text(
                             l.addChildSheetTitle,
-                            style: SKTextStyles.h2
-                                .copyWith(color: SKColors.grape800),
+                            style: SKTextStyles.h2.copyWith(
+                              color: SKColors.grape800,
+                            ),
                           ),
                           const SizedBox(height: SKSpacing.x1),
                           Text(
@@ -1108,8 +1110,9 @@ class _ChildrenEmptyState extends StatelessWidget {
                                 children: [
                                   Text(
                                     l.addChildSheetTitle,
-                                    style: SKTextStyles.h2
-                                        .copyWith(color: SKColors.grape800),
+                                    style: SKTextStyles.h2.copyWith(
+                                      color: SKColors.grape800,
+                                    ),
                                   ),
                                   const SizedBox(height: SKSpacing.x1),
                                   Text(
@@ -1325,10 +1328,7 @@ class _ChildAvatarBadge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initial,
-        style: SKTextStyles.h1.copyWith(
-          fontSize: size * 0.42,
-          color: c.accent,
-        ),
+        style: SKTextStyles.h1.copyWith(fontSize: size * 0.42, color: c.accent),
       ),
     );
   }
@@ -1748,8 +1748,9 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 const SizedBox(height: SKSpacing.x5),
                 PrimaryButton(
                   label: isEditing ? l.save : l.add,
-                  onPressed:
-                      widget.controller.isSaving ? null : () => _submit(l),
+                  onPressed: widget.controller.isSaving
+                      ? null
+                      : () => _submit(l),
                 ),
                 const SizedBox(height: SKSpacing.x2),
                 SecondaryButton(
@@ -1779,8 +1780,8 @@ class _ChildFormAvatar extends StatelessWidget {
     final emoji = gender == ChildGender.female
         ? '👧'
         : gender == ChildGender.male
-            ? '👦'
-            : '🧸';
+        ? '👦'
+        : '🧸';
     final colors = gender == ChildGender.female
         ? const [Color(0xFFD8C7FF), Color(0xFFECE3FF)]
         : const [Color(0xFFD8C7FF), Color(0xFFF5F0FF)];
@@ -1861,8 +1862,9 @@ class _DatePickerField extends StatelessWidget {
                           dateLabel,
                           style: textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color:
-                                selectedDate == null ? c.textSecondary : null,
+                            color: selectedDate == null
+                                ? c.textSecondary
+                                : null,
                           ),
                         ),
                       ],
@@ -2135,9 +2137,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                       Text(
                         contact,
                         textAlign: TextAlign.center,
-                        style: SKTextStyles.body.copyWith(
-                          color: c.onSlabMuted,
-                        ),
+                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
                       ),
                     ],
                   ],
@@ -2460,8 +2460,8 @@ class _StatRow extends StatelessWidget {
                     loyaltyController.account?.availableBalance ?? 0,
                   )
                 : loyaltyController.status == LoyaltyViewStatus.loading
-                    ? '…'
-                    : '0',
+                ? '…'
+                : '0',
             label: 'Бонусы',
           ),
         ],

@@ -94,7 +94,8 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _ownsNewsController = widget.newsController == null;
-    _newsController = widget.newsController ??
+    _newsController =
+        widget.newsController ??
         NewsFeedController(
           repository: ServiceRegistry.newsRepository,
           feedKind: NewsFeedKind.promotions,
@@ -108,7 +109,8 @@ class _HomePageState extends State<HomePage> {
     _currentVisitRepository =
         widget.currentVisitRepository ?? ServiceRegistry.currentVisitRepository;
     _ownsRequestHistoryController = widget.requestHistoryController == null;
-    _requestHistoryController = widget.requestHistoryController ??
+    _requestHistoryController =
+        widget.requestHistoryController ??
         RequestHistoryController(
           repository: ServiceRegistry.requestHistoryRepository,
         );
@@ -293,7 +295,8 @@ class _HomePageState extends State<HomePage> {
                           Align(
                             alignment: Alignment.centerLeft,
                             child: IntrinsicWidth(
-                                child: _BranchPill(branch: branch)),
+                              child: _BranchPill(branch: branch),
+                            ),
                           ),
                           const SizedBox(height: SKSpacing.x4),
                           _buildPrimarySection(context),
@@ -406,8 +409,9 @@ class _HomePageState extends State<HomePage> {
       return _HomeStateCard(
         key: const ValueKey('home-tickets-loading'),
         icon: Icons.confirmation_num_outlined,
-        title: AppL10n.of(context)
-            .t('Проверяем ваши билеты', 'Билеттеріңіз тексерілуде'),
+        title: AppL10n.of(
+          context,
+        ).t('Проверяем ваши билеты', 'Билеттеріңіз тексерілуде'),
         description: 'Это займет несколько секунд.',
         showProgress: true,
       );
@@ -416,8 +420,9 @@ class _HomePageState extends State<HomePage> {
       return _HomeStateCard(
         key: const ValueKey('home-tickets-error'),
         icon: Icons.cloud_off_rounded,
-        title: AppL10n.of(context)
-            .t('Билеты пока недоступны', 'Билеттер әзірге қолжетімсіз'),
+        title: AppL10n.of(
+          context,
+        ).t('Билеты пока недоступны', 'Билеттер әзірге қолжетімсіз'),
         description: _ticketsError!,
         action: SecondaryButton(
           label: AppL10n.of(context).t('Повторить', 'Қайталау'),
@@ -434,8 +439,9 @@ class _HomePageState extends State<HomePage> {
       return _HomeStateCard(
         key: const ValueKey('home-no-tickets'),
         icon: Icons.local_activity_outlined,
-        title: AppL10n.of(context)
-            .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
+        title: AppL10n.of(
+          context,
+        ).t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
         description: TicketSales.online
             ? 'Купите билет заранее — он появится здесь после оплаты.'
             : 'Билеты продаются на кассе центра. Здесь появятся билеты, выпущенные системой.',
@@ -458,8 +464,10 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         StarKidsSectionHeader(
-            title: AppL10n.of(context)
-                .t('Ваш ближайший визит', 'Жақын арадағы келуіңіз')),
+          title: AppL10n.of(
+            context,
+          ).t('Ваш ближайший визит', 'Жақын арадағы келуіңіз'),
+        ),
         const SizedBox(height: SKSpacing.x3),
         _HomeTicketCard(
           ticket: ticket,
@@ -697,8 +705,8 @@ class _HomePageState extends State<HomePage> {
         }
         final activeLead =
             _requestHistoryController.status == RequestHistoryViewStatus.loaded
-                ? selectActiveBirthdayLead(_requestHistoryController.items)
-                : null;
+            ? selectActiveBirthdayLead(_requestHistoryController.items)
+            : null;
         if (activeLead != null) {
           // The lead card above already represents the active sales funnel;
           // avoid showing a second birthday CTA beside it.
@@ -720,10 +728,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<_HomeContentData> _loadHomeContent(String branchId) async {
-    final branchFuture =
-        ServiceRegistry.branchRepository.getBranch(branchId).catchError(
-              (_) => ServiceRegistry.selectedBranchController.selectedBranch,
-            );
+    final branchFuture = ServiceRegistry.branchRepository
+        .getBranch(branchId)
+        .catchError(
+          (_) => ServiceRegistry.selectedBranchController.selectedBranch,
+        );
     final promotionsFuture = ServiceRegistry.promotionRepository
         .listPromotions(branchId)
         .catchError((_) => const <PromotionOffer>[]);
@@ -770,8 +779,8 @@ class _BirthdaySalesCard extends StatelessWidget {
     final when = days == null
         ? null
         : days == 0
-            ? l.t('сегодня', 'бүгін')
-            : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
+        ? l.t('сегодня', 'бүгін')
+        : l.t('через $days ${_ruDays(days)}', '$days күннен кейін');
     // Site "perks" panel: sun-100 surface, grape text, rounded-[2rem].
     return Container(
       padding: const EdgeInsets.all(SKSpacing.x5),
@@ -797,8 +806,10 @@ class _BirthdaySalesCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   child == null
-                      ? AppL10n.of(context).t('День рождения в Boom Bala',
-                          'Boom Bala-дағы туған күн')
+                      ? AppL10n.of(context).t(
+                          'День рождения в Boom Bala',
+                          'Boom Bala-дағы туған күн',
+                        )
                       : l.t(
                           '${child.name} скоро ${birthday!.birthdayAge} ${_ruYears(birthday!.birthdayAge)}',
                           '${child.name} жақында ${birthday!.birthdayAge} жасқа толады',
@@ -815,7 +826,8 @@ class _BirthdaySalesCard extends StatelessWidget {
             child == null
                 ? AppL10n.of(context).t(
                     'Посмотрите программы и оставьте заявку менеджеру.',
-                    'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.')
+                    'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.',
+                  )
                 : l.t(
                     'День рождения $when. Подберите праздник в Boom Bala.',
                     'Туған күні $when. Boom Bala-дан мереке таңдаңыз.',
@@ -824,8 +836,9 @@ class _BirthdaySalesCard extends StatelessWidget {
           ),
           const SizedBox(height: SKSpacing.x4),
           PrimaryButton(
-            label: AppL10n.of(context)
-                .t('Посмотреть праздники', 'Мерекелерді қарау'),
+            label: AppL10n.of(
+              context,
+            ).t('Посмотреть праздники', 'Мерекелерді қарау'),
             icon: Icons.arrow_forward_rounded,
             onPressed: onOpen,
           ),
@@ -961,8 +974,9 @@ class _CheckedInHero extends StatelessWidget {
     return _BrandHeroCard(
       pose: BBMascotPose.thumbs,
       eyebrow: _visitStatusLabel(context, visit.status),
-      title: AppL10n.of(context)
-          .t('Вы сейчас в Boom Bala', 'Сіз қазір Boom Bala-дасыз'),
+      title: AppL10n.of(
+        context,
+      ).t('Вы сейчас в Boom Bala', 'Сіз қазір Boom Bala-дасыз'),
       lines: ['$time · ${visit.branchName}'],
       cta: AppL10n.of(context).t('Открыть билеты', 'Билеттерді ашу'),
       onCta: onOpenTickets,
@@ -998,21 +1012,25 @@ class _NewFamilyHero extends StatelessWidget {
         lines.add('Последний визит — ${formatLastVisitDate(lastVisitAt!)}');
       }
     } else {
-      lines.add(AppL10n.of(context).t(
+      lines.add(
+        AppL10n.of(context).t(
           TicketSales.online
               ? 'Выберите дату и оформите первый билет Boom Bala.'
               : 'Узнайте цены и режим работы филиала перед визитом.',
           TicketSales.online
               ? 'Күнді таңдап, алғашқы Boom Bala билетін рәсімдеңіз.'
-              : 'Келер алдында бағаны және филиалдың жұмыс уақытын біліңіз.'));
+              : 'Келер алдында бағаны және филиалдың жұмыс уақытын біліңіз.',
+        ),
+      );
     }
     return _BrandHeroCard(
       pose: returning ? BBMascotPose.jump : BBMascotPose.ticketOffer,
       eyebrow: branchLabel,
       title: returning
           ? AppL10n.of(context).t('С возвращением', 'Қайта оралуыңызбен')
-          : AppL10n.of(context)
-              .t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
+          : AppL10n.of(
+              context,
+            ).t('Планируете посещение?', 'Келуді жоспарлап отырсыз ба?'),
       lines: lines,
       cta: TicketSales.ctaLabel(context),
       onCta: onBuy,
@@ -1069,8 +1087,10 @@ class _HomeTicketCard extends StatelessWidget {
                 ),
                 child: Text(
                   AppL10n.of(context).t('Действует', 'Жарамды'),
-                  style:
-                      SKTextStyles.nav.copyWith(color: c.success, fontSize: 13),
+                  style: SKTextStyles.nav.copyWith(
+                    color: c.success,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -1105,8 +1125,9 @@ class _HomeTicketCard extends StatelessWidget {
                 foregroundColor: c.accent,
                 textStyle: SKTextStyles.button.copyWith(fontSize: 15),
               ),
-              child:
-                  Text(AppL10n.of(context).t('Все билеты', 'Барлық билеттер')),
+              child: Text(
+                AppL10n.of(context).t('Все билеты', 'Барлық билеттер'),
+              ),
             ),
           ),
         ],
@@ -1175,34 +1196,40 @@ class _HomeQuickActions extends StatelessWidget {
           children: [
             _QuickActionTile(
               icon: Icons.map_outlined,
-              title: AppL10n.of(context)
-                  .t('Филиал и маршрут', 'Филиал және бағыт'),
-              subtitle: AppL10n.of(context).t('Как доехать и что внутри',
-                  'Қалай жетуге болады, ішінде не бар'),
+              title: AppL10n.of(
+                context,
+              ).t('Филиал и маршрут', 'Филиал және бағыт'),
+              subtitle: AppL10n.of(context).t(
+                'Как доехать и что внутри',
+                'Қалай жетуге болады, ішінде не бар',
+              ),
               gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onBranchTap,
             ),
             _QuickActionTile(
               icon: Icons.cake_outlined,
               title: AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
-              subtitle: AppL10n.of(context)
-                  .t('Пакеты и заявка', 'Пакеттер мен өтінім'),
+              subtitle: AppL10n.of(
+                context,
+              ).t('Пакеты и заявка', 'Пакеттер мен өтінім'),
               gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onBirthdayTap,
             ),
             _QuickActionTile(
               icon: Icons.restaurant_outlined,
               title: AppL10n.of(context).t('Меню', 'Мәзір'),
-              subtitle:
-                  AppL10n.of(context).t('Еда и напитки', 'Тағам мен сусындар'),
+              subtitle: AppL10n.of(
+                context,
+              ).t('Еда и напитки', 'Тағам мен сусындар'),
               gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onMenuTap,
             ),
             _QuickActionTile(
               icon: Icons.phone_outlined,
               title: AppL10n.of(context).t('Контакты', 'Байланыс'),
-              subtitle: AppL10n.of(context)
-                  .t('WhatsApp и звонок', 'WhatsApp және қоңырау'),
+              subtitle: AppL10n.of(
+                context,
+              ).t('WhatsApp и звонок', 'WhatsApp және қоңырау'),
               gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onContactsTap,
             ),
@@ -1338,7 +1365,9 @@ class _HomePromotions extends StatelessWidget {
       children: [
         const StarKidsSectionHeader(title: 'Для вашей следующей поездки'),
         const SizedBox(height: SKSpacing.x3),
-        ...promotions.take(2).map(
+        ...promotions
+            .take(2)
+            .map(
               (promotion) => Padding(
                 padding: const EdgeInsets.only(bottom: SKSpacing.x3),
                 child: SolidCard(
@@ -1552,9 +1581,7 @@ class _QuickActionTile extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: SKTextStyles.h3.copyWith(
-                        color: SKColors.grape800,
-                      ),
+                      style: SKTextStyles.h3.copyWith(color: SKColors.grape800),
                     ),
                     const SizedBox(height: SKSpacing.x1),
                     Text(

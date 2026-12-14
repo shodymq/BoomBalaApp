@@ -9,8 +9,8 @@ class PasswordReauthController extends ChangeNotifier {
     required AccountSecurityRepository repository,
     required this.purpose,
     DateTime Function()? now,
-  })  : _repository = repository,
-        _now = now ?? DateTime.now;
+  }) : _repository = repository,
+       _now = now ?? DateTime.now;
 
   final AccountSecurityRepository _repository;
   final ReauthPurpose purpose;

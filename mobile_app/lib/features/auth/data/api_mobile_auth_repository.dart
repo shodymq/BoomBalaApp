@@ -17,8 +17,8 @@ class ApiMobileAuthRepository
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -122,11 +122,10 @@ class ApiMobileAuthRepository
     required String phone,
     required String locale,
   }) async {
-    final response = await phonePost(
-      _apiClient,
-      '/otp/request',
-      {'phone': phone, 'locale': locale},
-    );
+    final response = await phonePost(_apiClient, '/otp/request', {
+      'phone': phone,
+      'locale': locale,
+    });
     if (!response.isSuccess) throw phoneFailure(response);
     return challengeFrom(response, phone: phone);
   }
@@ -137,11 +136,11 @@ class ApiMobileAuthRepository
     required String verificationId,
     required String code,
   }) async {
-    final response = await phonePost(
-      _apiClient,
-      '/otp/verify',
-      {'phone': phone, 'verificationId': verificationId, 'code': code},
-    );
+    final response = await phonePost(_apiClient, '/otp/verify', {
+      'phone': phone,
+      'verificationId': verificationId,
+      'code': code,
+    });
     if (!response.isSuccess) throw phoneFailure(response);
     try {
       final session = await _storeTokenResponse(response.jsonBody);
@@ -163,10 +162,7 @@ class ApiMobileAuthRepository
       if (response.isSuccess && response.jsonBody != null) {
         final challenge = OtpRequestResponseDto.fromJson(
           response.jsonBody!,
-        ).toDomain(
-          phone: phone,
-          requestedAt: DateTime.now(),
-        );
+        ).toDomain(phone: phone, requestedAt: DateTime.now());
         return Success<OtpChallenge>(challenge);
       }
 
@@ -195,11 +191,7 @@ class ApiMobileAuthRepository
     try {
       final response = await _apiClient.postJson(
         '/auth/verify-otp',
-        body: {
-          'phone': phone,
-          'code': code,
-          'verification_id': verificationId,
-        },
+        body: {'phone': phone, 'code': code, 'verification_id': verificationId},
       );
 
       if (response.isSuccess) {
@@ -393,7 +385,9 @@ class ApiMobileAuthRepository
       if (stored.refreshToken == refreshToken) {
         token = refreshToken;
       } else if (_sessionStorage.isRotatedOutFor(
-          refreshToken, stored.user?.id)) {
+        refreshToken,
+        stored.user?.id,
+      )) {
         token = stored.refreshToken; // same account, newer rotation
       } else {
         return const Failure<MobileAuthSession>(_supersededMessage);
@@ -460,8 +454,9 @@ class ApiMobileAuthRepository
     if (response.isSuccess) {
       final body = response.jsonBody;
       if (body == null) return const _RefreshOutcome(_RefreshKind.failed);
-      final session =
-          TokenResponseDto.fromJson(body).toDomain(verifiedAt: DateTime.now());
+      final session = TokenResponseDto.fromJson(
+        body,
+      ).toDomain(verifiedAt: DateTime.now());
       try {
         await _sessionStorage.saveSession(
           session,
@@ -556,9 +551,7 @@ class ApiMobileAuthRepository
   Future<ApiClientResponse> _getCurrentUserResponse(String accessToken) {
     return _apiClient.getJson(
       '/auth/current-user',
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-      },
+      headers: {'Authorization': 'Bearer $accessToken'},
     );
   }
 
@@ -585,10 +578,7 @@ class ApiMobileAuthRepository
     try {
       final response = await _apiClient.postJson(
         path,
-        body: {
-          'email': email.trim(),
-          'password': password,
-        },
+        body: {'email': email.trim(), 'password': password},
       );
 
       if (response.isSuccess) {
@@ -607,9 +597,7 @@ class ApiMobileAuthRepository
       }
 
       if (response.statusCode == 422) {
-        return const Failure<MobileAuthSession>(
-          'Проверьте почту и пароль.',
-        );
+        return const Failure<MobileAuthSession>('Проверьте почту и пароль.');
       }
 
       return Failure<MobileAuthSession>(fallbackMessage);

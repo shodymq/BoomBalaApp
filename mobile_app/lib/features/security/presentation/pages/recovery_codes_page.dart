@@ -48,18 +48,21 @@ class _RecoveryCodesPageState extends State<RecoveryCodesPage> {
       now: deps.now,
     );
     if (proof == null || !mounted) return;
-    final flow = OtpFlowController<RecoveryCodesBatch>(
-      now: deps.now,
-      request: () => deps.security
-          .requestRecoveryCodesRotation(locale: locale, proof: proof),
-      complete: (id, code) => deps.security.completeRecoveryCodesRotation(
-        challengeId: id,
-        code: code,
-        proof: proof,
-      ),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    final flow =
+        OtpFlowController<RecoveryCodesBatch>(
+          now: deps.now,
+          request: () => deps.security.requestRecoveryCodesRotation(
+            locale: locale,
+            proof: proof,
+          ),
+          complete: (id, code) => deps.security.completeRecoveryCodesRotation(
+            challengeId: id,
+            code: code,
+            proof: proof,
+          ),
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
     setState(() {
       _flow?.dispose();
       _flow = flow;
@@ -86,8 +89,9 @@ class _RecoveryCodesPageState extends State<RecoveryCodesPage> {
     return PhoneV2Scaffold(
       title: l.t('Резервные коды', 'Резервтік кодтар'),
       subtitle: l.t(
-          'Резервные коды помогают подтвердить, что это ваш аккаунт, если вы потеряете доступ. Новый набор делает прежний недействительным. Мы покажем коды один раз и не сохраняем их.',
-          'Резервтік кодтар қолжетімділікті жоғалтсаңыз, бұл сіздің аккаунтыңыз екенін растауға көмектеседі. Жаңа жинақ алдыңғысын жарамсыз етеді. Кодтарды бір рет көрсетеміз және сақтамаймыз.'),
+        'Резервные коды помогают подтвердить, что это ваш аккаунт, если вы потеряете доступ. Новый набор делает прежний недействительным. Мы покажем коды один раз и не сохраняем их.',
+        'Резервтік кодтар қолжетімділікті жоғалтсаңыз, бұл сіздің аккаунтыңыз екенін растауға көмектеседі. Жаңа жинақ алдыңғысын жарамсыз етеді. Кодтарды бір рет көрсетеміз және сақтамаймыз.',
+      ),
       onBack: () => Navigator.of(context).pop(),
       children: [
         if (info != null)
@@ -95,9 +99,12 @@ class _RecoveryCodesPageState extends State<RecoveryCodesPage> {
             info.remainingCount <= 2
                 ? l.t(
                     'Осталось кодов: ${info.remainingCount}. Лучше выпустить новый набор.',
-                    'Қалған кодтар: ${info.remainingCount}. Жаңа жинақ шығарған дұрыс.')
-                : l.t('Осталось кодов: ${info.remainingCount}.',
-                    'Қалған кодтар: ${info.remainingCount}.'),
+                    'Қалған кодтар: ${info.remainingCount}. Жаңа жинақ шығарған дұрыс.',
+                  )
+                : l.t(
+                    'Осталось кодов: ${info.remainingCount}.',
+                    'Қалған кодтар: ${info.remainingCount}.',
+                  ),
           ),
         if (flow == null)
           PhoneV2PrimaryButton(
@@ -163,8 +170,9 @@ class _CodesShownState extends State<_CodesShown> {
       child: PhoneV2Scaffold(
         title: l.t('Ваши резервные коды', 'Сіздің резервтік кодтарыңыз'),
         subtitle: l.t(
-            'Мы показываем их только сейчас. Запишите на бумаге или сохраните в менеджере паролей.',
-            'Оларды тек қазір көрсетеміз. Қағазға жазыңыз немесе құпиясөз менеджеріне сақтаңыз.'),
+          'Мы показываем их только сейчас. Запишите на бумаге или сохраните в менеджере паролей.',
+          'Оларды тек қазір көрсетеміз. Қағазға жазыңыз немесе құпиясөз менеджеріне сақтаңыз.',
+        ),
         children: [
           Container(
             key: const ValueKey('codes-card'),
@@ -180,9 +188,13 @@ class _CodesShownState extends State<_CodesShown> {
                 for (final code in widget.batch.codes)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(code,
-                        style: SKTextStyles.mono
-                            .copyWith(fontSize: 18, color: c.textPrimary)),
+                    child: Text(
+                      code,
+                      style: SKTextStyles.mono.copyWith(
+                        fontSize: 18,
+                        color: c.textPrimary,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -192,8 +204,9 @@ class _CodesShownState extends State<_CodesShown> {
             key: const ValueKey('codes-copy'),
             variant: BBButtonVariant.outline,
             label: l.t('Скопировать', 'Көшіру'),
-            onPressed: () => widget.secretScreen
-                .copySensitive(widget.batch.codes.join('\n')),
+            onPressed: () => widget.secretScreen.copySensitive(
+              widget.batch.codes.join('\n'),
+            ),
           ),
           CheckboxListTile(
             key: const ValueKey('codes-saved'),

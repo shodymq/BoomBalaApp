@@ -10,8 +10,8 @@ class ApiPassRepository implements PassRepository {
   ApiPassRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
-  })  : _apiClient = apiClient,
-        _sessionStorage = sessionStorage;
+  }) : _apiClient = apiClient,
+       _sessionStorage = sessionStorage;
 
   final ApiClient _apiClient;
   final MobileAuthSessionStorage _sessionStorage;
@@ -31,11 +31,13 @@ class ApiPassRepository implements PassRepository {
       if (!response.isSuccess || response.jsonListBody == null) {
         return Failure(_errorMessage(response));
       }
-      return Success(response.jsonListBody!
-          .whereType<Map<String, dynamic>>()
-          .map((json) => PassPlanDto.fromJson(json).toDomain())
-          .where((plan) => plan.isActive)
-          .toList(growable: false));
+      return Success(
+        response.jsonListBody!
+            .whereType<Map<String, dynamic>>()
+            .map((json) => PassPlanDto.fromJson(json).toDomain())
+            .where((plan) => plan.isActive)
+            .toList(growable: false),
+      );
     } catch (_) {
       return const Failure('Не удалось загрузить абонементы.');
     }
@@ -54,10 +56,12 @@ class ApiPassRepository implements PassRepository {
         return Failure(_errorMessage(response));
       }
       final items = response.jsonBody!['items'] as List<dynamic>? ?? const [];
-      return Success(items
-          .whereType<Map<String, dynamic>>()
-          .map((json) => CustomerPassDto.fromJson(json).toDomain())
-          .toList(growable: false));
+      return Success(
+        items
+            .whereType<Map<String, dynamic>>()
+            .map((json) => CustomerPassDto.fromJson(json).toDomain())
+            .toList(growable: false),
+      );
     } catch (_) {
       return const Failure('Не удалось загрузить абонементы.');
     }
@@ -101,7 +105,7 @@ class ApiPassRepository implements PassRepository {
         body: {
           'childId': childId,
           'passPlanId': passPlanId,
-          'branchId': branchId
+          'branchId': branchId,
         },
         headers: buildMobileAuthAuthorizationHeader(session),
       );

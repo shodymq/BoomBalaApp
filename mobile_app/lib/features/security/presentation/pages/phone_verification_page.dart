@@ -52,15 +52,18 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     }
     final locale = _localeOf(context);
     _flow?.dispose();
-    final flow = OtpFlowController<AuthState>(
-      now: widget.deps.now,
-      request: () => widget.deps.otp
-          .requestVerification(phone: normalized, locale: locale),
-      complete: (id, code) =>
-          widget.deps.otp.completeVerification(challengeId: id, code: code),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    final flow =
+        OtpFlowController<AuthState>(
+          now: widget.deps.now,
+          request: () => widget.deps.otp.requestVerification(
+            phone: normalized,
+            locale: locale,
+          ),
+          complete: (id, code) =>
+              widget.deps.otp.completeVerification(challengeId: id, code: code),
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
     setState(() {
       _normalized = normalized;
       _inputError = null;
@@ -95,8 +98,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     return PhoneV2Scaffold(
       title: l.t('Подтвердить номер', 'Нөмірді растау'),
       subtitle: l.t(
-          'Мы отправим код по SMS или в WhatsApp, только когда вы нажмёте кнопку. Подтверждённый номер помогает вернуть доступ к аккаунту.',
-          'Код SMS немесе WhatsApp арқылы тек сіз түймені басқанда жіберіледі. Расталған нөмір аккаунтқа қолжетімділікті қайтаруға көмектеседі.'),
+        'Мы отправим код по SMS или в WhatsApp, только когда вы нажмёте кнопку. Подтверждённый номер помогает вернуть доступ к аккаунту.',
+        'Код SMS немесе WhatsApp арқылы тек сіз түймені басқанда жіберіледі. Расталған нөмір аккаунтқа қолжетімділікті қайтаруға көмектеседі.',
+      ),
       onBack: () => Navigator.of(context).pop(),
       children: [
         AppTextField(
@@ -106,8 +110,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           keyboardType: TextInputType.phone,
           autofillHints: const [AutofillHints.telephoneNumber],
           inputFormatters: const [KzPhoneMaskFormatter()],
-          errorText:
-              _inputError == null ? null : securityErrorText(l, _inputError!),
+          errorText: _inputError == null
+              ? null
+              : securityErrorText(l, _inputError!),
         ),
         const SizedBox(height: SK.s4),
         if (flow == null)
@@ -148,33 +153,48 @@ class PhoneClaimExplanationPage extends StatelessWidget {
     return PhoneV2Scaffold(
       title: l.t('Этот номер уже занят', 'Бұл нөмір бос емес'),
       subtitle: l.t(
-          'Аккаунты не объединяются, данные не переносятся. Если номер ваш, вы можете подтвердить право на него — выберите вариант.',
-          'Аккаунттар біріктірілмейді, деректер көшірілмейді. Нөмір сіздікі болса, оған құқығыңызды растай аласыз — нұсқаны таңдаңыз.'),
+        'Аккаунты не объединяются, данные не переносятся. Если номер ваш, вы можете подтвердить право на него — выберите вариант.',
+        'Аккаунттар біріктірілмейді, деректер көшірілмейді. Нөмір сіздікі болса, оған құқығыңызды растай аласыз — нұсқаны таңдаңыз.',
+      ),
       onBack: onBack,
       children: [
         PhoneV2PrimaryButton(
           key: const ValueKey('claim-attach'),
           label: l.t('Привязать к этому аккаунту', 'Осы аккаунтқа байлау'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
-            builder: (_) => PhoneClaimPage(
-                deps: deps, phone: phone, mode: PhoneClaimMode.attach),
-          )),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<bool>(
+              builder: (_) => PhoneClaimPage(
+                deps: deps,
+                phone: phone,
+                mode: PhoneClaimMode.attach,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: SK.s3),
         PhoneV2PrimaryButton(
           key: const ValueKey('claim-create'),
           variant: BBButtonVariant.outline,
-          label:
-              l.t('Создать новый аккаунт на номер', 'Нөмірге жаңа аккаунт ашу'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
-            builder: (_) => PhoneClaimPage(
-                deps: deps, phone: phone, mode: PhoneClaimMode.create),
-          )),
+          label: l.t(
+            'Создать новый аккаунт на номер',
+            'Нөмірге жаңа аккаунт ашу',
+          ),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<bool>(
+              builder: (_) => PhoneClaimPage(
+                deps: deps,
+                phone: phone,
+                mode: PhoneClaimMode.create,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: SK.s3),
         SecurityNote(
-          l.t('Новый аккаунт будет пустым: билеты и данные текущего аккаунта в него не переносятся.',
-              'Жаңа аккаунт бос болады: ағымдағы аккаунттың билеттері мен деректері оған көшірілмейді.'),
+          l.t(
+            'Новый аккаунт будет пустым: билеты и данные текущего аккаунта в него не переносятся.',
+            'Жаңа аккаунт бос болады: ағымдағы аккаунттың билеттері мен деректері оған көшірілмейді.',
+          ),
           key: const ValueKey('claim-create-note'),
         ),
       ],
@@ -234,24 +254,29 @@ class _PhoneClaimPageState extends State<PhoneClaimPage> {
         return;
       }
     }
-    final flow = OtpFlowController<Object>(
-      now: deps.now,
-      request: () => deps.otp.requestClaim(phone: widget.phone, locale: locale),
-      complete: (id, code) async {
-        if (widget.mode == PhoneClaimMode.attach) {
-          return deps.otp
-              .completeClaimAttach(challengeId: id, code: code, proof: _proof!);
-        }
-        return deps.otp.completeClaimCreate(
-          challengeId: id,
-          code: code,
-          newPassword: _password.text,
-          consentVersion: deps.consentVersion,
-        );
-      },
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    final flow =
+        OtpFlowController<Object>(
+          now: deps.now,
+          request: () =>
+              deps.otp.requestClaim(phone: widget.phone, locale: locale),
+          complete: (id, code) async {
+            if (widget.mode == PhoneClaimMode.attach) {
+              return deps.otp.completeClaimAttach(
+                challengeId: id,
+                code: code,
+                proof: _proof!,
+              );
+            }
+            return deps.otp.completeClaimCreate(
+              challengeId: id,
+              code: code,
+              newPassword: _password.text,
+              consentVersion: deps.consentVersion,
+            );
+          },
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
     setState(() {
       _error = null;
       _flow?.dispose();
@@ -286,8 +311,12 @@ class _PhoneClaimPageState extends State<PhoneClaimPage> {
             controlAffinity: ListTileControlAffinity.leading,
             value: _consent,
             onChanged: (v) => setState(() => _consent = v ?? false),
-            title: Text(l.t('Принимаю условия и политику конфиденциальности',
-                'Шарттар мен құпиялылық саясатын қабылдаймын')),
+            title: Text(
+              l.t(
+                'Принимаю условия и политику конфиденциальности',
+                'Шарттар мен құпиялылық саясатын қабылдаймын',
+              ),
+            ),
           ),
         ],
         if (_error != null) ...[
@@ -309,8 +338,9 @@ class _PhoneClaimPageState extends State<PhoneClaimPage> {
               if (result is AuthState) {
                 widget.deps.auth.applyAuthState(result);
               } else {
-                widget.deps.auth
-                    .adoptSignedInSession(result as MobileAuthSession);
+                widget.deps.auth.adoptSignedInSession(
+                  result as MobileAuthSession,
+                );
               }
               if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
             },

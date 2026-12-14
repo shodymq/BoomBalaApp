@@ -218,13 +218,13 @@ class _Metric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: SKSpacing.x1),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(value, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: SKSpacing.x1),
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 class _TransactionTile extends StatelessWidget {
@@ -270,10 +270,10 @@ class _TransactionTile extends StatelessWidget {
           Text(
             '${presentation.amountLabel} б.',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: presentation.isPositive
-                      ? colors.success
-                      : colors.textPrimary,
-                ),
+              color: presentation.isPositive
+                  ? colors.success
+                  : colors.textPrimary,
+            ),
           ),
         ],
       ),

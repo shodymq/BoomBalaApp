@@ -13,17 +13,18 @@ enum NotificationDestinationType {
   ticketDetail,
   birthday,
   promotionDetail,
-  newsDetail
+  newsDetail,
 }
 
 class NotificationDestination {
-  const NotificationDestination(
-      {required this.type,
-      this.entityId,
-      this.birthdayCycleId,
-      this.childId,
-      this.preferredDate,
-      this.campaignId});
+  const NotificationDestination({
+    required this.type,
+    this.entityId,
+    this.birthdayCycleId,
+    this.childId,
+    this.preferredDate,
+    this.campaignId,
+  });
 
   final NotificationDestinationType type;
   final String? entityId;
@@ -68,10 +69,11 @@ class NotificationDestination {
             childId != null ||
             preferredDate != null) {
           return RequestPageArgs(
-              initialChildId: childId,
-              initialPreferredDate: preferredDate,
-              sourceCampaignId: campaignId,
-              birthdayCycleId: birthdayCycleId);
+            initialChildId: childId,
+            initialPreferredDate: preferredDate,
+            sourceCampaignId: campaignId,
+            birthdayCycleId: birthdayCycleId,
+          );
         }
         return null;
       case NotificationDestinationType.ticketDetail:
@@ -121,20 +123,22 @@ class NotificationDestination {
   }
 
   static NotificationDestination? fromPayload(Map<String, dynamic> payload) {
-    final rawType = (payload['destination_type'] ??
-            payload['destinationType'] ??
-            payload['destination'] ??
-            payload['type'])
-        ?.toString()
-        .trim()
-        .toLowerCase();
-    final id = (payload['destination_id'] ??
-            payload['destinationId'] ??
-            payload['entity_id'] ??
-            payload['entityId'] ??
-            payload['news_id'] ??
-            payload['newsId'])
-        ?.toString();
+    final rawType =
+        (payload['destination_type'] ??
+                payload['destinationType'] ??
+                payload['destination'] ??
+                payload['type'])
+            ?.toString()
+            .trim()
+            .toLowerCase();
+    final id =
+        (payload['destination_id'] ??
+                payload['destinationId'] ??
+                payload['entity_id'] ??
+                payload['entityId'] ??
+                payload['news_id'] ??
+                payload['newsId'])
+            ?.toString();
     final birthdayCycleId = payload['birthdayCycleId']?.toString();
     final childId = payload['birthdayChildId']?.toString();
     final campaignId = payload['campaignId']?.toString();
@@ -146,49 +150,62 @@ class NotificationDestination {
     switch (rawType) {
       case 'home':
         return const NotificationDestination(
-            type: NotificationDestinationType.home);
+          type: NotificationDestinationType.home,
+        );
       case 'tickets':
         return const NotificationDestination(
-            type: NotificationDestinationType.tickets);
+          type: NotificationDestinationType.tickets,
+        );
       case 'birthdays':
       case 'birthday':
         return NotificationDestination(
-            type: NotificationDestinationType.birthdays,
-            birthdayCycleId: birthdayCycleId,
-            childId: childId,
-            preferredDate: preferredDate,
-            campaignId: campaignId);
+          type: NotificationDestinationType.birthdays,
+          birthdayCycleId: birthdayCycleId,
+          childId: childId,
+          preferredDate: preferredDate,
+          campaignId: campaignId,
+        );
       case 'promotions':
         return const NotificationDestination(
-            type: NotificationDestinationType.promotions);
+          type: NotificationDestinationType.promotions,
+        );
       case 'profile':
         return const NotificationDestination(
-            type: NotificationDestinationType.profile);
+          type: NotificationDestinationType.profile,
+        );
       case 'ticket_detail':
       case 'ticket':
         return id?.trim().isNotEmpty ?? false
             ? NotificationDestination(
-                type: NotificationDestinationType.ticketDetail, entityId: id)
+                type: NotificationDestinationType.ticketDetail,
+                entityId: id,
+              )
             : null;
       case 'birthday_detail':
         return const NotificationDestination(
-            type: NotificationDestinationType.birthday);
+          type: NotificationDestinationType.birthday,
+        );
       case 'promotion_detail':
       case 'promotion':
       case 'promo':
         return id?.trim().isNotEmpty ?? false
             ? NotificationDestination(
-                type: NotificationDestinationType.promotionDetail, entityId: id)
+                type: NotificationDestinationType.promotionDetail,
+                entityId: id,
+              )
             : null;
       case 'news':
       case 'news_detail':
         return id?.trim().isNotEmpty ?? false
             ? NotificationDestination(
-                type: NotificationDestinationType.newsDetail, entityId: id)
+                type: NotificationDestinationType.newsDetail,
+                entityId: id,
+              )
             : null;
       default:
         return const NotificationDestination(
-            type: NotificationDestinationType.home);
+          type: NotificationDestinationType.home,
+        );
     }
   }
 }

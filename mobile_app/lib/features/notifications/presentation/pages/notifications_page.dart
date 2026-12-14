@@ -19,10 +19,7 @@ import '../../domain/notification_destination.dart';
 import '../controllers/notification_history_controller.dart';
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({
-    super.key,
-    this.controller,
-  });
+  const NotificationsPage({super.key, this.controller});
 
   final NotificationHistoryController? controller;
 
@@ -39,7 +36,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _controller = widget.controller ??
+    _controller =
+        widget.controller ??
         NotificationHistoryController(
           repository: ServiceRegistry.notificationHistoryRepository,
           pageSize: 10,
@@ -186,10 +184,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final destinationId = destination.entityId?.trim() ?? newsId;
     if (destination.type == NotificationDestinationType.newsDetail &&
         destinationId.isNotEmpty) {
-      unawaited(ServiceRegistry.newsRepository.trackNewsEvent(
-        newsId: destinationId,
-        eventType: NewsEventType.click,
-      ));
+      unawaited(
+        ServiceRegistry.newsRepository.trackNewsEvent(
+          newsId: destinationId,
+          eventType: NewsEventType.click,
+        ),
+      );
     }
     Navigator.of(context).pushNamed(
       destination.routeName,
@@ -224,15 +224,12 @@ class _NotificationsStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BBStatePanel(
-        title: title,
-        description: description,
-        action: actionLabel != null && onActionTap != null
-            ? PrimaryButton(
-                label: actionLabel!,
-                onPressed: () => onActionTap!(),
-              )
-            : null,
-      );
+    title: title,
+    description: description,
+    action: actionLabel != null && onActionTap != null
+        ? PrimaryButton(label: actionLabel!, onPressed: () => onActionTap!())
+        : null,
+  );
 }
 
 class _NotificationsInlineErrorCard extends StatelessWidget {
@@ -265,10 +262,7 @@ class _NotificationsInlineErrorCard extends StatelessWidget {
           const SizedBox(height: SKSpacing.x1),
           Text(message, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: SKSpacing.x3),
-          SecondaryButton(
-            label: 'Повторить',
-            onPressed: () => onRetry(),
-          ),
+          SecondaryButton(label: 'Повторить', onPressed: () => onRetry()),
         ],
       ),
     );
@@ -308,10 +302,7 @@ class _NotificationsInlineInfoCard extends StatelessWidget {
 }
 
 class _NewsListCard extends StatelessWidget {
-  const _NewsListCard({
-    required this.item,
-    this.onTap,
-  });
+  const _NewsListCard({required this.item, this.onTap});
 
   final AppNotification item;
   final VoidCallback? onTap;

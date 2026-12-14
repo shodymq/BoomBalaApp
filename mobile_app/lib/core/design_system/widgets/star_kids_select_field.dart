@@ -64,11 +64,7 @@ class StarKidsSelectField extends StatelessWidget {
               child: Row(
                 children: [
                   if (leadingIcon != null) ...[
-                    Icon(
-                      leadingIcon,
-                      size: 20,
-                      color: iconColor,
-                    ),
+                    Icon(leadingIcon, size: 20, color: iconColor),
                     const SizedBox(width: SKSpacing.x3),
                   ],
                   Expanded(
@@ -79,11 +75,7 @@ class StarKidsSelectField extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 24,
-                    color: iconColor,
-                  ),
+                  Icon(Icons.expand_more_rounded, size: 24, color: iconColor),
                 ],
               ),
             ),

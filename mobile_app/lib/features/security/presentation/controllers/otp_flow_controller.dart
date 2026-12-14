@@ -18,9 +18,9 @@ class OtpFlowController<T> extends ChangeNotifier {
     required Future<V2OtpChallenge> Function() request,
     required Future<T> Function(String challengeId, String code) complete,
     DateTime Function()? now,
-  })  : _request = request,
-        _complete = complete,
-        _now = now ?? DateTime.now;
+  }) : _request = request,
+       _complete = complete,
+       _now = now ?? DateTime.now;
 
   final Future<V2OtpChallenge> Function() _request;
   final Future<T> Function(String challengeId, String code) _complete;
@@ -77,8 +77,10 @@ class OtpFlowController<T> extends ChangeNotifier {
       _fail(e, keepChallenge: false);
       return false;
     } catch (_) {
-      _fail(const AccountSecurityException('network', outcomeUnknown: true),
-          keepChallenge: false);
+      _fail(
+        const AccountSecurityException('network', outcomeUnknown: true),
+        keepChallenge: false,
+      );
       return false;
     }
   }
@@ -112,8 +114,10 @@ class OtpFlowController<T> extends ChangeNotifier {
       _fail(e, keepChallenge: true);
       return false;
     } catch (_) {
-      _fail(const AccountSecurityException('network', outcomeUnknown: true),
-          keepChallenge: true);
+      _fail(
+        const AccountSecurityException('network', outcomeUnknown: true),
+        keepChallenge: true,
+      );
       return false;
     }
   }

@@ -347,10 +347,7 @@ const _alFarabiBirthdayPackages = <BirthdayPackageOffer>[
         title: 'Поздравление',
         details: '15 мин, на выбор: Торжественная, Волшебная, Ханское',
       ),
-      BirthdayPackageFeature(
-        title: 'Мастер-класс',
-        details: '15 мин по шарам',
-      ),
+      BirthdayPackageFeature(title: 'Мастер-класс', details: '15 мин по шарам'),
     ],
   ),
   BirthdayPackageOffer(
@@ -364,7 +361,9 @@ const _alFarabiBirthdayPackages = <BirthdayPackageOffer>[
     features: [
       BirthdayPackageFeature(title: 'Кабинка', details: 'безлимит'),
       BirthdayPackageFeature(
-          title: 'Аниматоры', details: '2 аниматора на 2 часа'),
+        title: 'Аниматоры',
+        details: '2 аниматора на 2 часа',
+      ),
       BirthdayPackageFeature(title: 'Анимация', details: '20 мин'),
       BirthdayPackageFeature(
         title: 'Квест',
@@ -405,10 +404,7 @@ const _alFarabiBirthdayPackages = <BirthdayPackageOffer>[
         title: 'Поздравление',
         details: '15 мин, на выбор: Торжественная, Волшебная, Ханское',
       ),
-      BirthdayPackageFeature(
-        title: 'Мастер-класс',
-        details: '15 мин по шарам',
-      ),
+      BirthdayPackageFeature(title: 'Мастер-класс', details: '15 мин по шарам'),
     ],
   ),
 ];

@@ -49,11 +49,7 @@ class SK {
     BoxShadow(color: Color(0x0F290D5C), blurRadius: 1, offset: Offset(0, 1)),
   ];
   static const shadowMd = [
-    BoxShadow(
-      color: Color(0x1F290D5C),
-      blurRadius: 18,
-      offset: Offset(0, 6),
-    ),
+    BoxShadow(color: Color(0x1F290D5C), blurRadius: 18, offset: Offset(0, 6)),
     BoxShadow(color: Color(0x14290D5C), blurRadius: 4, offset: Offset(0, 2)),
   ];
   static const shadowLg = [

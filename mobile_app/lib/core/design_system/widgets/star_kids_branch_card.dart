@@ -53,10 +53,7 @@ class StarKidsBranchCard extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0x00000000),
-                            Color(0x6B000000),
-                          ],
+                          colors: [Color(0x00000000), Color(0x6B000000)],
                         ),
                       ),
                     ),

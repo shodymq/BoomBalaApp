@@ -114,8 +114,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
     if (_step == 1) {
       if (_parentNameController.text.trim().isEmpty) {
-        setState(() => _error =
-            AppL10n.of(context).t('Введите ваше имя.', 'Атыңызды енгізіңіз.'));
+        setState(
+          () => _error = AppL10n.of(
+            context,
+          ).t('Введите ваше имя.', 'Атыңызды енгізіңіз.'),
+        );
         return;
       }
       setState(() => _step = 2);
@@ -164,9 +167,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _submit() async {
     if (!_consentAccepted) {
-      setState(() => _error = AppL10n.of(context).t(
+      setState(
+        () => _error = AppL10n.of(context).t(
           'Подтвердите согласие, чтобы продолжить.',
-          'Жалғастыру үшін келісімді растаңыз.'));
+          'Жалғастыру үшін келісімді растаңыз.',
+        ),
+      );
       return;
     }
 
@@ -200,7 +206,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
     } else {
       setState(
-        () => _error = _controller.errorMessage ??
+        () => _error =
+            _controller.errorMessage ??
             'Не удалось сохранить профиль. Попробуйте ещё раз.',
       );
     }
@@ -238,16 +245,22 @@ class _OnboardingPageState extends State<OnboardingPage> {
               const SafeArea(
                 bottom: false,
                 child: Padding(
-                  padding:
-                      EdgeInsets.fromLTRB(SKSpacing.x5, SKSpacing.x3, 0, 0),
+                  padding: EdgeInsets.fromLTRB(
+                    SKSpacing.x5,
+                    SKSpacing.x3,
+                    0,
+                    0,
+                  ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.all(Radius.circular(18)),
                     ),
                     child: Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       child: BBLogo(height: 32),
                     ),
                   ),
@@ -275,8 +288,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           children: [
                             Text(
                               AppL10n.of(context).t(
-                                  'Добро пожаловать\nв Boom Bala',
-                                  'Boom Bala-ға\nқош келдіңіз'),
+                                'Добро пожаловать\nв Boom Bala',
+                                'Boom Bala-ға\nқош келдіңіз',
+                              ),
                               style: SKTextStyles.d2.copyWith(
                                 color: SKColors.grape800,
                               ),
@@ -349,8 +363,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             height: 8,
                             decoration: BoxDecoration(
                               color: i <= _step ? c.cta : c.accentSoft,
-                              borderRadius:
-                                  BorderRadius.circular(SKRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                SKRadius.pill,
+                              ),
                             ),
                           ),
                         ),
@@ -391,8 +406,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
             child: PrimaryButton(
               label: _step == _finalStep
-                  ? AppL10n.of(context)
-                      .t('Сохранить и продолжить', 'Сақтап, жалғастыру')
+                  ? AppL10n.of(
+                      context,
+                    ).t('Сохранить и продолжить', 'Сақтап, жалғастыру')
                   : AppL10n.of(context).t('Далее', 'Әрі қарай'),
               onPressed: isSubmitting ? null : _next,
             ),
@@ -436,8 +452,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return _section(
       context,
       eyebrow: AppL10n.of(context).t('Шаг 2 из 3', '2-қадам / 3'),
-      title: AppL10n.of(context)
-          .t('Расскажите о семье', 'Отбасыңыз туралы айтыңыз'),
+      title: AppL10n.of(
+        context,
+      ).t('Расскажите о семье', 'Отбасыңыз туралы айтыңыз'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -470,16 +487,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
             size: SKButtonSize.md,
             label: _children.isEmpty
                 ? AppL10n.of(context).t('Добавить ребёнка', 'Бала қосу')
-                : AppL10n.of(context)
-                    .t('Добавить ещё ребёнка', 'Тағы бала қосу'),
+                : AppL10n.of(
+                    context,
+                  ).t('Добавить ещё ребёнка', 'Тағы бала қосу'),
           ),
           if (_children.isEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: _next,
-                child:
-                    Text(AppL10n.of(context).t('Сделать позже', 'Кейінірек')),
+                child: Text(
+                  AppL10n.of(context).t('Сделать позже', 'Кейінірек'),
+                ),
               ),
             ),
         ],

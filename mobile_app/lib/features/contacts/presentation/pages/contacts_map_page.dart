@@ -55,8 +55,9 @@ class ContactsMapPage extends StatelessWidget {
                 trailing: GlassIconButton(
                   icon: Icons.swap_horiz_rounded,
                   tooltip: 'Сменить филиал',
-                  onPressed: () => Navigator.of(context)
-                      .pushNamed(AppRoutes.branchSelection),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.branchSelection),
                 ),
               ),
               bottomNavigationBar: StarKidsBottomCtaBar(
@@ -145,7 +146,8 @@ class ContactsMapPage extends StatelessWidget {
                                     TextSpan(
                                       text: 'в один тап.',
                                       style: TextStyle(
-                                          fontStyle: FontStyle.italic),
+                                        fontStyle: FontStyle.italic,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -218,11 +220,11 @@ class ContactsMapPage extends StatelessWidget {
                             onPressed: !canOpenMap
                                 ? null
                                 : () => _handleAction(
-                                      context,
-                                      () => ExternalLinkService.openMap(
-                                        contact.mapUrl,
-                                      ),
+                                    context,
+                                    () => ExternalLinkService.openMap(
+                                      contact.mapUrl,
                                     ),
+                                  ),
                           ),
                           callButton: SecondaryButton(
                             label: 'Позвонить',
@@ -231,11 +233,11 @@ class ContactsMapPage extends StatelessWidget {
                             onPressed: !canCall
                                 ? null
                                 : () => _handleAction(
-                                      context,
-                                      () => ExternalLinkService.openPhone(
-                                        contact.phone,
-                                      ),
+                                    context,
+                                    () => ExternalLinkService.openPhone(
+                                      contact.phone,
                                     ),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: SKSpacing.x3),
@@ -246,11 +248,11 @@ class ContactsMapPage extends StatelessWidget {
                           onPressed: !canOpenWhatsApp
                               ? null
                               : () => _handleAction(
-                                    context,
-                                    () => ExternalLinkService.openWhatsApp(
-                                      contact.whatsAppPhone,
-                                    ),
+                                  context,
+                                  () => ExternalLinkService.openWhatsApp(
+                                    contact.whatsAppPhone,
                                   ),
+                                ),
                         ),
                         if (AppEnvironment.requestFormsEnabled) ...[
                           const SizedBox(height: SKSpacing.x5),
@@ -278,8 +280,7 @@ class ContactsMapPage extends StatelessWidget {
                                   label: 'Оставить запрос менеджеру',
                                   icon: Icons.support_agent_rounded,
                                   fullWidth: true,
-                                  onPressed: () =>
-                                      Navigator.of(context).pushNamed(
+                                  onPressed: () => Navigator.of(context).pushNamed(
                                     AppRoutes.requests,
                                     arguments: RequestPageArgs(
                                       initialType: RequestType.contact,
@@ -474,10 +475,7 @@ class _ResponsiveContactActions extends StatelessWidget {
 }
 
 class _WhatsAppButton extends StatefulWidget {
-  const _WhatsAppButton({
-    required this.enabled,
-    required this.onTap,
-  });
+  const _WhatsAppButton({required this.enabled, required this.onTap});
 
   final bool enabled;
   final VoidCallback onTap;
@@ -504,8 +502,9 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
           child: InkWell(
             borderRadius: BorderRadius.circular(SKRadius.pill),
             onTap: widget.enabled ? widget.onTap : null,
-            onTapDown:
-                widget.enabled ? (_) => setState(() => _pressed = true) : null,
+            onTapDown: widget.enabled
+                ? (_) => setState(() => _pressed = true)
+                : null,
             onTapUp: (_) => setState(() => _pressed = false),
             onTapCancel: () => setState(() => _pressed = false),
             splashColor: Colors.white.withValues(alpha: 0.18),
@@ -516,8 +515,11 @@ class _WhatsAppButtonState extends State<_WhatsAppButton> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.chat_bubble_outline,
-                      color: Colors.white, size: 18),
+                  const Icon(
+                    Icons.chat_bubble_outline,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                   const SizedBox(width: SKSpacing.x2),
                   Flexible(
                     child: Text(
@@ -564,9 +566,7 @@ class _MapPlaceholder extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fill(
-              child: CustomPaint(painter: _MapGridPainter()),
-            ),
+            Positioned.fill(child: CustomPaint(painter: _MapGridPainter())),
             Center(
               child: Transform.rotate(
                 angle: -0.785398,
@@ -608,11 +608,17 @@ class _MapGridPainter extends CustomPainter {
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 28) {
       canvas.drawLine(
-          Offset(x, 0), Offset(x + size.height * 0.35, size.height), paint);
+        Offset(x, 0),
+        Offset(x + size.height * 0.35, size.height),
+        paint,
+      );
     }
     for (var y = 10.0; y < size.height; y += 28) {
       canvas.drawLine(
-          Offset(0, y), Offset(size.width, y - size.width * 0.12), paint);
+        Offset(0, y),
+        Offset(size.width, y - size.width * 0.12),
+        paint,
+      );
     }
   }
 

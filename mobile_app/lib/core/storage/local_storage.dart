@@ -127,12 +127,12 @@ class LocalStorage {
   Future<void> clearAccountScopedData() async {
     final preferences = await SharedPreferences.getInstance();
     final keys = preferences.getKeys().where(
-          (key) =>
-              key == _pendingPaymentIdKey ||
-              key == _pendingPaymentKindKey ||
-              key.startsWith(_ticketQrPayloadPrefix) ||
-              key.startsWith(_passQrPayloadPrefix),
-        );
+      (key) =>
+          key == _pendingPaymentIdKey ||
+          key == _pendingPaymentKindKey ||
+          key.startsWith(_ticketQrPayloadPrefix) ||
+          key.startsWith(_passQrPayloadPrefix),
+    );
     for (final key in keys.toList()) {
       await preferences.remove(key);
     }

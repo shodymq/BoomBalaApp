@@ -4,9 +4,7 @@ Map<String, String> buildMobileAuthAuthorizationHeader(
   MobileAuthSession session,
 ) {
   final normalizedTokenType = _capitalizeTokenType(session.tokenType);
-  return {
-    'Authorization': '$normalizedTokenType ${session.accessToken}',
-  };
+  return {'Authorization': '$normalizedTokenType ${session.accessToken}'};
 }
 
 String _capitalizeTokenType(String value) {

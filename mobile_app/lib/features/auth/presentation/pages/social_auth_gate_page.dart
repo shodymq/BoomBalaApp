@@ -107,13 +107,19 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
         (
           'legal-terms',
           l.t('Условия использования', 'Пайдалану шарттары'),
-          AppEnvironment.termsUrl.trim()
+          AppEnvironment.termsUrl.trim(),
         ),
       if (AppEnvironment.privacyPolicyUrl.trim().isNotEmpty)
         (
           'legal-privacy',
           l.t('Политика конфиденциальности', 'Құпиялылық саясаты'),
-          AppEnvironment.privacyPolicyUrl.trim()
+          AppEnvironment.privacyPolicyUrl.trim(),
+        ),
+      if (AppEnvironment.hasDeleteAccountUrl)
+        (
+          'legal-delete-account',
+          l.t('Удаление аккаунта', 'Аккаунтты жою'),
+          AppEnvironment.deleteAccountUrl.trim(),
         ),
     ];
     if (links.isEmpty) return const SizedBox.shrink();
@@ -126,7 +132,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
             TextButton(
               key: ValueKey(key),
               style: TextButton.styleFrom(
-                  minimumSize: const Size(48, SKSpacing.tapTarget)),
+                minimumSize: const Size(48, SKSpacing.tapTarget),
+              ),
               onPressed: () => ExternalLinkService.openUrl(url),
               child: Text(label),
             ),
@@ -143,17 +150,24 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
         return null;
       case SessionEndReason.displaced:
         return l.t(
-            'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
-            'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.');
+          'Номер подтвердил другой аккаунт, и этот вход завершён. Войдите по ключу аккаунта и паролю.',
+          'Нөмірді басқа аккаунт растады, бұл кіру аяқталды. Аккаунт кілті мен құпиясөз арқылы кіріңіз.',
+        );
       case SessionEndReason.expired:
         return l.t(
-            'Вход завершён. Войдите снова.', 'Кіру аяқталды. Қайта кіріңіз.');
+          'Вход завершён. Войдите снова.',
+          'Кіру аяқталды. Қайта кіріңіз.',
+        );
       case SessionEndReason.passwordChanged:
-        return l.t('Пароль изменён. Войдите с новым паролем.',
-            'Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.');
+        return l.t(
+          'Пароль изменён. Войдите с новым паролем.',
+          'Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.',
+        );
       case SessionEndReason.reauthenticationRequired:
-        return l.t('Войдите снова, чтобы продолжить.',
-            'Жалғастыру үшін қайта кіріңіз.');
+        return l.t(
+          'Войдите снова, чтобы продолжить.',
+          'Жалғастыру үшін қайта кіріңіз.',
+        );
     }
   }
 
@@ -165,11 +179,14 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
         final colors = SKTheme.of(context).colors;
         final loading = _auth.isBusy;
         // The hero gives way to content as the user's text size grows.
-        final textScale =
-            MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+        final textScale = MediaQuery.textScalerOf(
+          context,
+        ).scale(1).clamp(1.0, 1.8);
         final slabHeight =
-            (MediaQuery.sizeOf(context).height * 0.46 / textScale)
-                .clamp(200.0, 460.0);
+            (MediaQuery.sizeOf(context).height * 0.46 / textScale).clamp(
+              200.0,
+              460.0,
+            );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           // Light status-bar content over the violet slab.
           value: SystemUiOverlayStyle.light,
@@ -223,8 +240,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                               children: [
                                 MediaQuery(
                                   data: MediaQuery.of(context).copyWith(
-                                    textScaler: MediaQuery.textScalerOf(context)
-                                        .clamp(maxScaleFactor: 1.25),
+                                    textScaler: MediaQuery.textScalerOf(
+                                      context,
+                                    ).clamp(maxScaleFactor: 1.25),
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -232,8 +250,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     children: [
                                       Text(
                                         AppL10n.of(context).t(
-                                            'Место, где\nначинается',
-                                            'Мұнда\nбасталады'),
+                                          'Место, где\nначинается',
+                                          'Мұнда\nбасталады',
+                                        ),
                                         style: SKTextStyles.d2.copyWith(
                                           color: SKColors.grape800,
                                         ),
@@ -252,8 +271,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 const SizedBox(height: SK.s4),
                                 Text(
                                   AppL10n.of(context).t(
-                                      'Войдите, чтобы открыть семейный аккаунт и билеты.',
-                                      'Отбасылық аккаунт пен билеттерді ашу үшін кіріңіз.'),
+                                    'Войдите, чтобы открыть семейный аккаунт и билеты.',
+                                    'Отбасылық аккаунт пен билеттерді ашу үшін кіріңіз.',
+                                  ),
                                   style: SKTextStyles.bodyL.copyWith(
                                     color: colors.textSecondary,
                                   ),
@@ -266,10 +286,12 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   PrimaryButton(
                                     key: const ValueKey('sign-in-google'),
                                     label: AppL10n.of(context).t(
-                                        'Продолжить с Google',
-                                        'Google-мен жалғастыру'),
-                                    onPressed:
-                                        loading ? null : _signInWithGoogle,
+                                      'Продолжить с Google',
+                                      'Google-мен жалғастыру',
+                                    ),
+                                    onPressed: loading
+                                        ? null
+                                        : _signInWithGoogle,
                                     icon: Icons.account_circle_outlined,
                                   ),
                                 if (Theme.of(context).platform ==
@@ -280,18 +302,21 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   // logo, same size and weight as Google.
                                   SignInWithAppleButton(
                                     key: const ValueKey('sign-in-apple'),
-                                    text: AppL10n.of(context).t(
-                                        'Продолжить с Apple', 'Apple-мен кіру'),
+                                    text: AppL10n.of(
+                                      context,
+                                    ).t('Продолжить с Apple', 'Apple-мен кіру'),
                                     height: SKSpacing.tapTarget,
-                                    style: Theme.of(context).brightness ==
+                                    style:
+                                        Theme.of(context).brightness ==
                                             Brightness.dark
                                         ? SignInWithAppleButtonStyle.white
                                         : SignInWithAppleButtonStyle.black,
                                     borderRadius: const BorderRadius.all(
                                       Radius.circular(SKRadius.pill),
                                     ),
-                                    onPressed:
-                                        loading ? null : _signInWithApple,
+                                    onPressed: loading
+                                        ? null
+                                        : _signInWithApple,
                                   ),
                                 ],
                                 // WhatsApp code sign-in: opt-in per build, secondary to
@@ -301,29 +326,32 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   BBPillButton(
                                     key: const ValueKey('phone-signin-open'),
                                     label: AppL10n.of(context).t(
-                                        'Войти по номеру (WhatsApp)',
-                                        'Нөмір арқылы кіру (WhatsApp)'),
+                                      'Войти по номеру (WhatsApp)',
+                                      'Нөмір арқылы кіру (WhatsApp)',
+                                    ),
                                     icon: Icons.chat_outlined,
                                     variant: BBButtonVariant.outline,
                                     onPressed: loading
                                         ? null
                                         : () => showPhoneOtpSheet(
-                                              context,
-                                              title: AppL10n.of(context).t(
-                                                  'Вход по номеру',
-                                                  'Нөмір арқылы кіру'),
-                                              requestCode: (phone, locale) =>
-                                                  _auth.requestPhoneSignInCode(
-                                                      phone: phone,
-                                                      locale: locale),
-                                              verifyCode: (challenge, code) =>
-                                                  _auth.verifyPhoneSignIn(
-                                                phone: challenge.phone,
-                                                verificationId:
-                                                    challenge.verificationId,
-                                                code: code,
-                                              ),
+                                            context,
+                                            title: AppL10n.of(context).t(
+                                              'Вход по номеру',
+                                              'Нөмір арқылы кіру',
                                             ),
+                                            requestCode: (phone, locale) =>
+                                                _auth.requestPhoneSignInCode(
+                                                  phone: phone,
+                                                  locale: locale,
+                                                ),
+                                            verifyCode: (challenge, code) =>
+                                                _auth.verifyPhoneSignIn(
+                                                  phone: challenge.phone,
+                                                  verificationId:
+                                                      challenge.verificationId,
+                                                  code: code,
+                                                ),
+                                          ),
                                   ),
                                 ],
                                 // Auth V2 phone + password: entry exists only behind
@@ -345,30 +373,31 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   BBPillButton(
                                     key: const ValueKey('phone-password-open'),
                                     label: AppL10n.of(context).t(
-                                        'Войти по номеру и паролю',
-                                        'Нөмір мен құпиясөз арқылы кіру'),
+                                      'Войти по номеру и паролю',
+                                      'Нөмір мен құпиясөз арқылы кіру',
+                                    ),
                                     icon: Icons.phone_outlined,
                                     variant: BBButtonVariant.outline,
                                     onPressed: loading
                                         ? null
                                         : () => Navigator.of(context).push(
-                                              MaterialPageRoute<void>(
-                                                builder: (_) =>
-                                                    PhonePasswordFlowPage(
-                                                  controller: _auth,
-                                                  consentVersion: AppEnvironment
-                                                      .privacyConsentVersion,
-                                                  secretScreen:
-                                                      PlatformSecretScreen(),
-                                                  recoveryPageBuilder:
-                                                      _recoveryBuilder(),
-                                                  initialStep:
-                                                      _auth.sessionDisplaced
-                                                          ? PhoneV2Step.resume
-                                                          : PhoneV2Step.phone,
-                                                ),
-                                              ),
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  PhonePasswordFlowPage(
+                                                    controller: _auth,
+                                                    consentVersion: AppEnvironment
+                                                        .privacyConsentVersion,
+                                                    secretScreen:
+                                                        PlatformSecretScreen(),
+                                                    recoveryPageBuilder:
+                                                        _recoveryBuilder(),
+                                                    initialStep:
+                                                        _auth.sessionDisplaced
+                                                        ? PhoneV2Step.resume
+                                                        : PhoneV2Step.phone,
+                                                  ),
                                             ),
+                                          ),
                                   ),
                                 ],
                                 _legalLinks(context),
@@ -382,9 +411,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                       onPressed: loading
                                           ? null
                                           : () => showDevLoginSheet(
-                                                context,
-                                                _auth,
-                                              ),
+                                              context,
+                                              _auth,
+                                            ),
                                       child: const Text('Dev-вход (локально)'),
                                     ),
                                   ),

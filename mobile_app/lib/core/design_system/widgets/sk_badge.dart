@@ -4,12 +4,7 @@ import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
 class SkBadge extends StatelessWidget {
-  const SkBadge({
-    super.key,
-    required this.label,
-    this.color,
-    this.bgColor,
-  });
+  const SkBadge({super.key, required this.label, this.color, this.bgColor});
 
   final String label;
   final Color? color;
@@ -29,9 +24,9 @@ class SkBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color ?? c.textPrimary,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: color ?? c.textPrimary),
       ),
     );
   }

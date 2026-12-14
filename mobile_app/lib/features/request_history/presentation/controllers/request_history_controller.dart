@@ -13,9 +13,8 @@ enum RequestHistoryViewStatus {
 }
 
 class RequestHistoryController extends ChangeNotifier {
-  RequestHistoryController({
-    required RequestHistoryRepository repository,
-  }) : _repository = repository;
+  RequestHistoryController({required RequestHistoryRepository repository})
+    : _repository = repository;
 
   final RequestHistoryRepository _repository;
 

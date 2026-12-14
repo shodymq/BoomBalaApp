@@ -12,8 +12,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const bool _diagRequested =
-    bool.fromEnvironment('SECURE_STORAGE_DIAG', defaultValue: false);
+const bool _diagRequested = bool.fromEnvironment(
+  'SECURE_STORAGE_DIAG',
+  defaultValue: false,
+);
 
 /// The plugin instance every storage site uses. In a debug build with
 /// `SECURE_STORAGE_DIAG=true` it is wrapped by [DiagnosticSecureStorage].
@@ -34,12 +36,18 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
   final FlutterSecureStorage _inner;
 
   void _log(String op, String key, String outcome, int ms) {
-    debugPrint('SSDIAG t=${_sinceStart.elapsedMilliseconds}ms op=$op '
-        'key=${_maskKey(key)} outcome=$outcome took=${ms}ms');
+    debugPrint(
+      'SSDIAG t=${_sinceStart.elapsedMilliseconds}ms op=$op '
+      'key=${_maskKey(key)} outcome=$outcome took=${ms}ms',
+    );
   }
 
-  Future<T> _timed<T>(String op, String key, Future<T> Function() run,
-      String Function(T) describe) async {
+  Future<T> _timed<T>(
+    String op,
+    String key,
+    Future<T> Function() run,
+    String Function(T) describe,
+  ) async {
     final w = Stopwatch()..start();
     _log(op, key, 'start', 0);
     try {
@@ -65,21 +73,21 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) =>
-      _timed(
-        'write',
-        key,
-        () => _inner.write(
-            key: key,
-            value: value,
-            iOptions: iOptions,
-            aOptions: aOptions,
-            lOptions: lOptions,
-            webOptions: webOptions,
-            mOptions: mOptions,
-            wOptions: wOptions),
-        (_) => 'ok(len=${value?.length ?? 0})',
-      );
+  }) => _timed(
+    'write',
+    key,
+    () => _inner.write(
+      key: key,
+      value: value,
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    ),
+    (_) => 'ok(len=${value?.length ?? 0})',
+  );
 
   @override
   Future<String?> read({
@@ -90,20 +98,20 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) =>
-      _timed(
-        'read',
-        key,
-        () => _inner.read(
-            key: key,
-            iOptions: iOptions,
-            aOptions: aOptions,
-            lOptions: lOptions,
-            webOptions: webOptions,
-            mOptions: mOptions,
-            wOptions: wOptions),
-        (v) => v == null ? 'absent' : 'present(len=${v.length})',
-      );
+  }) => _timed(
+    'read',
+    key,
+    () => _inner.read(
+      key: key,
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    ),
+    (v) => v == null ? 'absent' : 'present(len=${v.length})',
+  );
 
   @override
   Future<void> delete({
@@ -114,20 +122,20 @@ class DiagnosticSecureStorage implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) =>
-      _timed(
-        'delete',
-        key,
-        () => _inner.delete(
-            key: key,
-            iOptions: iOptions,
-            aOptions: aOptions,
-            lOptions: lOptions,
-            webOptions: webOptions,
-            mOptions: mOptions,
-            wOptions: wOptions),
-        (_) => 'ok',
-      );
+  }) => _timed(
+    'delete',
+    key,
+    () => _inner.delete(
+      key: key,
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    ),
+    (_) => 'ok',
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) {

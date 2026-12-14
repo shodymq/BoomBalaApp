@@ -2,7 +2,11 @@
 /// /mobile/me/sign-in-methods). Google and Apple are Clerk identities; the
 /// verified phone lives on the account itself.
 class SignInIdentity {
-  const SignInIdentity({required this.id, required this.method, this.createdAt});
+  const SignInIdentity({
+    required this.id,
+    required this.method,
+    this.createdAt,
+  });
 
   final String id;
 
@@ -52,8 +56,8 @@ class SignInMethodsException implements Exception {
 /// a NEW Google/Apple sign-in, or a WhatsApp re-auth code.
 class SignInProof {
   const SignInProof.clerk(String this.clerkSessionToken)
-      : phoneVerificationId = null,
-        phoneCode = null;
+    : phoneVerificationId = null,
+      phoneCode = null;
 
   const SignInProof.phone({
     required String this.phoneVerificationId,
@@ -65,10 +69,11 @@ class SignInProof {
   final String? phoneCode;
 
   Map<String, String> toJson() => {
-        if (clerkSessionToken != null) 'clerkSessionToken': clerkSessionToken!,
-        if (phoneVerificationId != null) 'phoneVerificationId': phoneVerificationId!,
-        if (phoneCode != null) 'phoneCode': phoneCode!,
-      };
+    if (clerkSessionToken != null) 'clerkSessionToken': clerkSessionToken!,
+    if (phoneVerificationId != null)
+      'phoneVerificationId': phoneVerificationId!,
+    if (phoneCode != null) 'phoneCode': phoneCode!,
+  };
 }
 
 abstract interface class SignInMethodsRepository {

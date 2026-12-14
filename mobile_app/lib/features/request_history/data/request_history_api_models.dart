@@ -49,7 +49,8 @@ class RequestHistoryItemDto {
       id: json['id'] as String? ?? '',
       type: json['type'] as String? ?? '',
       status: json['status'] as String? ?? '',
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0).toUtc(),
       requestedDate: _parseDate(json['requestedDate'] as String?),
       guestCount: (json['guestCount'] as num?)?.toInt(),

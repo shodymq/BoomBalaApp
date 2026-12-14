@@ -9,10 +9,7 @@ abstract class RequestHistoryFetchResult {
 }
 
 class RequestHistoryFetchSuccess extends RequestHistoryFetchResult {
-  const RequestHistoryFetchSuccess({
-    required this.items,
-    required this.total,
-  });
+  const RequestHistoryFetchSuccess({required this.items, required this.total});
 
   final List<RequestHistoryItem> items;
   final int total;

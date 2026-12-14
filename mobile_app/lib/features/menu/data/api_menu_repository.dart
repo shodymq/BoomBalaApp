@@ -4,9 +4,7 @@ import '../domain/menu_repository.dart';
 import 'menu_api_models.dart';
 
 class ApiMenuRepository implements MenuRepository {
-  ApiMenuRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiMenuRepository({required ApiClient apiClient}) : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

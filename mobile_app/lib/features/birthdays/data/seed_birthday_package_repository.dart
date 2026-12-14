@@ -11,9 +11,7 @@ class SeedBirthdayPackageRepository implements BirthdayPackageRepository {
   }
 
   @override
-  Future<List<BirthdayPackage>> listPackages({
-    String? branchId,
-  }) async {
+  Future<List<BirthdayPackage>> listPackages({String? branchId}) async {
     return birthdayPackageSeedData;
   }
 }

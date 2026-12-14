@@ -77,9 +77,7 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                   children: [
                     if (isFeatured && !compact)
                       Container(
-                        margin: const EdgeInsets.only(
-                          bottom: SKSpacing.x3,
-                        ),
+                        margin: const EdgeInsets.only(bottom: SKSpacing.x3),
                         padding: const EdgeInsets.symmetric(
                           horizontal: SKSpacing.x3,
                           vertical: SKSpacing.x2,
@@ -143,9 +141,7 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                       const SizedBox(height: SKSpacing.x3),
                       ...normalizedHighlights.map(
                         (highlight) => Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: SKSpacing.x1,
-                          ),
+                          padding: const EdgeInsets.only(bottom: SKSpacing.x1),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

@@ -83,10 +83,7 @@ class GlassContainer extends StatelessWidget {
                 ),
               ),
             ),
-          Padding(
-            padding: padding ?? EdgeInsets.zero,
-            child: child,
-          ),
+          Padding(padding: padding ?? EdgeInsets.zero, child: child),
         ],
       ),
     );

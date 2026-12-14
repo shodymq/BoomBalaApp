@@ -25,7 +25,8 @@ Future<void> showTicketPricesSheet(
     builder: (ctx, scroll) => TicketPricesBody(
       scroll: scroll,
       repository: repository ?? ServiceRegistry.ticketConfigRepository,
-      rulesRepository: rulesRepository ??
+      rulesRepository:
+          rulesRepository ??
           ApiPricesRulesRepository(apiClient: ServiceRegistry.apiClient),
     ),
   );
@@ -64,8 +65,9 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
     }
   }
 
-  Future<BranchTicketConfig> _load() => widget.repository
-      .getForBranch(ServiceRegistry.selectedBranchController.selectedBranch.id);
+  Future<BranchTicketConfig> _load() => widget.repository.getForBranch(
+    ServiceRegistry.selectedBranchController.selectedBranch.id,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -75,13 +77,19 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
     // The sheet shell already scrolls (it owns the ScrollController).
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-          SKSpacing.x5, SKSpacing.x2, SKSpacing.x5, SKSpacing.x6),
+        SKSpacing.x5,
+        SKSpacing.x2,
+        SKSpacing.x5,
+        SKSpacing.x6,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l.t('Билеты покупаются в центре на кассе. Онлайн-оплата пока недоступна.',
-                'Билеттер орталықтағы кассада сатылады. Онлайн төлем әзірге қолжетімсіз.'),
+            l.t(
+              'Билеты покупаются в центре на кассе. Онлайн-оплата пока недоступна.',
+              'Билеттер орталықтағы кассада сатылады. Онлайн төлем әзірге қолжетімсіз.',
+            ),
             style: SKTextStyles.body.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: SKSpacing.x4),
@@ -95,62 +103,74 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
                 );
               }
               if (snap.hasError || snap.data == null) {
-                return Column(children: [
-                  Text(
-                    l.t('Не удалось загрузить цены. Уточните их на кассе или по телефону филиала.',
-                        'Бағаларды жүктеу мүмкін болмады. Оларды кассада немесе филиал телефоны бойынша нақтылаңыз.'),
-                    style: SKTextStyles.body,
-                  ),
-                  const SizedBox(height: SKSpacing.x3),
-                  SecondaryButton(
-                    label: l.t('Повторить', 'Қайталау'),
-                    onPressed: () => setState(() => _future = _load()),
-                  ),
-                ]);
+                return Column(
+                  children: [
+                    Text(
+                      l.t(
+                        'Не удалось загрузить цены. Уточните их на кассе или по телефону филиала.',
+                        'Бағаларды жүктеу мүмкін болмады. Оларды кассада немесе филиал телефоны бойынша нақтылаңыз.',
+                      ),
+                      style: SKTextStyles.body,
+                    ),
+                    const SizedBox(height: SKSpacing.x3),
+                    SecondaryButton(
+                      label: l.t('Повторить', 'Қайталау'),
+                      onPressed: () => setState(() => _future = _load()),
+                    ),
+                  ],
+                );
               }
               final cfg = snap.data!;
               if (cfg.items.isEmpty) {
                 return Text(
-                  l.t('Для этого филиала цены пока не опубликованы.',
-                      'Бұл филиал үшін бағалар әзірге жарияланбаған.'),
+                  l.t(
+                    'Для этого филиала цены пока не опубликованы.',
+                    'Бұл филиал үшін бағалар әзірге жарияланбаған.',
+                  ),
                   style: SKTextStyles.body,
                 );
               }
               return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final item in cfg.items)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: SKSpacing.x3),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(item.title, style: SKTextStyles.h3),
-                                  if (item.description.trim().isNotEmpty)
-                                    Text(item.description,
-                                        style: SKTextStyles.body
-                                            .copyWith(color: c.textSecondary)),
-                                ],
-                              ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final item in cfg.items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: SKSpacing.x3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.title, style: SKTextStyles.h3),
+                                if (item.description.trim().isNotEmpty)
+                                  Text(
+                                    item.description,
+                                    style: SKTextStyles.body.copyWith(
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(width: SKSpacing.x3),
-                            Text('${item.priceTenge} ₸',
-                                style: SKTextStyles.h3),
-                          ],
+                          ),
+                          const SizedBox(width: SKSpacing.x3),
+                          Text('${item.priceTenge} ₸', style: SKTextStyles.h3),
+                        ],
+                      ),
+                    ),
+                  for (final note in cfg.notes)
+                    Padding(
+                      padding: const EdgeInsets.only(top: SKSpacing.x1),
+                      child: Text(
+                        note,
+                        style: SKTextStyles.body.copyWith(
+                          color: c.textSecondary,
                         ),
                       ),
-                    for (final note in cfg.notes)
-                      Padding(
-                        padding: const EdgeInsets.only(top: SKSpacing.x1),
-                        child: Text(note,
-                            style: SKTextStyles.body
-                                .copyWith(color: c.textSecondary)),
-                      ),
-                  ]);
+                    ),
+                ],
+              );
             },
           ),
           FutureBuilder<List<String>>(
@@ -163,8 +183,10 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l.t('Правила посещения', 'Келу ережелері'),
-                        style: SKTextStyles.h3),
+                    Text(
+                      l.t('Правила посещения', 'Келу ережелері'),
+                      style: SKTextStyles.h3,
+                    ),
                     const SizedBox(height: SKSpacing.x2),
                     for (final rule in rules)
                       Padding(
@@ -180,8 +202,10 @@ class _TicketPricesBodyState extends State<TicketPricesBody> {
           if (branch.address.trim().isNotEmpty)
             Text(branch.address, style: SKTextStyles.body),
           if (branch.workingHours.trim().isNotEmpty)
-            Text(branch.workingHours,
-                style: SKTextStyles.body.copyWith(color: c.textSecondary)),
+            Text(
+              branch.workingHours,
+              style: SKTextStyles.body.copyWith(color: c.textSecondary),
+            ),
           const SizedBox(height: SKSpacing.x4),
           PrimaryButton(
             label: l.t('Контакты филиала', 'Филиал байланыстары'),

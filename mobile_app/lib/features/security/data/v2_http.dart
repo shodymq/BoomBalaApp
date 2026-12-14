@@ -18,8 +18,8 @@ class V2Http {
     required this.sessionStorage,
     DateTime Function()? now,
     this.onUnauthorized,
-  })  : _api = apiClient,
-        now = now ?? DateTime.now;
+  }) : _api = apiClient,
+       now = now ?? DateTime.now;
 
   final ApiClient _api;
   final MobileAuthSessionStorage sessionStorage;
@@ -49,14 +49,13 @@ class V2Http {
     bool authed = true,
     bool tryBearer = false,
     Map<String, String>? headers,
-  }) =>
-      _send(
-        authed,
-        tryBearer: tryBearer,
-        extra: headers,
-        mutation: true,
-        (h) => _api.postJson(path, body: body, headers: h),
-      );
+  }) => _send(
+    authed,
+    tryBearer: tryBearer,
+    extra: headers,
+    mutation: true,
+    (h) => _api.postJson(path, body: body, headers: h),
+  );
 
   Future<ApiClientResponse> delete(String path) =>
       _send(true, mutation: true, (h) => _api.deleteJson(path, headers: h));

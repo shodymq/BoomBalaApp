@@ -1,9 +1,5 @@
 class MobileAuthUser {
-  const MobileAuthUser({
-    required this.id,
-    this.phone,
-    this.email,
-  });
+  const MobileAuthUser({required this.id, this.phone, this.email});
 
   final String id;
   final String? phone;

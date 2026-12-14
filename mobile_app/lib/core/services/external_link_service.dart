@@ -7,7 +7,8 @@ abstract final class ExternalLinkService {
 
   static Future<bool> openWhatsApp(String phone) {
     return _launchUri(
-        Uri.parse('https://wa.me/${_normalizeWhatsAppPhone(phone)}'));
+      Uri.parse('https://wa.me/${_normalizeWhatsAppPhone(phone)}'),
+    );
   }
 
   static Future<bool> openMap(String url) {

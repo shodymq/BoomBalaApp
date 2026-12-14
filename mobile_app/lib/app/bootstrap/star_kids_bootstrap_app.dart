@@ -7,10 +7,7 @@ import '../app.dart';
 import '../config/app_environment.dart';
 
 class StarKidsBootstrapApp extends StatefulWidget {
-  const StarKidsBootstrapApp({
-    super.key,
-    required this.initialize,
-  });
+  const StarKidsBootstrapApp({super.key, required this.initialize});
 
   final Future<void> Function() initialize;
 

@@ -7,8 +7,10 @@ class SkFormCard extends StatelessWidget {
   const SkFormCard({
     super.key,
     required this.children,
-    this.padding =
-        const EdgeInsets.symmetric(horizontal: SK.s5, vertical: SK.s2),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: SK.s5,
+      vertical: SK.s2,
+    ),
   });
 
   final List<Widget> children;

@@ -31,14 +31,16 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
   @override
   void initState() {
     super.initState();
-    _c = PasswordChangeController(
-      repository: widget.deps.security,
-      policy: widget.deps.config.passwordPolicy,
-      onBundle: (r) => widget.deps.auth.applyBundleResult(r),
-      onOutcomeUnknown: () => widget.deps.auth.reconcileAfterPasswordChange(),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    _c =
+        PasswordChangeController(
+          repository: widget.deps.security,
+          policy: widget.deps.config.passwordPolicy,
+          onBundle: (r) => widget.deps.auth.applyBundleResult(r),
+          onOutcomeUnknown: () =>
+              widget.deps.auth.reconcileAfterPasswordChange(),
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
   }
 
   @override
@@ -54,11 +56,15 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
     final policy = widget.deps.config.passwordPolicy;
     switch (_c.validateNew(_next.text)) {
       case PasswordProblem.tooShort:
-        return l.t('Минимум ${policy.minLength} символов.',
-            'Кемінде ${policy.minLength} таңба.');
+        return l.t(
+          'Минимум ${policy.minLength} символов.',
+          'Кемінде ${policy.minLength} таңба.',
+        );
       case PasswordProblem.tooLong:
-        return l.t('Не больше ${policy.maxLength} символов.',
-            '${policy.maxLength} таңбадан аспауы керек.');
+        return l.t(
+          'Не больше ${policy.maxLength} символов.',
+          '${policy.maxLength} таңбадан аспауы керек.',
+        );
       case null:
         return null;
     }
@@ -77,8 +83,9 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
       now: widget.deps.now,
       title: l.t('Подтвердите текущий пароль', 'Ағымдағы құпиясөзді растаңыз'),
       explanation: l.t(
-          'Введите текущий пароль. Это не восстановление забытого пароля.',
-          'Ағымдағы құпиясөзді енгізіңіз. Бұл ұмытқан құпиясөзді қалпына келтіру емес.'),
+        'Введите текущий пароль. Это не восстановление забытого пароля.',
+        'Ағымдағы құпиясөзді енгізіңіз. Бұл ұмытқан құпиясөзді қалпына келтіру емес.',
+      ),
     );
     if (proof == null || !mounted) return;
     await _c.submit(proof: proof, newPassword: _next.text);
@@ -92,7 +99,9 @@ class _PasswordChangePageState extends State<PasswordChangePage> {
       return PhoneV2Scaffold(
         title: l.t('Пароль изменён', 'Құпиясөз өзгертілді'),
         subtitle: l.t(
-            'Новый пароль уже действует.', 'Жаңа құпиясөз қолданылып жатыр.'),
+          'Новый пароль уже действует.',
+          'Жаңа құпиясөз қолданылып жатыр.',
+        ),
         children: [
           PhoneV2PrimaryButton(
             key: const ValueKey('pwchange-done'),

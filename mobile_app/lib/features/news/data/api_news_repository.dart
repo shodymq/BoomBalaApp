@@ -9,9 +9,7 @@ import '../domain/news_repository.dart';
 import 'news_api_models.dart';
 
 class ApiNewsRepository implements NewsRepository {
-  ApiNewsRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiNewsRepository({required ApiClient apiClient}) : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
@@ -57,9 +55,7 @@ class ApiNewsRepository implements NewsRepository {
     final response = await _guard(
       () => _apiClient.postJson(
         '/news/$newsId/events',
-        body: {
-          'event_type': eventType.name,
-        },
+        body: {'event_type': eventType.name},
       ),
     );
 
@@ -113,10 +109,7 @@ class NewsApiException implements Exception {
 }
 
 class NewsNetworkException extends NewsApiException {
-  const NewsNetworkException(
-    super.message, [
-    this.cause,
-  ]);
+  const NewsNetworkException(super.message, [this.cause]);
 
   final Object? cause;
 }

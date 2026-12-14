@@ -43,7 +43,8 @@ class StarKidsMediaImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedSource = resolveMediaImageSource(source) ??
+    final resolvedSource =
+        resolveMediaImageSource(source) ??
         resolveMediaImageSource(fallbackSource);
 
     if (resolvedSource == null) {
@@ -108,9 +109,7 @@ class _MediaPlaceholder extends StatelessWidget {
     final c = SKTheme.of(context).colors;
     return DecoratedBox(
       decoration: BoxDecoration(color: c.elevated),
-      child: Center(
-        child: Icon(Icons.image_rounded, color: c.textSecondary),
-      ),
+      child: Center(child: Icon(Icons.image_rounded, color: c.textSecondary)),
     );
   }
 }

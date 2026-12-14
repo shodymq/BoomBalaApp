@@ -32,7 +32,8 @@ Future<void> main() async {
   // before the first frame (which held the native splash forever).
   final root = resolveRootApp(
     validate: AppEnvironment.validateReleaseConfiguration,
-    app: () => const StarKidsBootstrapApp(initialize: ServiceRegistry.bootstrap),
+    app: () =>
+        const StarKidsBootstrapApp(initialize: ServiceRegistry.bootstrap),
   );
   if (root is ConfigurationErrorApp) {
     runApp(root);

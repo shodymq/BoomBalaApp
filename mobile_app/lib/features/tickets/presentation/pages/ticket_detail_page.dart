@@ -118,8 +118,9 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
       _qrErrorMessage = null;
     });
     try {
-      final payload =
-          await _repository.getIssuedTicketQrPayload(widget.ticketId);
+      final payload = await _repository.getIssuedTicketQrPayload(
+        widget.ticketId,
+      );
       if (!mounted) return;
       setState(() {
         _qrPayload = payload;
@@ -345,8 +346,10 @@ class _QrSection extends StatelessWidget {
         ),
         const SizedBox(height: SKSpacing.x3),
         Text(
-          AppL10n.of(context).t('Покажите QR сотруднику на входе.',
-              'QR кодты кіреберісте қызметкерге көрсетіңіз.'),
+          AppL10n.of(context).t(
+            'Покажите QR сотруднику на входе.',
+            'QR кодты кіреберісте қызметкерге көрсетіңіз.',
+          ),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),

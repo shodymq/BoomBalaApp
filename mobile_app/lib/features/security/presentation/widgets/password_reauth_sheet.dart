@@ -122,8 +122,10 @@ class _PasswordReauthSheetState extends State<PasswordReauthSheet> {
             const SizedBox(height: SK.s2),
             Text(
               widget.explanation ??
-                  l.t('Введите пароль, чтобы подтвердить, что это вы.',
-                      'Бұл сіз екеніңізді растау үшін құпиясөзді енгізіңіз.'),
+                  l.t(
+                    'Введите пароль, чтобы подтвердить, что это вы.',
+                    'Бұл сіз екеніңізді растау үшін құпиясөзді енгізіңіз.',
+                  ),
               style: SKTextStyles.body.copyWith(color: colors.textSecondary),
             ),
             const SizedBox(height: SK.s4),
@@ -153,7 +155,8 @@ class _PasswordReauthSheetState extends State<PasswordReauthSheet> {
             if (error != null) ...[
               const SizedBox(height: SK.s3),
               PhoneV2ErrorText(
-                  securityErrorText(l, error, secondsLeft: _c.secondsLeft)),
+                securityErrorText(l, error, secondsLeft: _c.secondsLeft),
+              ),
             ],
             const SizedBox(height: SK.s4),
             PhoneV2PrimaryButton(

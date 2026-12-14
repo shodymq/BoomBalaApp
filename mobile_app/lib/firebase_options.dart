@@ -35,9 +35,9 @@ class DefaultFirebaseOptions {
       TargetPlatform.iOS => _ios,
       TargetPlatform.macOS => _macos,
       _ => throw UnsupportedError(
-          'DefaultFirebaseOptions are not supported for this platform.\n'
-          'Configure a client app for this platform before enabling Firebase.',
-        ),
+        'DefaultFirebaseOptions are not supported for this platform.\n'
+        'Configure a client app for this platform before enabling Firebase.',
+      ),
     };
   }
 

@@ -20,30 +20,33 @@ class StarKidsRootNavigation extends StatefulWidget {
 
 class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
   List<GlassNavItem> _items(AppL10n l) => <GlassNavItem>[
-        GlassNavItem(
-            id: 'home',
-            icon: Icons.home_rounded,
-            label: l.t('Главная', 'Басты')),
-        GlassNavItem(
-          id: 'tickets',
-          icon: Icons.confirmation_num_rounded,
-          label: l.t('Билеты', 'Билеттер'),
-        ),
-        const GlassNavItem(
-          id: 'actions',
-          icon: Icons.qr_code_rounded,
-          label: 'QR',
-          prominent: true,
-        ),
-        GlassNavItem(
-            id: 'birthdays',
-            icon: Icons.cake_rounded,
-            label: l.t('Праздники', 'Мерекелер')),
-        GlassNavItem(
-            id: 'profile',
-            icon: Icons.person_rounded,
-            label: l.t('Профиль', 'Профиль')),
-      ];
+    GlassNavItem(
+      id: 'home',
+      icon: Icons.home_rounded,
+      label: l.t('Главная', 'Басты'),
+    ),
+    GlassNavItem(
+      id: 'tickets',
+      icon: Icons.confirmation_num_rounded,
+      label: l.t('Билеты', 'Билеттер'),
+    ),
+    const GlassNavItem(
+      id: 'actions',
+      icon: Icons.qr_code_rounded,
+      label: 'QR',
+      prominent: true,
+    ),
+    GlassNavItem(
+      id: 'birthdays',
+      icon: Icons.cake_rounded,
+      label: l.t('Праздники', 'Мерекелер'),
+    ),
+    GlassNavItem(
+      id: 'profile',
+      icon: Icons.person_rounded,
+      label: l.t('Профиль', 'Профиль'),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {

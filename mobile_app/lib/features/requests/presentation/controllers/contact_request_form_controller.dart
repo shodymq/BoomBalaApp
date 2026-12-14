@@ -6,28 +6,21 @@ import '../../domain/contact_request_repository.dart';
 import '../../domain/contact_request_submission.dart';
 import '../formatters/kz_phone_input_formatter.dart';
 
-enum ContactRequestSubmissionStatus {
-  idle,
-  submitting,
-  success,
-  error,
-}
+enum ContactRequestSubmissionStatus { idle, submitting, success, error }
 
 class ContactRequestFormController extends ChangeNotifier {
   ContactRequestFormController({
     required ContactRequestRepository repository,
     String? initialMessage,
-  })  : _repository = repository,
-        _initialMessage = _normalizeOptionalStatic(initialMessage) {
+  }) : _repository = repository,
+       _initialMessage = _normalizeOptionalStatic(initialMessage) {
     final initialMessageValue = _initialMessage;
     if (initialMessageValue != null) {
       messageController.text = initialMessageValue;
     }
   }
 
-  static final RegExp _emailPattern = RegExp(
-    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-  );
+  static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   final ContactRequestRepository _repository;
   final String? _initialMessage;

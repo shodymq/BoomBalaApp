@@ -20,10 +20,7 @@ Route<T> buildStarKidsPageRoute<T>({
   required Widget page,
   required RouteSettings settings,
 }) {
-  return CupertinoPageRoute<T>(
-    settings: settings,
-    builder: (_) => page,
-  );
+  return CupertinoPageRoute<T>(settings: settings, builder: (_) => page);
 }
 
 /// Sibling root destinations (Home / Tickets / Birthdays / Profile) are on
@@ -266,10 +263,8 @@ class _StarKidsPressEffectState extends State<StarKidsPressEffect>
       onPointerCancel: (_) => _setPressed(false),
       child: AnimatedBuilder(
         animation: _scaleAnim,
-        builder: (context, child) => Transform.scale(
-          scale: _scaleAnim.value,
-          child: child,
-        ),
+        builder: (context, child) =>
+            Transform.scale(scale: _scaleAnim.value, child: child),
         child: widget.child,
       ),
     );

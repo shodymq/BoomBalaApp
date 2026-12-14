@@ -81,20 +81,29 @@ class _SignInMethodsSectionState extends State<SignInMethodsSection> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.t('Отвязать ${_label(i.method)}?',
-            '${_label(i.method)} ажырату керек пе?')),
-        content: Text(l.t(
+        title: Text(
+          l.t(
+            'Отвязать ${_label(i.method)}?',
+            '${_label(i.method)} ажырату керек пе?',
+          ),
+        ),
+        content: Text(
+          l.t(
             'Войти через этот способ больше не получится. Потребуется свежий вход через ${_label(i.method)}.',
-            'Бұл тәсілмен енді кіру мүмкін болмайды. ${_label(i.method)} арқылы жаңа кіру қажет.')),
+            'Бұл тәсілмен енді кіру мүмкін болмайды. ${_label(i.method)} арқылы жаңа кіру қажет.',
+          ),
+        ),
         actions: [
           TextButton(
-              key: const ValueKey('confirm-cancel'),
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l.t('Отмена', 'Бас тарту'))),
+            key: const ValueKey('confirm-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.t('Отмена', 'Бас тарту')),
+          ),
           TextButton(
-              key: const ValueKey('confirm-ok'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l.t('Отвязать', 'Ажырату'))),
+            key: const ValueKey('confirm-ok'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.t('Отвязать', 'Ажырату')),
+          ),
         ],
       ),
     );
@@ -128,9 +137,11 @@ class _SignInMethodsSectionState extends State<SignInMethodsSection> {
           Row(
             children: [
               Expanded(
-                child: Text(_methodText(l, i.method),
-                    key: ValueKey('sec-method-${i.id}'),
-                    style: SKTextStyles.body.copyWith(color: c.textPrimary)),
+                child: Text(
+                  _methodText(l, i.method),
+                  key: ValueKey('sec-method-${i.id}'),
+                  style: SKTextStyles.body.copyWith(color: c.textPrimary),
+                ),
               ),
               if (controller != null &&
                   (i.method == 'google' || i.method == 'apple') &&
@@ -147,9 +158,12 @@ class _SignInMethodsSectionState extends State<SignInMethodsSection> {
         if (controller != null &&
             methods.identities.length == 1 &&
             !methods.phoneSignIn)
-          SecurityNote(l.t(
+          SecurityNote(
+            l.t(
               'Это единственный способ входа, его нельзя отвязать.',
-              'Бұл жалғыз кіру тәсілі, оны ажыратуға болмайды.')),
+              'Бұл жалғыз кіру тәсілі, оны ажыратуға болмайды.',
+            ),
+          ),
         for (final s in linkable)
           PhoneV2PrimaryButton(
             key: ValueKey('sec-link-${s.methodId}'),
@@ -159,17 +173,19 @@ class _SignInMethodsSectionState extends State<SignInMethodsSection> {
             onPressed: () => _link(s),
           ),
         if (err != null)
-          Text(securityErrorText(l, err),
-              key: const ValueKey('sec-methods-error'),
-              style: SKTextStyles.body.copyWith(color: c.danger)),
+          Text(
+            securityErrorText(l, err),
+            key: const ValueKey('sec-methods-error'),
+            style: SKTextStyles.body.copyWith(color: c.danger),
+          ),
       ],
     );
   }
 
   static String _methodText(AppL10n l, String m) => switch (m) {
-        'google' => 'Google',
-        'apple' => 'Apple',
-        'phone' || 'whatsapp' => l.t('Телефон', 'Телефон'),
-        _ => l.t('Другой способ', 'Басқа тәсіл'),
-      };
+    'google' => 'Google',
+    'apple' => 'Apple',
+    'phone' || 'whatsapp' => l.t('Телефон', 'Телефон'),
+    _ => l.t('Другой способ', 'Басқа тәсіл'),
+  };
 }

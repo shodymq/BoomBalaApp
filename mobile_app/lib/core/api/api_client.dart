@@ -5,10 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 class ApiClient {
-  ApiClient({
-    required this.baseUrl,
-    http.Client? httpClient,
-  }) : _httpClient = httpClient ?? http.Client();
+  ApiClient({required this.baseUrl, http.Client? httpClient})
+    : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
   final http.Client _httpClient;
@@ -20,9 +18,7 @@ class ApiClient {
     final response = await _httpClient
         .get(
           _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Accept': 'application/json',
-          }, headers),
+          headers: _mergeHeaders(const {'Accept': 'application/json'}, headers),
         )
         .timeout(const Duration(seconds: 10));
 
@@ -105,9 +101,7 @@ class ApiClient {
     final response = await _httpClient
         .delete(
           _buildUri(path),
-          headers: _mergeHeaders(const {
-            'Accept': 'application/json',
-          }, headers),
+          headers: _mergeHeaders(const {'Accept': 'application/json'}, headers),
         )
         .timeout(const Duration(seconds: 10));
 
@@ -168,10 +162,7 @@ class ApiClient {
       return baseHeaders;
     }
 
-    return <String, String>{
-      ...baseHeaders,
-      ...additionalHeaders,
-    };
+    return <String, String>{...baseHeaders, ...additionalHeaders};
   }
 
   static Object? _decodeBody(String body) {
@@ -188,10 +179,7 @@ class ApiClient {
 }
 
 class ApiClientResponse {
-  const ApiClientResponse({
-    required this.statusCode,
-    required this.data,
-  });
+  const ApiClientResponse({required this.statusCode, required this.data});
 
   final int statusCode;
   final Object? data;

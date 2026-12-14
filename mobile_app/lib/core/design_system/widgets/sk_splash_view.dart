@@ -98,8 +98,10 @@ class _SkSplashViewState extends State<SkSplashView>
                         borderRadius: BorderRadius.circular(SKRadius.lg),
                       ),
                       child: const Padding(
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: BBLogo(height: 40),
                       ),
                     ),

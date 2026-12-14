@@ -61,10 +61,6 @@ class PublicFaqItemDto {
   }
 
   PublicFaqItem toDomain() {
-    return PublicFaqItem(
-      id: id,
-      question: question,
-      answer: answer,
-    );
+    return PublicFaqItem(id: id, question: question, answer: answer);
   }
 }

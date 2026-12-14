@@ -51,18 +51,15 @@ class _StarKidsAppState extends State<StarKidsApp> {
     super.initState();
     _accountStateCoordinator = AccountStateCoordinator(
       authListenable: ServiceRegistry.mobileAuthController,
-      readIdentity: () => _accountIdentity(
-        ServiceRegistry.mobileAuthController.session,
-      ),
+      readIdentity: () =>
+          _accountIdentity(ServiceRegistry.mobileAuthController.session),
       profileController: ServiceRegistry.profileController,
       childrenController: ServiceRegistry.childrenController,
       loyaltyController: ServiceRegistry.loyaltyController,
       clearAccountStorage: ServiceRegistry.localStorage.clearAccountScopedData,
     );
-    _paymentReturnSubscription =
-        ServiceRegistry.paymentReturnCoordinator.events.listen(
-      _handlePaymentReturn,
-    );
+    _paymentReturnSubscription = ServiceRegistry.paymentReturnCoordinator.events
+        .listen(_handlePaymentReturn);
     unawaited(ServiceRegistry.paymentReturnCoordinator.start());
   }
 
@@ -139,7 +136,11 @@ class _StarKidsAppState extends State<StarKidsApp> {
         final onboardingActive = isAuthenticated && onboarding.blocksApp;
         debugPrint(
           '[APP] rendering '
-          '${isAuthenticated ? 'home' : isBootstrapping ? 'loading' : 'auth'}',
+          '${isAuthenticated
+              ? 'home'
+              : isBootstrapping
+              ? 'loading'
+              : 'auth'}',
         );
 
         return MaterialApp(
@@ -189,10 +190,7 @@ class _StarKidsAppState extends State<StarKidsApp> {
             );
           },
           locale: Locale(settings.locale),
-          supportedLocales: const [
-            Locale('ru'),
-            Locale('kk'),
-          ],
+          supportedLocales: const [Locale('ru'), Locale('kk')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -200,11 +198,11 @@ class _StarKidsAppState extends State<StarKidsApp> {
           ],
           home: !isAuthenticated
               ? isBootstrapping
-                  ? const _AuthGateLoadingPage()
-                  : const SocialAuthGatePage()
+                    ? const _AuthGateLoadingPage()
+                    : const SocialAuthGatePage()
               : onboardingActive
-                  ? _onboardingGatePage(onboarding)
-                  : null,
+              ? _onboardingGatePage(onboarding)
+              : null,
           initialRoute: isAuthenticated && !onboardingActive
               ? _authenticatedInitialRoute(requestedLaunchRoute)
               : null,
@@ -320,7 +318,8 @@ class _AuthGateLoadingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final kk = Localizations.localeOf(context).languageCode == 'kk';
     return SkSplashView(
-        slowHint: kk ? kSecureStorageSlowHintKk : kSecureStorageSlowHintRu);
+      slowHint: kk ? kSecureStorageSlowHintKk : kSecureStorageSlowHintRu,
+    );
   }
 }
 

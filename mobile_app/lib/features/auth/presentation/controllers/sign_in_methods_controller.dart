@@ -10,7 +10,7 @@ import '../../domain/sign_in_methods.dart';
 /// in, so this layer has no UI or SDK dependency.
 class SignInMethodsController extends ChangeNotifier {
   SignInMethodsController({required SignInMethodsRepository repository})
-      : _repository = repository;
+    : _repository = repository;
 
   final SignInMethodsRepository _repository;
 
@@ -68,13 +68,14 @@ class SignInMethodsController extends ChangeNotifier {
     required String verificationId,
     required String code,
     required String freshClerkSessionToken,
-  }) =>
-      _run(() => _repository.changePhone(
-            phone: phone,
-            verificationId: verificationId,
-            code: code,
-            freshClerkSessionToken: freshClerkSessionToken,
-          ));
+  }) => _run(
+    () => _repository.changePhone(
+      phone: phone,
+      verificationId: verificationId,
+      code: code,
+      freshClerkSessionToken: freshClerkSessionToken,
+    ),
+  );
 
   void clearError() {
     if (_errorCode == null) return;

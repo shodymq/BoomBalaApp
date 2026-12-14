@@ -6,10 +6,10 @@ import 'mobile_auth_session_storage.dart';
 /// instruction to sign in again (`reauthenticationRequired:true`).
 class SessionBundleOutcome {
   const SessionBundleOutcome.replaced(MobileAuthSession this.session)
-      : reauthenticationRequired = false;
+    : reauthenticationRequired = false;
   const SessionBundleOutcome.reauthenticationRequired()
-      : session = null,
-        reauthenticationRequired = true;
+    : session = null,
+      reauthenticationRequired = true;
 
   final MobileAuthSession? session;
   final bool reauthenticationRequired;

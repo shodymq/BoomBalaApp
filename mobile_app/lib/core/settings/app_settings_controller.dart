@@ -6,7 +6,7 @@ import '../storage/local_storage.dart';
 /// Persists both to [LocalStorage] backed by [SharedPreferences].
 class AppSettingsController extends ChangeNotifier {
   AppSettingsController({required LocalStorage localStorage})
-      : _storage = localStorage;
+    : _storage = localStorage;
 
   final LocalStorage _storage;
 

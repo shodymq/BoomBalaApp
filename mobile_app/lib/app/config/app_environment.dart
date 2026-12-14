@@ -66,13 +66,13 @@ abstract final class AppEnvironment {
   /// `development` app environment, against a loopback API host. The server
   /// enforces its own guard (APP_ENV + DEV_LOGIN_ENABLED + allowed CIDR).
   static bool get isDevLoginAvailable => evaluateDevLoginAvailability(
-        releaseMode: kReleaseMode,
-        requested: devLoginRequested,
-        environment: appEnv,
-        apiBaseUrl: _configuredApiBaseUrl.isEmpty
-            ? 'http://localhost:8000/api/v1/mobile'
-            : _configuredApiBaseUrl,
-      );
+    releaseMode: kReleaseMode,
+    requested: devLoginRequested,
+    environment: appEnv,
+    apiBaseUrl: _configuredApiBaseUrl.isEmpty
+        ? 'http://localhost:8000/api/v1/mobile'
+        : _configuredApiBaseUrl,
+  );
 
   static bool evaluateDevLoginAvailability({
     required bool releaseMode,
@@ -270,6 +270,17 @@ abstract final class AppEnvironment {
     defaultValue: '',
   );
 
+  /// Public web page that explains how to delete the account and its data (the
+  /// same URL goes into Play Console "Account deletion"). Optional in the app:
+  /// the link is hidden when empty. It must be an https URL when set.
+  static const deleteAccountUrl = String.fromEnvironment(
+    'MOBILE_DELETE_ACCOUNT_URL',
+    defaultValue: '',
+  );
+
+  static bool get hasDeleteAccountUrl =>
+      Uri.tryParse(deleteAccountUrl.trim())?.scheme == 'https';
+
   static const privacyConsentVersion = String.fromEnvironment(
     'MOBILE_PRIVACY_CONSENT_VERSION',
     defaultValue: 'v1-pending-legal',
@@ -308,7 +319,8 @@ abstract final class AppEnvironment {
     if (!releaseMode && normalizedEnvironment != 'production') return;
 
     final uri = Uri.tryParse(configuredUrl.trim());
-    final invalidHost = uri == null ||
+    final invalidHost =
+        uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
         uri.host == 'localhost' ||

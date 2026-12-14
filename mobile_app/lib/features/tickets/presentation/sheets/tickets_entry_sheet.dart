@@ -98,11 +98,7 @@ class _TicketsEntryActionCard extends StatelessWidget {
                   color: c.accentSoft,
                   borderRadius: BorderRadius.circular(SKRadius.md),
                 ),
-                child: Icon(
-                  icon,
-                  size: 22,
-                  color: c.accent,
-                ),
+                child: Icon(icon, size: 22, color: c.accent),
               ),
               const SizedBox(width: SKSpacing.x3),
               Expanded(

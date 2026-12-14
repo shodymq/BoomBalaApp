@@ -4,9 +4,7 @@ import '../domain/branch_repository.dart';
 import 'branch_api_models.dart';
 
 class ApiBranchRepository implements BranchRepository {
-  ApiBranchRepository({
-    required ApiClient apiClient,
-  }) : _apiClient = apiClient;
+  ApiBranchRepository({required ApiClient apiClient}) : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 

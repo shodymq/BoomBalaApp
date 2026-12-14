@@ -146,21 +146,27 @@ class _AppTextFieldState extends State<AppTextField> {
         ),
         if (hasError) ...[
           const SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.error_outline_rounded,
-                  size: 14, color: c.danger),
-            ),
-            const SizedBox(width: 4),
-            // Long (e.g. Kazakh, large text) messages wrap instead of overflowing.
-            Expanded(
-              child: Text(
-                widget.errorText!,
-                style: SKTextStyles.small.copyWith(color: c.danger),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.error_outline_rounded,
+                  size: 14,
+                  color: c.danger,
+                ),
               ),
-            ),
-          ]),
+              const SizedBox(width: 4),
+              // Long (e.g. Kazakh, large text) messages wrap instead of overflowing.
+              Expanded(
+                child: Text(
+                  widget.errorText!,
+                  style: SKTextStyles.small.copyWith(color: c.danger),
+                ),
+              ),
+            ],
+          ),
         ],
       ],
     );
