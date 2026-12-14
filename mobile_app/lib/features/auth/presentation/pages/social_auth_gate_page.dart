@@ -235,7 +235,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                             'Место, где\nначинается',
                                             'Мұнда\nбасталады'),
                                         style: SKTextStyles.d2.copyWith(
-                                          color: SKColors.grape800,
+                                          color: SKTheme.of(context)
+                                              .colors
+                                              .textPrimary,
                                         ),
                                       ),
                                       BBUnderline(

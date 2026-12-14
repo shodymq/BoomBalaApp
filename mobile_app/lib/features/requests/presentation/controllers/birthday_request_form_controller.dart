@@ -234,27 +234,33 @@ class BirthdayRequestFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  String? validateName(String? value) {
+  String? validateName(String? value, {bool kk = false}) {
     final name = value?.trim() ?? '';
 
     if (name.isEmpty) {
-      return 'Укажите имя родителя.';
+      return kk ? 'Ата-ананың атын көрсетіңіз.' : 'Укажите имя родителя.';
     }
 
     if (name.length < 2) {
-      return 'Имя должно быть не короче 2 символов.';
+      return kk
+          ? 'Аты кемінде 2 таңбадан тұруы керек.'
+          : 'Имя должно быть не короче 2 символов.';
     }
 
     return null;
   }
 
-  String? validatePhone(String? value) {
+  String? validatePhone(String? value, {bool kk = false}) {
     if ((value ?? '').trim().isEmpty) {
-      return 'Введите телефон для связи.';
+      return kk
+          ? 'Байланыс телефонын енгізіңіз.'
+          : 'Введите телефон для связи.';
     }
 
     if (!KzPhoneInputFormatter.isValid(value)) {
-      return 'Введите номер в формате +7 777 123 45 67.';
+      return kk
+          ? 'Нөмірді +7 777 123 45 67 форматында енгізіңіз.'
+          : 'Введите номер в формате +7 777 123 45 67.';
     }
 
     return null;

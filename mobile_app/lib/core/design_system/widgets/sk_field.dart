@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_theme.dart';
 import '../sk_design_tokens.dart';
 import 'package:flutter/services.dart';
 
@@ -66,7 +67,7 @@ class _SkFieldState extends State<SkField> {
     final focused = _focusNode.hasFocus;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? SK.darkBgElev : SK.bgElev;
-    final ink = isDark ? SK.darkInk : SK.ink;
+    final ink = isDark ? SK.darkInk : SKTheme.of(context).colors.textPrimary;
     final meta = isDark ? SK.darkInk3 : SK.ink3;
 
     return AnimatedContainer(

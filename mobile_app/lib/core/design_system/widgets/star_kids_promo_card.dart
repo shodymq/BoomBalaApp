@@ -85,7 +85,8 @@ class StarKidsPromoCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                      style: SKTextStyles.h1.copyWith(
+                          color: SKTheme.of(context).colors.textPrimary),
                     ),
                     const SizedBox(height: SKSpacing.x2),
                     Text(

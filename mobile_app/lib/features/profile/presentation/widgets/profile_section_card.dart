@@ -39,7 +39,8 @@ class ProfileSectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h1
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
               ),
               if (trailing != null) trailing!,

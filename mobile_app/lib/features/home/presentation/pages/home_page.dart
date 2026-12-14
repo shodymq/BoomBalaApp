@@ -805,7 +805,8 @@ class _BirthdaySalesCard extends StatelessWidget {
                         ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h1
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
               ),
             ],
@@ -820,7 +821,8 @@ class _BirthdaySalesCard extends StatelessWidget {
                     'День рождения $when. Подберите праздник в Boom Bala.',
                     'Туған күні $when. Boom Bala-дан мереке таңдаңыз.',
                   ),
-            style: SKTextStyles.bodyL.copyWith(color: SKColors.grape900),
+            style: SKTextStyles.bodyL
+                .copyWith(color: SKTheme.of(context).colors.textPrimary),
           ),
           const SizedBox(height: SKSpacing.x4),
           PrimaryButton(
@@ -1054,7 +1056,8 @@ class _HomeTicketCard extends StatelessWidget {
                   ticket.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h1
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
               ),
               const SizedBox(width: SKSpacing.x2),
@@ -1553,7 +1556,7 @@ class _QuickActionTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: SKTextStyles.h3.copyWith(
-                        color: SKColors.grape800,
+                        color: SKTheme.of(context).colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: SKSpacing.x1),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/scrollable_centered.dart';
 import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
@@ -47,7 +48,8 @@ class PromotionsPage extends StatelessWidget {
             title: Center(
               child: Text(
                 AppL10n.of(context).t('Акции', 'Акциялар'),
-                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+                style: SKTextStyles.h2
+                    .copyWith(color: SKTheme.of(context).colors.textPrimary),
               ),
             ),
             trailing: GlassIconButton(
@@ -346,7 +348,7 @@ class _PromotionsStateView extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
-        child: Center(
+        child: ScrollableCentered(
           child: SolidCard(
             padding: const EdgeInsets.all(SKSpacing.x5),
             radius: SKRadius.xl,
@@ -360,7 +362,8 @@ class _PromotionsStateView extends StatelessWidget {
                 const SizedBox(height: SKSpacing.x4),
                 Text(
                   title,
-                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h1
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
                 const SizedBox(height: SKSpacing.x2),
                 Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/scrollable_centered.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -462,7 +463,7 @@ class _BranchDetailsStateView extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
-        child: Center(
+        child: ScrollableCentered(
           child: Container(
             padding: const EdgeInsets.all(SKSpacing.x5),
             decoration: BoxDecoration(

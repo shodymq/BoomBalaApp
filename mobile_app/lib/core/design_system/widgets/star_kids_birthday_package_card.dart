@@ -100,7 +100,8 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                       title,
                       maxLines: compact ? 2 : null,
                       overflow: compact ? TextOverflow.ellipsis : null,
-                      style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                      style: SKTextStyles.h1.copyWith(
+                          color: SKTheme.of(context).colors.textPrimary),
                     ),
                     const SizedBox(height: SKSpacing.x2),
                     Wrap(
@@ -122,7 +123,7 @@ class StarKidsBirthdayPackageCard extends StatelessWidget {
                             maxLines: 1,
                             style: SKTextStyles.button.copyWith(
                               fontSize: 15,
-                              color: SKColors.grape800,
+                              color: SKTheme.of(context).colors.textPrimary,
                             ),
                           ),
                         ),

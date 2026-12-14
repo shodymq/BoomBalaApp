@@ -23,7 +23,8 @@ class LoyaltyTransaction {
   final String? description;
   final DateTime createdAt;
 
-  factory LoyaltyTransaction.fromJson(Map<String, dynamic> json) => LoyaltyTransaction(
+  factory LoyaltyTransaction.fromJson(Map<String, dynamic> json) =>
+      LoyaltyTransaction(
         id: json['id'] as String,
         type: json['type'] as String,
         amount: (json['amount'] as num).toInt(),

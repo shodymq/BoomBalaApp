@@ -254,7 +254,8 @@ class _ProfilePageState extends State<ProfilePage> {
         title: Center(
           child: Text(
             l.profileTitle,
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2
+                .copyWith(color: SKTheme.of(context).colors.textPrimary),
           ),
         ),
         trailing: const SizedBox(width: 44),
@@ -1082,8 +1083,8 @@ class _ChildrenEmptyState extends StatelessWidget {
                           const SizedBox(height: SKSpacing.x3),
                           Text(
                             l.addChildSheetTitle,
-                            style: SKTextStyles.h2
-                                .copyWith(color: SKColors.grape800),
+                            style: SKTextStyles.h2.copyWith(
+                                color: SKTheme.of(context).colors.textPrimary),
                           ),
                           const SizedBox(height: SKSpacing.x1),
                           Text(
@@ -1108,8 +1109,10 @@ class _ChildrenEmptyState extends StatelessWidget {
                                 children: [
                                   Text(
                                     l.addChildSheetTitle,
-                                    style: SKTextStyles.h2
-                                        .copyWith(color: SKColors.grape800),
+                                    style: SKTextStyles.h2.copyWith(
+                                        color: SKTheme.of(context)
+                                            .colors
+                                            .textPrimary),
                                   ),
                                   const SizedBox(height: SKSpacing.x1),
                                   Text(
@@ -2498,7 +2501,7 @@ class _StatCell extends StatelessWidget {
             value,
             style: SKTextStyles.price.copyWith(
               fontSize: 26,
-              color: SKColors.grape800,
+              color: SKTheme.of(context).colors.textPrimary,
             ),
           ),
           const SizedBox(height: 2),

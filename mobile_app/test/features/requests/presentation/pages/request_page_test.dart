@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows an unavailable notice and no form when request forms are off',
+  testWidgets(
+      'shows an unavailable notice and no form when request forms are off',
       (WidgetTester tester) async {
     AppEnvironment.requestFormsTestOverride = false;
     addTearDown(() => AppEnvironment.requestFormsTestOverride = null);
@@ -28,7 +30,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Онлайн-заявки скоро появятся'), findsOneWidget);
+      expect(
+          find.textContaining('Онлайн-заявки скоро появятся'), findsOneWidget);
       expect(find.text('Отправить заявку'), findsNothing);
       expect(find.text('Отправить запрос'), findsNothing);
     }
@@ -65,11 +68,43 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Пакет праздника'), findsOneWidget);
+    expect(find.text('Пакет'), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('request-info-not-booking')), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('request-info-time')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('request-info-not-booking')), findsOneWidget);
+    expect(find.textContaining('Время согласует менеджер'), findsOneWidget);
     expect(find.text('Отправить заявку'), findsOneWidget);
 
     expect(find.textContaining('Короткий запрос'), findsNothing);
     expect(find.text('Отправить запрос'), findsNothing);
+  });
+
+  testWidgets('child module off: no child field, form still complete',
+      (WidgetTester tester) async {
+    AppEnvironment.childProfilesTestOverride = false;
+    addTearDown(() => AppEnvironment.childProfilesTestOverride = null);
+    await tester.pumpWidget(
+      buildTestApp(
+        locale: const Locale('kk'),
+        child: const RequestPage(
+          args: RequestPageArgs(initialType: RequestType.birthdayRequest),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('request-child')), findsNothing);
+    expect(find.byKey(const ValueKey('request-branch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('request-package')), findsOneWidget);
+    expect(find.byKey(const ValueKey('request-date')), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('request-info-not-booking')), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('request-name')), findsOneWidget);
+    expect(find.text('Уақытты менеджер келіседі'), findsOneWidget);
   });
 
   testWidgets('shows contact context and prefilled message when provided',

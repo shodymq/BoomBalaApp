@@ -278,7 +278,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                   'Добро пожаловать\nв Boom Bala',
                                   'Boom Bala-ға\nқош келдіңіз'),
                               style: SKTextStyles.d2.copyWith(
-                                color: SKColors.grape800,
+                                color: SKTheme.of(context).colors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: SKSpacing.x3),
@@ -626,7 +626,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ],
         ),
         const SizedBox(height: SKSpacing.x3),
-        Text(title, style: SKTextStyles.d2.copyWith(color: SKColors.grape800)),
+        Text(title,
+            style: SKTextStyles.d2
+                .copyWith(color: SKTheme.of(context).colors.textPrimary)),
         const SizedBox(height: SKSpacing.x6),
         child,
       ],

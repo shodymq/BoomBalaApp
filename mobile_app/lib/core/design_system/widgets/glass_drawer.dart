@@ -82,7 +82,7 @@ class GlassDrawerRow extends StatelessWidget {
                       label,
                       style: SKTextStyles.h3.copyWith(
                         fontSize: 16,
-                        color: SKColors.grape800,
+                        color: SKTheme.of(context).colors.textPrimary,
                       ),
                     ),
                   ),

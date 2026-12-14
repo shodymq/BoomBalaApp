@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_theme.dart';
 import '../sk_design_tokens.dart';
 import 'package:flutter/services.dart';
 
@@ -26,7 +27,7 @@ class SkStepper extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? SK.darkBgSoft : SK.bgSoft;
     final border = isDark ? SK.darkLine : SK.line;
-    final ink = isDark ? SK.darkInk : SK.ink;
+    final ink = isDark ? SK.darkInk : SKTheme.of(context).colors.textPrimary;
 
     return Container(
       padding: const EdgeInsets.all(SK.s1),

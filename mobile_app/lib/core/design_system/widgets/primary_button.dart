@@ -59,7 +59,7 @@ class _BBPillButtonState extends State<BBPillButton> {
       case BBButtonVariant.primary:
         fill = c.cta;
         fg = Colors.white;
-        edgeColor = SKColors.grape900;
+        edgeColor = c.slabDeep;
       case BBButtonVariant.accent:
         fill = c.sun;
         fg = c.onSun;

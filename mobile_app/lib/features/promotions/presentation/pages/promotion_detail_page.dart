@@ -33,7 +33,8 @@ class PromotionDetailPage extends StatelessWidget {
         title: Center(
           child: Text(
             'Акция',
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2
+                .copyWith(color: SKTheme.of(context).colors.textPrimary),
           ),
         ),
         trailing: const SizedBox(width: 44),
@@ -90,7 +91,8 @@ class PromotionDetailPage extends StatelessWidget {
                 ),
               const SizedBox(height: SKSpacing.x3),
               Text(offer.title,
-                  style: SKTextStyles.d3.copyWith(color: SKColors.grape800)),
+                  style: SKTextStyles.d3
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary)),
               const SizedBox(height: SKSpacing.x3),
               Text(offer.description,
                   style: SKTextStyles.bodyL.copyWith(

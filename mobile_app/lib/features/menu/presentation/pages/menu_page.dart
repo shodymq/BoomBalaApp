@@ -145,7 +145,8 @@ class _MenuPageState extends State<MenuPage> {
                                     fontSize: 34,
                                     height: 1.05,
                                     letterSpacing: -0.85,
-                                    color: SK.ink,
+                                    color:
+                                        SKTheme.of(context).colors.textPrimary,
                                   ),
                                 ),
                               ],
@@ -286,7 +287,9 @@ class _MenuChipHeader extends SliverPersistentHeaderDelegate {
                       fontFamily: SKTypography.body,
                       color: selected
                           ? (isDark ? SK.darkBg : SK.bg)
-                          : (isDark ? SK.darkInk : SK.ink),
+                          : (isDark
+                              ? SK.darkInk
+                              : SKTheme.of(context).colors.textPrimary),
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       height: 1,
@@ -334,7 +337,7 @@ class _MenuCategorySection extends StatelessWidget {
                     fontSize: 22,
                     height: 1.1,
                     letterSpacing: -0.44,
-                    color: SK.ink,
+                    color: SKTheme.of(context).colors.textPrimary,
                   ),
                 ),
                 TextSpan(

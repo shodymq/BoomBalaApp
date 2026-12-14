@@ -170,7 +170,8 @@ class _TicketsPageState extends State<TicketsPage> {
             title: Center(
                 child: Text(
                     AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
-                    style: SKTextStyles.h2.copyWith(color: SKColors.grape800))),
+                    style: SKTextStyles.h2.copyWith(
+                        color: SKTheme.of(context).colors.textPrimary))),
             trailing: const SizedBox(width: 44)),
         bottomNavigationBar: const StarKidsRootNavigation(current: 'tickets'),
         body: StarKidsCosmicCanvas(
@@ -227,7 +228,8 @@ class _TicketsPageState extends State<TicketsPage> {
                 child: Text(
                     AppL10n.of(context)
                         .t('Билеты к посещению', 'Келуге арналған билеттер'),
-                    style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
+                    style: SKTextStyles.h1.copyWith(
+                        color: SKTheme.of(context).colors.textPrimary))),
             TextButton(
                 onPressed: _openPurchase,
                 child: Text(TicketSales.ctaLabel(context)))
@@ -286,7 +288,8 @@ class _TicketsPageState extends State<TicketsPage> {
           Row(children: [
             Expanded(
                 child: Text(AppL10n.of(context).t('Абонементы', 'Абонементтер'),
-                    style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
+                    style: SKTextStyles.h1.copyWith(
+                        color: SKTheme.of(context).colors.textPrimary))),
             if (TicketSales.online)
               TextButton(
                   onPressed: _openPassPurchase,
@@ -395,7 +398,8 @@ class _TicketsStateCard extends StatelessWidget {
               child: BBMascot(pose: BBMascotPose.emptyHands, height: 190)),
           const SizedBox(height: SKSpacing.x4),
           Text(title,
-              style: SKTextStyles.h1.copyWith(color: SKColors.grape800)),
+              style: SKTextStyles.h1
+                  .copyWith(color: SKTheme.of(context).colors.textPrimary)),
           const SizedBox(height: SKSpacing.x2),
           Text(description,
               style: SKTextStyles.bodyL.copyWith(color: c.textSecondary)),
@@ -556,7 +560,7 @@ class _Stub extends StatelessWidget {
                     Text(
                       number!,
                       style: SKTextStyles.h2.copyWith(
-                        color: SKColors.grape800,
+                        color: SKTheme.of(context).colors.textPrimary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),

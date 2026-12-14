@@ -84,7 +84,7 @@ class SKTheme extends InheritedWidget {
         primary: c.cta,
         onPrimary: Colors.white,
         secondary: c.accent,
-        onSecondary: dark ? SKColors.grape900 : Colors.white,
+        onSecondary: dark ? c.onSun : Colors.white,
         error: c.danger,
         onError: Colors.white,
         surface: c.elevated,

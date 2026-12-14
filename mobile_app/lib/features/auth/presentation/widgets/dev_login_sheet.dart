@@ -121,7 +121,8 @@ class _DevLoginSheetState extends State<_DevLoginSheet> {
           children: [
             Text(
               'Dev-вход (только локально)',
-              style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+              style: SKTextStyles.h1
+                  .copyWith(color: SKTheme.of(context).colors.textPrimary),
             ),
             const SizedBox(height: SKSpacing.x2),
             Text(

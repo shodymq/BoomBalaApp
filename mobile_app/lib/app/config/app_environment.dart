@@ -49,6 +49,28 @@ abstract final class AppEnvironment {
     _requestFormsTestOverride = value;
   }
 
+  /// Child profiles (family module). On by default, as accepted so far. The
+  /// legal gate for children's data is still open: the owner/legal decision
+  /// switches it off with `--dart-define=MOBILE_CHILD_PROFILES_ENABLED=false`.
+  /// When off, the birthday request has no child field; the server accepts it
+  /// (childId is optional) and validation is unchanged.
+  static const _childProfilesRequested = bool.fromEnvironment(
+    'MOBILE_CHILD_PROFILES_ENABLED',
+    defaultValue: true,
+  );
+
+  static bool? _childProfilesTestOverride;
+
+  static bool get childProfilesEnabled =>
+      _childProfilesTestOverride ?? _childProfilesRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set childProfilesTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _childProfilesTestOverride = value;
+  }
+
   /// Sign in with Apple is enabled by default in supported iOS builds.
   static const appleSignInEnabled = bool.fromEnvironment(
     'MOBILE_APPLE_SIGN_IN_ENABLED',

@@ -2,7 +2,8 @@
 /// /mobile/me/sign-in-methods). Google and Apple are Clerk identities; the
 /// verified phone lives on the account itself.
 class SignInIdentity {
-  const SignInIdentity({required this.id, required this.method, this.createdAt});
+  const SignInIdentity(
+      {required this.id, required this.method, this.createdAt});
 
   final String id;
 
@@ -66,7 +67,8 @@ class SignInProof {
 
   Map<String, String> toJson() => {
         if (clerkSessionToken != null) 'clerkSessionToken': clerkSessionToken!,
-        if (phoneVerificationId != null) 'phoneVerificationId': phoneVerificationId!,
+        if (phoneVerificationId != null)
+          'phoneVerificationId': phoneVerificationId!,
         if (phoneCode != null) 'phoneCode': phoneCode!,
       };
 }

@@ -194,8 +194,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     final l = AppL10n.of(context);
     return PhoneV2Scaffold(
       title: l.t('Ваш номер телефона', 'Телефон нөміріңіз'),
-      subtitle: l.t('Номер казахстанского оператора.',
-          'Қазақстан операторының нөмірі.'),
+      subtitle: l.t(
+          'Номер казахстанского оператора.', 'Қазақстан операторының нөмірі.'),
       onBack: () => Navigator.of(context).maybePop(),
       children: [
         AppTextField(
@@ -214,9 +214,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         PhoneV2PrimaryButton(
           key: const ValueKey('v2-phone-continue'),
           label: l.t('Продолжить', 'Жалғастыру'),
-          onPressed: _normalizedPhone == null
-              ? null
-              : () => _go(PhoneV2Step.gateway),
+          onPressed:
+              _normalizedPhone == null ? null : () => _go(PhoneV2Step.gateway),
         ),
       ],
     );
@@ -333,8 +332,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         title: Text(l.t('Восстановление пароля', 'Құпиясөзді қалпына келтіру')),
         content: Text(
           key: const ValueKey('v2-recovery-info'),
-          l.t(
-              'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
+          l.t('Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
               'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nЕгер Google немесе Apple арқылы кірген болсаңыз, сол тәсілді қолданыңыз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.'),
         ),
         actions: [

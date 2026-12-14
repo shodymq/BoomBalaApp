@@ -41,8 +41,9 @@ class BirthdaysPage extends StatelessWidget {
             leading: const SizedBox(width: 44),
             title: Center(
               child: Text(
-                AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
-                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+                AppL10n.of(context).t('Праздники', 'Мерекелер'),
+                style: SKTextStyles.h2
+                    .copyWith(color: SKTheme.of(context).colors.textPrimary),
               ),
             ),
             trailing: GlassIconButton(
@@ -321,7 +322,8 @@ class _IncludedRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: SKTextStyles.h3.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h3
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -368,7 +370,8 @@ class _BirthdaysStateView extends StatelessWidget {
                 const SizedBox(height: SKSpacing.x4),
                 Text(
                   title,
-                  style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+                  style: SKTextStyles.h1
+                      .copyWith(color: SKTheme.of(context).colors.textPrimary),
                 ),
                 const SizedBox(height: SKSpacing.x2),
                 Text(

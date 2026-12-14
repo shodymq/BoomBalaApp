@@ -1,4 +1,5 @@
 import 'dart:ui';
+import '../sk_theme.dart';
 
 import 'package:flutter/material.dart';
 import '../sk_design_tokens.dart';
@@ -80,7 +81,7 @@ class _SkTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = selected
-        ? (isDark ? SK.darkInk : SK.ink)
+        ? (isDark ? SK.darkInk : SKTheme.of(context).colors.textPrimary)
         : (isDark ? SK.darkInk3 : SK.ink3);
 
     return InkWell(

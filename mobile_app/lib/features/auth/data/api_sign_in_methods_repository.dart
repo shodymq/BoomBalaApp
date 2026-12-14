@@ -25,7 +25,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
   @override
   Future<SignInMethods> list() async {
     final headers = await _headers();
-    return _parse(await _call(() => _apiClient.getJson(_base, headers: headers)));
+    return _parse(
+        await _call(() => _apiClient.getJson(_base, headers: headers)));
   }
 
   @override
@@ -68,7 +69,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
         )));
   }
 
-  Future<ApiClientResponse> _call(Future<ApiClientResponse> Function() send) async {
+  Future<ApiClientResponse> _call(
+      Future<ApiClientResponse> Function() send) async {
     final ApiClientResponse response;
     try {
       response = await send();
@@ -77,7 +79,8 @@ class ApiSignInMethodsRepository implements SignInMethodsRepository {
     }
     if (!response.isSuccess) {
       final error = response.jsonBody?['error'];
-      final code = error is Map<String, dynamic> ? error['code'] as String? : null;
+      final code =
+          error is Map<String, dynamic> ? error['code'] as String? : null;
       throw SignInMethodsException(code ?? 'unknown_${response.statusCode}');
     }
     return response;

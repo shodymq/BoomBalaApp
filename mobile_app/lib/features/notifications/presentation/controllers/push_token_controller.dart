@@ -345,8 +345,7 @@ class PushTokenController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _tokenRegistrationInFlight = true;
     try {
-      final resolvedToken =
-          _authController.session?.accessToken ?? accessToken;
+      final resolvedToken = _authController.session?.accessToken ?? accessToken;
       if (resolvedToken == null) {
         _setStatus(PushRegistrationStatus.unauthenticated);
         return;

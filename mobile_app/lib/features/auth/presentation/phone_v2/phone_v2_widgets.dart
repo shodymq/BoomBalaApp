@@ -37,8 +37,10 @@ class PhoneV2Scaffold extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: IconButton(
                     key: const ValueKey('v2-back'),
-                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                     onPressed: onBack,
                     icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
                   ),

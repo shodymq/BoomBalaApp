@@ -24,7 +24,8 @@ String phoneAuthMessage(AppL10n l, PhoneAuthException e) {
     // New messages below are Russian in both locales until a native Kazakh
     // review provides approved translations.
     case 'otp_undeliverable':
-      const undeliverable = 'Не удалось доставить код в WhatsApp. Проверьте номер, '
+      const undeliverable =
+          'Не удалось доставить код в WhatsApp. Проверьте номер, '
           'обновите WhatsApp или войдите через Google.';
       return l.t(undeliverable, undeliverable);
     case 'use_linked_sign_in':
@@ -312,7 +313,7 @@ Future<void> showPhoneOtpSheet(
             children: [
               Text(title,
                   style: SKTextStyles.d2.copyWith(
-                    color: SKColors.grape800,
+                    color: SKTheme.of(context).colors.textPrimary,
                     fontSize: 24,
                   )),
               const SizedBox(height: SK.s3),

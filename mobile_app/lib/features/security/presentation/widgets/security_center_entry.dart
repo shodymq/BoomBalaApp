@@ -78,8 +78,8 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
     );
   }
 
-  Widget _tile(BuildContext context, AppL10n l, bool keyUnconfirmed,
-      String? deadline) {
+  Widget _tile(
+      BuildContext context, AppL10n l, bool keyUnconfirmed, String? deadline) {
     return ListTile(
       key: const ValueKey('profile-security-center'),
       contentPadding: EdgeInsets.zero,

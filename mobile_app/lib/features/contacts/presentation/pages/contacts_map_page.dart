@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/scrollable_centered.dart';
 
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
@@ -154,7 +155,7 @@ class ContactsMapPage extends StatelessWidget {
                                   fontSize: 34,
                                   height: 1.05,
                                   letterSpacing: -0.85,
-                                  color: SK.ink,
+                                  color: SKTheme.of(context).colors.textPrimary,
                                 ),
                               ),
                             ],
@@ -692,7 +693,7 @@ class _ContactsStateView extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(SKSpacing.x5),
-        child: Center(
+        child: ScrollableCentered(
           child: Container(
             padding: const EdgeInsets.all(SKSpacing.x5),
             decoration: BoxDecoration(

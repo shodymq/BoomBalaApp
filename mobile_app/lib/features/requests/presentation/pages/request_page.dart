@@ -4,6 +4,7 @@ import '../../../../core/design_system/motion/bb_motion.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/config/app_environment.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
@@ -26,6 +27,7 @@ import '../../../children/domain/child.dart';
 import '../../../children/presentation/controllers/children_controller.dart';
 import '../../domain/birthday_request_submission.dart';
 import '../../domain/contact_request_submission.dart';
+import '../../domain/birthday_request_repository.dart';
 import '../../domain/request_type.dart';
 import '../controllers/birthday_request_form_controller.dart';
 import '../controllers/contact_request_form_controller.dart';
@@ -33,9 +35,12 @@ import '../formatters/kz_phone_input_formatter.dart';
 import '../models/request_page_args.dart';
 
 class RequestPage extends StatefulWidget {
-  const RequestPage({super.key, this.args});
+  const RequestPage({super.key, this.args, this.birthdayRepository});
 
   final RequestPageArgs? args;
+
+  /// Tests only; defaults to the live repository.
+  final BirthdayRequestRepository? birthdayRepository;
 
   @override
   State<RequestPage> createState() => _RequestPageState();
@@ -55,7 +60,8 @@ class _RequestPageState extends State<RequestPage> {
     _selectedType = widget.args?.initialType ?? RequestType.birthdayRequest;
     _contactContextLabel = widget.args?.initialContactContextLabel;
     _birthdayController = BirthdayRequestFormController(
-      repository: ServiceRegistry.birthdayRequestRepository,
+      repository: widget.birthdayRepository ??
+          ServiceRegistry.birthdayRequestRepository,
       packageRepository: ServiceRegistry.birthdayPackageRepository,
       initialPackageId: widget.args?.initialPackageId,
       initialPackage: widget.args?.initialPackage,
@@ -122,7 +128,10 @@ class _RequestPageState extends State<RequestPage> {
             title: Text(
               hasSubmission
                   ? _selectedType.successTitle
-                  : _selectedType.screenTitle,
+                  : (_selectedType.isBirthdayRequest
+                      ? AppL10n.of(context)
+                          .t('Заявка на праздник', 'Мерекеге өтінім')
+                      : _selectedType.screenTitle),
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
@@ -130,7 +139,10 @@ class _RequestPageState extends State<RequestPage> {
               ? null
               : StarKidsBottomCtaBar(
                   child: PrimaryButton(
-                    label: _selectedType.submitButtonLabel,
+                    label: _selectedType.isBirthdayRequest
+                        ? AppL10n.of(context)
+                            .t('Отправить заявку', 'Өтінімді жіберу')
+                        : _selectedType.submitButtonLabel,
                     icon: isBirthdayRequest
                         ? Icons.send_rounded
                         : Icons.chat_bubble_rounded,
@@ -507,8 +519,8 @@ class _BirthdayRequestFormView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final c = SKTheme.of(context).colors;
+    final l = AppL10n.of(context);
 
     return SafeArea(
       child: Form(
@@ -521,72 +533,95 @@ class _BirthdayRequestFormView extends StatelessWidget {
             SKSpacing.x12,
           ),
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: SKSpacing.x5),
-              child: Text.rich(
-                const TextSpan(
-                  children: [
-                    TextSpan(text: 'Соберём праздник\nза '),
-                    TextSpan(
-                      text: 'пару минут.',
-                      style: TextStyle(fontStyle: FontStyle.italic),
-                    ),
-                  ],
-                ),
-                style: TextStyle(
-                  fontFamily: SKTypography.display,
-                  fontSize: 34,
-                  height: 1.05,
-                  letterSpacing: -0.85,
-                  color: SK.ink,
-                ),
-              ),
-            ),
             Container(
               padding: const EdgeInsets.all(SKSpacing.x4),
               decoration: BoxDecoration(
                 color: c.elevated,
-                borderRadius: BorderRadius.circular(SKRadius.xl),
-                border: Border.all(color: c.hairline, width: 0.5),
+                borderRadius: BorderRadius.circular(SKRadius.card),
+                border: Border.all(color: c.hairline),
               ),
               child: Column(
                 children: [
                   StarKidsSelectField(
-                    label: 'Ребёнок',
-                    value: selectedChild?.name,
-                    placeholderText: 'Не указан (необязательно)',
-                    helperText: selectedChild == null
-                        ? 'Можно добавить данные позже — менеджер свяжется с вами.'
-                        : 'Возраст: ${selectedChild!.ageYears}',
-                    leadingIcon: Icons.child_care_rounded,
-                    onTap: onPickChild,
-                  ),
-                  const SizedBox(height: SKSpacing.x4),
-                  StarKidsSelectField(
-                    label: 'Филиал',
+                    key: const ValueKey('request-branch'),
+                    label: l.t('Филиал', 'Филиал'),
                     value: branch.name,
+                    placeholderText:
+                        l.t('Выберите филиал', 'Филиалды таңдаңыз'),
                     helperText: branch.address,
                     leadingIcon: Icons.location_on_rounded,
                     onTap: onPickBranch,
                   ),
                   const SizedBox(height: SKSpacing.x4),
                   StarKidsSelectField(
-                    label: 'Пакет праздника',
+                    key: const ValueKey('request-package'),
+                    label: l.t('Пакет', 'Пакет'),
                     value: selectedPackage?.name,
-                    placeholderText: 'Помогите выбрать (необязательно)',
+                    placeholderText: l.t('Помогите выбрать (необязательно)',
+                        'Таңдауға көмектесіңіз (міндетті емес)'),
                     helperText: selectedPackage == null
-                        ? 'Менеджер поможет подобрать формат и стоимость.'
+                        ? l.t('Менеджер поможет подобрать формат и стоимость.',
+                            'Менеджер формат пен бағаны таңдауға көмектеседі.')
                         : '${selectedPackage!.priceLabel} • ${selectedPackage!.guestLabel}',
                     leadingIcon: Icons.cake_rounded,
                     onTap: onPickPackage,
                   ),
+                  if (AppEnvironment.childProfilesEnabled) ...[
+                    const SizedBox(height: SKSpacing.x4),
+                    StarKidsSelectField(
+                      key: const ValueKey('request-child'),
+                      label: l.t('Ребёнок', 'Бала'),
+                      value: selectedChild?.name,
+                      placeholderText: l.t('Не указан (необязательно)',
+                          'Көрсетілмеген (міндетті емес)'),
+                      helperText: selectedChild == null
+                          ? l.t(
+                              'Можно добавить данные позже — менеджер свяжется с вами.',
+                              'Деректерді кейін қосуға болады — менеджер хабарласады.')
+                          : l.t('Возраст: ${selectedChild!.ageYears}',
+                              'Жасы: ${selectedChild!.ageYears}'),
+                      leadingIcon: Icons.child_care_rounded,
+                      onTap: onPickChild,
+                    ),
+                  ],
+                  const SizedBox(height: SKSpacing.x4),
+                  StarKidsSelectField(
+                    key: const ValueKey('request-date'),
+                    label: l.t('Дата', 'Күні'),
+                    value: controller.desiredDate == null
+                        ? null
+                        : controller.formatDate(controller.desiredDate),
+                    placeholderText: l.t('Выберите дату', 'Күнді таңдаңыз'),
+                    leadingIcon: Icons.calendar_month_rounded,
+                    onTap: () => controller.pickDesiredDate(context),
+                    errorText: controller.dateErrorText,
+                  ),
+                  const SizedBox(height: SKSpacing.x4),
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (context, _) {
+                      final guests =
+                          int.tryParse(controller.guestCountController.text) ??
+                              10;
+                      return SkGuestStepper(
+                        label: l.t('Гостей', 'Қонақтар'),
+                        value: guests.clamp(1, 30),
+                        onChanged: (newVal) {
+                          controller.guestCountController.text =
+                              newVal.toString();
+                          controller.clearTransientFeedback();
+                        },
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: SKSpacing.x6),
+            const SizedBox(height: SKSpacing.x4),
             if (controller.submissionErrorText != null) ...[
               _RequestStatusBanner(
-                title: 'Заявка пока не отправлена',
+                title: l.t(
+                    'Заявка пока не отправлена', 'Өтінім әлі жіберілген жоқ'),
                 description: controller.submissionErrorText!,
                 backgroundColor: c.dangerSoft,
                 foregroundColor: c.danger,
@@ -595,86 +630,44 @@ class _BirthdayRequestFormView extends StatelessWidget {
               const SizedBox(height: SKSpacing.x4),
             ],
             StarKidsInputField(
+              key: const ValueKey('request-name'),
               controller: controller.nameController,
-              label: 'Имя родителя',
-              hintText: 'Например, Айдана',
+              label: l.t('Имя родителя', 'Ата-ананың аты'),
+              hintText: l.t('Имя родителя', 'Ата-ананың аты'),
               prefixIcon: Icons.person_rounded,
               textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.words,
-              validator: controller.validateName,
+              validator: (v) => controller.validateName(v,
+                  kk: Localizations.localeOf(context).languageCode == 'kk'),
               onChanged: (_) => controller.clearTransientFeedback(),
             ),
             const SizedBox(height: SKSpacing.x4),
             StarKidsInputField(
+              key: const ValueKey('request-phone'),
               controller: controller.phoneController,
-              label: 'Телефон',
+              label: l.t('Телефон родителя', 'Ата-ананың телефоны'),
               hintText: '+7 707 000 00 00',
               prefixIcon: Icons.call_rounded,
               keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              validator: controller.validatePhone,
+              textInputAction: TextInputAction.done,
+              validator: (v) => controller.validatePhone(v,
+                  kk: Localizations.localeOf(context).languageCode == 'kk'),
               inputFormatters: [KzPhoneInputFormatter()],
               onChanged: (_) => controller.clearTransientFeedback(),
             ),
             const SizedBox(height: SKSpacing.x4),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ближайшие даты', style: textTheme.labelMedium),
-                const SizedBox(height: SKSpacing.x2),
-                SkDatePillRow(
-                  selectedDate: controller.desiredDate,
-                  onDateSelected: (date) {
-                    controller.updateDesiredDate(date);
-                  },
-                  daysAhead: 30,
-                ),
-              ],
+            _InfoLine(
+              key: const ValueKey('request-info-time'),
+              icon: Icons.schedule_rounded,
+              text:
+                  l.t('Время согласует менеджер', 'Уақытты менеджер келіседі'),
             ),
-            const SizedBox(height: SKSpacing.x3),
-            StarKidsSelectField(
-              label: 'Или выберите другую дату',
-              value: controller.desiredDate == null
-                  ? null
-                  : controller.formatDate(controller.desiredDate),
-              placeholderText: 'Выберите дату',
-              helperText: 'Выберите удобную дату праздника.',
-              leadingIcon: Icons.calendar_month_rounded,
-              onTap: () => controller.pickDesiredDate(context),
-              errorText: controller.dateErrorText,
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            AnimatedBuilder(
-              animation: controller,
-              builder: (context, _) {
-                final guests =
-                    int.tryParse(controller.guestCountController.text) ?? 10;
-                return SkGuestStepper(
-                  value: guests.clamp(1, 30),
-                  onChanged: (newVal) {
-                    controller.guestCountController.text = newVal.toString();
-                    controller.clearTransientFeedback();
-                  },
-                );
-              },
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.commentController,
-              label: 'Комментарий',
-              hintText: 'Торт, аниматор, любимые герои, время начала',
-              helperText:
-                  'Необязательно. Напишите пожелания, чтобы менеджер подготовил подходящий сценарий.',
-              maxLines: 4,
-              minLines: 4,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x5),
-            Text(
-              'Запрос уйдёт менеджеру филиала ${branch.name}.',
-              style: textTheme.bodyMedium,
+            const SizedBox(height: SKSpacing.x2),
+            _InfoLine(
+              key: const ValueKey('request-info-not-booking'),
+              icon: Icons.info_outline_rounded,
+              text: l.t('Заявка не является бронью',
+                  'Өтінім брондау болып табылмайды'),
             ),
           ],
         ),
@@ -730,7 +723,7 @@ class _ContactRequestFormView extends StatelessWidget {
                 fontSize: 34,
                 height: 1.05,
                 letterSpacing: -0.85,
-                color: SK.ink,
+                color: SKTheme.of(context).colors.textPrimary,
               ),
             ),
             const SizedBox(height: SKSpacing.x2),
@@ -1323,6 +1316,29 @@ class _RequestFormsUnavailable extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({super.key, required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: c.textSecondary),
+        const SizedBox(width: SKSpacing.x2),
+        Expanded(
+          child: Text(text,
+              style: SKTextStyles.small.copyWith(color: c.textSecondary)),
+        ),
+      ],
     );
   }
 }

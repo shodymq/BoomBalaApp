@@ -170,7 +170,8 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
         title: Center(
           child: Text(
             AppL10n.of(context).t('Билет', 'Билет'),
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2
+                .copyWith(color: SKTheme.of(context).colors.textPrimary),
           ),
         ),
         trailing: const SizedBox(width: 44),
