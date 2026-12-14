@@ -85,7 +85,12 @@ for n in range(len(b),7,-1):
 else: print("?")
 PYX
 }
-if [[ "$mode" == production ]]; then
+if [[ "$mode" == production && "${EXPECT_SOCIAL_AUTH:-true}" == "false" ]]; then
+  # Option A: local phone + password only. No Clerk key and no Google client may be compiled in.
+  [[ -z "$keys" ]] && ok "social auth off: no Clerk publishable key compiled in" || bad "a Clerk publishable key is compiled into a build that must have social auth off"
+  grep -qE '[0-9]{6,}-[a-z0-9]{8,}\.apps\.googleusercontent\.com' "$tmp/dart.txt" && bad "a Google OAuth client ID is compiled into a build that must have social auth off"
+fi
+if [[ "$mode" == production && "${EXPECT_SOCIAL_AUTH:-true}" != "false" ]]; then
   [[ -n "$keys" ]] || bad "no Clerk publishable key compiled in"
   for k in $keys; do
     h="$(decode_host "$k")"

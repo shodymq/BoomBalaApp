@@ -293,7 +293,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                         loading ? null : _signInWithGoogle,
                                     icon: Icons.account_circle_outlined,
                                   ),
-                                if (Theme.of(context).platform ==
+                                if (AppEnvironment.socialAuthEnabled &&
+                                    Theme.of(context).platform ==
                                         TargetPlatform.iOS &&
                                     AppEnvironment.appleSignInEnabled) ...[
                                   const SizedBox(height: SK.s3),
@@ -424,7 +425,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                     ),
                                   ),
                                 ],
-                                if (!AppEnvironment.hasClerkPublishableKey) ...[
+                                if (AppEnvironment.socialAuthEnabled &&
+                                    !AppEnvironment.hasClerkPublishableKey) ...[
                                   const SizedBox(height: SK.s4),
                                   Text(
                                     'Социальный вход пока не настроен для этого окружения.',

@@ -7,7 +7,8 @@
 #   MOBILE_PRIVACY_POLICY_URL      https URL of the hosted privacy policy
 #   MOBILE_PRIVACY_CONSENT_VERSION approved consent version, e.g. 2026-12
 #   MOBILE_CHILD_CONSENT_VERSION   approved parent/guardian (children's data) consent version
-#   MOBILE_CLERK_PUBLISHABLE_KEY   pk_live_... (production) or pk_test_... (staging)
+#   MOBILE_SOCIAL_AUTH_ENABLED     default false (Option A: phone + password only, no Clerk/Google)
+#   MOBILE_CLERK_PUBLISHABLE_KEY   only when social is enabled: pk_live_... (production) or pk_test_... (staging)
 #   MOBILE_GOOGLE_SERVER_CLIENT_ID Google OAuth *Web* client ID (ends .apps.googleusercontent.com)
 #   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   ANDROID_UPLOAD_CERT_SHA256    the upload certificate SHA-256 the owner recorded when the key was
@@ -22,9 +23,22 @@ skip_tests="${2:-}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root/mobile_app"
 
+# Option A (V1): local phone + password only. Social sign-in (Google/Apple via Clerk)
+# is OFF unless MOBILE_SOCIAL_AUTH_ENABLED=true, and then needs its own credentials.
+social="${MOBILE_SOCIAL_AUTH_ENABLED:-false}"
+[[ "$social" == "true" || "$social" == "false" ]] || { echo "MOBILE_SOCIAL_AUTH_ENABLED must be exactly true or false" >&2; exit 2; }
+if [[ "$social" == "true" ]]; then
+  : "${MOBILE_CLERK_PUBLISHABLE_KEY:?missing environment variable: MOBILE_CLERK_PUBLISHABLE_KEY}"
+  : "${MOBILE_GOOGLE_SERVER_CLIENT_ID:?missing environment variable: MOBILE_GOOGLE_SERVER_CLIENT_ID}"
+else
+  # Nothing of the social stack may reach the binary, even if exported by mistake.
+  MOBILE_CLERK_PUBLISHABLE_KEY=""; MOBILE_GOOGLE_SERVER_CLIENT_ID=""
+fi
+export EXPECT_SOCIAL_AUTH="$social"
+
 missing=0
-for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION MOBILE_CLERK_PUBLISHABLE_KEY \
-         MOBILE_GOOGLE_SERVER_CLIENT_ID ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
+for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION \
+         ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
          ANDROID_UPLOAD_CERT_SHA256; do
   [[ -n "${!v:-}" ]] || { echo "missing environment variable: $v" >&2; missing=1; }
 done
@@ -34,7 +48,7 @@ for u in "$MOBILE_API_BASE_URL" "$MOBILE_PRIVACY_POLICY_URL" ${MOBILE_TERMS_URL:
   [[ "$u" == https://* ]] || { echo "URLs must be https" >&2; exit 2; }
   case "$u" in *example*|*localhost*|*127.0.0.1*|*invalid*|*PLACEHOLDER*) echo "placeholder or local URL refused" >&2; exit 2;; esac
 done
-[[ "$MOBILE_GOOGLE_SERVER_CLIENT_ID" == *.apps.googleusercontent.com ]] || { echo "Google server client ID must be the Web client ID" >&2; exit 2; }
+[[ "$social" == "false" || "$MOBILE_GOOGLE_SERVER_CLIENT_ID" == *.apps.googleusercontent.com ]] || { echo "Google server client ID must be the Web client ID" >&2; exit 2; }
 # Boolean flags must be exactly true/false (a typo like "True" or "1" would silently mean off or on).
 check_bool() { local n="$1" v="${!1:-false}"; [[ "$v" == "true" || "$v" == "false" ]] || { echo "$n must be exactly true or false" >&2; exit 2; }; }
 check_bool MOBILE_FIREBASE_ENABLED
@@ -57,6 +71,7 @@ case "$(echo "$cv" | tr 'A-Z' 'a-z')" in
   *pending*|*placeholder*|*todo*|*changeme*|*change_me*|*example*|*draft*|*tbd*) echo "consent version looks like a placeholder or draft" >&2; exit 2;;
 esac
 done
+if [[ "$social" == "true" ]]; then
 case "$MOBILE_GOOGLE_SERVER_CLIENT_ID$MOBILE_CLERK_PUBLISHABLE_KEY" in *PLACEHOLDER*|*placeholder*|*xxxx*) echo "placeholder credential refused" >&2; exit 2;; esac
 # Clerk key: pk_live_ for production, pk_test_ for staging; its encoded frontend host must match that kind.
 if [[ "$mode" == "production" ]]; then
@@ -68,6 +83,7 @@ clerk_host="$(printf '%s' "${MOBILE_CLERK_PUBLISHABLE_KEY#pk_*_}" | python3 -c '
 [[ -n "$clerk_host" && "$clerk_host" == *.* ]] || { echo "Clerk publishable key is malformed" >&2; exit 2; }
 if [[ "$mode" == "production" && "$clerk_host" == *.accounts.dev ]]; then echo "production Clerk key points at a development instance" >&2; exit 2; fi
 if [[ "$mode" == "staging" && "$clerk_host" != *.accounts.dev ]]; then echo "staging Clerk key must belong to the development instance" >&2; exit 2; fi
+fi
 if [[ "$(git -C "$root" status --porcelain | wc -l | tr -d ' ')" != "0" ]]; then echo "warning: working tree has uncommitted changes; the evidence file records the dirty state" >&2; fi
 
 flutter pub get >/dev/null
@@ -82,6 +98,7 @@ flutter build appbundle --release \
   --dart-define=MOBILE_CHILD_CONSENT_VERSION="$MOBILE_CHILD_CONSENT_VERSION" \
   --dart-define=MOBILE_TERMS_URL="${MOBILE_TERMS_URL:-}" \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
+  --dart-define=MOBILE_SOCIAL_AUTH_ENABLED="$social" \
   --dart-define=MOBILE_CLERK_PUBLISHABLE_KEY="$MOBILE_CLERK_PUBLISHABLE_KEY" \
   --dart-define=MOBILE_GOOGLE_SERVER_CLIENT_ID="$MOBILE_GOOGLE_SERVER_CLIENT_ID" \
   --dart-define=MOBILE_FIREBASE_ENABLED="${MOBILE_FIREBASE_ENABLED:-false}" \

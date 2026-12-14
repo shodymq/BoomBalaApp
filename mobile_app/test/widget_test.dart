@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +18,13 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    // These tests cover the kept social sign-in code (a later release).
+    AppEnvironment.socialAuthTestOverride = true;
     AppEnvironment.googleConfiguredTestOverride = true;
-    addTearDown(() => AppEnvironment.googleConfiguredTestOverride = null);
+    addTearDown(() {
+      AppEnvironment.googleConfiguredTestOverride = null;
+      AppEnvironment.socialAuthTestOverride = null;
+    });
     await ServiceRegistry.mobileAuthController.logout();
   });
 
@@ -35,6 +41,37 @@ void main() {
         reason: 'phone entry only behind the V2 flag + loginEnabled');
     expect(find.byKey(const ValueKey('legal-privacy')), findsNothing,
         reason: 'no URL configured => no link');
+  });
+
+  testWidgets(
+      'Option A (V1): social auth off => no Google/Apple, no Clerk, no hint',
+      (tester) async {
+    AppEnvironment.socialAuthTestOverride = false;
+    AppEnvironment.googleConfiguredTestOverride = null;
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      StarKidsBootstrapApp(initialize: () async {}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sign-in-google')), findsNothing);
+    expect(find.byKey(const ValueKey('sign-in-apple')), findsNothing);
+    expect(find.text('Продолжить с Google'), findsNothing);
+    expect(
+      find.text('Социальный вход пока не настроен для этого окружения.'),
+      findsNothing,
+    );
+    // Clerk is never mounted, so it cannot contact its server at start.
+    expect(find.byType(ClerkAuth), findsNothing);
+    expect(AppEnvironment.hasClerkPublishableKey, isFalse);
+  });
+
+  test('Option A: production config needs no Clerk key or Google client', () {
+    AppEnvironment.socialAuthTestOverride = false;
+    AppEnvironment.googleConfiguredTestOverride = null;
+    expect(AppEnvironment.hasClerkPublishableKey, isFalse);
+    expect(AppEnvironment.hasGoogleSignInConfig, isFalse);
   });
 
   testWidgets('unauthenticated app opens social auth gate', (

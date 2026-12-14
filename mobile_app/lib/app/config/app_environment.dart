@@ -138,13 +138,34 @@ abstract final class AppEnvironment {
         : configured;
   }
 
+  /// Social sign-in (Google/Apple through Clerk). OFF by default: Android V1
+  /// ("Option A") is local phone + password only. When off, Clerk is never
+  /// initialised, no Clerk or Google request is made, and no key or client ID
+  /// is needed or compiled in. The integration code is kept for a later release.
+  static const _socialAuthRequested = bool.fromEnvironment(
+    'MOBILE_SOCIAL_AUTH_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _socialAuthTestOverride;
+
+  static bool get socialAuthEnabled =>
+      _socialAuthTestOverride ?? _socialAuthRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set socialAuthTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _socialAuthTestOverride = value;
+  }
+
   static const clerkPublishableKey = String.fromEnvironment(
     'MOBILE_CLERK_PUBLISHABLE_KEY',
     defaultValue: '',
   );
 
   static bool get hasClerkPublishableKey =>
-      clerkPublishableKey.trim().isNotEmpty;
+      socialAuthEnabled && clerkPublishableKey.trim().isNotEmpty;
 
   static const googleServerClientId = String.fromEnvironment(
     'MOBILE_GOOGLE_SERVER_CLIENT_ID',
@@ -172,12 +193,13 @@ abstract final class AppEnvironment {
 
   static bool get hasGoogleSignInConfig =>
       _googleConfiguredTestOverride ??
-      isGoogleSignInConfigured(
-        platform: defaultTargetPlatform,
-        serverClientId: googleServerClientId,
-        iosClientId: googleIosClientId,
-        iosReversedClientId: googleIosReversedClientId,
-      );
+      socialAuthEnabled &&
+          isGoogleSignInConfigured(
+            platform: defaultTargetPlatform,
+            serverClientId: googleServerClientId,
+            iosClientId: googleIosClientId,
+            iosReversedClientId: googleIosReversedClientId,
+          );
 
   static bool isGoogleSignInConfigured({
     required TargetPlatform platform,
@@ -308,7 +330,8 @@ abstract final class AppEnvironment {
       releaseMode: kReleaseMode,
       version: childConsentVersion,
     );
-    if (isProduction || appEnv.trim().toLowerCase() == 'staging') {
+    if (socialAuthEnabled &&
+        (isProduction || appEnv.trim().toLowerCase() == 'staging')) {
       if (!hasClerkPublishableKey) {
         throw StateError(
           'MOBILE_CLERK_PUBLISHABLE_KEY is required in production.',
