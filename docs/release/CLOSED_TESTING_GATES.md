@@ -19,8 +19,8 @@ release script. No new child-data flow is activated. No dev login in the binary.
 | G2 | Privacy policy page live over HTTPS and approved; consent version approved (not a draft) | owner + lawyer | open; build refuses draft/placeholder values |
 | G3 | Delete-account web page live (same URL in Play Console and `MOBILE_DELETE_ACCOUNT_URL`) | owner + lawyer | open; app side done |
 | G4 | Terms URL (optional for the app, needed if shown) | owner + lawyer | open |
-| G5 | Clerk production instance, `pk_live_` key, Google Web client ID | owner | open |
-| G6 | Signed AAB by the owner via `scripts/release/owner_build_android.sh production` (password typed locally) | owner | open |
+| G5 | ~~Clerk production instance, `pk_live_` key, Google Web client ID~~ | — | **Not a V1 blocker (owner decision): V1 is local phone + password only. No Clerk, no Google, no WhatsApp OTP.** Kept in code behind `MOBILE_SOCIAL_AUTH_ENABLED` (default false) for a later release |
+| G6 | Signed AAB by the owner via `scripts/release/owner_build_android.sh production` (password typed locally). Option A asks for no Clerk key or Google client ID | owner | open |
 | G7 | Physical Android acceptance (login, restore, deletion, no push prompt) on a dedicated device | owner device + engineering | open |
 | G8 | Data Safety form from `DATA_SAFETY_EVIDENCE_2026-12-14.md`; Clerk contacts its server at start (observed), child module collects data while ON | owner + legal | decision needed |
 | G9 | Target audience / content declaration | owner + legal | decision needed, not engineering |
@@ -32,8 +32,8 @@ release script. No new child-data flow is activated. No dev login in the binary.
 
 - Child module: decided ON for the first RC (owner), subject to approved legal consent
   and the backend recording it (see the last section).
-- Lazy Clerk initialisation: not done on this branch; it changes the Data Safety
-  answer (no network call to Clerk at start for signed-out users).
+- Clerk/Google: removed from V1 (Option A). Clerk is never mounted, so there is no Clerk
+  request at start; Data Safety must not list Clerk/Google sign-in for this release.
 - Request forms: stay OFF until the CRM receiver is accepted.
 
 ## Child profiles stay ON: consent mechanics (client, this branch)
@@ -62,3 +62,18 @@ profiles for testers on a backend that does not record the consent.**
 
 Not built yet (needs the server contract): re-consent screen on version change,
 withdrawal of the child consent, per-child consent history in the app.
+
+## Option A (Android V1): local phone + password only
+
+Owner decision. `MOBILE_SOCIAL_AUTH_ENABLED=false` (default): no Google/Apple button,
+no Clerk mounting or request, no provider linking in the Security Center, no
+"social sign-in not configured" hint, no `pk_`/Google client ID needed or compiled in
+(`verify_release_binary.sh` with `EXPECT_SOCIAL_AUTH=false` fails if one is found).
+WhatsApp OTP, payments, push and request forms stay off. Fonts are bundled and
+`GoogleFonts.config.allowRuntimeFetching = false` (the `fonts.gstatic.com` string in
+the binary is the library's own constant, never requested).
+
+Runtime contract needed from Jarvis for Option A: Auth V2 phone+password enabled
+(register, login, refresh/session restore, change password, recovery key, logout,
+account deletion) reported through the public `phoneV2` capability; consent versions
+for the adult and the guardian; the dedicated HTTPS URL.

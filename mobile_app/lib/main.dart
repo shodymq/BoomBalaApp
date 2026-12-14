@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'app/bootstrap/configuration_error_app.dart';
 import 'app/bootstrap/star_kids_bootstrap_app.dart';
@@ -23,6 +24,8 @@ Future<void> _onBackgroundMessage(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Fonts are bundled (google_fonts/); never download them at runtime.
+  GoogleFonts.config.allowRuntimeFetching = false;
   configureReleaseLogging();
   debugPrint('[BOOT] main started');
 
