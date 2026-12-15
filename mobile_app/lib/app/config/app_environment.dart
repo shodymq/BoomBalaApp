@@ -28,6 +28,24 @@ abstract final class AppEnvironment {
     _onlinePaymentsTestOverride = value;
   }
 
+  /// Loyalty/bonus cards on Home and Profile. Loyalty is not part of the Android
+  /// V1 scope, so the cards stay hidden unless a build opts in explicitly.
+  static const _loyaltyRequested = bool.fromEnvironment(
+    'MOBILE_LOYALTY_VISIBLE',
+    defaultValue: false,
+  );
+
+  static bool? _loyaltyTestOverride;
+
+  static bool get loyaltyVisible => _loyaltyTestOverride ?? _loyaltyRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set loyaltyTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _loyaltyTestOverride = value;
+  }
+
   /// Birthday and contact request forms. On by default (the behaviour accepted
   /// in the release candidate); the internal-testing build switches it off with
   /// `--dart-define=MOBILE_REQUEST_FORMS_ENABLED=false` until the CRM receiver

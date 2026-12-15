@@ -74,7 +74,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final labels = ['Главная', 'Билеты', 'QR', 'Праздники', 'Профиль'];
+    final labels = ['Главная', 'Цены', 'Праздники', 'Профиль'];
     final centers = labels
         .map((label) => tester.getCenter(find.text(label)))
         .toList(growable: false);
@@ -83,7 +83,9 @@ void main() {
     }
   });
 
-  testWidgets('central QR action opens quick actions sheet', (tester) async {
+  testWidgets('navigation has exactly four tabs and no QR action', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       buildTestApp(
         child: const Scaffold(
@@ -93,11 +95,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('QR'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Быстрые действия'), findsOneWidget);
-    expect(find.text('Мой QR'), findsOneWidget);
-    expect(find.text('Купить входной билет'), findsOneWidget);
+    expect(find.text('QR'), findsNothing);
+    expect(find.byIcon(Icons.qr_code_rounded), findsNothing);
   });
 }

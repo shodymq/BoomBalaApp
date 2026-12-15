@@ -6,7 +6,6 @@ import '../../core/design_system/motion/bb_motion.dart';
 import '../../core/design_system/widgets/glass_bottom_nav.dart';
 import '../../core/l10n/app_l10n.dart';
 import '../router/app_routes.dart';
-import 'star_kids_quick_actions_sheet.dart';
 
 /// Persistent navigation shared by the authenticated root destinations.
 class StarKidsRootNavigation extends StatefulWidget {
@@ -28,13 +27,7 @@ class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
         GlassNavItem(
           id: 'tickets',
           icon: Icons.confirmation_num_rounded,
-          label: l.t('Билеты', 'Билеттер'),
-        ),
-        const GlassNavItem(
-          id: 'actions',
-          icon: Icons.qr_code_rounded,
-          label: 'QR',
-          prominent: true,
+          label: l.t('Цены', 'Бағалар'),
         ),
         GlassNavItem(
           id: 'birthdays',
@@ -59,11 +52,6 @@ class _StarKidsRootNavigationState extends State<StarKidsRootNavigation> {
   }
 
   Future<void> _open(BuildContext context, String id) async {
-    if (id == 'actions') {
-      BBHaptics.selection();
-      await showStarKidsQuickActionsSheet(context);
-      return;
-    }
     if (RootTabCoordinator.request(Navigator.of(context), id)) {
       BBHaptics.selection();
     }

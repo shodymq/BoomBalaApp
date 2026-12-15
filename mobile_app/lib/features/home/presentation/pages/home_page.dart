@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
@@ -117,7 +118,7 @@ class _HomePageState extends State<HomePage> {
     unawaited(_loadIssuedTickets());
     unawaited(_loadVisitState());
     unawaited(_requestHistoryController.load());
-    unawaited(_loyaltyController.load());
+    if (AppEnvironment.loyaltyVisible) unawaited(_loyaltyController.load());
     unawaited(_childrenController.load());
   }
 
@@ -159,7 +160,7 @@ class _HomePageState extends State<HomePage> {
       _newsController.forceRefresh(),
       _loadVisitState(),
       _requestHistoryController.load(),
-      _loyaltyController.load(),
+      if (AppEnvironment.loyaltyVisible) _loyaltyController.load(),
     ]);
     if (!mounted) return;
     setState(() => _secondaryRefreshVersion++);
@@ -299,8 +300,10 @@ class _HomePageState extends State<HomePage> {
                           const SizedBox(height: SKSpacing.x4),
                           _buildPrimarySection(context),
                           const SizedBox(height: SKSpacing.x5),
-                          _buildLoyaltySection(context),
-                          const SizedBox(height: SKSpacing.x5),
+                          if (AppEnvironment.loyaltyVisible) ...[
+                            _buildLoyaltySection(context),
+                            const SizedBox(height: SKSpacing.x5),
+                          ],
                           _buildBirthdayLeadSection(context),
                           const SizedBox(height: SKSpacing.x5),
                           _buildBirthdaySalesSection(context),

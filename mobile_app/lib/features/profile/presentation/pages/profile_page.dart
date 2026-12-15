@@ -100,7 +100,7 @@ class _ProfilePageState extends State<ProfilePage> {
     unawaited(_controller.load());
     unawaited(_notificationsController.bootstrap());
     unawaited(_childrenController.load());
-    unawaited(_loyaltyController.load());
+    if (AppEnvironment.loyaltyVisible) unawaited(_loyaltyController.load());
 
     _controller.addListener(_syncTextControllers);
   }
@@ -338,16 +338,18 @@ class _ProfilePageState extends State<ProfilePage> {
             childrenController: _childrenController,
             loyaltyController: _loyaltyController,
           ),
-          const SizedBox(height: SKSpacing.x2),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('profile-open-loyalty'),
-              onPressed: _openLoyalty,
-              icon: const Icon(Icons.stars_rounded),
-              label: const Text('Открыть бонусы'),
+          if (AppEnvironment.loyaltyVisible) ...[
+            const SizedBox(height: SKSpacing.x2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('profile-open-loyalty'),
+                onPressed: _openLoyalty,
+                icon: const Icon(Icons.stars_rounded),
+                label: const Text('Открыть бонусы'),
+              ),
             ),
-          ),
+          ],
           if (_controller.errorMessage != null) ...[
             const SizedBox(height: SKSpacing.x4),
             _InlineErrorBanner(
@@ -2471,17 +2473,19 @@ class _StatRow extends StatelessWidget {
             value: childrenController.children.length.toString(),
             label: 'Дети',
           ),
-          const _StatDivider(),
-          _StatCell(
-            value: loyaltyController.status == LoyaltyViewStatus.success
-                ? _formatBonusBalance(
-                    loyaltyController.account?.availableBalance ?? 0,
-                  )
-                : loyaltyController.status == LoyaltyViewStatus.loading
-                    ? '…'
-                    : '0',
-            label: 'Бонусы',
-          ),
+          if (AppEnvironment.loyaltyVisible) ...[
+            const _StatDivider(),
+            _StatCell(
+              value: loyaltyController.status == LoyaltyViewStatus.success
+                  ? _formatBonusBalance(
+                      loyaltyController.account?.availableBalance ?? 0,
+                    )
+                  : loyaltyController.status == LoyaltyViewStatus.loading
+                      ? '…'
+                      : '0',
+              label: 'Бонусы',
+            ),
+          ],
         ],
       ),
     );

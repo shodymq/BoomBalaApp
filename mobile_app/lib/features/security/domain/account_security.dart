@@ -311,4 +311,8 @@ extension SecurityCapabilities on AuthState? {
   bool get canChangePassword => _cap('changePassword');
   bool get canRotateRecoveryCodes => _cap('recoveryCodes');
   bool get canDeleteWithPassword => _cap('deleteWithPassword');
+
+  /// Not reported by the current server: hidden until the server declares them.
+  bool get canRotateAccountKey => _cap('rotateAccountKey');
+  bool get canRevokeOtherSessions => _cap('revokeOtherSessions');
 }

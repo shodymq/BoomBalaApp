@@ -76,9 +76,9 @@ void main() {
   ) async {
     await _pumpHomePage(tester);
 
-    expect(find.text('Билеты'), findsOneWidget);
+    expect(find.text('Цены'), findsOneWidget);
 
-    await tester.tap(find.text('Билеты'));
+    await tester.tap(find.text('Цены'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
   testWidgets('Билеты открывают настоящий экран IssuedTicket', (tester) async {
     await _pumpHomePage(tester);
 
-    await tester.tap(find.text('Билеты'));
+    await tester.tap(find.text('Цены'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);

@@ -308,7 +308,9 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
                   label: l.t('Сменить пароль', 'Құпиясөзді өзгерту'),
                   onPressed: () => _push(PasswordChangePage(deps: _deps)),
                 ),
-              if (_deps.auth.canPhonePassword && _reauth) ...[
+              if (state.canRotateAccountKey &&
+                  _deps.auth.canPhonePassword &&
+                  _reauth) ...[
                 SecurityNote(
                   l.t(
                     'Ключ аккаунта вместе с паролем возвращает вас в этот же аккаунт. Если ключ потерян и вы вышли из аккаунта, автоматически вернуть доступ нельзя — выпустите новый ключ, пока вы в аккаунте.',
@@ -422,7 +424,8 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final s in sessions) _sessionRow(l, c, s),
-                if (sessions.any((s) => !s.isCurrent))
+                if (_state.canRevokeOtherSessions &&
+                    sessions.any((s) => !s.isCurrent))
                   PhoneV2LinkButton(
                     key: const ValueKey('sec-revoke-others'),
                     label: l.t(

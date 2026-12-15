@@ -70,6 +70,7 @@ class _Env {
   Future<void> signIn({
     PhoneStatus status = PhoneStatus.verified,
     Map<String, bool> capabilities = const {},
+    bool revokeOthersCapability = true,
     bool hasPassword = true,
   }) async {
     auth = MobileAuthController(
@@ -83,7 +84,10 @@ class _Env {
     auth.applyAuthState(AuthState(
       phoneStatus: status,
       hasPassword: hasPassword,
-      capabilities: AuthCapabilities(capabilities),
+      capabilities: AuthCapabilities({
+        if (revokeOthersCapability) 'revokeOtherSessions': true,
+        ...capabilities,
+      }),
     ));
   }
 
@@ -307,6 +311,7 @@ void main() {
         'changePhone': true,
         'changePassword': true,
         'recoveryCodes': true,
+        'rotateAccountKey': true,
       });
       await _pump(tester, SecurityCenterPage(deps: env.deps()),
           size: const Size(390, 1400));
@@ -320,7 +325,7 @@ void main() {
 
     testWidgets('account key text is honest about lost keys', (tester) async {
       final env = _Env();
-      await env.signIn();
+      await env.signIn(capabilities: {'rotateAccountKey': true});
       await _pump(tester, SecurityCenterPage(deps: env.deps()),
           size: const Size(390, 1400));
       await tester.pumpAndSettle();
@@ -372,6 +377,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(env.security.log, contains('revoke:s-other'));
       expect(_k('sec-session-s-other'), findsNothing);
+    });
+
+    testWidgets('revoke-others and key reissue stay hidden without capability',
+        (tester) async {
+      final env = _Env();
+      await env.signIn(
+        capabilities: {'recoveryCodes': true},
+        revokeOthersCapability: false,
+      );
+      await _pump(tester, SecurityCenterPage(deps: env.deps()),
+          size: const Size(390, 1400));
+      await tester.pumpAndSettle();
+      expect(_k('sec-revoke-others'), findsNothing);
+      expect(_k('sec-reissue-key'), findsNothing);
     });
 
     testWidgets('revoke-others with a password uses a session_revoke proof',

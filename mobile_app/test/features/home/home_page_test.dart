@@ -328,6 +328,8 @@ void main() {
   testWidgets('loyalty success is compact and visible after primary state', (
     tester,
   ) async {
+    AppEnvironment.loyaltyTestOverride = true;
+    addTearDown(() => AppEnvironment.loyaltyTestOverride = null);
     final children = _childrenController(const []);
     await _pumpHome(
       tester,
@@ -352,7 +354,25 @@ void main() {
     children.dispose();
   });
 
+  testWidgets('loyalty is hidden by default', (tester) async {
+    final children = _childrenController(const []);
+    await _pumpHome(
+      tester,
+      tickets: const [],
+      childrenController: children,
+      loyaltyController: _loyaltyController(
+        const Failure<LoyaltyAccount>('Бонусы недоступны'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-loyalty-error')), findsNothing);
+    expect(find.byKey(const ValueKey('home-loyalty-summary')), findsNothing);
+    children.dispose();
+  });
+
   testWidgets('loyalty error keeps purchase hero usable', (tester) async {
+    AppEnvironment.loyaltyTestOverride = true;
+    addTearDown(() => AppEnvironment.loyaltyTestOverride = null);
     final children = _childrenController(const []);
     await _pumpHome(
       tester,
