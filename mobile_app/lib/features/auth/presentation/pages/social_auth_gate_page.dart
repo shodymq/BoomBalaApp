@@ -1,17 +1,10 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_l10n.dart';
-import 'package:flutter/services.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
-import '../../../../core/design_system/foundations/sk_tokens.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
-import '../../../../core/design_system/sk_design_tokens.dart';
-import '../../../../core/design_system/sk_theme.dart';
-import '../../../../core/design_system/widgets/bb_brand.dart';
-import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../data/apple_clerk_session_token_requester.dart';
 import '../../data/google_sign_in_gateway.dart';
 import '../../../security/presentation/pages/password_recovery_page.dart';
@@ -23,6 +16,7 @@ import '../widgets/phone_otp_panel.dart';
 import '../../data/secret_screen.dart';
 import '../../../../core/services/external_link_service.dart';
 import '../phone_v2/phone_password_flow_page.dart';
+import 'figma_auth_methods.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
   const SocialAuthGatePage({super.key});
@@ -99,49 +93,6 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     };
   }
 
-  /// Terms / privacy links, only for URLs this build really has.
-  Widget _legalLinks(BuildContext context) {
-    final l = AppL10n.of(context);
-    final links = <(String, String, String)>[
-      if (AppEnvironment.termsUrl.trim().isNotEmpty)
-        (
-          'legal-terms',
-          l.t('Условия использования', 'Пайдалану шарттары'),
-          AppEnvironment.termsUrl.trim(),
-        ),
-      if (AppEnvironment.privacyPolicyUrl.trim().isNotEmpty)
-        (
-          'legal-privacy',
-          l.t('Политика конфиденциальности', 'Құпиялылық саясаты'),
-          AppEnvironment.privacyPolicyUrl.trim(),
-        ),
-      if (AppEnvironment.hasDeleteAccountUrl)
-        (
-          'legal-delete-account',
-          l.t('Удаление аккаунта', 'Аккаунтты жою'),
-          AppEnvironment.deleteAccountUrl.trim(),
-        ),
-    ];
-    if (links.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: SK.s3),
-      child: Wrap(
-        spacing: SK.s3,
-        children: [
-          for (final (key, label, url) in links)
-            TextButton(
-              key: ValueKey(key),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, SKSpacing.tapTarget),
-              ),
-              onPressed: () => ExternalLinkService.openUrl(url),
-              child: Text(label),
-            ),
-        ],
-      ),
-    );
-  }
-
   /// Plain-language reason why the user is back at the Gateway (V2 builds).
   String? _endReasonText(BuildContext context) {
     final l = AppL10n.of(context);
@@ -171,280 +122,93 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     }
   }
 
+  void _openPhone() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PhonePasswordFlowPage(
+        controller: _auth,
+        consentVersion: AppEnvironment.privacyConsentVersion,
+        secretScreen: PlatformSecretScreen(),
+        recoveryPageBuilder: _recoveryBuilder(),
+        initialStep:
+            _auth.sessionDisplaced ? PhoneV2Step.resume : PhoneV2Step.phone,
+      ),
+    ));
+  }
+
+  void _openOtp() {
+    showPhoneOtpSheet(
+      context,
+      title: AppL10n.of(context).t('Вход по номеру', 'Нөмір арқылы кіру'),
+      requestCode: (phone, locale) =>
+          _auth.requestPhoneSignInCode(phone: phone, locale: locale),
+      verifyCode: (challenge, code) => _auth.verifyPhoneSignIn(
+        phone: challenge.phone,
+        verificationId: challenge.verificationId,
+        code: code,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _auth,
       builder: (context, _) {
-        final colors = SKTheme.of(context).colors;
-        final loading = _auth.isBusy;
-        // The hero gives way to content as the user's text size grows.
-        final textScale = MediaQuery.textScalerOf(
-          context,
-        ).scale(1).clamp(1.0, 1.8);
-        final slabHeight =
-            (MediaQuery.sizeOf(context).height * 0.46 / textScale).clamp(
-          200.0,
-          460.0,
-        );
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          // Light status-bar content over the violet slab.
-          value: SystemUiOverlayStyle.light,
-          child: Scaffold(
-            backgroundColor: colors.bg,
-            body: Column(
-              children: [
-                // Violet stage with the mascot, same composition as the site hero.
-                Stack(
-                  children: [
-                    BBHeroSlab(height: slabHeight),
-                    const SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(SK.s5, SK.s3, SK.s5, 0),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.all(Radius.circular(18)),
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: BBLogo(height: 32),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+        final phoneEnabled =
+            _auth.canPhonePassword && _auth.phoneV2Config.anyFlowEnabled;
+        return FigmaAuthMethods(
+          kazakh: Localizations.localeOf(context).languageCode == 'kk',
+          busy: _auth.isBusy,
+          phone: phoneEnabled
+              ? _openPhone
+              : _auth.canPhoneSignIn
+                  ? _openOtp
+                  : null,
+          google:
+              AppEnvironment.hasGoogleSignInConfig ? _signInWithGoogle : null,
+          apple: AppEnvironment.socialAuthEnabled &&
+                  Theme.of(context).platform == TargetPlatform.iOS &&
+                  AppEnvironment.appleSignInEnabled
+              ? _signInWithApple
+              : null,
+          error: _auth.errorMessage ?? _endReasonText(context),
+          footer: Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              if (AppEnvironment.socialAuthEnabled &&
+                  !AppEnvironment.hasClerkPublishableKey)
+                const Text(
+                    'Социальный вход пока не настроен для этого окружения.',
+                    style: TextStyle(color: Colors.white)),
+              if (AppEnvironment.termsUrl.trim().isNotEmpty)
+                TextButton(
+                  onPressed: () => ExternalLinkService.openUrl(
+                      AppEnvironment.termsUrl.trim()),
+                  child: Text(AppL10n.of(context)
+                      .t('Условия использования', 'Пайдалану шарттары')),
                 ),
-                Expanded(
-                  child: SafeArea(
-                    top: false,
-                    child: LayoutBuilder(
-                      builder: (context, box) => SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          SK.s5,
-                          SK.s5,
-                          SK.s5,
-                          SK.s5,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: box.maxHeight - SK.s5 * 2,
-                          ),
-                          child: IntrinsicHeight(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MediaQuery(
-                                  data: MediaQuery.of(context).copyWith(
-                                    textScaler: MediaQuery.textScalerOf(
-                                      context,
-                                    ).clamp(maxScaleFactor: 1.25),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppL10n.of(context).t(
-                                          'Место, где\nначинается',
-                                          'Мұнда\nбасталады',
-                                        ),
-                                        style: SKTextStyles.d2.copyWith(
-                                          color: SKColors.grape800,
-                                        ),
-                                      ),
-                                      BBUnderline(
-                                        child: Text(
-                                          'BOOM.',
-                                          style: SKTextStyles.d2.copyWith(
-                                            color: SKColors.grape600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: SK.s4),
-                                Text(
-                                  AppL10n.of(context).t(
-                                    'Войдите, чтобы открыть семейный аккаунт и билеты.',
-                                    'Отбасылық аккаунт пен билеттерді ашу үшін кіріңіз.',
-                                  ),
-                                  style: SKTextStyles.bodyL.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                                const Spacer(),
-                                const SizedBox(height: SK.s5),
-                                // Google only where the build is really configured
-                                // for it; no decorative, unconnected buttons.
-                                if (AppEnvironment.hasGoogleSignInConfig)
-                                  PrimaryButton(
-                                    key: const ValueKey('sign-in-google'),
-                                    label: AppL10n.of(context).t(
-                                      'Продолжить с Google',
-                                      'Google-мен жалғастыру',
-                                    ),
-                                    onPressed:
-                                        loading ? null : _signInWithGoogle,
-                                    icon: Icons.account_circle_outlined,
-                                  ),
-                                if (AppEnvironment.socialAuthEnabled &&
-                                    Theme.of(context).platform ==
-                                        TargetPlatform.iOS &&
-                                    AppEnvironment.appleSignInEnabled) ...[
-                                  const SizedBox(height: SK.s3),
-                                  // Apple-styled button (HIG): real Apple
-                                  // logo, same size and weight as Google.
-                                  SignInWithAppleButton(
-                                    key: const ValueKey('sign-in-apple'),
-                                    text: AppL10n.of(
-                                      context,
-                                    ).t('Продолжить с Apple', 'Apple-мен кіру'),
-                                    height: SKSpacing.tapTarget,
-                                    style: Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? SignInWithAppleButtonStyle.white
-                                        : SignInWithAppleButtonStyle.black,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(SKRadius.pill),
-                                    ),
-                                    onPressed:
-                                        loading ? null : _signInWithApple,
-                                  ),
-                                ],
-                                // WhatsApp code sign-in: opt-in per build, secondary to
-                                // Google/Apple, which stay fully independent of it.
-                                if (_auth.canPhoneSignIn) ...[
-                                  const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    key: const ValueKey('phone-signin-open'),
-                                    label: AppL10n.of(context).t(
-                                      'Войти по номеру (WhatsApp)',
-                                      'Нөмір арқылы кіру (WhatsApp)',
-                                    ),
-                                    icon: Icons.chat_outlined,
-                                    variant: BBButtonVariant.outline,
-                                    onPressed: loading
-                                        ? null
-                                        : () => showPhoneOtpSheet(
-                                              context,
-                                              title: AppL10n.of(context).t(
-                                                'Вход по номеру',
-                                                'Нөмір арқылы кіру',
-                                              ),
-                                              requestCode: (phone, locale) =>
-                                                  _auth.requestPhoneSignInCode(
-                                                phone: phone,
-                                                locale: locale,
-                                              ),
-                                              verifyCode: (challenge, code) =>
-                                                  _auth.verifyPhoneSignIn(
-                                                phone: challenge.phone,
-                                                verificationId:
-                                                    challenge.verificationId,
-                                                code: code,
-                                              ),
-                                            ),
-                                  ),
-                                ],
-                                // Auth V2 phone + password: entry exists only behind
-                                // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
-                                // redesign is a separate change.
-                                if (_auth.canPhonePassword &&
-                                    _auth.phoneV2Config.anyFlowEnabled) ...[
-                                  if (_endReasonText(context) != null) ...[
-                                    const SizedBox(height: SK.s3),
-                                    Text(
-                                      _endReasonText(context)!,
-                                      key: const ValueKey('session-displaced'),
-                                      style: SKTextStyles.body.copyWith(
-                                        color: colors.danger,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    key: const ValueKey('phone-password-open'),
-                                    label: AppL10n.of(context).t(
-                                      'Войти по номеру и паролю',
-                                      'Нөмір мен құпиясөз арқылы кіру',
-                                    ),
-                                    icon: Icons.phone_outlined,
-                                    variant: BBButtonVariant.outline,
-                                    onPressed: loading
-                                        ? null
-                                        : () => Navigator.of(context).push(
-                                              MaterialPageRoute<void>(
-                                                builder: (_) =>
-                                                    PhonePasswordFlowPage(
-                                                  controller: _auth,
-                                                  consentVersion: AppEnvironment
-                                                      .privacyConsentVersion,
-                                                  secretScreen:
-                                                      PlatformSecretScreen(),
-                                                  recoveryPageBuilder:
-                                                      _recoveryBuilder(),
-                                                  initialStep:
-                                                      _auth.sessionDisplaced
-                                                          ? PhoneV2Step.resume
-                                                          : PhoneV2Step.phone,
-                                                ),
-                                              ),
-                                            ),
-                                  ),
-                                ],
-                                _legalLinks(context),
-                                // Debug builds only (tree-shaken in release) and only
-                                // with an explicit local-dev client configuration.
-                                if (kDebugMode && _auth.canDevLogin) ...[
-                                  const SizedBox(height: SK.s2),
-                                  Center(
-                                    child: TextButton(
-                                      key: const ValueKey('dev-login-open'),
-                                      onPressed: loading
-                                          ? null
-                                          : () => showDevLoginSheet(
-                                                context,
-                                                _auth,
-                                              ),
-                                      child: const Text('Dev-вход (локально)'),
-                                    ),
-                                  ),
-                                ],
-                                if (_auth.errorMessage != null) ...[
-                                  const SizedBox(height: SK.s4),
-                                  Text(
-                                    _auth.errorMessage!,
-                                    style: SKTextStyles.body.copyWith(
-                                      color: colors.danger,
-                                    ),
-                                  ),
-                                ],
-                                if (AppEnvironment.socialAuthEnabled &&
-                                    !AppEnvironment.hasClerkPublishableKey) ...[
-                                  const SizedBox(height: SK.s4),
-                                  Text(
-                                    'Социальный вход пока не настроен для этого окружения.',
-                                    style: SKTextStyles.small.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+              if (AppEnvironment.privacyPolicyUrl.trim().isNotEmpty)
+                TextButton(
+                  onPressed: () => ExternalLinkService.openUrl(
+                      AppEnvironment.privacyPolicyUrl.trim()),
+                  child: Text(AppL10n.of(context)
+                      .t('Политика конфиденциальности', 'Құпиялылық саясаты')),
                 ),
-              ],
-            ),
+              if (AppEnvironment.hasDeleteAccountUrl)
+                TextButton(
+                  onPressed: () => ExternalLinkService.openUrl(
+                      AppEnvironment.deleteAccountUrl.trim()),
+                  child: Text(AppL10n.of(context)
+                      .t('Удаление аккаунта', 'Аккаунтты жою')),
+                ),
+              if (kDebugMode && _auth.canDevLogin)
+                TextButton(
+                  onPressed: _auth.isBusy
+                      ? null
+                      : () => showDevLoginSheet(context, _auth),
+                  child: const Text('Dev-вход (локально)'),
+                ),
+            ],
           ),
         );
       },

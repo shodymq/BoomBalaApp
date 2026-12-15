@@ -54,7 +54,18 @@ flutter:
     - assets/brand/
     - google_fonts/
     - assets/fonts/
+    - assets/figma_auth/
   fonts:
+    - family: AuthRubik
+      fonts:
+        - asset: assets/figma_auth/fonts/Rubik.ttf
+    - family: AuthNunito
+      fonts:
+        - asset: assets/figma_auth/fonts/Nunito-SemiBold.ttf
+          weight: 600
+    - family: AuthNunitoVariable
+      fonts:
+        - asset: assets/figma_auth/fonts/Nunito-Variable.ttf
     - family: Fraunces
       fonts:
         - asset: assets/fonts/Fraunces-Regular.ttf
