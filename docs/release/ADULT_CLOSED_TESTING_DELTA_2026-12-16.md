@@ -50,3 +50,11 @@ Owner must re-run the evidence sheet on the final signed AAB; the Play Console d
 - HTTPS acceptance and a physical-device pass are still open.
 - Server-side recording of 18+/Terms/middle name depends on Jarvis.
 - KK strings are unreviewed.
+
+## Verification and screenshots (2026-12-16)
+
+- `flutter analyze`: no issues. `flutter test`: 893 passed, 17 skipped.
+- Emulator run of the adult build (profile build, local harness backend, throwaway signing key, QA only): registration with surname, name, three separate checkboxes (18+, personal-data consent, terms), recovery-key screen, 2-step onboarding (no family step), Home, Prices, Holidays, Profile. No loyalty cards, children, birthday lead, QR or online-payment UI was visible.
+- Store screenshots (1080x1920, synthetic account and harness seed data) are in `docs/release/store/adult-closed-testing-screenshots/` (`01_home`, `02_prices`, `03_celebrations`, `04_profile`). `_evidence_registration_form_not_for_store.png` is QA evidence only.
+- Known limits: the Android Safety Center shield icon remains in the status bar; the Prices shot is the "Prices and cash desk" sheet (harness seed prices, address "ул. Примерная, 1" is placeholder data — replace with real branch data before publishing if the real catalogue is not loaded).
+- Not done by me: signed release AAB (owner-only keystore), HTTPS acceptance on the production API, physical-device pass, KK copy review, legal URLs/versions (drafts), publication.
