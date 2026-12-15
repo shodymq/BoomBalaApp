@@ -31,12 +31,12 @@ class FigmaPhoneEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     String label(String ru, String kk) => kazakh ? kk : ru;
     return FigmaAuthScaffold(
+      header: FigmaAuthHeader(
+        title: label('Вход по телефону', 'Телефон арқылы кіру'),
+        onBack: onBack,
+      ),
       body: Column(
         children: [
-          FigmaAuthHeader(
-            title: label('Вход по телефону', 'Телефон арқылы кіру'),
-            onBack: onBack,
-          ),
           const SizedBox(height: 14),
           Image.asset(
             'assets/figma_phone/phone.png',

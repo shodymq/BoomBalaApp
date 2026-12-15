@@ -36,6 +36,7 @@ Future<void> _pump(
   Brightness brightness = Brightness.light,
   Size size = const Size(390, 844),
   double textScale = 1.0,
+  Widget Function(BuildContext, String)? recoveryPageBuilder,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -54,6 +55,7 @@ Future<void> _pump(
       secretScreen: env.secret,
       initialStep: step,
       initialPhone: phone,
+      recoveryPageBuilder: recoveryPageBuilder,
     ),
   ));
   await tester.pump();
@@ -269,6 +271,41 @@ void main() {
   });
 
   group('enter password', () {
+    testWidgets('Forgot password follows the configured recovery capability',
+        (tester) async {
+      for (final enabled in [false, true]) {
+        final env = _Env(
+          config: PhoneV2Config(
+            loginEnabled: true,
+            recoveryEnabled: enabled,
+            otpTransports: enabled ? const ['sms'] : const [],
+          ),
+        );
+        await _pump(
+          tester,
+          env,
+          step: PhoneV2Step.signIn,
+          phone: '+77011234567',
+          recoveryPageBuilder: (context, phone) =>
+              Scaffold(body: Text('Recovery: $phone')),
+        );
+        await tester.pumpAndSettle();
+        await tester
+            .ensureVisible(find.byKey(const ValueKey('v2-signin-forgot')));
+        await tester.tap(find.byKey(const ValueKey('v2-signin-forgot')));
+        await tester.pumpAndSettle();
+        if (enabled) {
+          expect(find.textContaining('Recovery: +7'), findsOneWidget);
+        } else {
+          expect(
+              find.byKey(const ValueKey('v2-recovery-info')), findsOneWidget);
+        }
+        expect(env.repo.calls, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('disabled below 12 chars, one request on double tap',
         (tester) async {
       final env = _Env();

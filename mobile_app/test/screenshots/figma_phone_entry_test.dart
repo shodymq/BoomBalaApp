@@ -99,8 +99,12 @@ void main() {
       expect(find.text('Введите корректный номер телефона'), findsNothing);
       expect(tester.widget<InkWell>(next).onTap, isNull);
       await tester.enterText(field, '77011234567');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pump();
+      expect(next.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(next).dy, lessThanOrEqualTo(544));
       await tester.tap(next);
+      tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('v2-gateway-phone')), findsOneWidget);
       expect(repo.calls, 0);

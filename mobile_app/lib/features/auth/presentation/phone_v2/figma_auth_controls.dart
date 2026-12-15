@@ -4,13 +4,18 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 class FigmaAuthScaffold extends StatelessWidget {
   const FigmaAuthScaffold(
-      {super.key, required this.body, required this.action});
+      {super.key,
+      required this.header,
+      required this.body,
+      required this.action});
 
+  final Widget header;
   final Widget body;
   final Widget action;
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Theme(
       data: ThemeData(
         fontFamily: 'AuthNunitoVariable',
@@ -20,25 +25,51 @@ class FigmaAuthScaffold extends StatelessWidget {
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: const Color(0xfff4f2f8),
-          body: SafeArea(
-            top: false,
-            child: LayoutBuilder(builder: (context, constraints) {
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      body,
+          body: Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: keyboardOpen ? MediaQuery.paddingOf(context).top : 0,
+                child: const ColoredBox(color: Color(0xff8a3cff)),
+              ),
+              SafeArea(
+                top: keyboardOpen,
+                child: Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: LayoutBuilder(builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                body,
+                                if (!keyboardOpen)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        24, 20, 24, 10),
+                                    child: action,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    if (keyboardOpen)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
                         child: action,
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-              );
-            }),
+              ),
+            ],
           ),
         ),
       ),

@@ -437,6 +437,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       _passwordFocus.requestFocus();
       return;
     }
+    _phoneFocus.unfocus();
+    _passwordFocus.unfocus();
     _signIn();
   }
 

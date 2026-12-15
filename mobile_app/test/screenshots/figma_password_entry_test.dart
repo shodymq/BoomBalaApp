@@ -114,11 +114,21 @@ void main() {
               .obscureText,
           isFalse);
       await tester.enterText(password, 'correct horse battery');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
+      expect(submit.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(submit).dy, lessThanOrEqualTo(544));
       repo.failWith = const PhonePasswordException('invalid_credentials');
-      await tester.ensureVisible(submit);
       await tester.tap(submit);
+      tester.view.resetViewInsets();
       await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<TextField>(find.descendant(
+                  of: password, matching: find.byType(TextField)))
+              .focusNode!
+              .hasFocus,
+          isFalse);
       expect(repo.calls, 1);
       expect(find.text('Неверный номер или пароль.'), findsOneWidget);
       expect(find.byKey(const ValueKey('v2-signin-use-key')), findsOneWidget);

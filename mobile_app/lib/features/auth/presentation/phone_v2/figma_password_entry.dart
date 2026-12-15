@@ -47,12 +47,12 @@ class FigmaPasswordEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     String label(String ru, String kk) => kazakh ? kk : ru;
     return FigmaAuthScaffold(
+      header: FigmaAuthHeader(
+        title: label('Вход по паролю', 'Құпиясөзбен кіру'),
+        onBack: onBack,
+      ),
       body: Column(
         children: [
-          FigmaAuthHeader(
-            title: label('Вход по паролю', 'Құпиясөзбен кіру'),
-            onBack: onBack,
-          ),
           const SizedBox(height: 3),
           Image.asset(
             'assets/figma_password/privacy.png',
