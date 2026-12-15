@@ -102,10 +102,13 @@ void main() {
     expect(synced, isNotNull);
     expect(synced.user!.id, reg.session.user!.id);
     expect(synced.authState?.phoneStatus, PhoneStatus.unverified);
-    expect(
-        synced.authState!.capabilities
-            .allows('changePassword', whenAbsent: false),
-        isFalse);
+    // The server must state the capability explicitly (true or false); a
+    // missing key is the bug. The value itself depends on the backend binding
+    // (changePassword is on in the Option A harness).
+    final caps = synced.authState!.capabilities;
+    expect(caps.allows('changePassword', whenAbsent: false),
+        caps.allows('changePassword', whenAbsent: true),
+        reason: 'changePassword capability must be explicit');
   });
 
   test('password length 11/12/128/129', skip: skip, () async {

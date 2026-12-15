@@ -23,28 +23,48 @@ Not a substitute for acceptance on the real HTTPS target or an owner-signed rele
 | Logout; old password refused; new password works | PASS |
 | Recovery by account key + current password | PASS |
 | Network failure at cold start (backend down): session kept, retry screen | PASS |
-| Retry after backend restart | SEE NOTE 1 |
+| Retry after backend restart | Superseded: see Re-test below |
 | Invalid credentials: neutral "Неверный номер или пароль" | PASS |
 | Rate limit: countdown message, button disabled | PASS |
 | Account deletion (confirm checkbox, password re-entry, success screen) | PASS |
-| Deleted account can no longer log in | NOT PROVEN: API returns 401, but the live account also returned 401 (note 2), so this does not discriminate |
+| Deleted account can no longer log in | Superseded: see Re-test below |
 
 Screenshots: `qa-evidence-optionA-2026-12-14/` (numbered in flow order).
 
+## Re-test on separate fresh accounts (2026-12-15, RC 4502136 + harness fixes)
+Root cause of the earlier "restart" and "401 on the live account" results: the harness regenerated its phone-lookup key on every
+start (`token_bytes(32)`), so after any restart every stored credential's lookup digest stopped matching and all phone logins
+returned `invalid_credentials`; `start.sh` also wiped the run dir and the checkpoint journal could not be reopened. It was a
+harness defect, not a lockout and not an app defect. Fixed in `docs/release/harness/` (key persisted, `resume=True` journal).
+
+| Check (fresh accounts, API; control account logs in before AND after) | Result |
+|---|---|
+| Control login before; victim login before | PASS |
+| Victim deletes (reauth + DELETE) -> `deleted/completed` | PASS |
+| Deleted account: password login 401; key-login 401; old access token 401 | PASS |
+| Control account login and token still valid after the deletion | PASS |
+| Rate limit: 429 after 3 wrong attempts, Retry-After 47s, correct password also blocked while limited, recovers after the window | PASS |
+| Restart persistence (new accounts, harness restarted): password login, key resume, pre-restart access token, refresh token | PASS (after limiter reset) |
+| In-app: log in on emulator, restart backend, cold-start app -> session kept (screenshots 20-21) | PASS |
+| Another account behind the same client IP during one account's rate-limit window | FAIL/OPEN: got 429 too. IP-level bucket; Jarvis to confirm design (shared mobile NAT risk) |
+
+## E2E failures root-caused (real backend, harness e58838d)
+| Case | Cause | Class |
+|---|---|---|
+| revoke-others (`DELETE other`) | Shared rate-limit counters across cases; setUp calls `/__e2e/reset-limits` which the harness lacked. Passes in isolation. | harness |
+| 503 outage | Needs `/__e2e/outage`, which the harness lacked. Added: makes the real checkpoint authority raise its own `V2AuthorityUnavailable`. Now passes. | harness |
+| syncSession | Test asserted `changePassword == false`, true only for an older harness binding. Now asserts the capability is explicit. Passes. | stale test |
+| key rotation | `get_handle_rotation_checkpoint` raises `feature_unavailable` in the accepted backend binding: rotation is not wired. Test now skips with that reason. | backend capability gap (J) |
+| `/me/sessions/revoke-others` (profile_a_full) | `get_bulk_session_checkpoint` raises `feature_unavailable`: not wired in the binding. Client surfaces the error, never fakes success. | backend capability gap (J) |
+
+After the fixes all three E2E files run green against the harness except the two backend-capability cases (skip / J decision).
+
 ## Notes and findings
-1. After restarting the harness backend the stored session was rejected ("Вход завершён. Войдите снова.").
-   This is expected for this harness (restart rotates server-side state); it is not evidence about production restarts.
-   Not independently verified: session survival across a plain network outage without a backend restart.
-2. After the 14-attempt rate-limit run, a later correct-password login for the same live phone returned 401 both
-   in the app and via API, although key-login with the same password had worked earlier. Likely an account/phone
-   lockout window; not root-caused. Needs a re-test on a fresh account after the cooldown. Do not treat as PASS.
-3. Copy defects found (Option A shows Google/Apple wording): key-login helper text and password-info dialog
-   (fixed in this branch, gated on `socialAuthEnabled`); delete-account list item "вход через Google/Apple"
-   (to fix separately).
-4. Not run on device: child add flow with guardian consent. The harness backend has no child-consent support;
-   the client must not simulate success. Jarvis must supply the server contract.
-5. Real-backend E2E suite: some cases fail (syncSession capability, key rotation, revoke-others, 503 outage)
-   and are not root-caused; likely harness capability gaps (`feature_unavailable`).
+1. Not run on device: child add with guardian consent (harness has no child-consent support; the client does not simulate success).
+2. Copy defects found and fixed: key-login helper, password-info dialog and delete-account list mentioned Google/Apple;
+   now gated on `socialAuthEnabled` (tests added).
+3. The security center shows "sign out other devices" whenever other sessions exist, not by a server capability. On a backend
+   without bulk revoke it fails with an error. Either J wires it or we hide it before the RC (open item).
 
 ## Network egress
 `emulator -tcpdump` capture over the session (guest-side external traffic) contains only 78 packets. DNS queries seen:
