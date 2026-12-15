@@ -180,27 +180,29 @@ class BirthdaysPage extends StatelessWidget {
                                   'Құрамы мен шарттары картада көрсетілген',
                                 ),
                               ),
-                              _IncludedRow(
-                                icon: Icons.looks_two_rounded,
-                                title: AppL10n.of(
-                                  context,
-                                ).t('Оставьте заявку', 'Өтінім қалдырыңыз'),
-                                subtitle: AppL10n.of(context).t(
-                                  'Дата и желаемое время, без оплаты',
-                                  'Күні мен қалаған уақыты, төлемсіз',
+                              if (AppEnvironment.requestFormsEnabled) ...[
+                                _IncludedRow(
+                                  icon: Icons.looks_two_rounded,
+                                  title: AppL10n.of(
+                                    context,
+                                  ).t('Оставьте заявку', 'Өтінім қалдырыңыз'),
+                                  subtitle: AppL10n.of(context).t(
+                                    'Дата и желаемое время, без оплаты',
+                                    'Күні мен қалаған уақыты, төлемсіз',
+                                  ),
                                 ),
-                              ),
-                              _IncludedRow(
-                                icon: Icons.looks_3_rounded,
-                                title: AppL10n.of(context).t(
-                                  'Менеджер свяжется',
-                                  'Менеджер хабарласады',
+                                _IncludedRow(
+                                  icon: Icons.looks_3_rounded,
+                                  title: AppL10n.of(context).t(
+                                    'Менеджер свяжется',
+                                    'Менеджер хабарласады',
+                                  ),
+                                  subtitle: AppL10n.of(context).t(
+                                    'Подтвердит наличие даты и условия. Заявка не является бронью',
+                                    'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес',
+                                  ),
                                 ),
-                                subtitle: AppL10n.of(context).t(
-                                  'Подтвердит наличие даты и условия. Заявка не является бронью',
-                                  'Күннің бос екенін және шарттарды растайды. Өтінім брондау емес',
-                                ),
-                              ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: SKSpacing.x5),
@@ -502,8 +504,12 @@ class _BirthdayHero extends StatelessWidget {
                       const SizedBox(height: SKSpacing.x3),
                       Text(
                         AppL10n.of(context).t(
-                          'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
-                          'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.',
+                          AppEnvironment.requestFormsEnabled
+                              ? 'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.'
+                              : 'Выберите программу: условия и состав указаны в карточках.',
+                          AppEnvironment.requestFormsEnabled
+                              ? 'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.'
+                              : 'Бағдарламаны таңдаңыз: құрамы мен шарттары карточкаларда көрсетілген.',
                         ),
                         style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
                       ),

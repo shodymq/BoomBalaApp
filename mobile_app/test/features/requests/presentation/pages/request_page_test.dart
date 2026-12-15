@@ -13,7 +13,9 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppEnvironment.requestFormsTestOverride = true;
   });
+  tearDown(() => AppEnvironment.requestFormsTestOverride = null);
 
   testWidgets(
       'shows an unavailable notice and no form when request forms are off',

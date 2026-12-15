@@ -79,7 +79,13 @@ ask() { # name, prompt
 ask MOBILE_API_BASE_URL "API base URL (https)"
 ask MOBILE_PRIVACY_POLICY_URL "Hosted privacy policy URL (https)"
 ask MOBILE_PRIVACY_CONSENT_VERSION "Approved consent version (from legal, not a draft)"
-ask MOBILE_CHILD_CONSENT_VERSION "Approved child-data (parent/guardian) consent version (from legal, not a draft)"
+ask MOBILE_TERMS_URL "Approved Terms of Use URL (https, RU)"
+export MOBILE_FAMILY_ENABLED="${MOBILE_FAMILY_ENABLED:-false}"
+if [[ "$MOBILE_FAMILY_ENABLED" == "true" ]]; then
+  ask MOBILE_CHILD_CONSENT_VERSION "Approved child-data (parent/guardian) consent version (from legal, not a draft)"
+else
+  export MOBILE_CHILD_CONSENT_VERSION="${MOBILE_CHILD_CONSENT_VERSION:-family-off}"
+fi
 export MOBILE_SOCIAL_AUTH_ENABLED="${MOBILE_SOCIAL_AUTH_ENABLED:-false}"
 if [[ "$MOBILE_SOCIAL_AUTH_ENABLED" == "true" ]]; then
   ask MOBILE_CLERK_PUBLISHABLE_KEY "Clerk publishable key (pk_live_... for production)"

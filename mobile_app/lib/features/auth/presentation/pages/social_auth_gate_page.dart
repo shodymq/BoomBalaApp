@@ -271,8 +271,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                 const SizedBox(height: SK.s4),
                                 Text(
                                   AppL10n.of(context).t(
-                                    'Войдите, чтобы открыть семейный аккаунт и билеты.',
-                                    'Отбасылық аккаунт пен билеттерді ашу үшін кіріңіз.',
+                                    'Войдите, чтобы открыть аккаунт и билеты.',
+                                    'Аккаунт пен билеттерді ашу үшін кіріңіз.',
                                   ),
                                   style: SKTextStyles.bodyL.copyWith(
                                     color: colors.textSecondary,

@@ -829,8 +829,12 @@ class _BirthdaySalesCard extends StatelessWidget {
           Text(
             child == null
                 ? AppL10n.of(context).t(
-                    'Посмотрите программы и оставьте заявку менеджеру.',
-                    'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.',
+                    AppEnvironment.requestFormsEnabled
+                        ? 'Посмотрите программы и оставьте заявку менеджеру.'
+                        : 'Посмотрите программы праздников и условия.',
+                    AppEnvironment.requestFormsEnabled
+                        ? 'Бағдарламаларды қарап, менеджерге өтінім қалдырыңыз.'
+                        : 'Мереке бағдарламалары мен шарттарын қараңыз.',
                   )
                 : l.t(
                     'День рождения $when. Подберите праздник в Boom Bala.',
@@ -1215,7 +1219,14 @@ class _HomeQuickActions extends StatelessWidget {
               title: AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
               subtitle: AppL10n.of(
                 context,
-              ).t('Пакеты и заявка', 'Пакеттер мен өтінім'),
+              ).t(
+                AppEnvironment.requestFormsEnabled
+                    ? 'Пакеты и заявка'
+                    : 'Пакеты праздников',
+                AppEnvironment.requestFormsEnabled
+                    ? 'Пакеттер мен өтінім'
+                    : 'Мереке пакеттері',
+              ),
               gradientColors: const [Color(0xFFECE3FF), Color(0xFFF5F0FF)],
               onTap: onBirthdayTap,
             ),

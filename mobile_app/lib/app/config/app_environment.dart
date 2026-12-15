@@ -396,11 +396,13 @@ abstract final class AppEnvironment {
       social: socialAuthEnabled,
       phonePassword: phonePasswordV2Enabled,
     );
-    validateChildConsentVersion(
-      environment: appEnv,
-      releaseMode: kReleaseMode,
-      version: childConsentVersion,
-    );
+    if (familyEnabled) {
+      validateChildConsentVersion(
+        environment: appEnv,
+        releaseMode: kReleaseMode,
+        version: childConsentVersion,
+      );
+    }
     if (socialAuthEnabled &&
         (isProduction || appEnv.trim().toLowerCase() == 'staging')) {
       if (!hasClerkPublishableKey) {

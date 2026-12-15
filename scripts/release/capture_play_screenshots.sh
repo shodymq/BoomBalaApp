@@ -14,7 +14,7 @@ out="${1:-./play_screenshots}"; mkdir -p "$out"
 "$adb" shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 "$adb" shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
 trap '"$adb" shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null' EXIT
-names=(01_home 02_prices_rules 03_tickets 04_ticket_qr 05_birthdays 06_birthday_request_sent 07_profile_children 08_promotions_news)
+names=(01_home 02_prices 03_celebrations 04_profile)
 for n in "${names[@]}"; do
   read -r -p "Open screen '$n' on the device, then press Enter to capture... "
   "$adb" exec-out screencap -p > "$out/$n.png"

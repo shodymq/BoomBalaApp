@@ -313,9 +313,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             const SizedBox(height: SKSpacing.x3),
                             Text(
                               AppL10n.of(context).t(
-                                'Настроим профиль семьи — это поможет быстрее оформлять посещения '
-                                    'и праздники.',
-                                'Отбасы профилін баптайық: бұл келулер мен мерекелерді жылдам рәсімдеуге көмектеседі.',
+                                AppEnvironment.familyEnabled
+                                    ? 'Настроим профиль семьи — это поможет быстрее оформлять посещения и праздники.'
+                                    : 'Осталось подтвердить согласие — и можно пользоваться приложением.',
+                                AppEnvironment.familyEnabled
+                                    ? 'Отбасы профилін баптайық: бұл келулер мен мерекелерді жылдам рәсімдеуге көмектеседі.'
+                                    : 'Келісімді растау қалды — содан кейін қолданбаны пайдалана аласыз.',
                               ),
                               style: SKTextStyles.bodyL.copyWith(
                                 color: c.textSecondary,
@@ -591,9 +594,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
         children: [
           Text(
             AppL10n.of(context).t(
-              'Подтвердите согласие на обработку данных профиля семьи, чтобы '
-                  'завершить настройку.',
-              'Баптауды аяқтау үшін отбасы профилінің деректерін өңдеуге келісіміңізді растаңыз.',
+              AppEnvironment.familyEnabled
+                  ? 'Подтвердите согласие на обработку данных профиля семьи, чтобы завершить настройку.'
+                  : 'Подтвердите согласие на обработку персональных данных, чтобы завершить настройку.',
+              AppEnvironment.familyEnabled
+                  ? 'Баптауды аяқтау үшін отбасы профилінің деректерін өңдеуге келісіміңізді растаңыз.'
+                  : 'Баптауды аяқтау үшін жеке деректерді өңдеуге келісіміңізді растаңыз.',
             ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
@@ -622,13 +628,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
-  Widget _privacyPolicySubtitle() {
-    final policyUrl = AppEnvironment.privacyPolicyUrl.trim();
-    if (policyUrl.isEmpty) {
-      return const Text(
-        'Политика конфиденциальности будет подключена перед production-релизом.',
-      );
-    }
+  Widget? _privacyPolicySubtitle() {
+    final policyUrl = AppEnvironment.legalUrl(
+      privacy: true,
+      kk: AppL10n.of(context).isKk,
+    );
+    // No draft/placeholder text: production builds require a real URL.
+    if (policyUrl.isEmpty) return null;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [

@@ -41,6 +41,13 @@ phone_v2="${MOBILE_PHONE_PASSWORD_V2_ENABLED:-$([[ "$social" == "false" ]] && ec
 [[ "$phone_v2" == "true" || "$phone_v2" == "false" ]] || { echo "MOBILE_PHONE_PASSWORD_V2_ENABLED must be exactly true or false" >&2; exit 2; }
 if [[ "$social" == "false" && "$phone_v2" != "true" ]]; then echo "Option A needs MOBILE_PHONE_PASSWORD_V2_ENABLED=true (no other sign-in method)" >&2; exit 2; fi
 
+# Adult build: the family module is off, so no child-data consent version applies.
+export MOBILE_FAMILY_ENABLED="${MOBILE_FAMILY_ENABLED:-false}"
+if [[ "$MOBILE_FAMILY_ENABLED" != "true" ]]; then
+  export MOBILE_CHILD_CONSENT_VERSION="${MOBILE_CHILD_CONSENT_VERSION:-family-off}"
+fi
+[[ -n "${MOBILE_TERMS_URL:-}" ]] || { echo "missing environment variable: MOBILE_TERMS_URL (approved Terms of Use URL)" >&2; exit 2; }
+
 missing=0
 for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION \
          ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
@@ -102,6 +109,12 @@ flutter build appbundle --release \
   --dart-define=MOBILE_PRIVACY_CONSENT_VERSION="$MOBILE_PRIVACY_CONSENT_VERSION" \
   --dart-define=MOBILE_CHILD_CONSENT_VERSION="$MOBILE_CHILD_CONSENT_VERSION" \
   --dart-define=MOBILE_TERMS_URL="${MOBILE_TERMS_URL:-}" \
+  --dart-define=MOBILE_TERMS_URL_KK="${MOBILE_TERMS_URL_KK:-}" \
+  --dart-define=MOBILE_PRIVACY_POLICY_URL_KK="${MOBILE_PRIVACY_POLICY_URL_KK:-}" \
+  --dart-define=MOBILE_TERMS_VERSION="${MOBILE_TERMS_VERSION:-}" \
+  --dart-define=MOBILE_REG_EXTENDED_CONTRACT="${MOBILE_REG_EXTENDED_CONTRACT:-false}" \
+  --dart-define=MOBILE_FAMILY_ENABLED="$MOBILE_FAMILY_ENABLED" \
+  --dart-define=MOBILE_LOYALTY_VISIBLE=false \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
   --dart-define=MOBILE_SOCIAL_AUTH_ENABLED="$social" \
   --dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED="$phone_v2" \
