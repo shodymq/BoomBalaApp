@@ -345,6 +345,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(_k('sec-sessions-retry'), findsOneWidget);
       env2.security.sessionsFailure = null;
+      await tester.ensureVisible(_k('sec-sessions-retry'));
+      await tester.pumpAndSettle();
       await tester.tap(_k('sec-sessions-retry'));
       await tester.pumpAndSettle();
       expect(_k('sec-session-s-current'), findsOneWidget);
@@ -859,6 +861,8 @@ void main() {
           await tester.tap(_k('pwchange-submit'));
           await tester.pumpAndSettle();
           await tester.enterText(_k('reauth-password'), 'current password 1');
+          await tester.ensureVisible(_k('reauth-submit'));
+          await tester.pumpAndSettle();
           await tester.tap(_k('reauth-submit'));
           await tester.pumpAndSettle();
           expect(_k('pwchange-done'), findsOneWidget);

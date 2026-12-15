@@ -28,6 +28,21 @@ abstract final class AppEnvironment {
     _onlinePaymentsTestOverride = value;
   }
 
+  static const _loyaltyRequested = bool.fromEnvironment(
+    'MOBILE_LOYALTY_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _loyaltyTestOverride;
+
+  static bool get loyaltyEnabled => _loyaltyTestOverride ?? _loyaltyRequested;
+
+  @visibleForTesting
+  static set loyaltyTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _loyaltyTestOverride = value;
+  }
+
   /// Birthday and contact request forms. On by default (the behaviour accepted
   /// in the release candidate); the internal-testing build switches it off with
   /// `--dart-define=MOBILE_REQUEST_FORMS_ENABLED=false` until the CRM receiver

@@ -7,30 +7,34 @@ import 'package:flutter/material.dart';
 
 /// Raw palette, mirrors the website `@theme` block one to one.
 abstract final class SKColors {
+  static const brandTop = Color(0xFF8A3CFF);
+  static const brandBottom = Color(0xFF5A1FC8);
+  static const brandDeep = Color(0xFF2B0D66);
+
   // Paper / ink
-  static const paper = Color(0xFFFBF9FF);
-  static const ink = Color(0xFF1D1236);
-  static const muted = Color(0xFF5C5075);
-  static const line = Color(0xFFE7DFF7);
+  static const paper = Color(0xFFF4F2F8);
+  static const ink = Color(0xFF231048);
+  static const muted = Color(0xFF625575);
+  static const line = Color(0xFFE0D8EE);
 
   // Grape (brand violet)
   static const grape50 = Color(0xFFF5F0FF);
   static const grape100 = Color(0xFFECE3FF);
   static const grape200 = Color(0xFFD8C7FF);
-  static const grape500 = Color(0xFF7A3FE0);
-  static const grape600 = Color(0xFF6428C9);
-  static const grape700 = Color(0xFF4D1BA3);
+  static const grape500 = Color(0xFF8A3CFF);
+  static const grape600 = Color(0xFF5A1FC8);
+  static const grape700 = Color(0xFF481B94);
   static const grape800 = Color(0xFF3B1485);
   static const grape900 = Color(0xFF290D5C);
 
   // Sun (accent / CTA)
   static const sun100 = Color(0xFFFFF3C2);
-  static const sun300 = Color(0xFFFFD84A);
-  static const sun400 = Color(0xFFFFC60A);
+  static const sun300 = Color(0xFFFFE066);
+  static const sun400 = Color(0xFFFFC21A);
   static const sun500 = Color(0xFFF2B200);
 
   /// Hard bottom edge of the yellow button on the site (`#b98600`).
-  static const sunEdge = Color(0xFFB98600);
+  static const sunEdge = Color(0xFFB86A00);
 
   // Lava (discount badge only)
   static const lava500 = Color(0xFFFF7A1A);

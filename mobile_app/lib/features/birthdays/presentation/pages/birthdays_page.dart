@@ -42,7 +42,7 @@ class BirthdaysPage extends StatelessWidget {
             title: Center(
               child: Text(
                 AppL10n.of(context).t('Дни рождения', 'Туған күндер'),
-                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+                style: SKTextStyles.h2.copyWith(color: Colors.white),
               ),
             ),
             trailing: GlassIconButton(
@@ -402,7 +402,6 @@ class _BirthdaysScreenData {
   final List<PublicContentBlock> contentBlocks;
 }
 
-/// Violet hero with the mascot (mobile version of the site hero slab).
 class _BirthdayHero extends StatelessWidget {
   const _BirthdayHero({required this.chip});
 
@@ -410,110 +409,50 @@ class _BirthdayHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: ColoredBox(
-        color: c.slab,
-        child: Stack(
-          children: [
-            Positioned(
-              left: -4,
-              top: -8,
-              child: ExcludeSemantics(
-                child: Transform.rotate(
-                  angle: -0.105,
-                  child: Text(
-                    'BOOM',
-                    style: SKTextStyles.d1.copyWith(
-                      fontSize: 132,
-                      height: 1,
-                      letterSpacing: -4,
-                      color: c.slabDeep,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: BBMascotPose.giftBalloons.heroRight,
-              bottom: BBMascotPose.giftBalloons.heroBottom,
-              child: BBMascot(
-                pose: BBMascotPose.giftBalloons,
-                height: BBMascotPose.giftBalloons.heroHeight,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(SKSpacing.x5),
-              child: LayoutBuilder(
-                builder: (context, box) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: 260,
-                    maxWidth:
-                        box.maxWidth * BBMascotPose.giftBalloons.textFraction,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (chip.trim().isNotEmpty) ...[
-                        Text(
-                          chip,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: SKTextStyles.eyebrow.copyWith(
-                            fontSize: 12,
-                            color: c.sun,
-                          ),
-                        ),
-                        const SizedBox(height: SKSpacing.x2),
-                      ],
-                      MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.1,
-                        child: Text.rich(
-                          TextSpan(
-                            style: SKTextStyles.d3.copyWith(
-                              color: c.onSlab,
-                              fontSize: 24,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: AppL10n.of(context).t(
-                                  'Праздник, который дети ',
-                                  'Балалар ұмытпайтын ',
-                                ),
-                              ),
-                              TextSpan(
-                                text: AppL10n.of(
-                                  context,
-                                ).t('запомнят', 'мереке'),
-                                style: TextStyle(
-                                  color: c.sun,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: c.sun,
-                                  decorationThickness: 3,
-                                ),
-                              ),
-                              const TextSpan(text: '.'),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: SKSpacing.x3),
-                      Text(
-                        AppL10n.of(context).t(
-                          'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
-                          'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.',
-                        ),
-                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    final l = AppL10n.of(context);
+    return Container(
+      padding: const EdgeInsets.all(SKSpacing.x5),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [SKColors.brandTop, SKColors.brandBottom],
         ),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (chip.trim().isNotEmpty) ...[
+            Text(chip, style: SKTextStyles.small.copyWith(color: Colors.white70)),
+            const SizedBox(height: SKSpacing.x2),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.t('Праздник, который дети запомнят', 'Балалар ұмытпайтын мереке'),
+                  style: SKTextStyles.d3.copyWith(color: Colors.white),
+                ),
+              ),
+              Image.asset(
+                'assets/brand/bb2_cake.png',
+                width: 88,
+                height: 88,
+                cacheWidth: 264,
+                excludeFromSemantics: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: SKSpacing.x3),
+          Text(
+            l.t(
+              'Выберите программу и оставьте заявку: менеджер свяжется и уточнит детали.',
+              'Бағдарламаны таңдап, өтінім қалдырыңыз: менеджер хабарласып, егжей-тегжейін нақтылайды.',
+            ),
+            style: SKTextStyles.body.copyWith(color: Colors.white70),
+          ),
+        ],
       ),
     );
   }

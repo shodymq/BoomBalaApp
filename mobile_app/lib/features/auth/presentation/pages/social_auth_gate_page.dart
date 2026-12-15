@@ -9,7 +9,6 @@ import '../../../../app/di/service_registry.dart';
 import '../../../../core/design_system/foundations/sk_tokens.dart';
 import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
-import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../data/apple_clerk_session_token_requester.dart';
@@ -133,6 +132,7 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
               key: ValueKey(key),
               style: TextButton.styleFrom(
                 minimumSize: const Size(48, SKSpacing.tapTarget),
+                foregroundColor: Colors.white,
               ),
               onPressed: () => ExternalLinkService.openUrl(url),
               child: Text(label),
@@ -176,274 +176,224 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     return AnimatedBuilder(
       animation: _auth,
       builder: (context, _) {
-        final colors = SKTheme.of(context).colors;
         final loading = _auth.isBusy;
-        // The hero gives way to content as the user's text size grows.
-        final textScale = MediaQuery.textScalerOf(
-          context,
-        ).scale(1).clamp(1.0, 1.8);
-        final slabHeight =
-            (MediaQuery.sizeOf(context).height * 0.46 / textScale).clamp(
-          200.0,
-          460.0,
-        );
+        final l = AppL10n.of(context);
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          // Light status-bar content over the violet slab.
           value: SystemUiOverlayStyle.light,
           child: Scaffold(
-            backgroundColor: colors.bg,
-            body: Column(
-              children: [
-                // Violet stage with the mascot, same composition as the site hero.
-                Stack(
-                  children: [
-                    BBHeroSlab(height: slabHeight),
-                    const SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(SK.s5, SK.s3, SK.s5, 0),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.all(Radius.circular(18)),
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: BBLogo(height: 32),
-                          ),
-                        ),
-                      ),
-                    ),
+            backgroundColor: SKColors.brandDeep,
+            body: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    SKColors.brandTop,
+                    SKColors.brandBottom,
+                    SKColors.brandDeep
                   ],
                 ),
-                Expanded(
-                  child: SafeArea(
-                    top: false,
-                    child: LayoutBuilder(
-                      builder: (context, box) => SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          SK.s5,
-                          SK.s5,
-                          SK.s5,
-                          SK.s5,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: box.maxHeight - SK.s5 * 2,
+              ),
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                    child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(minHeight: constraints.maxHeight - 36),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          const Center(child: BBLogo(height: 44)),
+                          Image.asset(
+                            'assets/brand/bb2_welcome.png',
+                            height: (constraints.maxHeight * 0.48)
+                                .clamp(160.0, 420.0),
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
                           ),
-                          child: IntrinsicHeight(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MediaQuery(
-                                  data: MediaQuery.of(context).copyWith(
-                                    textScaler: MediaQuery.textScalerOf(
-                                      context,
-                                    ).clamp(maxScaleFactor: 1.25),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppL10n.of(context).t(
-                                          'Место, где\nначинается',
-                                          'Мұнда\nбасталады',
-                                        ),
-                                        style: SKTextStyles.d2.copyWith(
-                                          color: SKColors.grape800,
-                                        ),
-                                      ),
-                                      BBUnderline(
-                                        child: Text(
-                                          'BOOM.',
-                                          style: SKTextStyles.d2.copyWith(
-                                            color: SKColors.grape600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: SK.s4),
-                                Text(
-                                  AppL10n.of(context).t(
-                                    'Войдите, чтобы открыть семейный аккаунт и билеты.',
-                                    'Отбасылық аккаунт пен билеттерді ашу үшін кіріңіз.',
-                                  ),
-                                  style: SKTextStyles.bodyL.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                                const Spacer(),
-                                const SizedBox(height: SK.s5),
-                                // Google only where the build is really configured
-                                // for it; no decorative, unconnected buttons.
-                                if (AppEnvironment.hasGoogleSignInConfig)
-                                  PrimaryButton(
-                                    key: const ValueKey('sign-in-google'),
-                                    label: AppL10n.of(context).t(
-                                      'Продолжить с Google',
-                                      'Google-мен жалғастыру',
-                                    ),
-                                    onPressed:
-                                        loading ? null : _signInWithGoogle,
-                                    icon: Icons.account_circle_outlined,
-                                  ),
-                                if (AppEnvironment.socialAuthEnabled &&
-                                    Theme.of(context).platform ==
-                                        TargetPlatform.iOS &&
-                                    AppEnvironment.appleSignInEnabled) ...[
-                                  const SizedBox(height: SK.s3),
-                                  // Apple-styled button (HIG): real Apple
-                                  // logo, same size and weight as Google.
-                                  SignInWithAppleButton(
-                                    key: const ValueKey('sign-in-apple'),
-                                    text: AppL10n.of(
-                                      context,
-                                    ).t('Продолжить с Apple', 'Apple-мен кіру'),
-                                    height: SKSpacing.tapTarget,
-                                    style: Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? SignInWithAppleButtonStyle.white
-                                        : SignInWithAppleButtonStyle.black,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(SKRadius.pill),
-                                    ),
-                                    onPressed:
-                                        loading ? null : _signInWithApple,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text.rich(
+                              TextSpan(
+                                text: l.t('Привет, это ', 'Сәлем, бұл '),
+                                children: const [
+                                  TextSpan(
+                                    text: 'BoomBala!',
+                                    style: TextStyle(color: SKColors.sun400),
                                   ),
                                 ],
-                                // WhatsApp code sign-in: opt-in per build, secondary to
-                                // Google/Apple, which stay fully independent of it.
-                                if (_auth.canPhoneSignIn) ...[
-                                  const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    key: const ValueKey('phone-signin-open'),
-                                    label: AppL10n.of(context).t(
-                                      'Войти по номеру (WhatsApp)',
-                                      'Нөмір арқылы кіру (WhatsApp)',
-                                    ),
-                                    icon: Icons.chat_outlined,
-                                    variant: BBButtonVariant.outline,
-                                    onPressed: loading
-                                        ? null
-                                        : () => showPhoneOtpSheet(
-                                              context,
-                                              title: AppL10n.of(context).t(
-                                                'Вход по номеру',
-                                                'Нөмір арқылы кіру',
-                                              ),
-                                              requestCode: (phone, locale) =>
-                                                  _auth.requestPhoneSignInCode(
-                                                phone: phone,
-                                                locale: locale,
-                                              ),
-                                              verifyCode: (challenge, code) =>
-                                                  _auth.verifyPhoneSignIn(
-                                                phone: challenge.phone,
-                                                verificationId:
-                                                    challenge.verificationId,
-                                                code: code,
-                                              ),
-                                            ),
-                                  ),
-                                ],
-                                // Auth V2 phone + password: entry exists only behind
-                                // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
-                                // redesign is a separate change.
-                                if (_auth.canPhonePassword &&
-                                    _auth.phoneV2Config.anyFlowEnabled) ...[
-                                  if (_endReasonText(context) != null) ...[
-                                    const SizedBox(height: SK.s3),
-                                    Text(
-                                      _endReasonText(context)!,
-                                      key: const ValueKey('session-displaced'),
-                                      style: SKTextStyles.body.copyWith(
-                                        color: colors.danger,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: SK.s3),
-                                  BBPillButton(
-                                    key: const ValueKey('phone-password-open'),
-                                    label: AppL10n.of(context).t(
-                                      'Войти по номеру и паролю',
-                                      'Нөмір мен құпиясөз арқылы кіру',
-                                    ),
-                                    icon: Icons.phone_outlined,
-                                    variant: BBButtonVariant.outline,
-                                    onPressed: loading
-                                        ? null
-                                        : () => Navigator.of(context).push(
-                                              MaterialPageRoute<void>(
-                                                builder: (_) =>
-                                                    PhonePasswordFlowPage(
-                                                  controller: _auth,
-                                                  consentVersion: AppEnvironment
-                                                      .privacyConsentVersion,
-                                                  secretScreen:
-                                                      PlatformSecretScreen(),
-                                                  recoveryPageBuilder:
-                                                      _recoveryBuilder(),
-                                                  initialStep:
-                                                      _auth.sessionDisplaced
-                                                          ? PhoneV2Step.resume
-                                                          : PhoneV2Step.phone,
-                                                ),
-                                              ),
-                                            ),
-                                  ),
-                                ],
-                                _legalLinks(context),
-                                // Debug builds only (tree-shaken in release) and only
-                                // with an explicit local-dev client configuration.
-                                if (kDebugMode && _auth.canDevLogin) ...[
-                                  const SizedBox(height: SK.s2),
-                                  Center(
-                                    child: TextButton(
-                                      key: const ValueKey('dev-login-open'),
-                                      onPressed: loading
-                                          ? null
-                                          : () => showDevLoginSheet(
-                                                context,
-                                                _auth,
-                                              ),
-                                      child: const Text('Dev-вход (локально)'),
-                                    ),
-                                  ),
-                                ],
-                                if (_auth.errorMessage != null) ...[
-                                  const SizedBox(height: SK.s4),
-                                  Text(
-                                    _auth.errorMessage!,
-                                    style: SKTextStyles.body.copyWith(
-                                      color: colors.danger,
-                                    ),
-                                  ),
-                                ],
-                                if (AppEnvironment.socialAuthEnabled &&
-                                    !AppEnvironment.hasClerkPublishableKey) ...[
-                                  const SizedBox(height: SK.s4),
-                                  Text(
-                                    'Социальный вход пока не настроен для этого окружения.',
-                                    style: SKTextStyles.small.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ],
+                              ),
+                              textAlign: TextAlign.center,
+                              style:
+                                  SKTextStyles.d3.copyWith(color: Colors.white),
                             ),
                           ),
-                        ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Google only where the build is really configured
+                              // for it; no decorative, unconnected buttons.
+                              if (AppEnvironment.hasGoogleSignInConfig)
+                                PrimaryButton(
+                                  key: const ValueKey('sign-in-google'),
+                                  label: AppL10n.of(context).t(
+                                    'Продолжить с Google',
+                                    'Google-мен жалғастыру',
+                                  ),
+                                  onPressed: loading ? null : _signInWithGoogle,
+                                  icon: Icons.account_circle_outlined,
+                                ),
+                              if (AppEnvironment.socialAuthEnabled &&
+                                  Theme.of(context).platform ==
+                                      TargetPlatform.iOS &&
+                                  AppEnvironment.appleSignInEnabled) ...[
+                                const SizedBox(height: SK.s3),
+                                // Apple-styled button (HIG): real Apple
+                                // logo, same size and weight as Google.
+                                SignInWithAppleButton(
+                                  key: const ValueKey('sign-in-apple'),
+                                  text: AppL10n.of(
+                                    context,
+                                  ).t('Продолжить с Apple', 'Apple-мен кіру'),
+                                  height: SKSpacing.tapTarget,
+                                  style: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? SignInWithAppleButtonStyle.white
+                                      : SignInWithAppleButtonStyle.black,
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(SKRadius.pill),
+                                  ),
+                                  onPressed: loading ? null : _signInWithApple,
+                                ),
+                              ],
+                              // WhatsApp code sign-in: opt-in per build, secondary to
+                              // Google/Apple, which stay fully independent of it.
+                              if (_auth.canPhoneSignIn) ...[
+                                const SizedBox(height: SK.s3),
+                                BBPillButton(
+                                  key: const ValueKey('phone-signin-open'),
+                                  label: AppL10n.of(context).t(
+                                    'Войти по номеру (WhatsApp)',
+                                    'Нөмір арқылы кіру (WhatsApp)',
+                                  ),
+                                  icon: Icons.chat_outlined,
+                                  variant: BBButtonVariant.outline,
+                                  onPressed: loading
+                                      ? null
+                                      : () => showPhoneOtpSheet(
+                                            context,
+                                            title: AppL10n.of(context).t(
+                                              'Вход по номеру',
+                                              'Нөмір арқылы кіру',
+                                            ),
+                                            requestCode: (phone, locale) =>
+                                                _auth.requestPhoneSignInCode(
+                                              phone: phone,
+                                              locale: locale,
+                                            ),
+                                            verifyCode: (challenge, code) =>
+                                                _auth.verifyPhoneSignIn(
+                                              phone: challenge.phone,
+                                              verificationId:
+                                                  challenge.verificationId,
+                                              code: code,
+                                            ),
+                                          ),
+                                ),
+                              ],
+                              // Auth V2 phone + password: entry exists only behind
+                              // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
+                              // redesign is a separate change.
+                              if (_auth.canPhonePassword &&
+                                  _auth.phoneV2Config.anyFlowEnabled) ...[
+                                if (_endReasonText(context) != null) ...[
+                                  const SizedBox(height: SK.s3),
+                                  Text(
+                                    _endReasonText(context)!,
+                                    key: const ValueKey('session-displaced'),
+                                    style: SKTextStyles.body.copyWith(
+                                      color: Colors.orange.shade100,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: SK.s3),
+                                BBPillButton(
+                                  key: const ValueKey('phone-password-open'),
+                                  label: AppL10n.of(context).t(
+                                    'Войти по номеру и паролю',
+                                    'Нөмір мен құпиясөз арқылы кіру',
+                                  ),
+                                  icon: Icons.phone_outlined,
+                                  variant: BBButtonVariant.outline,
+                                  onPressed: loading
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  PhonePasswordFlowPage(
+                                                controller: _auth,
+                                                consentVersion: AppEnvironment
+                                                    .privacyConsentVersion,
+                                                secretScreen:
+                                                    PlatformSecretScreen(),
+                                                recoveryPageBuilder:
+                                                    _recoveryBuilder(),
+                                                initialStep:
+                                                    _auth.sessionDisplaced
+                                                        ? PhoneV2Step.resume
+                                                        : PhoneV2Step.phone,
+                                              ),
+                                            ),
+                                          ),
+                                ),
+                              ],
+                              _legalLinks(context),
+                              // Debug builds only (tree-shaken in release) and only
+                              // with an explicit local-dev client configuration.
+                              if (kDebugMode && _auth.canDevLogin) ...[
+                                const SizedBox(height: SK.s2),
+                                Center(
+                                  child: TextButton(
+                                    key: const ValueKey('dev-login-open'),
+                                    onPressed: loading
+                                        ? null
+                                        : () => showDevLoginSheet(
+                                              context,
+                                              _auth,
+                                            ),
+                                    child: const Text('Dev-вход (локально)'),
+                                  ),
+                                ),
+                              ],
+                              if (_auth.errorMessage != null) ...[
+                                const SizedBox(height: SK.s4),
+                                Text(
+                                  _auth.errorMessage!,
+                                  style: SKTextStyles.body.copyWith(
+                                    color: Colors.orange.shade100,
+                                  ),
+                                ),
+                              ],
+                              if (AppEnvironment.socialAuthEnabled &&
+                                  !AppEnvironment.hasClerkPublishableKey) ...[
+                                const SizedBox(height: SK.s4),
+                                Text(
+                                  'Социальный вход пока не настроен для этого окружения.',
+                                  style: SKTextStyles.small.copyWith(
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         );

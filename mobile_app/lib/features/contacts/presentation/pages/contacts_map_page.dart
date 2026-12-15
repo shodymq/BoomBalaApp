@@ -50,7 +50,7 @@ class ContactsMapPage extends StatelessWidget {
                 leading: const NestedBackButton(),
                 title: Text(
                   'Как добраться',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
                 ),
                 trailing: GlassIconButton(
                   icon: Icons.swap_horiz_rounded,

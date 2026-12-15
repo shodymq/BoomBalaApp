@@ -57,9 +57,9 @@ class _BBPillButtonState extends State<BBPillButton> {
     Color? border;
     switch (widget.variant) {
       case BBButtonVariant.primary:
-        fill = c.cta;
-        fg = Colors.white;
-        edgeColor = SKColors.grape900;
+        fill = c.sun;
+        fg = c.onSun;
+        edgeColor = c.sunEdge;
       case BBButtonVariant.accent:
         fill = c.sun;
         fg = c.onSun;
@@ -80,17 +80,24 @@ class _BBPillButtonState extends State<BBPillButton> {
     // Fixed-height pill: label follows system text size up to 1.3x.
     final mq = MediaQuery.of(context);
     final labelScaler = mq.textScaler.clamp(maxScaleFactor: 1.3);
-    final radius = BorderRadius.circular(SKRadius.pill);
-    final press = _down && !disabled ? 3.0 : 0.0;
+    final radius = BorderRadius.circular(20);
+    final press = _down && !disabled && !BBMotion.reduced(context) ? 3.0 : 0.0;
 
     final face = AnimatedContainer(
-      duration: BBMotion.press,
+      duration: BBMotion.adapt(context, BBMotion.press),
       curve: BBMotion.pressDown,
       transform: Matrix4.translationValues(0, press, 0),
       height: h,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
         color: fill,
+        gradient: !disabled && widget.variant != BBButtonVariant.outline
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [SKColors.sun300, SKColors.sun400],
+              )
+            : null,
         borderRadius: radius,
         border: border == null ? null : Border.all(color: border, width: 2),
       ),

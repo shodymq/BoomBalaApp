@@ -33,6 +33,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    AppEnvironment.loyaltyTestOverride = true;
+    addTearDown(() => AppEnvironment.loyaltyTestOverride = null);
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
     AppEnvironment.onlinePaymentsTestOverride = true;
     NewsFeedController.clearCache();
@@ -319,9 +321,26 @@ void main() {
     await _pumpHome(tester, tickets: const [], childrenController: children);
     await tester.pumpAndSettle();
 
+    await _scrollToHome(tester, find.byKey(const ValueKey('home-children-success')));
     expect(find.byKey(const ValueKey('home-children-success')), findsOneWidget);
     expect(find.text('Алия, Мирас'), findsOneWidget);
     expect(find.textContaining('2 ребёнка'), findsNothing);
+    children.dispose();
+  });
+
+  testWidgets('disabled loyalty is not loaded or shown', (tester) async {
+    AppEnvironment.loyaltyTestOverride = false;
+    final loyalty = _loyaltyController(
+      const Failure<LoyaltyAccount>('Not used'),
+    );
+    final children = _childrenController(const []);
+    await _pumpHome(tester, tickets: const [], childrenController: children,
+        loyaltyController: loyalty);
+    await tester.pumpAndSettle();
+
+    expect(loyalty.status, LoyaltyViewStatus.idle);
+    expect(find.byKey(const ValueKey('home-loyalty-summary')), findsNothing);
+    expect(find.byKey(const ValueKey('home-loyalty-error')), findsNothing);
     children.dispose();
   });
 
@@ -347,6 +366,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _scrollToHome(tester, find.byKey(const ValueKey('home-loyalty-summary')));
     expect(find.byKey(const ValueKey('home-loyalty-summary')), findsOneWidget);
     expect(find.text('1 250 доступно'), findsOneWidget);
     children.dispose();
@@ -365,8 +385,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home-no-tickets')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-loyalty-error')), findsOneWidget);
     expect(find.text('Купить билет'), findsOneWidget);
+    await _scrollToHome(tester, find.byKey(const ValueKey('home-loyalty-error')));
+    expect(find.byKey(const ValueKey('home-loyalty-error')), findsOneWidget);
     children.dispose();
   });
 
@@ -495,25 +516,19 @@ void main() {
     tester,
   ) async {
     final children = _childrenController(const []);
-    await tester.pumpWidget(
-      buildTestApp(
-        child: HomePage(
-          issuedTicketRepository: _FakeIssuedTicketRepository(const []),
-          childrenController: children,
-          newsController: NewsFeedController(
-            repository: const _EmptyNewsRepository(),
-          ),
-          nowProvider: _fixedToday,
-          requestHistoryController: _requestHistoryController([
-            _request(
-              status: RequestStatus.confirmed,
-              requestedDate: DateTime(2026, 9, 20),
-            ),
-          ]),
+    await _pumpHome(
+      tester,
+      tickets: const [],
+      childrenController: children,
+      requests: [
+        _request(
+          status: RequestStatus.confirmed,
+          requestedDate: DateTime(2026, 9, 20),
         ),
-      ),
+      ],
     );
     await tester.pumpAndSettle();
+    await _scrollToHome(tester, find.text('Праздник подтверждён'));
     expect(find.text('Праздник подтверждён'), findsOneWidget);
     children.dispose();
   });
@@ -665,12 +680,23 @@ void main() {
       requests: [_request()],
     );
     await tester.pumpAndSettle();
+    await _scrollToHome(tester, find.text('Открыть заявку'));
     await tester.tap(find.text('Открыть заявку'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои заявки'), findsOneWidget);
     children.dispose();
   });
+}
+
+Future<void> _scrollToHome(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    120,
+    scrollable: find.byType(Scrollable).first,
+    maxScrolls: 60,
+  );
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpHome(
@@ -698,8 +724,15 @@ Future<void> _pumpHome(
         nowProvider: nowProvider ?? _fixedToday,
         requestHistoryController:
             requestHistoryController ?? _requestHistoryController(requests),
-        currentVisitRepository: currentVisitRepository,
-        loyaltyController: loyaltyController,
+        currentVisitRepository: currentVisitRepository ?? _FakeCurrentVisitRepository(),
+        loyaltyController: loyaltyController ??
+            _loyaltyController(const Success<LoyaltyAccount>(LoyaltyAccount(
+              balance: 0,
+              reservedBalance: 0,
+              availableBalance: 0,
+              lifetimeEarned: 0,
+              lifetimeSpent: 0,
+            ))),
       ),
     ),
   );

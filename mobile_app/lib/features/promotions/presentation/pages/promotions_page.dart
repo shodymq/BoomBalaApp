@@ -47,7 +47,7 @@ class PromotionsPage extends StatelessWidget {
             title: Center(
               child: Text(
                 AppL10n.of(context).t('Акции', 'Акциялар'),
-                style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+                style: SKTextStyles.h2.copyWith(color: Colors.white),
               ),
             ),
             trailing: GlassIconButton(
@@ -262,79 +262,38 @@ class _PromotionsHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: ColoredBox(
-        color: c.slab,
-        child: Stack(
-          children: [
-            Positioned(
-              left: -4,
-              top: -8,
-              child: ExcludeSemantics(
-                child: Transform.rotate(
-                  angle: -0.105,
-                  child: Text(
-                    'BOOM',
-                    style: SKTextStyles.d1.copyWith(
-                      fontSize: 132,
-                      height: 1,
-                      letterSpacing: -4,
-                      color: c.slabDeep,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: BBMascotPose.megaphone.heroRight,
-              bottom: BBMascotPose.megaphone.heroBottom,
-              child: BBMascot(
-                pose: BBMascotPose.megaphone,
-                height: BBMascotPose.megaphone.heroHeight,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(SKSpacing.x5),
-              child: LayoutBuilder(
-                builder: (context, box) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: 236,
-                    maxWidth:
-                        box.maxWidth * BBMascotPose.megaphone.textFraction,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        branch.shortLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SKTextStyles.eyebrow.copyWith(
-                          fontSize: 12,
-                          color: c.sun,
-                        ),
-                      ),
-                      const SizedBox(height: SKSpacing.x2),
-                      MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.1,
-                        child: Text(
-                          AppL10n.of(context).t(
-                            'Предложения для вашего визита',
-                            'Келуіңізге арналған ұсыныстар',
-                          ),
-                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(SKSpacing.x5),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [SKColors.brandTop, SKColors.brandBottom],
         ),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(branch.shortLabel,
+                    style: SKTextStyles.small.copyWith(color: Colors.white70)),
+                const SizedBox(height: SKSpacing.x2),
+                Text(
+                  AppL10n.of(context).t(
+                    'Предложения для вашего визита',
+                    'Келуіңізге арналған ұсыныстар',
+                  ),
+                  style: SKTextStyles.d3.copyWith(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: SKSpacing.x3),
+          const Icon(Icons.local_offer_rounded, color: SKColors.sun300, size: 44),
+        ],
       ),
     );
   }

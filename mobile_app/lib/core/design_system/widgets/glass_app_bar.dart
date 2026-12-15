@@ -3,7 +3,9 @@
 // Implements PreferredSizeWidget so it can be used as Scaffold.appBar.
 
 import 'package:flutter/material.dart';
+import '../motion/bb_motion.dart';
 import '../sk_design_tokens.dart';
+import '../sk_color_scheme.dart';
 import '../sk_theme.dart';
 
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -30,26 +32,30 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    // Site header: solid paper, 1px `line` bottom border, no blur.
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(bottom: BorderSide(color: c.hairline)),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [SKColors.brandTop, SKColors.brandBottom],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: padding,
-          child: Row(
-            children: [
-              if (leading != null) leading!,
-              if (leading != null) const SizedBox(width: SKSpacing.x2),
-              Expanded(child: title ?? const SizedBox.shrink()),
-              if (trailing != null) const SizedBox(width: SKSpacing.x2),
-              if (trailing != null) trailing!,
-            ],
+      child: IconTheme(
+        data: const IconThemeData(color: Colors.white),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: padding,
+            child: Row(
+              children: [
+                if (leading != null) leading!,
+                if (leading != null) const SizedBox(width: SKSpacing.x2),
+                Expanded(child: title ?? const SizedBox.shrink()),
+                if (trailing != null) const SizedBox(width: SKSpacing.x2),
+                if (trailing != null) trailing!,
+              ],
+            ),
           ),
         ),
       ),
@@ -87,8 +93,8 @@ class _GlassIconButtonState extends State<GlassIconButton> {
     final btn = Tooltip(
       message: widget.tooltip ?? '',
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 120),
+          scale: _pressed && !BBMotion.reduced(context) ? 0.92 : 1.0,
+          duration: BBMotion.adapt(context, BBMotion.press),
         curve: Curves.easeOut,
         child: Container(
           width: SKSpacing.tapTarget,

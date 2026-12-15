@@ -100,7 +100,7 @@ class _ProfilePageState extends State<ProfilePage> {
     unawaited(_controller.load());
     unawaited(_notificationsController.bootstrap());
     unawaited(_childrenController.load());
-    unawaited(_loyaltyController.load());
+    if (AppEnvironment.loyaltyEnabled) unawaited(_loyaltyController.load());
 
     _controller.addListener(_syncTextControllers);
   }
@@ -253,7 +253,7 @@ class _ProfilePageState extends State<ProfilePage> {
         title: Center(
           child: Text(
             l.profileTitle,
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2.copyWith(color: Colors.white),
           ),
         ),
         trailing: const SizedBox(width: 44),
@@ -338,16 +338,18 @@ class _ProfilePageState extends State<ProfilePage> {
             childrenController: _childrenController,
             loyaltyController: _loyaltyController,
           ),
-          const SizedBox(height: SKSpacing.x2),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('profile-open-loyalty'),
-              onPressed: _openLoyalty,
-              icon: const Icon(Icons.stars_rounded),
-              label: const Text('Открыть бонусы'),
+          if (AppEnvironment.loyaltyEnabled) ...[
+            const SizedBox(height: SKSpacing.x2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('profile-open-loyalty'),
+                onPressed: _openLoyalty,
+                icon: const Icon(Icons.stars_rounded),
+                label: const Text('Открыть бонусы'),
+              ),
             ),
-          ),
+          ],
           if (_controller.errorMessage != null) ...[
             const SizedBox(height: SKSpacing.x4),
             _InlineErrorBanner(
@@ -1359,25 +1361,27 @@ class _HighlightedDateChip extends StatelessWidget {
         children: [
           Icon(Icons.cake_rounded, size: 16, color: c.cta),
           const SizedBox(width: SKSpacing.x2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
-                  color: c.cta,
-                  fontWeight: FontWeight.w700,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: c.cta,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              Text(
-                value,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: c.cta,
-                  fontWeight: FontWeight.w800,
+                Text(
+                  value,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: c.cta,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -2103,65 +2107,48 @@ class _ProfileHeaderCard extends StatelessWidget {
         ? p!.email!
         : ((p?.phone?.isNotEmpty == true) ? p!.phone! : null);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: ColoredBox(
-        color: c.slab,
-        child: Stack(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.elevated,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: SKShadows.soft,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
           children: [
-            Positioned(
-              left: -4,
-              top: -10,
-              child: ExcludeSemantics(
-                child: Transform.rotate(
-                  angle: -0.105,
-                  child: Text(
-                    'BOOM',
-                    style: SKTextStyles.d1.copyWith(
-                      fontSize: 120,
-                      height: 1,
-                      letterSpacing: -4,
-                      color: c.slabDeep,
-                    ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _AvatarSection(
+                    profile: p,
+                    isUploading: isUploadingAvatar,
+                    onPickAvatar: onPickAvatar,
+                    onDeleteAvatar: onDeleteAvatar,
                   ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SKSpacing.x5,
-                SKSpacing.x6,
-                SKSpacing.x5,
-                SKSpacing.x6,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    _AvatarSection(
-                      profile: p,
-                      isUploading: isUploadingAvatar,
-                      onPickAvatar: onPickAvatar,
-                      onDeleteAvatar: onDeleteAvatar,
-                    ),
-                    const SizedBox(height: SK.s4),
-                    Text(
-                      name,
-                      textAlign: TextAlign.center,
-                      style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                    ),
-                    if (contact != null) ...[
-                      const SizedBox(height: SK.s1),
-                      Text(
-                        contact,
-                        textAlign: TextAlign.center,
-                        style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
-                      ),
-                    ],
+                  const SizedBox(height: SK.s3),
+                  Text(name,
+                      style: SKTextStyles.h1.copyWith(color: c.textPrimary)),
+                  if (contact != null) ...[
+                    const SizedBox(height: SK.s1),
+                    Text(contact,
+                        style:
+                            SKTextStyles.body.copyWith(color: c.textSecondary)),
                   ],
-                ),
+                ],
               ),
             ),
+            if (constraints.maxWidth >= 280 &&
+                MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+              Image.asset(
+                'assets/brand/bb2_family.png',
+                width: 108,
+                height: 108,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
           ],
         ),
       ),
@@ -2471,17 +2458,19 @@ class _StatRow extends StatelessWidget {
             value: childrenController.children.length.toString(),
             label: 'Дети',
           ),
-          const _StatDivider(),
-          _StatCell(
-            value: loyaltyController.status == LoyaltyViewStatus.success
-                ? _formatBonusBalance(
-                    loyaltyController.account?.availableBalance ?? 0,
-                  )
-                : loyaltyController.status == LoyaltyViewStatus.loading
-                    ? '…'
-                    : '0',
-            label: 'Бонусы',
-          ),
+          if (AppEnvironment.loyaltyEnabled) ...[
+            const _StatDivider(),
+            _StatCell(
+              value: loyaltyController.status == LoyaltyViewStatus.success
+                  ? _formatBonusBalance(
+                      loyaltyController.account?.availableBalance ?? 0,
+                    )
+                  : loyaltyController.status == LoyaltyViewStatus.loading
+                      ? '…'
+                      : '0',
+              label: 'Бонусы',
+            ),
+          ],
         ],
       ),
     );

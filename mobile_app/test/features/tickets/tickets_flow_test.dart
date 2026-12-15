@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
+import 'package:star_kids_mobile/core/design_system/widgets/glass_bottom_nav.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
 import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
@@ -21,6 +22,11 @@ import '../../helpers/test_app_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  final ticketsTab = find.descendant(
+    of: find.byType(GlassBottomNav),
+    matching: find.text('Билеты'),
+  );
 
   setUp(() async {
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
@@ -76,9 +82,9 @@ void main() {
   ) async {
     await _pumpHomePage(tester);
 
-    expect(find.text('Билеты'), findsOneWidget);
+    expect(ticketsTab, findsOneWidget);
 
-    await tester.tap(find.text('Билеты'));
+    await tester.tap(ticketsTab);
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);
@@ -148,7 +154,7 @@ void main() {
   testWidgets('Билеты открывают настоящий экран IssuedTicket', (tester) async {
     await _pumpHomePage(tester);
 
-    await tester.tap(find.text('Билеты'));
+    await tester.tap(ticketsTab);
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);

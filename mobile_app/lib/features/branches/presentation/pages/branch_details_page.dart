@@ -31,7 +31,7 @@ class BranchDetailsPage extends StatelessWidget {
             leading: const NestedBackButton(),
             title: Text(
               branch.shortLabel,
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
             ),
             trailing: GlassIconButton(
               icon: Icons.swap_horiz_rounded,

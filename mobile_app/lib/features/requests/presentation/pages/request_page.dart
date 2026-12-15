@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/motion/bb_celebration.dart';
 import '../../../../core/design_system/motion/bb_motion.dart';
-import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
@@ -124,7 +122,7 @@ class _RequestPageState extends State<RequestPage> {
               hasSubmission
                   ? _selectedType.successTitle
                   : _selectedType.screenTitle,
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
             ),
           ),
           bottomNavigationBar: hasSubmission
@@ -930,8 +928,7 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
   }
 }
 
-/// Violet success header: Boom celebrates a sent request. The text keeps the
-/// request wording ("заявка", not "бронь") supplied by the request type.
+/// Violet header for a submitted request.
 class _CelebrationHeader extends StatelessWidget {
   const _CelebrationHeader({required this.title, required this.description});
 
@@ -941,46 +938,32 @@ class _CelebrationHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    const pose = BBMascotPose.celebrate;
     return ClipRRect(
       borderRadius: BorderRadius.circular(SKRadius.xl),
       child: ColoredBox(
         color: c.slab,
-        child: BBCelebrationBurst(
-          child: Stack(
+        child: Padding(
+          padding: const EdgeInsets.all(SKSpacing.x5),
+          child: Row(
             children: [
-              Positioned(
-                right: pose.heroRight,
-                bottom: pose.heroBottom,
-                child: BBMascot(pose: pose, height: pose.heroHeight),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(SKSpacing.x5),
-                child: LayoutBuilder(
-                  builder: (context, box) => ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: 190,
-                      maxWidth: box.maxWidth * pose.textFraction,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: SKTextStyles.d3.copyWith(color: c.onSlab)),
+                    const SizedBox(height: SKSpacing.x2),
+                    Text(
+                      description,
+                      style: SKTextStyles.body.copyWith(color: c.onSlabMuted),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                        ),
-                        const SizedBox(height: SKSpacing.x2),
-                        Text(
-                          description,
-                          style: SKTextStyles.body.copyWith(
-                            color: c.onSlabMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
+              ),
+              const SizedBox(width: SKSpacing.x3),
+              const Icon(
+                Icons.check_circle_outline_rounded,
+                size: 36,
+                color: Colors.white,
               ),
             ],
           ),

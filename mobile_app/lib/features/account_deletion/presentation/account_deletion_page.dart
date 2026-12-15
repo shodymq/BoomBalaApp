@@ -361,7 +361,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         leading: const NestedBackButton(),
         title: Text(
           l.t('Удаление аккаунта', 'Аккаунтты жою'),
-          style: text.titleLarge,
+          style: text.titleLarge?.copyWith(color: Colors.white),
         ),
       ),
       body: SafeArea(
@@ -371,7 +371,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   }
 
   Widget _done(AppL10n l, TextTheme text) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(SKSpacing.x5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,7 +423,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               style: text.bodyMedium,
             ),
           ],
-          const Spacer(),
+          const SizedBox(height: SKSpacing.x6),
           PrimaryButton(
             label: l.t('Готово', 'Дайын'),
             onPressed: () async {

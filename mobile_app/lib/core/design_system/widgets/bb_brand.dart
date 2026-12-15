@@ -179,7 +179,7 @@ class BBLogo extends StatelessWidget {
       label: 'Boom Bala',
       image: true,
       child: Image.asset(
-        'assets/brand/logo.webp',
+        'assets/brand/bb2_logo.png',
         height: height,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
@@ -190,47 +190,6 @@ class BBLogo extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Wavy ground line from the site hero. Fills downward with [color].
-class BBWave extends StatelessWidget {
-  const BBWave({super.key, required this.color, this.height = 36});
-
-  final Color color;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: CustomPaint(painter: _WavePainter(color)),
-    );
-  }
-}
-
-class _WavePainter extends CustomPainter {
-  _WavePainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 1440;
-    final sy = size.height / 80;
-    final p = Path()
-      ..moveTo(0, 38 * sy)
-      ..cubicTo(110 * sx, 6 * sy, 230 * sx, 2 * sy, 350 * sx, 30 * sy)
-      ..cubicTo(470 * sx, 58 * sy, 590 * sx, 78 * sy, 720 * sx, 48 * sy)
-      ..cubicTo(850 * sx, 18 * sy, 970 * sx, 2 * sy, 1090 * sx, 28 * sy)
-      ..cubicTo(1210 * sx, 54 * sy, 1330 * sx, 72 * sy, 1440 * sx, 30 * sy)
-      ..lineTo(1440 * sx, 80 * sy)
-      ..lineTo(0, 80 * sy)
-      ..close();
-    canvas.drawPath(p, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter old) => old.color != color;
 }
 
 /// Three-petal burst from the logo (used beside eyebrows).
@@ -346,66 +305,27 @@ class _UnderlinePainter extends CustomPainter {
   bool shouldRepaint(_UnderlinePainter old) => old.color != color;
 }
 
-/// Violet stage behind the mascot: tone-on-tone giant "BOOM", mascot standing
-/// on a yellow wave. Mobile adaptation of the site hero slab.
 class BBHeroSlab extends StatelessWidget {
-  const BBHeroSlab({
-    super.key,
-    this.height = 260,
-    this.pose = BBMascotPose.wave,
-    this.showWave = true,
-    this.waveColor,
-  });
+  const BBHeroSlab({super.key, required this.height});
 
   final double height;
-  final BBMascotPose pose;
-  final bool showWave;
-  final Color? waveColor;
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return SizedBox(
+    return Container(
       height: height,
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          Positioned.fill(child: ColoredBox(color: c.slab)),
-          Positioned(
-            left: -6,
-            top: height * 0.02,
-            child: ExcludeSemantics(
-              child: Transform.rotate(
-                angle: -0.105,
-                child: Text(
-                  'BOOM',
-                  style: SKTextStyles.d1.copyWith(
-                    fontSize: height * 0.56,
-                    height: 1,
-                    letterSpacing: -height * 0.03,
-                    color: c.slabDeep,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 12,
-            bottom: showWave ? 4 : 0,
-            child: BBMascot(
-              pose: pose,
-              height: height * 0.94,
-              mirror: pose.mirrorInSlab,
-            ),
-          ),
-          if (showWave)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: BBWave(color: waveColor ?? c.sun, height: 28),
-            ),
-        ],
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [SKColors.brandTop, SKColors.brandBottom, SKColors.brandDeep],
+        ),
+      ),
+      child: Image.asset(
+        'assets/brand/bb2_welcome.png',
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
       ),
     );
   }

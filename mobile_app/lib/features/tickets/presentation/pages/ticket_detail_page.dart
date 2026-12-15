@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -171,7 +170,7 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
         title: Center(
           child: Text(
             AppL10n.of(context).t('Билет', 'Билет'),
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2.copyWith(color: Colors.white),
           ),
         ),
         trailing: const SizedBox(width: 44),

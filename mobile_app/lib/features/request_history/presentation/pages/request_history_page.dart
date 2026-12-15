@@ -79,7 +79,7 @@ class _RequestHistoryPageState extends State<RequestHistoryPage> {
             leading: const NestedBackButton(),
             title: Text(
               'Мои заявки',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
             ),
             trailing:
                 _controller.status != RequestHistoryViewStatus.unauthenticated

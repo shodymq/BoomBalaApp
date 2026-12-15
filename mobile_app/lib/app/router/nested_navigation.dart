@@ -25,6 +25,7 @@ class NestedBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      color: IconTheme.of(context).color,
       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
       tooltip: tooltip,
       onPressed: () => popNestedOrHome(context),

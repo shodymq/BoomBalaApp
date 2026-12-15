@@ -2,20 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../motion/bb_motion.dart';
-import '../sk_design_tokens.dart';
+import '../sk_color_scheme.dart';
 import '../sk_theme.dart';
+import '../sk_design_tokens.dart';
 import 'bb_brand.dart';
 
-/// Branded splash/loading screen.
-/// Background: c.bg (existing cream token — not changed).
-/// Logo: StarKidsBrandLogo at 100 px — static, no spinner.
-/// Loader: lightweight glass pill with 3 pulsing dots below the subtitle.
-///
-/// [slowHint] is shown under the loader once [slowHintAfter] has passed with
-/// the splash still on screen (e.g. a cold Android Keystore read that takes
-/// many seconds). It only informs: it never changes or cancels the restore.
 class SkSplashView extends StatefulWidget {
   const SkSplashView({
     super.key,
@@ -33,28 +27,21 @@ class SkSplashView extends StatefulWidget {
 class _SkSplashViewState extends State<SkSplashView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _dotsController;
-  bool _visible = false;
-  bool _showHint = false;
   Timer? _hintTimer;
+  bool _showHint = false;
 
   @override
   void initState() {
     super.initState();
+    _dotsController = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1400));
     if (widget.slowHint != null) {
       _hintTimer = Timer(widget.slowHintAfter, () {
         if (mounted) setState(() => _showHint = true);
       });
     }
-    _dotsController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _visible = true);
-    });
   }
 
-  // Reduce Motion: the dots hold still instead of looping.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -63,74 +50,53 @@ class _SkSplashViewState extends State<SkSplashView>
 
   @override
   void dispose() {
-    _hintTimer?.cancel();
     _dotsController.dispose();
+    _hintTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    // Brand splash: violet stage, mascot, logo, three yellow dots.
-    return Scaffold(
-      backgroundColor: c.slab,
-      body: Center(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: AnimatedOpacity(
-              opacity: _visible ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 680),
-              curve: Curves.easeOut,
-              child: AnimatedScale(
-                scale: _visible ? 1.0 : 0.94,
-                duration: const Duration(milliseconds: 680),
-                curve: Curves.easeOutCubic,
-                child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                SKColors.brandTop,
+                SKColors.brandBottom,
+                SKColors.brandDeep
+              ],
+            ),
+          ),
+          child: SafeArea(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const BBMascot(pose: BBMascotPose.wave, height: 260),
-                    const SizedBox(height: 16),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(SKRadius.lg),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: BBLogo(height: 40),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Семейный отдых и яркие дни рождения',
-                      textAlign: TextAlign.center,
-                      style: SKTextStyles.body.copyWith(
-                        color: c.onSlabMuted,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
+                    const BBLogo(height: 84),
+                    const SizedBox(height: 24),
                     _GlassLoadingPill(controller: _dotsController),
-                    if (_showHint && widget.slowHint != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        widget.slowHint!,
-                        key: const ValueKey('splash-slow-hint'),
-                        textAlign: TextAlign.center,
-                        style: SKTextStyles.body.copyWith(
-                          color: c.onSlabMuted,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
-              ),
+                if (_showHint && widget.slowHint != null)
+                  Positioned(
+                    left: 24,
+                    right: 24,
+                    bottom: 24,
+                    child: Text(
+                      widget.slowHint!,
+                      key: const ValueKey('splash-slow-hint'),
+                      textAlign: TextAlign.center,
+                      style: SKTextStyles.body.copyWith(color: Colors.white),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -139,8 +105,6 @@ class _SkSplashViewState extends State<SkSplashView>
   }
 }
 
-/// 84×36 pill loader — warm white tint, thin border, soft shadow, 3 coral dots.
-/// No BackdropFilter: cream bg is solid, blur adds nothing.
 class _GlassLoadingPill extends StatelessWidget {
   const _GlassLoadingPill({required this.controller});
 

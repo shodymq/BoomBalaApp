@@ -33,7 +33,7 @@ class PromotionDetailPage extends StatelessWidget {
         title: Center(
           child: Text(
             'Акция',
-            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+            style: SKTextStyles.h2.copyWith(color: Colors.white),
           ),
         ),
         trailing: const SizedBox(width: 44),

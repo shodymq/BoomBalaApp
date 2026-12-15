@@ -63,7 +63,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         leading: const NestedBackButton(),
         title: Text(
           'Уведомления',
-          style: Theme.of(context).textTheme.titleLarge,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
         ),
       ),
       body: SafeArea(

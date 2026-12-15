@@ -6,8 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Screenshot harness (widget-test render, not a device). Nunito/Onest come
-/// from the bundled google_fonts/ assets, so type matches the app.
+/// Screenshot harness for widget-test renders.
 final shotKey = GlobalKey();
 const shotDir =
     String.fromEnvironment('SHOT_DIR', defaultValue: '/tmp/bb_shots');
@@ -21,6 +20,21 @@ Future<ByteData> _bytes(String path) async =>
     ByteData.view(Uint8List.fromList(await File(path).readAsBytes()).buffer);
 
 Future<void> loadShotFonts() async {
+  for (final (family, files) in const [
+    ('Rubik', ['assets/fonts/Rubik-Variable.ttf']),
+    ('Nunito', [
+      'google_fonts/Nunito-Regular.ttf',
+      'google_fonts/Nunito-ExtraBold.ttf',
+      'google_fonts/Nunito-Black.ttf',
+    ]),
+    ('GeistMono', ['assets/fonts/GeistMono-Regular.ttf']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load(file));
+    }
+    await loader.load();
+  }
   // Icons/Roboto are only needed for readable screenshots; skip if absent.
   if (!File('$_sdkFonts/MaterialIcons-Regular.otf').existsSync()) return;
   final icons = FontLoader('MaterialIcons')

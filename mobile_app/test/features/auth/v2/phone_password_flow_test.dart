@@ -425,11 +425,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('v2-key-copy')));
       await tester.pump();
       expect(env.secret.events, contains('copy'));
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-share')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-share')));
       await tester.pump();
       expect(env.secret.events, contains('share'));
 
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-saved')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-saved')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('v2-key-continue')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-key-continue')));
       await tester.pump();

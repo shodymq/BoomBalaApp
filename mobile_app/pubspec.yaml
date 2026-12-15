@@ -26,7 +26,6 @@ dependencies:
   firebase_messaging: ^15.2.5
   google_fonts: ^6.2.1
   intl: ^0.20.2
-  confetti: ^0.7.0
   flutter_svg: ^2.0.10+1
   shimmer: ^3.0.0
   flutter_animate: ^4.5.0
@@ -55,6 +54,16 @@ flutter:
     - google_fonts/
     - assets/fonts/
   fonts:
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik-Variable.ttf
+    - family: Nunito
+      fonts:
+        - asset: google_fonts/Nunito-Regular.ttf
+        - asset: google_fonts/Nunito-ExtraBold.ttf
+          weight: 800
+        - asset: google_fonts/Nunito-Black.ttf
+          weight: 900
     - family: Fraunces
       fonts:
         - asset: assets/fonts/Fraunces-Regular.ttf

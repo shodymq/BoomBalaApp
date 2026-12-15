@@ -19,7 +19,6 @@ abstract final class BBMotion {
   static const Duration sheetOut = Duration(milliseconds: 220);
   static const Duration page = Duration(milliseconds: 300);
   static const Duration tabSwitch = Duration(milliseconds: 160);
-  static const Duration celebrate = Duration(milliseconds: 700);
   static const Duration reducedFade = Duration(milliseconds: 120);
 
   /// Max total stagger so late items never wait (Doherty threshold, 400 ms).

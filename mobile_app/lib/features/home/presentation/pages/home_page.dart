@@ -1,14 +1,15 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 // Legacy decorative widgets remain available to non-Home surfaces during the
 // staged redesign; Home no longer renders them as primary content.
 // ignore_for_file: unused_element
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
@@ -16,8 +17,6 @@ import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
 import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/sk_theme.dart';
-import '../../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../../core/design_system/widgets/glass_container.dart';
 import '../../../../core/design_system/widgets/glass_drawer.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../../../core/design_system/widgets/glass_card.dart';
@@ -117,7 +116,7 @@ class _HomePageState extends State<HomePage> {
     unawaited(_loadIssuedTickets());
     unawaited(_loadVisitState());
     unawaited(_requestHistoryController.load());
-    unawaited(_loyaltyController.load());
+    if (AppEnvironment.loyaltyEnabled) unawaited(_loyaltyController.load());
     unawaited(_childrenController.load());
   }
 
@@ -159,7 +158,7 @@ class _HomePageState extends State<HomePage> {
       _newsController.forceRefresh(),
       _loadVisitState(),
       _requestHistoryController.load(),
-      _loyaltyController.load(),
+      if (AppEnvironment.loyaltyEnabled) _loyaltyController.load(),
     ]);
     if (!mounted) return;
     setState(() => _secondaryRefreshVersion++);
@@ -255,24 +254,11 @@ class _HomePageState extends State<HomePage> {
         return Scaffold(
           key: _scaffoldKey,
           extendBody: true,
-          appBar: GlassAppBar(
-            leading: GlassIconButton(
-              icon: Icons.menu_rounded,
-              tooltip: AppL10n.of(context).t('Меню', 'Мәзір'),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-            title: const Center(child: BBLogo(height: 34)),
-            trailing: GlassIconButton(
-              icon: Icons.notifications_none_rounded,
-              tooltip: AppL10n.of(context).t('Уведомления', 'Хабарландырулар'),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.notifications),
-            ),
-          ),
           drawer: const GlassDrawer(child: _AppDrawer()),
           bottomNavigationBar: const StarKidsRootNavigation(current: 'home'),
           body: StarKidsCosmicCanvas(
             child: SafeArea(
+              top: false,
               bottom: false,
               child: RefreshIndicator(
                 onRefresh: _refreshHome,
@@ -281,6 +267,16 @@ class _HomePageState extends State<HomePage> {
                     parent: BouncingScrollPhysics(),
                   ),
                   slivers: [
+                    SliverToBoxAdapter(
+                      child: _HomeHeader(
+                        onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                        onBranch: () => _openNested(AppRoutes.branchSelection),
+                        onTickets: () => _openRoot(AppRoutes.tickets),
+                        onBirthdays: () => _openRoot(AppRoutes.birthdays),
+                        onNotifications: () =>
+                            _openNested(AppRoutes.notifications),
+                      ),
+                    ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
                         SKSpacing.x5,
@@ -290,16 +286,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: IntrinsicWidth(
-                              child: _BranchPill(branch: branch),
-                            ),
-                          ),
-                          const SizedBox(height: SKSpacing.x4),
                           _buildPrimarySection(context),
-                          const SizedBox(height: SKSpacing.x5),
-                          _buildLoyaltySection(context),
+                          if (AppEnvironment.loyaltyEnabled) ...[
+                            const SizedBox(height: SKSpacing.x5),
+                            _buildLoyaltySection(context),
+                          ],
                           const SizedBox(height: SKSpacing.x5),
                           _buildBirthdayLeadSection(context),
                           const SizedBox(height: SKSpacing.x5),
@@ -558,7 +549,8 @@ class _HomePageState extends State<HomePage> {
               onTap: _openLoyalty,
               child: Row(
                 children: [
-                  const _HomeSectionIcon(icon: Icons.stars_rounded),
+                  Image.asset('assets/brand/bb2_rewards.png',
+                      width: 44, height: 44, excludeFromSemantics: true),
                   const SizedBox(width: SKSpacing.x3),
                   Expanded(
                     child: Column(
@@ -852,7 +844,6 @@ class _BrandHeroCard extends StatelessWidget {
     required this.cta,
     required this.onCta,
     this.eyebrow,
-    this.pose = BBMascotPose.wave,
   });
 
   final String title;
@@ -860,96 +851,41 @@ class _BrandHeroCard extends StatelessWidget {
   final String cta;
   final VoidCallback onCta;
   final String? eyebrow;
-  final BBMascotPose pose;
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: ColoredBox(
-        color: c.slab,
-        child: Stack(
-          children: [
-            Positioned(
-              left: -4,
-              top: -6,
-              child: ExcludeSemantics(
-                child: Transform.rotate(
-                  angle: -0.105,
-                  child: Text(
-                    'BOOM',
-                    style: SKTextStyles.d1.copyWith(
-                      fontSize: 132,
-                      height: 1,
-                      letterSpacing: -4,
-                      color: c.slabDeep,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: pose.heroRight,
-              bottom: pose.heroBottom,
-              child: BBMascot(pose: pose, height: pose.heroHeight),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SKSpacing.x5,
-                SKSpacing.x5,
-                SKSpacing.x5,
-                SKSpacing.x5,
-              ),
-              child: LayoutBuilder(
-                builder: (context, box) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: math.max(236, pose.heroHeight - 20),
-                    maxWidth: box.maxWidth * pose.textFraction,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (eyebrow != null && eyebrow!.trim().isNotEmpty) ...[
-                        Text(
-                          eyebrow!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: SKTextStyles.eyebrow.copyWith(
-                            fontSize: 12,
-                            color: c.sun,
-                          ),
-                        ),
-                        const SizedBox(height: SKSpacing.x2),
-                      ],
-                      Text(
-                        title,
-                        style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                      ),
-                      for (final line in lines) ...[
-                        const SizedBox(height: SKSpacing.x2),
-                        Text(
-                          line,
-                          style: SKTextStyles.body.copyWith(
-                            color: c.onSlabMuted,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: SKSpacing.x4),
-                      PrimaryButton(
-                        label: cta,
-                        tone: BBButtonVariant.accent,
-                        size: SKButtonSize.md,
-                        onPressed: onCta,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [SKColors.brandTop, SKColors.brandBottom],
         ),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (eyebrow != null && eyebrow!.trim().isNotEmpty) ...[
+            Text(eyebrow!,
+                style: SKTextStyles.small.copyWith(color: Colors.white70)),
+            const SizedBox(height: 8),
+          ],
+          Text(title, style: SKTextStyles.h1.copyWith(color: Colors.white)),
+          for (final line in lines) ...[
+            const SizedBox(height: 6),
+            Text(line,
+                style: SKTextStyles.body.copyWith(color: Colors.white70)),
+          ],
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: cta,
+            tone: BBButtonVariant.accent,
+            size: SKButtonSize.md,
+            onPressed: onCta,
+          ),
+        ],
       ),
     );
   }
@@ -969,7 +905,6 @@ class _CheckedInHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = DateFormat('HH:mm').format(visit.startedAt.toLocal());
     return _BrandHeroCard(
-      pose: BBMascotPose.thumbs,
       eyebrow: _visitStatusLabel(context, visit.status),
       title: AppL10n.of(
         context,
@@ -1021,7 +956,6 @@ class _NewFamilyHero extends StatelessWidget {
       );
     }
     return _BrandHeroCard(
-      pose: returning ? BBMascotPose.jump : BBMascotPose.ticketOffer,
       eyebrow: branchLabel,
       title: returning
           ? AppL10n.of(context).t('С возвращением', 'Қайта оралуыңызбен')
@@ -1403,46 +1337,199 @@ class _HomePromotions extends StatelessWidget {
   }
 }
 
-class _BranchPill extends StatelessWidget {
-  final BranchOption branch;
-  const _BranchPill({required this.branch});
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.onMenu,
+    required this.onBranch,
+    required this.onTickets,
+    required this.onBirthdays,
+    required this.onNotifications,
+  });
+
+  final VoidCallback onMenu;
+  final VoidCallback onBranch;
+  final VoidCallback onTickets;
+  final VoidCallback onBirthdays;
+  final VoidCallback onNotifications;
 
   @override
   Widget build(BuildContext context) {
-    return GlassPill(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: SKSpacing.x4),
-      onTap: () => Navigator.of(context).pushNamed(AppRoutes.branchSelection),
-      child: _BranchPillContent(branch: branch),
+    final l = AppL10n.of(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [SKColors.brandTop, SKColors.brandBottom],
+          ),
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 0, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: l.t('Меню', 'Мәзір'),
+                        onPressed: onMenu,
+                        icon:
+                            const Icon(Icons.menu_rounded, color: Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ListenableBuilder(
+                          listenable: ServiceRegistry.profileController,
+                          builder: (context, _) {
+                            final name = ServiceRegistry
+                                .profileController.profile?.firstName
+                                ?.trim();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l.t('Привет,', 'Сәлем,'),
+                                  style: SKTextStyles.small
+                                      .copyWith(color: Colors.white70),
+                                ),
+                                Text(
+                                  name == null || name.isEmpty
+                                      ? l.t('Семья BoomBala', 'BoomBala отбасы')
+                                      : name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: SKTextStyles.h1
+                                      .copyWith(color: Colors.white),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: l.t('Уведомления', 'Хабарландырулар'),
+                        onPressed: onNotifications,
+                        icon: const Icon(Icons.notifications_none_rounded,
+                            color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 104,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _HomeStory(
+                        image: 'assets/brand/bb2_park.png',
+                        label: l.t('Наш парк', 'Біздің парк'),
+                        width: 200,
+                        colors: const [Color(0xFFFF9A3C), Color(0xFFD9541A)],
+                        onTap: onBranch,
+                      ),
+                      if (TicketSales.online) ...[
+                        const SizedBox(width: 8),
+                        _HomeStory(
+                          image: 'assets/brand/bb2_ticket.png',
+                          label: l.t('Билеты', 'Билеттер'),
+                          width: 100,
+                          colors: const [Color(0xFFFFE066), Color(0xFFFFB300)],
+                          onTap: onTickets,
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      _HomeStory(
+                        image: 'assets/brand/bb2_cake.png',
+                        label: l.t('Праздники', 'Мерекелер'),
+                        width: 100,
+                        colors: const [Color(0xFFE2C7FF), Color(0xFFA56BFF)],
+                        onTap: onBirthdays,
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _BranchPillContent extends StatelessWidget {
-  final BranchOption branch;
-  const _BranchPillContent({required this.branch});
+class _HomeStory extends StatelessWidget {
+  const _HomeStory({
+    required this.image,
+    required this.label,
+    required this.width,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final String image;
+  final String label;
+  final double width;
+  final List<Color> colors;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.location_on_rounded, size: 14, color: c.cta),
-        const SizedBox(width: SKSpacing.x2),
-        Flexible(
-          child: Text(
-            branch.name,
-            overflow: TextOverflow.ellipsis,
-            style: SKTextStyles.small.copyWith(
-              color: c.textPrimary,
-              fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      label: label,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Material(
+          color: Colors.transparent,
+          child: Ink(
+            width: width,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: colors,
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Image.asset(image,
+                        width: width == 200 ? 108 : 72,
+                        height: width == 200 ? 108 : 72,
+                        cacheWidth: width == 200 ? 324 : 216,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true),
+                  ),
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 6,
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SKTextStyles.h3.copyWith(
+                            color: SKColors.brandDeep, fontSize: 14)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-        const SizedBox(width: SKSpacing.x1),
-        Icon(Icons.expand_more_rounded, size: 14, color: c.textTertiary),
-      ],
+      ),
     );
   }
 }

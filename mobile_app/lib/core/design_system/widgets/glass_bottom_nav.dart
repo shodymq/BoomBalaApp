@@ -2,7 +2,9 @@
 // solid, cross-platform surface rather than a blurred iOS-style glass panel.
 
 import 'package:flutter/material.dart';
+import '../motion/bb_motion.dart';
 import '../sk_design_tokens.dart';
+import '../sk_color_scheme.dart';
 import '../sk_theme.dart';
 
 class GlassNavItem {
@@ -42,8 +44,9 @@ class GlassBottomNav extends StatelessWidget {
       data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.bg,
-          border: Border(top: BorderSide(color: c.hairline)),
+          color: c.elevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: SKShadows.soft,
         ),
         child: Padding(
           padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottomInset),
@@ -97,12 +100,12 @@ class _NavBtn extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
-              duration: SKMotion.fast,
+              duration: BBMotion.adapt(context, SKMotion.fast),
               curve: SKMotion.curve,
               width: 56,
               height: 30,
               decoration: BoxDecoration(
-                color: active ? c.accentSoft : Colors.transparent,
+                color: active ? c.sun : Colors.transparent,
                 borderRadius: BorderRadius.circular(SKRadius.pill),
               ),
               child: Icon(item.icon, size: 24, color: color),
@@ -119,17 +122,6 @@ class _NavBtn extends StatelessWidget {
                   fontWeight: active ? FontWeight.w900 : FontWeight.w700,
                   fontSize: 11.5,
                 ),
-              ),
-            ),
-            // Site "active page" mark: short yellow underline.
-            const SizedBox(height: 2),
-            AnimatedContainer(
-              duration: SKMotion.fast,
-              width: active ? 18 : 0,
-              height: 3,
-              decoration: BoxDecoration(
-                color: c.sun,
-                borderRadius: BorderRadius.circular(3),
               ),
             ),
           ],
@@ -168,7 +160,7 @@ class _QrBtnState extends State<_QrBtn> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              width: 60,
+              width: 48,
               height: 40,
               child: Stack(
                 children: [
@@ -179,36 +171,45 @@ class _QrBtnState extends State<_QrBtn> {
                     height: 36,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: c.sunEdge,
+                        color: SKColors.brandDeep,
                         borderRadius: BorderRadius.circular(SKRadius.pill),
                       ),
                     ),
                   ),
                   AnimatedPositioned(
-                    duration: const Duration(milliseconds: 120),
+                      duration: BBMotion.adapt(context, BBMotion.press),
                     left: 0,
                     right: 0,
-                    top: _down ? 2 : 0,
+                      top: _down && !BBMotion.reduced(context) ? 2 : 0,
                     height: 36,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: c.sun,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [SKColors.brandTop, SKColors.brandBottom],
+                        ),
+                        border: Border.all(color: Colors.white, width: 3),
                         borderRadius: BorderRadius.circular(SKRadius.pill),
                       ),
-                      child: Icon(widget.item.icon, size: 22, color: c.onSun),
+                      child:
+                          Icon(widget.item.icon, size: 24, color: Colors.white),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 3),
-            Text(
-              widget.item.label,
-              maxLines: 1,
-              style: SKTextStyles.nav.copyWith(
-                color: c.textPrimary,
-                fontWeight: FontWeight.w900,
-                fontSize: 11.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                widget.item.label,
+                maxLines: 1,
+                style: SKTextStyles.nav.copyWith(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 11.5,
+                ),
               ),
             ),
           ],

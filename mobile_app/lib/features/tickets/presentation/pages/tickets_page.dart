@@ -184,7 +184,7 @@ class _TicketsPageState extends State<TicketsPage> {
           title: Center(
             child: Text(
               AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
-              style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+              style: SKTextStyles.h2.copyWith(color: Colors.white),
             ),
           ),
           trailing: const SizedBox(width: 44),
@@ -278,9 +278,12 @@ class _TicketsPageState extends State<TicketsPage> {
                 style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
               ),
             ),
-            TextButton(
-              onPressed: _openPurchase,
-              child: Text(TicketSales.ctaLabel(context)),
+            Flexible(
+              child: TextButton(
+                onPressed: _openPurchase,
+                child: Text(TicketSales.ctaLabel(context),
+                    textAlign: TextAlign.end),
+              ),
             ),
           ],
         ),
