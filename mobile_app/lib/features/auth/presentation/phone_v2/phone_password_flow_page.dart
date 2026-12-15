@@ -15,6 +15,7 @@ import '../../domain/phone_mask.dart';
 import '../../domain/phone_password_auth.dart';
 import '../../domain/recovery_handle.dart';
 import '../controllers/mobile_auth_controller.dart';
+import 'figma_phone_entry.dart';
 import 'phone_v2_texts.dart';
 import 'phone_v2_widgets.dart';
 
@@ -60,6 +61,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   late final TextEditingController _phone;
   final _password = TextEditingController();
   final _handle = TextEditingController();
+  final _phoneFocus = FocusNode();
+  bool _phoneError = false;
   bool _consent = false;
   bool _showPassword = false;
   Timer? _cooldownTimer;
@@ -87,6 +90,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   void dispose() {
     _c.removeListener(_onController);
     _cooldownTimer?.cancel();
+    _phoneFocus.dispose();
     _phone.dispose();
     _password.clear();
     _password.dispose();
@@ -191,36 +195,31 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   // ---- Phone entry -----------------------------------------------------------
 
+  void _continuePhone(PhoneV2Step step) {
+    if (_c.isBusy) return;
+    if (_normalizedPhone == null) {
+      setState(() => _phoneError = true);
+      _phoneFocus.requestFocus();
+      return;
+    }
+    _phoneFocus.unfocus();
+    _phoneError = false;
+    _go(step);
+  }
+
   Widget _buildPhone(BuildContext context) {
-    final l = AppL10n.of(context);
-    return PhoneV2Scaffold(
-      title: l.t('Ваш номер телефона', 'Телефон нөміріңіз'),
-      subtitle: l.t(
-        'Номер казахстанского оператора.',
-        'Қазақстан операторының нөмірі.',
-      ),
+    return FigmaPhoneEntry(
+      controller: _phone,
+      focusNode: _phoneFocus,
+      kazakh: Localizations.localeOf(context).languageCode == 'kk',
+      error: _phoneError,
+      canContinue: _normalizedPhone != null && !_c.isBusy,
+      onChanged: (_) => setState(() => _phoneError = false),
       onBack: () => Navigator.of(context).maybePop(),
-      children: [
-        AppTextField(
-          key: const ValueKey('v2-phone'),
-          controller: _phone,
-          label: l.t('Номер телефона', 'Телефон нөмірі'),
-          hint: '+7 (7XX) XXX-XX-XX',
-          leadingIcon: Icons.phone_outlined,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
-          inputFormatters: const [KzPhoneMaskFormatter()],
-          autofillHints: const [AutofillHints.telephoneNumber],
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: SK.s5),
-        PhoneV2PrimaryButton(
-          key: const ValueKey('v2-phone-continue'),
-          label: l.t('Продолжить', 'Жалғастыру'),
-          onPressed:
-              _normalizedPhone == null ? null : () => _go(PhoneV2Step.gateway),
-        ),
-      ],
+      onContinue: () => _continuePhone(PhoneV2Step.gateway),
+      onPassword: _configLoaded && _config.loginEnabled
+          ? () => _continuePhone(PhoneV2Step.signIn)
+          : null,
     );
   }
 

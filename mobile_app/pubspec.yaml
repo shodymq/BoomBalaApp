@@ -55,6 +55,7 @@ flutter:
     - google_fonts/
     - assets/fonts/
     - assets/figma_auth/
+    - assets/figma_phone/
   fonts:
     - family: AuthRubik
       fonts:
