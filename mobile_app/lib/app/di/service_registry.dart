@@ -90,12 +90,13 @@ typedef PaymentUrlLauncher = Future<bool> Function(String url);
 const Duration kAuthBootstrapStepTimeout = Duration(seconds: 30);
 
 abstract final class ServiceRegistry {
-  static final apiClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
+  static ApiClient apiClient = ApiClient(baseUrl: AppEnvironment.apiBaseUrl);
   static final localStorage = LocalStorage();
   static final appSettingsController = AppSettingsController(
     localStorage: localStorage,
   );
-  static final mobileAuthSessionStorage = MobileAuthSessionStorage();
+  static MobileAuthSessionStorage mobileAuthSessionStorage =
+      MobileAuthSessionStorage();
   static final MobileAuthRepository mobileAuthRepository =
       ApiMobileAuthRepository(
     apiClient: apiClient,

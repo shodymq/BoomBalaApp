@@ -24,7 +24,9 @@ import '../../../../core/services/external_link_service.dart';
 import '../phone_v2/phone_password_flow_page.dart';
 
 class SocialAuthGatePage extends StatefulWidget {
-  const SocialAuthGatePage({super.key});
+  const SocialAuthGatePage({super.key, this.onPreviewContinue});
+
+  final VoidCallback? onPreviewContinue;
 
   @override
   State<SocialAuthGatePage> createState() => _SocialAuthGatePageState();
@@ -41,7 +43,9 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
     super.initState();
     // Public, account-independent flow switches decide whether the V2 entry
     // exists at all (no `phoneV2` block => hidden).
-    if (_auth.canPhonePassword) _auth.loadPhoneV2Config();
+    if (widget.onPreviewContinue == null && _auth.canPhonePassword) {
+      _auth.loadPhoneV2Config();
+    }
   }
 
   Future<void> _signInWithGoogle() async {
@@ -233,9 +237,15 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              if (widget.onPreviewContinue != null)
+                                BBPillButton(
+                                  label: l.t('Продолжить', 'Жалғастыру'),
+                                  onPressed: widget.onPreviewContinue,
+                                ),
                               // Google only where the build is really configured
                               // for it; no decorative, unconnected buttons.
-                              if (AppEnvironment.hasGoogleSignInConfig)
+                              if (widget.onPreviewContinue == null &&
+                                  AppEnvironment.hasGoogleSignInConfig)
                                 PrimaryButton(
                                   key: const ValueKey('sign-in-google'),
                                   label: AppL10n.of(context).t(
@@ -245,7 +255,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   onPressed: loading ? null : _signInWithGoogle,
                                   icon: Icons.account_circle_outlined,
                                 ),
-                              if (AppEnvironment.socialAuthEnabled &&
+                              if (widget.onPreviewContinue == null &&
+                                  AppEnvironment.socialAuthEnabled &&
                                   Theme.of(context).platform ==
                                       TargetPlatform.iOS &&
                                   AppEnvironment.appleSignInEnabled) ...[
@@ -270,7 +281,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                               ],
                               // WhatsApp code sign-in: opt-in per build, secondary to
                               // Google/Apple, which stay fully independent of it.
-                              if (_auth.canPhoneSignIn) ...[
+                              if (widget.onPreviewContinue == null &&
+                                  _auth.canPhoneSignIn) ...[
                                 const SizedBox(height: SK.s3),
                                 BBPillButton(
                                   key: const ValueKey('phone-signin-open'),
@@ -306,7 +318,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                               // Auth V2 phone + password: entry exists only behind
                               // MOBILE_PHONE_PASSWORD_V2_ENABLED. The Welcome
                               // redesign is a separate change.
-                              if (_auth.canPhonePassword &&
+                              if (widget.onPreviewContinue == null &&
+                                  _auth.canPhonePassword &&
                                   _auth.phoneV2Config.anyFlowEnabled) ...[
                                 if (_endReasonText(context) != null) ...[
                                   const SizedBox(height: SK.s3),
@@ -349,10 +362,13 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                           ),
                                 ),
                               ],
-                              _legalLinks(context),
+                              if (widget.onPreviewContinue == null)
+                                _legalLinks(context),
                               // Debug builds only (tree-shaken in release) and only
                               // with an explicit local-dev client configuration.
-                              if (kDebugMode && _auth.canDevLogin) ...[
+                              if (widget.onPreviewContinue == null &&
+                                  kDebugMode &&
+                                  _auth.canDevLogin) ...[
                                 const SizedBox(height: SK.s2),
                                 Center(
                                   child: TextButton(
@@ -367,7 +383,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   ),
                                 ),
                               ],
-                              if (_auth.errorMessage != null) ...[
+                              if (widget.onPreviewContinue == null &&
+                                  _auth.errorMessage != null) ...[
                                 const SizedBox(height: SK.s4),
                                 Text(
                                   _auth.errorMessage!,
@@ -376,7 +393,8 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                   ),
                                 ),
                               ],
-                              if (AppEnvironment.socialAuthEnabled &&
+                              if (widget.onPreviewContinue == null &&
+                                  AppEnvironment.socialAuthEnabled &&
                                   !AppEnvironment.hasClerkPublishableKey) ...[
                                 const SizedBox(height: SK.s4),
                                 Text(
