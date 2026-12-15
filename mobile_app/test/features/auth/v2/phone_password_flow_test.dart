@@ -60,6 +60,17 @@ Future<void> _pump(
   await tester.pump();
 }
 
+Future<void> _acceptCreate(WidgetTester tester) async {
+  await tester.enterText(find.byKey(const ValueKey('v2-last-name')), 'Тестов');
+  await tester.enterText(find.byKey(const ValueKey('v2-first-name')), 'Тест');
+  for (final k in ['v2-adult', 'v2-consent', 'v2-terms']) {
+    await tester.ensureVisible(find.byKey(ValueKey(k)));
+    await tester.tap(find.byKey(ValueKey(k)));
+    await tester.pump();
+  }
+  await tester.ensureVisible(find.byKey(const ValueKey('v2-create-submit')));
+}
+
 void main() {
   group('phone entry', () {
     testWidgets('mask is applied and Continue needs a valid KZ number',
@@ -394,6 +405,8 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
       await tester.pump();
       expect(find.textContaining('Введено: 21 из 12'), findsOneWidget);
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('v2-create-submit')));
       await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
       await tester.pump();
       expect(env.repo.calls, 0, reason: 'consent missing');
@@ -403,8 +416,7 @@ void main() {
           matching: find.byType(TextField)));
       expect(field.autofillHints, contains(AutofillHints.newPassword));
 
-      await tester.tap(find.byKey(const ValueKey('v2-consent')));
-      await tester.pump();
+      await _acceptCreate(tester);
       await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
       await tester.pumpAndSettle();
       expect(env.repo.log.single, startsWith('register:+7701'));
@@ -444,8 +456,7 @@ void main() {
       env.repo.failWith =
           const PhonePasswordException('credential_unavailable');
       await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
-      await tester.tap(find.byKey(const ValueKey('v2-consent')));
-      await tester.pump();
+      await _acceptCreate(tester);
       await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
       await tester.pumpAndSettle();
       expect(

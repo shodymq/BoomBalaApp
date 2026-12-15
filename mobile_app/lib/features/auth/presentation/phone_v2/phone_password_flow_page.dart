@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../profile/domain/profile_update_payload.dart';
+import '../../../../app/di/service_registry.dart';
 
 import 'package:flutter/material.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
@@ -61,6 +64,11 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   final _password = TextEditingController();
   final _handle = TextEditingController();
   bool _consent = false;
+  bool _adult = false;
+  bool _terms = false;
+  final _lastName = TextEditingController();
+  final _firstName = TextEditingController();
+  final _middleName = TextEditingController();
   bool _showPassword = false;
   Timer? _cooldownTimer;
   int _cooldown = 0;
@@ -91,6 +99,9 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     _password.clear();
     _password.dispose();
     _handle.dispose();
+    _lastName.dispose();
+    _firstName.dispose();
+    _middleName.dispose();
     super.dispose();
   }
 
@@ -143,14 +154,102 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     if (ok && mounted) _password.clear();
   }
 
+  bool get _namesValid =>
+      _lastName.text.trim().isNotEmpty && _firstName.text.trim().isNotEmpty;
+
+  bool get _createReady =>
+      _passwordValid && _consent && _adult && _terms && _namesValid;
+
   Future<void> _create() async {
-    if (!_canSubmit || !_passwordValid || !_consent) return;
+    if (!_canSubmit || !_createReady) return;
+    final last = _lastName.text.trim();
+    final first = _firstName.text.trim();
+    final middle = _middleName.text.trim();
     final ok = await _c.registerWithPhonePassword(
       phone: _phone.text,
       password: _password.text,
       consentVersion: widget.consentVersion,
+      extras: AppEnvironment.registrationExtendedContract
+          ? {
+              'lastName': last,
+              'firstName': first,
+              if (middle.isNotEmpty) 'middleName': middle,
+              'adultConfirmed': true,
+              'termsVersion': AppEnvironment.termsVersion,
+            }
+          : null,
     );
+    if (ok && !AppEnvironment.registrationExtendedContract) {
+      // Current contract: names go through the existing profile endpoint.
+      // Best effort; the user can edit them later in the profile.
+      unawaited(
+        ServiceRegistry.profileRepository.updateProfile(
+          ProfileUpdatePayload(firstName: first, lastName: last),
+        ),
+      );
+    }
     if (ok && mounted) _password.clear();
+  }
+
+  Future<void> _openLegal(bool privacy) async {
+    final kk = AppL10n.of(context).isKk;
+    final url = AppEnvironment.legalUrl(privacy: privacy, kk: kk);
+    if (url.isEmpty) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Widget _checkRow({
+    required Key key,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required String text,
+    String? linkText,
+    VoidCallback? onLink,
+  }) {
+    final c = SKTheme.of(context).colors;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Checkbox(
+            key: key,
+            value: value,
+            onChanged: (v) => onChanged(v ?? false),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(!value),
+              child: Text.rich(
+                TextSpan(
+                  text: text,
+                  style: SKTextStyles.body.copyWith(color: c.textPrimary),
+                  children: [
+                    if (linkText != null && onLink != null)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: GestureDetector(
+                          key: ValueKey('${key.toString()}-link'),
+                          onTap: onLink,
+                          child: Text(
+                            ' $linkText',
+                            style: SKTextStyles.body.copyWith(
+                              color: c.cta,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _resume() async {
@@ -460,6 +559,34 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       subtitle: _phone.text,
       onBack: _c.isBusy ? null : () => _go(PhoneV2Step.gateway),
       children: [
+        AppTextField(
+          key: const ValueKey('v2-last-name'),
+          controller: _lastName,
+          label: l.t('Фамилия', 'Тегі'),
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.familyName],
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: SK.s2),
+        AppTextField(
+          key: const ValueKey('v2-first-name'),
+          controller: _firstName,
+          label: l.t('Имя', 'Аты'),
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.givenName],
+          onChanged: (_) => setState(() {}),
+        ),
+        if (AppEnvironment.registrationExtendedContract) ...[
+          const SizedBox(height: SK.s2),
+          AppTextField(
+            key: const ValueKey('v2-middle-name'),
+            controller: _middleName,
+            label: l.t('Отчество (если есть)', 'Әкесінің аты (бар болса)'),
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+        const SizedBox(height: SK.s3),
         _passwordField(l, creating: true, onSubmit: _create),
         const SizedBox(height: SK.s2),
         Text(
@@ -488,31 +615,37 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           ),
         ],
         const SizedBox(height: SK.s4),
-        InkWell(
+        _checkRow(
+          key: const ValueKey('v2-adult'),
+          value: _adult,
+          onChanged: (v) => setState(() => _adult = v),
+          text: l.t('Мне исполнилось 18 лет', 'Мен 18 жасқа толдым'),
+        ),
+        _checkRow(
           key: const ValueKey('v2-consent'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _consent = !_consent),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Checkbox(
-                  value: _consent,
-                  onChanged: (v) => setState(() => _consent = v ?? false),
-                ),
-                Expanded(
-                  child: Text(
-                    l.t(
-                      'Я согласен(на) на обработку персональных данных',
-                      'Жеке деректерді өңдеуге келісемін',
-                    ),
-                    style: SKTextStyles.body.copyWith(color: c.textPrimary),
-                  ),
-                ),
-              ],
-            ),
+          value: _consent,
+          onChanged: (v) => setState(() => _consent = v),
+          text: l.t(
+            'Я согласен(на) на обработку персональных данных.',
+            'Жеке деректерді өңдеуге келісемін.',
           ),
+          linkText: AppEnvironment.legalUrl(privacy: true, kk: l.isKk).isEmpty
+              ? null
+              : l.t('Политика конфиденциальности', 'Құпиялылық саясаты'),
+          onLink: () => _openLegal(true),
+        ),
+        _checkRow(
+          key: const ValueKey('v2-terms'),
+          value: _terms,
+          onChanged: (v) => setState(() => _terms = v),
+          text: l.t(
+            'Я принимаю условия использования.',
+            'Пайдалану шарттарын қабылдаймын.',
+          ),
+          linkText: AppEnvironment.legalUrl(privacy: false, kk: l.isKk).isEmpty
+              ? null
+              : l.t('Пользовательское соглашение', 'Пайдаланушы келісімі'),
+          onLink: () => _openLegal(false),
         ),
         if (error != null) error,
         const SizedBox(height: SK.s4),
@@ -520,8 +653,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           key: const ValueKey('v2-create-submit'),
           label: l.t('Создать аккаунт', 'Аккаунт құру'),
           busy: _c.isBusy,
-          onPressed:
-              (_passwordValid && _consent && _canSubmit) ? _create : null,
+          onPressed: (_createReady && _canSubmit) ? _create : null,
         ),
       ],
     );

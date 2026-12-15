@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:star_kids_mobile/app/router/app_routes.dart';
@@ -18,6 +19,9 @@ import 'package:star_kids_mobile/features/onboarding/presentation/pages/onboardi
 import 'package:star_kids_mobile/features/profile/domain/user_profile.dart';
 
 void main() {
+  setUp(() => AppEnvironment.familyTestOverride = true);
+  tearDown(() => AppEnvironment.familyTestOverride = null);
+
   testWidgets('zero-child onboarding completes and navigates to Home', (
     tester,
   ) async {

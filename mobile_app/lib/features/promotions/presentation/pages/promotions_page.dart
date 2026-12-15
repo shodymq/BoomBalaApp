@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/config/app_environment.dart';
 import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
@@ -193,30 +194,31 @@ class PromotionsPage extends StatelessWidget {
                   );
                 },
               ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: GlassFloatingButton(
-                    label: AppL10n.of(
-                      context,
-                    ).t('Заявка на праздник', 'Мереке өтінімі'),
-                    icon: Icons.chat_bubble_rounded,
-                    margin: const EdgeInsets.fromLTRB(
-                      SKSpacing.gutter,
-                      0,
-                      SKSpacing.gutter,
-                      SKSpacing.x3,
-                    ),
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.requests,
-                      arguments: const RequestPageArgs(
-                        initialType: RequestType.birthdayRequest,
+              if (AppEnvironment.requestFormsEnabled)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    top: false,
+                    child: GlassFloatingButton(
+                      label: AppL10n.of(
+                        context,
+                      ).t('Заявка на праздник', 'Мереке өтінімі'),
+                      icon: Icons.chat_bubble_rounded,
+                      margin: const EdgeInsets.fromLTRB(
+                        SKSpacing.gutter,
+                        0,
+                        SKSpacing.gutter,
+                        SKSpacing.x3,
+                      ),
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        AppRoutes.requests,
+                        arguments: const RequestPageArgs(
+                          initialType: RequestType.birthdayRequest,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         );

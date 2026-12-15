@@ -57,6 +57,7 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
     required String phone,
     required String password,
     required String consentVersion,
+    Map<String, Object?>? extras,
   }) async {
     await _enter('register:$phone');
     return PhonePasswordRegistration(

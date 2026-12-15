@@ -372,6 +372,7 @@ class MobileAuthController extends ChangeNotifier {
     required String phone,
     required String password,
     required String consentVersion,
+    Map<String, Object?>? extras,
   }) {
     return _phonePasswordStep((repo) async {
       final normalized = normalizeKzMobile(phone);
@@ -384,6 +385,7 @@ class MobileAuthController extends ChangeNotifier {
         phone: normalized,
         password: password,
         consentVersion: consentVersion,
+        extras: extras,
       );
       final handle = result.recoveryHandle;
       if (handle == null) return _Adopt(result.session);

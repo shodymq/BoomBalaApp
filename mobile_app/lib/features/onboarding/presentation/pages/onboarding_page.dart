@@ -101,7 +101,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
     if (_step == 0) return;
     FocusScope.of(context).unfocus();
     setState(() {
-      _step--;
+      _step = (!AppEnvironment.familyEnabled && _step == _finalStep)
+          ? 1
+          : _step - 1;
       _error = null;
     });
   }
@@ -123,7 +125,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         );
         return;
       }
-      setState(() => _step = 2);
+      setState(() => _step = AppEnvironment.familyEnabled ? 2 : _finalStep);
       return;
     }
     if (_step == 2) {
@@ -369,13 +371,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 Expanded(
                   child: Row(
                     children: [
-                      for (var i = 1; i <= _finalStep; i++) ...[
+                      for (var i = 1;
+                          i <= (AppEnvironment.familyEnabled ? _finalStep : 2);
+                          i++) ...[
                         Expanded(
                           child: AnimatedContainer(
                             duration: SKMotion.base,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: i <= _step ? c.cta : c.accentSoft,
+                              color: i <= (_step == _finalStep ? 3 : _step)
+                                  ? c.cta
+                                  : c.accentSoft,
                               borderRadius: BorderRadius.circular(
                                 SKRadius.pill,
                               ),
@@ -446,7 +452,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _parent(BuildContext context) {
     return _section(
       context,
-      eyebrow: AppL10n.of(context).t('Шаг 1 из 3', '1-қадам / 3'),
+      eyebrow: AppL10n.of(context).t(
+        AppEnvironment.familyEnabled ? 'Шаг 1 из 3' : 'Шаг 1 из 2',
+        AppEnvironment.familyEnabled ? '1-қадам / 3' : '1-қадам / 2',
+      ),
       title: AppL10n.of(context).t('Как вас зовут?', 'Сізді қалай атайды?'),
       child: TextField(
         controller: _parentNameController,
@@ -572,7 +581,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _consent(BuildContext context) {
     return _section(
       context,
-      eyebrow: AppL10n.of(context).t('Шаг 3 из 3', '3-қадам / 3'),
+      eyebrow: AppL10n.of(context).t(
+        AppEnvironment.familyEnabled ? 'Шаг 3 из 3' : 'Шаг 2 из 2',
+        AppEnvironment.familyEnabled ? '3-қадам / 3' : '2-қадам / 2',
+      ),
       title: AppL10n.of(context).t('Почти готово', 'Дерлік дайын'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

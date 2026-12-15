@@ -119,7 +119,7 @@ class _HomePageState extends State<HomePage> {
     unawaited(_loadVisitState());
     unawaited(_requestHistoryController.load());
     if (AppEnvironment.loyaltyVisible) unawaited(_loyaltyController.load());
-    unawaited(_childrenController.load());
+    if (AppEnvironment.familyEnabled) unawaited(_childrenController.load());
   }
 
   Future<void> _loadIssuedTickets() async {
@@ -156,7 +156,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshHome() async {
     await Future.wait<void>([
       _loadIssuedTickets(),
-      _childrenController.load(),
+      if (AppEnvironment.familyEnabled) _childrenController.load(),
       _newsController.forceRefresh(),
       _loadVisitState(),
       _requestHistoryController.load(),
@@ -304,12 +304,16 @@ class _HomePageState extends State<HomePage> {
                             _buildLoyaltySection(context),
                             const SizedBox(height: SKSpacing.x5),
                           ],
-                          _buildBirthdayLeadSection(context),
-                          const SizedBox(height: SKSpacing.x5),
+                          if (AppEnvironment.requestFormsEnabled) ...[
+                            _buildBirthdayLeadSection(context),
+                            const SizedBox(height: SKSpacing.x5),
+                          ],
                           _buildBirthdaySalesSection(context),
                           const SizedBox(height: SKSpacing.x5),
-                          _buildChildrenSection(context),
-                          const SizedBox(height: SKSpacing.x4),
+                          if (AppEnvironment.familyEnabled) ...[
+                            _buildChildrenSection(context),
+                            const SizedBox(height: SKSpacing.x4),
+                          ],
                           StableFutureBuilder<_HomeContentData>(
                             cacheKey: '${branch.id}-$_secondaryRefreshVersion',
                             futureFactory: () => _loadHomeContent(branch.id),

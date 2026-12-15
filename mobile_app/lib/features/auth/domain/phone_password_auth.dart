@@ -146,6 +146,7 @@ abstract interface class PhonePasswordRepository {
     required String phone,
     required String password,
     required String consentVersion,
+    Map<String, Object?>? extras,
   });
 
   Future<MobileAuthSession> login({

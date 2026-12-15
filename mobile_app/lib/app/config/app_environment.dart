@@ -46,13 +46,31 @@ abstract final class AppEnvironment {
     _loyaltyTestOverride = value;
   }
 
+  /// Family module: child profiles, child onboarding, guardian consent.
+  /// Out of scope for the adult Closed Testing build; OFF by default.
+  static const _familyRequested = bool.fromEnvironment(
+    'MOBILE_FAMILY_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _familyTestOverride;
+
+  static bool get familyEnabled => _familyTestOverride ?? _familyRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set familyTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _familyTestOverride = value;
+  }
+
   /// Birthday and contact request forms. On by default (the behaviour accepted
   /// in the release candidate); the internal-testing build switches it off with
   /// `--dart-define=MOBILE_REQUEST_FORMS_ENABLED=false` until the CRM receiver
   /// is accepted, so no lead can be stored that nobody is told about.
   static const _requestFormsRequested = bool.fromEnvironment(
     'MOBILE_REQUEST_FORMS_ENABLED',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   static bool? _requestFormsTestOverride;
@@ -298,6 +316,36 @@ abstract final class AppEnvironment {
     'MOBILE_FIREBASE_ENABLED',
     defaultValue: false,
   );
+
+  /// Kazakh-language legal documents. Empty = fall back to the RU URL.
+  static const privacyPolicyUrlKk = String.fromEnvironment(
+    'MOBILE_PRIVACY_POLICY_URL_KK',
+    defaultValue: '',
+  );
+  static const termsUrlKk = String.fromEnvironment(
+    'MOBILE_TERMS_URL_KK',
+    defaultValue: '',
+  );
+
+  /// Version of the Terms of Use the user accepts at registration.
+  static const termsVersion = String.fromEnvironment(
+    'MOBILE_TERMS_VERSION',
+    defaultValue: '',
+  );
+
+  /// The backend accepts first/last/middle name, `adultConfirmed` and
+  /// `termsVersion` on `/register`. OFF until Jarvis confirms the contract
+  /// (the current endpoint rejects unknown fields).
+  static const registrationExtendedContract = bool.fromEnvironment(
+    'MOBILE_REG_EXTENDED_CONTRACT',
+    defaultValue: false,
+  );
+
+  static String legalUrl({required bool privacy, required bool kk}) {
+    final ru = (privacy ? privacyPolicyUrl : termsUrl).trim();
+    final kz = (privacy ? privacyPolicyUrlKk : termsUrlKk).trim();
+    return kk && kz.isNotEmpty ? kz : ru;
+  }
 
   static const privacyPolicyUrl = String.fromEnvironment(
     'MOBILE_PRIVACY_POLICY_URL',

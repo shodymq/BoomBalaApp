@@ -7,6 +7,8 @@ class AppL10n {
 
   final bool _kk;
 
+  bool get isKk => _kk;
+
   static AppL10n of(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
     final isKk = locale?.languageCode == 'kk';

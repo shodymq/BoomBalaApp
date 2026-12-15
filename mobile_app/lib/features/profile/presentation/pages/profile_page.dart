@@ -99,7 +99,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     unawaited(_controller.load());
     unawaited(_notificationsController.bootstrap());
-    unawaited(_childrenController.load());
+    if (AppEnvironment.familyEnabled) unawaited(_childrenController.load());
     if (AppEnvironment.loyaltyVisible) unawaited(_loyaltyController.load());
 
     _controller.addListener(_syncTextControllers);
@@ -364,7 +364,8 @@ class _ProfilePageState extends State<ProfilePage> {
               onDismiss: _childrenController.clearDeleteError,
             ),
           ],
-          if (_childrenController.todaysBirthdays.isNotEmpty) ...[
+          if (AppEnvironment.familyEnabled &&
+              _childrenController.todaysBirthdays.isNotEmpty) ...[
             const SizedBox(height: SKSpacing.x5),
             for (final child in _childrenController.todaysBirthdays)
               _BirthdayReminderBanner(child: child),
@@ -372,8 +373,10 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: SKSpacing.x4),
           StarKidsContentSwitcher(child: _buildPersonalDataSection(context)),
           const SizedBox(height: SKSpacing.x4),
-          _buildChildrenSection(context),
-          const SizedBox(height: SKSpacing.x4),
+          if (AppEnvironment.familyEnabled) ...[
+            _buildChildrenSection(context),
+            const SizedBox(height: SKSpacing.x4),
+          ],
           _buildBranchSection(context),
           const SizedBox(height: SKSpacing.x4),
           _buildRequestsSection(context),
@@ -2459,32 +2462,38 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cells = <Widget>[
+      if (AppEnvironment.requestFormsEnabled)
+        _StatCell(
+          value: controller.previewRequests.length.toString(),
+          label: 'Заявки',
+        ),
+      if (AppEnvironment.familyEnabled)
+        _StatCell(
+          value: childrenController.children.length.toString(),
+          label: 'Дети',
+        ),
+      if (AppEnvironment.loyaltyVisible)
+        _StatCell(
+          value: loyaltyController.status == LoyaltyViewStatus.success
+              ? _formatBonusBalance(
+                  loyaltyController.account?.availableBalance ?? 0,
+                )
+              : loyaltyController.status == LoyaltyViewStatus.loading
+                  ? '…'
+                  : '0',
+          label: 'Бонусы',
+        ),
+    ];
+    if (cells.isEmpty) return const SizedBox.shrink();
     return SolidCard(
       padding: const EdgeInsets.all(SKSpacing.x4),
       radius: SKRadius.xl,
       child: Row(
         children: [
-          _StatCell(
-            value: controller.previewRequests.length.toString(),
-            label: 'Заявки',
-          ),
-          const _StatDivider(),
-          _StatCell(
-            value: childrenController.children.length.toString(),
-            label: 'Дети',
-          ),
-          if (AppEnvironment.loyaltyVisible) ...[
-            const _StatDivider(),
-            _StatCell(
-              value: loyaltyController.status == LoyaltyViewStatus.success
-                  ? _formatBonusBalance(
-                      loyaltyController.account?.availableBalance ?? 0,
-                    )
-                  : loyaltyController.status == LoyaltyViewStatus.loading
-                      ? '…'
-                      : '0',
-              label: 'Бонусы',
-            ),
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) const _StatDivider(),
+            cells[i],
           ],
         ],
       ),

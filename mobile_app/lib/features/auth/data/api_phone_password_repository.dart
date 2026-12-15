@@ -88,6 +88,7 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
     required String phone,
     required String password,
     required String consentVersion,
+    Map<String, Object?>? extras,
   }) async {
     final response = await _post(
         '$_base/register',
@@ -95,6 +96,7 @@ class ApiPhonePasswordRepository implements PhonePasswordRepository {
           'phone': phone,
           'password': password,
           'consentVersion': consentVersion,
+          if (extras != null) ...extras,
         },
         headers: _createHeaders());
     final session = await _adopt(response);

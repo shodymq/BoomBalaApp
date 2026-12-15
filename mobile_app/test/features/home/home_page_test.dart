@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/config/app_environment.dart';
+import 'package:star_kids_mobile/features/home/presentation/widgets/home_birthday_lead_card.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
@@ -35,6 +36,8 @@ void main() {
   setUp(() async {
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
     AppEnvironment.onlinePaymentsTestOverride = true;
+    AppEnvironment.familyTestOverride = true;
+    AppEnvironment.requestFormsTestOverride = true;
     NewsFeedController.clearCache();
     SharedPreferences.setMockInitialValues({});
     await ServiceRegistry.selectedBranchController.selectBranch(
@@ -351,6 +354,19 @@ void main() {
 
     expect(find.byKey(const ValueKey('home-loyalty-summary')), findsOneWidget);
     expect(find.text('1 250 доступно'), findsOneWidget);
+    children.dispose();
+  });
+
+  testWidgets('family and birthday lead blocks are hidden by default', (
+    tester,
+  ) async {
+    AppEnvironment.familyTestOverride = null;
+    AppEnvironment.requestFormsTestOverride = null;
+    final children = _childrenController(const []);
+    await _pumpHome(tester, tickets: const [], childrenController: children);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-children-loading')), findsNothing);
+    expect(find.byType(HomeBirthdayLeadCard), findsNothing);
     children.dispose();
   });
 
