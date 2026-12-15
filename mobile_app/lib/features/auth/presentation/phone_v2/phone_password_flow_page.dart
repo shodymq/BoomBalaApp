@@ -15,6 +15,7 @@ import '../../domain/phone_mask.dart';
 import '../../domain/phone_password_auth.dart';
 import '../../domain/recovery_handle.dart';
 import '../controllers/mobile_auth_controller.dart';
+import 'figma_password_entry.dart';
 import 'figma_phone_entry.dart';
 import 'phone_v2_texts.dart';
 import 'phone_v2_widgets.dart';
@@ -62,6 +63,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   final _password = TextEditingController();
   final _handle = TextEditingController();
   final _phoneFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  bool _passwordError = false;
   bool _phoneError = false;
   bool _consent = false;
   bool _showPassword = false;
@@ -91,6 +94,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     _c.removeListener(_onController);
     _cooldownTimer?.cancel();
     _phoneFocus.dispose();
+    _passwordFocus.dispose();
     _phone.dispose();
     _password.clear();
     _password.dispose();
@@ -124,6 +128,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     setState(() {
       _step = step;
       _showPassword = false;
+      _phoneError = false;
+      _passwordError = false;
       // The password is never carried between steps.
       _password.clear();
     });
@@ -419,30 +425,72 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   // ---- Enter password --------------------------------------------------------
 
+  void _submitPassword() {
+    if (!_canSubmit) return;
+    if (_normalizedPhone == null) {
+      setState(() => _phoneError = true);
+      _phoneFocus.requestFocus();
+      return;
+    }
+    if (!_passwordValid) {
+      setState(() => _passwordError = true);
+      _passwordFocus.requestFocus();
+      return;
+    }
+    _signIn();
+  }
+
   Widget _buildSignIn(BuildContext context) {
     final l = AppL10n.of(context);
-    final error = _errorFor(l, PhoneV2Context.login);
-    return PhoneV2Scaffold(
-      title: l.t('Введите пароль', 'Құпиясөзді енгізіңіз'),
-      subtitle: _phone.text,
+    final error = _c.phonePasswordError;
+    final policy = _config.passwordPolicy;
+    final message = _phoneError
+        ? l.t('Введите корректный номер телефона',
+            'Телефон нөмірін дұрыс енгізіңіз')
+        : _passwordError
+            ? l.t(
+                'Пароль должен содержать от ${policy.minLength} до ${policy.maxLength} символов.',
+                'Құпиясөз ${policy.minLength} мен ${policy.maxLength} таңба арасында болуы керек.')
+            : error == null
+                ? null
+                : phoneV2ErrorText(l, error, PhoneV2Context.login,
+                    secondsLeft:
+                        error.code == 'rate_limited' ? _cooldown : null);
+    return FigmaPasswordEntry(
+      phone: _phone,
+      password: _password,
+      phoneFocus: _phoneFocus,
+      passwordFocus: _passwordFocus,
+      kazakh: Localizations.localeOf(context).languageCode == 'kk',
+      phoneError: _phoneError,
+      passwordError: _passwordError,
+      message: message,
+      showPassword: _showPassword,
+      canSubmit: _normalizedPhone != null && _passwordValid && _canSubmit,
+      busy: _c.isBusy,
       onBack: _c.isBusy ? null : () => _go(PhoneV2Step.gateway),
-      children: [
-        _passwordField(l, creating: false, onSubmit: _signIn),
-        if (error != null) error,
-        if (error != null && _config.resumeEnabled)
-          PhoneV2LinkButton(
-            key: const ValueKey('v2-signin-use-key'),
-            label: l.t('Войти по ключу аккаунта', 'Аккаунт кілтімен кіру'),
-            onPressed: () => _go(PhoneV2Step.resume),
-          ),
-        const SizedBox(height: SK.s5),
-        PhoneV2PrimaryButton(
-          key: const ValueKey('v2-signin-submit'),
-          label: l.t('Войти', 'Кіру'),
-          busy: _c.isBusy,
-          onPressed: (_passwordValid && _canSubmit) ? _signIn : null,
-        ),
-      ],
+      onChanged: (_) {
+        if (_c.phonePasswordError != null && _cooldown == 0) {
+          _c.clearPhonePasswordError();
+        }
+        setState(() {
+          _phoneError = false;
+          _passwordError = false;
+        });
+      },
+      onSubmit: _submitPassword,
+      onForgot: () {
+        if (_normalizedPhone == null) {
+          setState(() => _phoneError = true);
+          _phoneFocus.requestFocus();
+          return;
+        }
+        _openRecovery(context, _config);
+      },
+      onTogglePassword: () => setState(() => _showPassword = !_showPassword),
+      onUseKey: error != null && _config.resumeEnabled
+          ? () => _go(PhoneV2Step.resume)
+          : null,
     );
   }
 

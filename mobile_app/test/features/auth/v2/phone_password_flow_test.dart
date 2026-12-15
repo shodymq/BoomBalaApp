@@ -379,6 +379,8 @@ void main() {
           of: find.byKey(const ValueKey('v2-password')),
           matching: find.byType(TextField)));
       expect(field().obscureText, isTrue);
+      await tester.tap(find.byKey(const ValueKey('v2-password')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-toggle-password')));
       await tester.pump();
       expect(field().obscureText, isFalse);
