@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import '../ticket_sales.dart';
 import '../../../../core/l10n/app_l10n.dart';
 
@@ -42,7 +43,11 @@ class _TicketsPageState extends State<TicketsPage> {
       widget.repository ?? ServiceRegistry.issuedTicketRepository;
   late final PassRepository _passRepository =
       widget.passRepository ?? ServiceRegistry.passRepository;
-  late TicketsSection _section = widget.initialSection;
+  // Season passes are issued by the family/visit backend, which the adult
+  // Closed Testing build does not expose; only the ticket list is shown.
+  late TicketsSection _section = AppEnvironment.familyEnabled
+      ? widget.initialSection
+      : TicketsSection.tickets;
   List<IssuedTicket> _tickets = const [];
   List<CustomerPass> _passes = const [];
   List<PassPlan> _plans = const [];
@@ -197,15 +202,17 @@ class _TicketsPageState extends State<TicketsPage> {
 
   Widget _body(BuildContext context) => Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SKSpacing.x5,
-              SKSpacing.x3,
-              SKSpacing.x5,
-              0,
+          if (AppEnvironment.familyEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                SKSpacing.x3,
+                SKSpacing.x5,
+                0,
+              ),
+              child:
+                  _SectionToggle(section: _section, onChanged: _selectSection),
             ),
-            child: _SectionToggle(section: _section, onChanged: _selectSection),
-          ),
           Expanded(
             child: _section == TicketsSection.tickets
                 ? RefreshIndicator(

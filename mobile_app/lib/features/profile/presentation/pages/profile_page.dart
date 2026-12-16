@@ -379,8 +379,11 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
           _buildBranchSection(context),
           const SizedBox(height: SKSpacing.x4),
-          _buildRequestsSection(context),
-          const SizedBox(height: SKSpacing.x5),
+          if (AppEnvironment.requestFormsEnabled) ...[
+            _buildRequestsSection(context),
+            const SizedBox(height: SKSpacing.x5),
+          ] else
+            const SizedBox(height: SKSpacing.x1),
           _buildSettingsSection(context),
           const SizedBox(height: SKSpacing.x6),
           _buildFooter(context, l),

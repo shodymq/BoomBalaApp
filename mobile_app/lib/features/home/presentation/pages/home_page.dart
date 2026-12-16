@@ -117,7 +117,9 @@ class _HomePageState extends State<HomePage> {
         widget.loyaltyController ?? ServiceRegistry.loyaltyController;
     unawaited(_loadIssuedTickets());
     unawaited(_loadVisitState());
-    unawaited(_requestHistoryController.load());
+    if (AppEnvironment.requestFormsEnabled) {
+      unawaited(_requestHistoryController.load());
+    }
     if (AppEnvironment.loyaltyVisible) unawaited(_loyaltyController.load());
     if (AppEnvironment.familyEnabled) unawaited(_childrenController.load());
   }
@@ -159,7 +161,7 @@ class _HomePageState extends State<HomePage> {
       if (AppEnvironment.familyEnabled) _childrenController.load(),
       _newsController.forceRefresh(),
       _loadVisitState(),
-      _requestHistoryController.load(),
+      if (AppEnvironment.requestFormsEnabled) _requestHistoryController.load(),
       if (AppEnvironment.loyaltyVisible) _loyaltyController.load(),
     ]);
     if (!mounted) return;

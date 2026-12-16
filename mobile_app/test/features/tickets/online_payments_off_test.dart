@@ -113,6 +113,7 @@ const _buyWords = [
 void main() {
   setUp(() {
     AppEnvironment.onlinePaymentsTestOverride = false;
+    AppEnvironment.familyTestOverride = true;
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(() => AppEnvironment.onlinePaymentsTestOverride = null);

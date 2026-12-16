@@ -20,6 +20,7 @@ void main() {
   setUp(() {
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
     AppEnvironment.onlinePaymentsTestOverride = true;
+    AppEnvironment.familyTestOverride = true;
     SharedPreferences.setMockInitialValues({});
   });
 

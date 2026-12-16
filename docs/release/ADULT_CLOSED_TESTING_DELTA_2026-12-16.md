@@ -51,3 +51,31 @@ Owner must re-run the evidence sheet on the final signed AAB; the Play Console d
 - Store screenshots (1080x1920, synthetic account and harness seed data) are in `docs/release/store/adult-closed-testing-screenshots/` (`01_home`, `02_prices`, `03_celebrations`, `04_profile`). `_evidence_registration_form_not_for_store.png` is QA evidence only.
 - Known limits: the Android Safety Center shield icon remains in the status bar; the Prices shot is the "Prices and cash desk" sheet (harness seed prices, address "ул. Примерная, 1" is placeholder data — replace with real branch data before publishing if the real catalogue is not loaded).
 - Not done by me: signed release AAB (owner-only keystore), HTTPS acceptance on the production API, physical-device pass, KK copy review, legal URLs/versions (drafts), publication.
+
+## Addendum 2026-12-16 (evening): release dry run and adult-boundary pass
+
+**Release pipeline dry run (not a store artifact).** `scripts/release/build_android_release.sh production --skip-tests`
+was run with a throwaway upload key and a non-production `https://…dryrun.test` API host.
+Result: AAB built, signer == keystore alias == expected SHA-256, `verify_release_binary.sh` PASS
+(applicationId `kz.boombala.app`, not debuggable, targetSdk 36 / minSdk 24, 16 KB aligned,
+no dev-login / Kaspi / Freedom strings, no Clerk key compiled in, Firebase off).
+This proves the pipeline only. The store AAB must be built by the owner with the real upload key
+(`scripts/release/owner_build_android.sh production`) against the real HTTPS API.
+Merged-manifest permissions seen: INTERNET, ACCESS_NETWORK_STATE, POST_NOTIFICATIONS, USE_BIOMETRIC,
+USE_FINGERPRINT, USE_CREDENTIALS, WAKE_LOCK, c2dm RECEIVE (library-contributed; push is OFF by flag).
+Open question for Data Safety/permissions review: whether POST_NOTIFICATIONS and the c2dm entry
+should be stripped for Option A (no code path requests them with Firebase off) — owner decision.
+
+**Adult-boundary emulator pass.** A local shim applied the candidate's `AdultCTBoundary` route lists and the
+candidate's own `validate_adult_actions` in front of the legacy harness backend (full backend stack
+still NOT verified here). Fresh install → age gate → phone → create → recovery key → onboarding `{}` →
+Home / Prices / Holidays / Profile. Findings fixed in this commit:
+- Prices → "Абонементы" tab and Profile → "Мои заявки" called blocked endpoints and showed a raw
+  `children_unavailable` / network error. Both are now hidden unless `MOBILE_FAMILY_ENABLED` /
+  `MOBILE_REQUEST_FORMS_ENABLED`; Home no longer fetches request history when forms are off.
+- Welcome screen after registration said "confirm consent" although consent was given at registration.
+- Account-deletion screen listed children and bonus history; the list is now flag-aware.
+Remaining (silent, no UI): Home still requests `/visits/*` and Profile still requests `/me/requests`; the
+backend rejects them and the UI ignores the result. Harmless; left to avoid touching shared controllers.
+
+Tests: `flutter analyze` clean; `flutter test` 907 passed, 17 skipped (E2E needs a backend).

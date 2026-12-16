@@ -459,10 +459,26 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               const SizedBox(height: SKSpacing.x2),
               Text(
                 l.t(
-                  '• имя, телефон, e-mail, фото\n• дети и их даты рождения\n• данные в заявках на праздник и обращениях\n• токены push-уведомлений, все входы на всех устройствах'
-                      '${AppEnvironment.socialAuthEnabled ? '\n• вход через Google/Apple в Boom Bala' : ''}',
-                  '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер'
-                      '${AppEnvironment.socialAuthEnabled ? '\n• Boom Bala-ға Google/Apple арқылы кіру' : ''}',
+                  [
+                    '• имя, телефон, e-mail, фото',
+                    if (AppEnvironment.familyEnabled)
+                      '• дети и их даты рождения',
+                    if (AppEnvironment.requestFormsEnabled)
+                      '• данные в заявках на праздник и обращениях',
+                    '• токены push-уведомлений, все входы на всех устройствах',
+                    if (AppEnvironment.socialAuthEnabled)
+                      '• вход через Google/Apple в Boom Bala',
+                  ].join('\n'),
+                  [
+                    '• аты, телефоны, e-mail, фото',
+                    if (AppEnvironment.familyEnabled)
+                      '• балалар және олардың туған күндері',
+                    if (AppEnvironment.requestFormsEnabled)
+                      '• мерекеге өтінімдер мен өтініштердегі деректер',
+                    '• push-хабарландыру токендері, барлық құрылғылардағы кірулер',
+                    if (AppEnvironment.socialAuthEnabled)
+                      '• Boom Bala-ға Google/Apple арқылы кіру',
+                  ].join('\n'),
                 ),
                 style: text.bodyMedium,
               ),
@@ -477,8 +493,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               const SizedBox(height: SKSpacing.x2),
               Text(
                 l.t(
-                  '• записи об оплатах, билетах и посещениях (бухгалтерский и правовой учёт)\n• история бонусов',
-                  '• төлемдер, билеттер және келулер жазбалары (бухгалтерлік және құқықтық есеп)\n• бонустар тарихы',
+                  '• записи об оплатах, билетах и посещениях (бухгалтерский и правовой учёт)'
+                      '${AppEnvironment.loyaltyVisible ? '\n• история бонусов' : ''}',
+                  '• төлемдер, билеттер және келулер жазбалары (бухгалтерлік және құқықтық есеп)'
+                      '${AppEnvironment.loyaltyVisible ? '\n• бонустар тарихы' : ''}',
                 ),
                 style: text.bodyMedium,
               ),

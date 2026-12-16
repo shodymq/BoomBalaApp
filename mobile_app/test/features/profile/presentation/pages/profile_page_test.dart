@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/storage/local_storage.dart';
@@ -26,6 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    AppEnvironment.requestFormsTestOverride = true;
     SharedPreferences.setMockInitialValues({});
   });
 
