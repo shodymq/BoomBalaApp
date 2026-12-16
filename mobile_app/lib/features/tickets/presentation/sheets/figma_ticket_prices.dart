@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
+import '../../domain/branch_ticket_config.dart';
+
+class FigmaTicketPrices extends StatefulWidget {
+  const FigmaTicketPrices({
+    super.key,
+    required this.config,
+    required this.onBack,
+    required this.onConditions,
+    this.loading = false,
+    this.error = false,
+    this.rules = const [],
+  });
+
+  final BranchTicketConfig? config;
+  final VoidCallback onBack;
+  final VoidCallback? onConditions;
+  final bool loading;
+  final bool error;
+  final List<String> rules;
+
+  @override
+  State<FigmaTicketPrices> createState() => _FigmaTicketPricesState();
+}
+
+class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
+  bool _weekend = false;
+
+  bool _hasDay(TicketConfigItem item, String day) => item.badgeLabels.any(
+        (label) => label.trim().toLowerCase() == day,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final items = widget.config?.items ?? const <TicketConfigItem>[];
+    final hasDays = items.any((item) => _hasDay(item, 'будни')) &&
+        items.any((item) => _hasDay(item, 'выходные'));
+    final visible = hasDays
+        ? items.where((item) => !_hasDay(item, _weekend ? 'будни' : 'выходные'))
+        : items;
+    return FigmaScreen(
+      title: l.t('Входные билеты', 'Кіру билеттері'),
+      onBack: widget.onBack,
+      footer: widget.onConditions == null
+          ? null
+          : FigmaFooter(
+              label: l.t('Открыть условия', 'Шарттарды ашу'),
+              onPressed: widget.onConditions,
+              purple: true),
+      body: widget.loading
+          ? const Center(child: CircularProgressIndicator())
+          : widget.error
+              ? Center(
+                  child: Text(
+                      l.t('Не удалось загрузить цены.',
+                          'Бағаларды жүктеу мүмкін болмады.'),
+                      style: figmaText(18, 24, figmaInk)),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
+                  children: [
+                    SizedBox(
+                      height: 106,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(l.t('Время играть!', 'Ойнайтын уақыт!'),
+                                style: figmaText(24, 30, figmaInk)),
+                          ),
+                          Image.asset('assets/images/figma_price_ticket.png',
+                              width: 124,
+                              height: 111,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true),
+                        ],
+                      ),
+                    ),
+                    if (hasDays) ...[
+                      const SizedBox(height: 1),
+                      Row(
+                        children: [
+                          for (final weekend in [false, true]) ...[
+                            if (weekend) const SizedBox(width: 10),
+                            Expanded(
+                              child: _DayChoice(
+                                label: weekend
+                                    ? l.t('Выходные', 'Демалыс күндері')
+                                    : l.t('Будни', 'Жұмыс күндері'),
+                                selected: _weekend == weekend,
+                                onTap: () => setState(() => _weekend = weekend),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    if (items.isEmpty)
+                      Text(
+                          l.t('Для этого филиала цены пока не опубликованы.',
+                              'Бұл филиал үшін бағалар әлі жарияланбаған.'),
+                          style: figmaText(16, 22, figmaMuted, nunito: true)),
+                    for (final item in visible)
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 66),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: Color(0xffe4e4e7)),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.title,
+                                      style: figmaText(16, 22, figmaInk,
+                                          nunito: true)),
+                                  if (item.description.isNotEmpty)
+                                    Text(item.description,
+                                        style: figmaText(14, 20, figmaMuted,
+                                            weight: 500, nunito: true)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                                '${item.priceTenge.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸',
+                                style: figmaText(18, 24, figmaInk)),
+                          ],
+                        ),
+                      ),
+                    for (final note in widget.config?.notes ?? const <String>[])
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Text(note,
+                            style: figmaText(15, 21, figmaMuted,
+                                weight: 500, nunito: true)),
+                      ),
+                    for (final rule in widget.rules)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Text(rule,
+                            style: figmaText(15, 21, figmaMuted,
+                                weight: 500, nunito: true)),
+                      ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l.t('Билеты покупаются в центре на кассе. Онлайн-оплата пока недоступна.',
+                          'Билеттер орталықтағы кассада сатылады. Онлайн төлем әзірге қолжетімсіз.'),
+                      style: figmaText(15, 21, figmaMuted,
+                          weight: 500, nunito: true),
+                    ),
+                  ],
+                ),
+    );
+  }
+}
+
+class _DayChoice extends StatelessWidget {
+  const _DayChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: selected,
+        button: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? null : Colors.white,
+              gradient: selected
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xff6a35c8), Color(0xff481b94)],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: selected
+                      ? const Color(0x4d481b94)
+                      : const Color(0x14481b94),
+                  offset: const Offset(0, 6),
+                  blurRadius: 14,
+                  spreadRadius: -2,
+                ),
+              ],
+            ),
+            child: Text(label,
+                style: figmaText(14, 20, selected ? Colors.white : figmaInk,
+                    nunito: true)),
+          ),
+        ),
+      );
+}

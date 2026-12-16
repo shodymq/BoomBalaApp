@@ -165,7 +165,7 @@ void main() {
         repository: _Prices(), rulesRepository: _Rules()));
     await tester.pumpAndSettle();
     expect(find.text('Детский билет'), findsOneWidget);
-    expect(find.text('3700 ₸'), findsOneWidget);
+    expect(find.text('3 700 ₸'), findsOneWidget);
     expect(find.text('Взрослые бесплатно'), findsOneWidget);
     expect(find.textContaining('Дети до 12 лет'), findsOneWidget);
     expect(

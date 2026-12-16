@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -9,11 +10,15 @@ flutter = shutil.which("flutter")
 if not flutter:
     raise SystemExit("Flutter must be on PATH.")
 
-output = root / "build" / "branch-preview"
+parser = argparse.ArgumentParser()
+parser.add_argument("--target", default="test/previews/local_branch_preview.dart")
+parser.add_argument("--output", default="build/branch-preview")
+args = parser.parse_args()
+output = root / args.output
 subprocess.run(
     [
         flutter, "build", "web", "--no-pub", "--no-web-resources-cdn",
-        f"--output={output}", "-t", "test/previews/local_branch_preview.dart",
+        f"--output={output}", "-t", args.target,
     ],
     cwd=root,
     check=True,
