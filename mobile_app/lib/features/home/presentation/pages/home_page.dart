@@ -127,17 +127,52 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(l.t('Привет,', 'Сәлем,'),
-                              style: figmaText(14, 20, Colors.white70,
-                                  weight: 600, nunito: true)),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            name == null || name.isEmpty
-                                ? l.t('Пользователь', 'Пайдаланушы')
-                                : name,
-                            style: figmaText(24, 30, Colors.white),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(l.t('Привет,', 'Сәлем,'),
+                                        style: figmaText(14, 20, Colors.white70,
+                                            weight: 600, nunito: true)),
+                                    Text(
+                                      name == null || name.isEmpty
+                                          ? l.t('Пользователь', 'Пайдаланушы')
+                                          : name,
+                                      style: figmaText(24, 30, Colors.white),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Semantics(
+                                  button: true,
+                                  label: l.t('Уведомления', 'Хабарландырулар'),
+                                  child: GestureDetector(
+                                    onTap: () => _open(AppRoutes.notifications),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: dark
+                                            ? figmaDarkSurface
+                                            : const Color(0x2effffff),
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: SvgPicture.asset(
+                                        'assets/images/figma_home_bell.svg',
+                                        width: 24,
+                                        height: 24,
+                                        excludeFromSemantics: true,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -198,7 +233,7 @@ class _HomePageState extends State<HomePage> {
                                 borderRadius: BorderRadius.circular(24),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x40481b94),
+                                    color: Color(0x593a1380),
                                     offset: Offset(0, 8),
                                     blurRadius: 20,
                                     spreadRadius: -4,
@@ -366,59 +401,62 @@ class _HomeCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 128),
-            decoration: BoxDecoration(
-              color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x122a1060),
-                  offset: Offset(0, 6),
-                  blurRadius: 18,
-                  spreadRadius: -2,
+  Widget build(BuildContext context) {
+    final title =
+        Text(label, style: figmaText(15, 20, figmaColor(context, figmaInk)));
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 128),
+          decoration: BoxDecoration(
+            color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x122a1060),
+                offset: Offset(0, 6),
+                blurRadius: 18,
+                spreadRadius: -2,
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -24,
+                  bottom: -30,
+                  child: SvgPicture.asset(blob,
+                      width: 96, height: 96, excludeFromSemantics: true),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12,
+                      MediaQuery.textScalerOf(context).scale(16) > 20 ? 72 : 0),
+                  child: label.contains(' ')
+                      ? title
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: title,
+                        ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: -2,
+                  child: Image.asset(image,
+                      width: 86,
+                      height: 86,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true),
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -24,
-                    bottom: -30,
-                    child: SvgPicture.asset(blob,
-                        width: 96, height: 96, excludeFromSemantics: true),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        12,
-                        12,
-                        12,
-                        MediaQuery.textScalerOf(context).scale(16) > 20
-                            ? 72
-                            : 0),
-                    child: Text(label,
-                        style:
-                            figmaText(15, 20, figmaColor(context, figmaInk))),
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: -2,
-                    child: Image.asset(image,
-                        width: 86,
-                        height: 86,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

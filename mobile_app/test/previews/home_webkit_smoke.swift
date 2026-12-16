@@ -7,11 +7,19 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     private var window: NSWindow!
     private let output: URL
     private let port: Int
+    private let locale: String
+    private let theme: String
+    private let size: NSSize
+    private let mode: String
     private var issues = [String]()
 
-    init(output: URL, port: Int) {
+    init(output: URL, port: Int, locale: String, theme: String, size: NSSize, mode: String) {
         self.output = output
         self.port = port
+        self.locale = locale
+        self.theme = theme
+        self.size = size
+        self.mode = mode
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -34,7 +42,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
               }
             }).observe({type: 'resource', buffered: true});
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
+        web = WKWebView(frame: NSRect(origin: .zero, size: size), configuration: config)
         window = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "BoomBala Home preview"
         window.contentView = web
@@ -42,7 +50,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         window.level = .floating
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
-        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!))
+        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)")!))
         Task {
             do {
                 try await run()
@@ -52,6 +60,9 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                 }
                 NSApp.terminate(nil)
             } catch {
+                try? await snapshot("failure")
+                let labels = try? await js("[...document.querySelectorAll('flt-semantics')].map(e => e.getAttribute('aria-label') || e.textContent).filter(Boolean).join(' | ')")
+                print("Visible labels:", String(describing: labels))
                 print("WebKit smoke failed:", error, "issues:", issues)
                 exit(1)
             }
@@ -103,14 +114,34 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func enter(_ value: String, x: Int, y: Int) async throws {
-        try await click(x, y)
-        try await waitFor("['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)", "focused field")
+        try await Task.sleep(nanoseconds: 700_000_000)
+        for _ in 0..<4 {
+            try await click(x, y)
+            try await Task.sleep(nanoseconds: 500_000_000)
+            if (try? await js("['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)")) as? Bool == true { break }
+            _ = try await js("document.elementFromPoint(\(x), \(y))?.click()")
+            try await Task.sleep(nanoseconds: 500_000_000)
+            if (try? await js("['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)")) as? Bool == true { break }
+        }
+        guard (try await js("['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)")) as? Bool == true else {
+            throw NSError(domain: "WebKit smoke", code: 3, userInfo: [NSLocalizedDescriptionKey: "Field not focused at \(x), \(y)"])
+        }
         let inserted = try await js("document.execCommand('insertText', false, '\(value)')") as? Bool
         if inserted != true { throw NSError(domain: "WebKit smoke", code: 2) }
         try await Task.sleep(nanoseconds: 1_000_000_000)
     }
 
+    private func submit(_ next: String) async throws {
+        try await click(Int(size.width / 2), Int(size.height) - 39)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        if (try? await js("!!(\(labelQuery(next)))")) as? Bool != true {
+            try await click(Int(size.width / 2), Int(size.height) - 39)
+        }
+        try await verify(next)
+    }
+
     private func snapshot(_ name: String) async throws {
+        if mode != "full" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
         let image = try await web.takeSnapshot(configuration: nil)
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
               let png = bitmap.representation(using: .png, properties: [:]) else {
@@ -120,22 +151,31 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func run() async throws {
+        let kk = locale == "kk"
         try await waitFor("!!document.querySelector('flt-semantics-placeholder, flt-semantics')", "Flutter")
         _ = try await js("document.querySelector('flt-semantics-placeholder')?.click()")
-        try await verify("Добро пожаловать")
+        try await verify(kk ? "Қош келдіңіз" : "Добро пожаловать")
         try await snapshot("auth")
-        try await tap("Войти по телефону")
-        try await verify("Ваш номер телефона")
+        try await tap(kk ? "Телефон арқылы кіру" : "Войти по телефону")
+        try await verify(kk ? "Телефон нөміріңіз" : "Ваш номер телефона")
         try await snapshot("phone")
-        try await enter("+77000000000", x: 190, y: 445)
+        try await enter("+77000000000", x: Int(size.width / 2), y: size.width <= 320 && !kk ? 480 : 445)
         try await snapshot("phone-filled")
-        try await tap("Продолжить")
-        try await verify("Вход по паролю")
+        try await submit(kk ? "Құпиясөзбен кіру" : "Вход по паролю")
         try await snapshot("password")
-        try await enter("violet comet fern 2048", x: 190, y: 435)
-        try await tap("Войти")
-        try await verify("Сравнить пакеты")
+        try await enter("violet comet fern 2048", x: Int(size.width / 2), y: 435)
+        try await submit(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
         try await snapshot("home")
+        if mode == "capture" { return }
+        if mode == "bell" {
+            try await tap(kk ? "Хабарландырулар" : "Уведомления")
+            try await verify(kk ? "Хабарландырулар" : "Уведомления")
+            try await snapshot("notifications")
+            try await tap("Назад")
+            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await snapshot("home-return")
+            return
+        }
         try await tap("Профиль")
         try await verify("Настройки")
         try await snapshot("profile")
@@ -169,14 +209,21 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 }
 
-guard (2...3).contains(CommandLine.arguments.count) else {
-    fatalError("Usage: swift home_webkit_smoke.swift <existing output directory> [port]")
+guard (2...8).contains(CommandLine.arguments.count) else {
+    fatalError("Usage: swift home_webkit_smoke.swift <output> [port locale theme width height mode]")
 }
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-let port = CommandLine.arguments.count == 3 ? Int(CommandLine.arguments[2])! : 8774
+let args = CommandLine.arguments
+let port = args.count > 2 ? Int(args[2])! : 8774
+let locale = args.count > 3 ? args[3] : "ru"
+let theme = args.count > 4 ? args[4] : "light"
+let width = args.count > 5 ? Int(args[5])! : 390
+let height = args.count > 6 ? Int(args[6])! : 844
+let mode = args.count > 7 ? args[7] : "full"
 MainActor.assumeIsolated {
-    let smoke = HomeSmoke(output: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true), port: port)
+    let smoke = HomeSmoke(output: URL(fileURLWithPath: args[1], isDirectory: true), port: port,
+                          locale: locale, theme: theme, size: NSSize(width: width, height: height), mode: mode)
     smoke.start()
 }
 app.run()

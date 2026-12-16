@@ -60,6 +60,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.bySemanticsLabel('Хабарландырулар'));
+    await tester.pumpAndSettle();
+    expect(find.text('Хабарландырулар'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('Алима'), findsOneWidget);
+
     for (final item in [
       ('Пакеттерді салыстыру', 'Мерекелер'),
       ('Кіру бағалары', 'Кіру билеттері'),
@@ -114,6 +121,13 @@ void main() {
         find.byKey(const ValueKey('v2-password')), previewPassword);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Алима'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Уведомления'));
+    await tester.pumpAndSettle();
+    expect(find.text('Уведомления'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Назад'));
     await tester.pumpAndSettle();
     expect(find.text('Алима'), findsOneWidget);
 
