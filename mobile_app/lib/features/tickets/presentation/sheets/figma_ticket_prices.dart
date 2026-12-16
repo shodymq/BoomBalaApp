@@ -58,7 +58,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                   child: Text(
                       l.t('Не удалось загрузить цены.',
                           'Бағаларды жүктеу мүмкін болмады.'),
-                      style: figmaText(18, 24, figmaInk)),
+                      style: figmaText(18, 24, figmaColor(context, figmaInk))),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
@@ -69,7 +69,8 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                         children: [
                           Expanded(
                             child: Text(l.t('Время играть!', 'Ойнайтын уақыт!'),
-                                style: figmaText(24, 30, figmaInk)),
+                                style: figmaText(
+                                    24, 30, figmaColor(context, figmaInk))),
                           ),
                           Image.asset('assets/images/figma_price_ticket.png',
                               width: 124,
@@ -103,14 +104,19 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                       Text(
                           l.t('Для этого филиала цены пока не опубликованы.',
                               'Бұл филиал үшін бағалар әлі жарияланбаған.'),
-                          style: figmaText(16, 22, figmaMuted, nunito: true)),
+                          style: figmaText(
+                              16, 22, figmaColor(context, figmaMuted),
+                              nunito: true)),
                     for (final item in visible)
                       Container(
                         constraints: const BoxConstraints(minHeight: 66),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(
-                            bottom: BorderSide(color: Color(0xffe4e4e7)),
+                            bottom: BorderSide(
+                                color: figmaIsDark(context)
+                                    ? figmaDarkSurface
+                                    : const Color(0xffe4e4e7)),
                           ),
                         ),
                         child: Row(
@@ -120,11 +126,13 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(item.title,
-                                      style: figmaText(16, 22, figmaInk,
+                                      style: figmaText(
+                                          16, 22, figmaColor(context, figmaInk),
                                           nunito: true)),
                                   if (item.description.isNotEmpty)
                                     Text(item.description,
-                                        style: figmaText(14, 20, figmaMuted,
+                                        style: figmaText(14, 20,
+                                            figmaColor(context, figmaMuted),
                                             weight: 500, nunito: true)),
                                 ],
                               ),
@@ -132,7 +140,8 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                             const SizedBox(width: 12),
                             Text(
                                 '${item.priceTenge.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸',
-                                style: figmaText(18, 24, figmaInk)),
+                                style: figmaText(
+                                    18, 24, figmaColor(context, figmaInk))),
                           ],
                         ),
                       ),
@@ -140,21 +149,23 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Text(note,
-                            style: figmaText(15, 21, figmaMuted,
+                            style: figmaText(
+                                15, 21, figmaColor(context, figmaMuted),
                                 weight: 500, nunito: true)),
                       ),
                     for (final rule in widget.rules)
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Text(rule,
-                            style: figmaText(15, 21, figmaMuted,
+                            style: figmaText(
+                                15, 21, figmaColor(context, figmaMuted),
                                 weight: 500, nunito: true)),
                       ),
                     const SizedBox(height: 16),
                     Text(
                       l.t('Билеты покупаются в центре на кассе. Онлайн-оплата пока недоступна.',
                           'Билеттер орталықтағы кассада сатылады. Онлайн төлем әзірге қолжетімсіз.'),
-                      style: figmaText(15, 21, figmaMuted,
+                      style: figmaText(15, 21, figmaColor(context, figmaMuted),
                           weight: 500, nunito: true),
                     ),
                   ],
@@ -184,7 +195,11 @@ class _DayChoice extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? null : Colors.white,
+              color: selected
+                  ? null
+                  : figmaIsDark(context)
+                      ? figmaDarkSurface
+                      : Colors.white,
               gradient: selected
                   ? const LinearGradient(
                       begin: Alignment.topCenter,
@@ -205,7 +220,8 @@ class _DayChoice extends StatelessWidget {
               ],
             ),
             child: Text(label,
-                style: figmaText(14, 20, selected ? Colors.white : figmaInk,
+                style: figmaText(14, 20,
+                    selected ? Colors.white : figmaColor(context, figmaInk),
                     nunito: true)),
           ),
         ),

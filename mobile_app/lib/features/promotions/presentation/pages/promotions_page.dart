@@ -55,7 +55,8 @@ class PromotionsPage extends StatelessWidget {
                           key: snapshot.hasError
                               ? const ValueKey('promotions-error')
                               : null,
-                          style: figmaText(18, 24, figmaInk),
+                          style:
+                              figmaText(18, 24, figmaColor(context, figmaInk)),
                         ),
                       )
                     : ListView(
@@ -78,7 +79,8 @@ class PromotionsPage extends StatelessWidget {
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Text('${block.title}\n${block.body}',
-                                  style: figmaText(16, 22, figmaInk,
+                                  style: figmaText(
+                                      16, 22, figmaColor(context, figmaInk),
                                       nunito: true)),
                             ),
                           if (AppEnvironment.requestFormsEnabled)

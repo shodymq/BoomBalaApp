@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../birthdays/domain/birthday_package.dart';
 import '../../../branches/domain/branch_option.dart';
 import '../../../children/domain/child.dart';
@@ -42,39 +43,49 @@ class FigmaBirthdayRequestForm extends StatelessWidget {
               _DateGuests(controller: controller),
               const SizedBox(height: 24),
               FigmaRow(
-                  title: 'Ребёнок',
-                  subtitle: selectedChild?.name ?? 'Необязательно',
+                  title: AppL10n.of(context).t('Ребёнок', 'Бала'),
+                  subtitle: selectedChild?.name ??
+                      AppL10n.of(context).t('Необязательно', 'Міндетті емес'),
                   onTap: onPickChild),
               FigmaRow(
-                  title: 'Филиал', subtitle: branch.name, onTap: onPickBranch),
+                  title: AppL10n.of(context).t('Филиал', 'Бөлімше'),
+                  subtitle: branch.name,
+                  onTap: onPickBranch),
               FigmaRow(
-                  title: 'Пакет праздника',
-                  subtitle: selectedPackage?.name ?? 'Можно выбрать позже',
+                  title:
+                      AppL10n.of(context).t('Пакет праздника', 'Мереке пакеті'),
+                  subtitle: selectedPackage?.name ??
+                      AppL10n.of(context)
+                          .t('Можно выбрать позже', 'Кейін таңдауға болады'),
                   onTap: onPickPackage),
               const SizedBox(height: 12),
               if (controller.submissionErrorText != null)
                 _ErrorText(controller.submissionErrorText!),
               _RequestField(
-                label: 'Имя родителя',
+                label: AppL10n.of(context).t('Имя родителя', 'Ата-ананың аты'),
                 controller: controller.nameController,
                 validator: controller.validateName,
                 onChanged: (_) => controller.clearTransientFeedback(),
               ),
               _RequestField(
-                label: 'Телефон',
+                label: AppL10n.of(context).t('Телефон', 'Телефон'),
                 controller: controller.phoneController,
                 keyboardType: TextInputType.phone,
                 validator: controller.validatePhone,
                 onChanged: (_) => controller.clearTransientFeedback(),
               ),
               _RequestField(
-                label: 'Комментарий',
+                label: AppL10n.of(context).t('Комментарий', 'Түсініктеме'),
                 controller: controller.commentController,
                 lines: 4,
                 onChanged: (_) => controller.clearTransientFeedback(),
               ),
-              Text('Запрос уйдёт менеджеру филиала ${branch.name}.',
-                  style: figmaText(15, 21, figmaMuted, nunito: true)),
+              Text(
+                  AppL10n.of(context).t(
+                      'Запрос уйдёт менеджеру филиала ${branch.name}.',
+                      'Өтінім ${branch.name} бөлімшесінің менеджеріне жіберіледі.'),
+                  style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                      nunito: true)),
             ],
           ),
         ),
@@ -108,6 +119,10 @@ class _DateGuestsState extends State<_DateGuests> {
         ? const ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб', 'Жс']
         : const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
     final guests = int.tryParse(controller.guestCountController.text) ?? 10;
+    final monthButtonColor =
+        figmaIsDark(context) ? figmaDarkSurface : const Color(0xfffafafa);
+    final monthIconColor =
+        figmaIsDark(context) ? figmaDarkHeading : figmaPurple;
     void move(int delta) => setState(() {
           month = DateTime(month.year, month.month + delta);
         });
@@ -124,28 +139,29 @@ class _DateGuestsState extends State<_DateGuests> {
         Row(
           children: [
             Expanded(
-              child: Text(monthTitle, style: figmaText(20, 26, figmaInk)),
+              child: Text(monthTitle,
+                  style: figmaText(20, 26, figmaColor(context, figmaInk))),
             ),
             IconButton.filled(
               style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xfffafafa),
-                  disabledBackgroundColor: const Color(0xfffafafa)),
-              tooltip: 'Предыдущий месяц',
+                  backgroundColor: monthButtonColor,
+                  disabledBackgroundColor: monthButtonColor),
+              tooltip: AppL10n.of(context).t('Предыдущий месяц', 'Алдыңғы ай'),
               onPressed: first.isAfter(DateTime(today.year, today.month))
                   ? () => move(-1)
                   : null,
-              icon: const Icon(Icons.chevron_left, color: figmaPurple),
+              icon: Icon(Icons.chevron_left, color: monthIconColor),
             ),
             const SizedBox(width: 8),
             IconButton.filled(
               style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xfffafafa),
-                  disabledBackgroundColor: const Color(0xfffafafa)),
-              tooltip: 'Следующий месяц',
+                  backgroundColor: monthButtonColor,
+                  disabledBackgroundColor: monthButtonColor),
+              tooltip: AppL10n.of(context).t('Следующий месяц', 'Келесі ай'),
               onPressed: DateTime(month.year, month.month + 1).isBefore(last)
                   ? () => move(1)
                   : null,
-              icon: const Icon(Icons.chevron_right, color: figmaPurple),
+              icon: Icon(Icons.chevron_right, color: monthIconColor),
             ),
           ],
         ),
@@ -155,7 +171,8 @@ class _DateGuestsState extends State<_DateGuests> {
               Expanded(
                 child: Center(
                   child: Text(day,
-                      style: figmaText(12, 16, figmaMuted, nunito: true)),
+                      style: figmaText(12, 16, figmaColor(context, figmaMuted),
+                          nunito: true)),
                 ),
               ),
           ],
@@ -188,7 +205,7 @@ class _DateGuestsState extends State<_DateGuests> {
                     color: selected
                         ? figmaPurple
                         : available
-                            ? const Color(0xfffafafa)
+                            ? figmaSurface(context)
                             : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -199,8 +216,10 @@ class _DateGuestsState extends State<_DateGuests> {
                           selected
                               ? Colors.white
                               : available
-                                  ? figmaInk
-                                  : const Color(0xffb5adc7))),
+                                  ? figmaColor(context, figmaInk)
+                                  : figmaIsDark(context)
+                                      ? const Color(0xff625a7c)
+                                      : const Color(0xffb5adc7))),
                 ),
               ),
             );
@@ -210,24 +229,32 @@ class _DateGuestsState extends State<_DateGuests> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xfffafafa),
+            color: figmaSurface(context),
             borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
             children: [
               Expanded(
-                  child: Text('Сколько гостей?',
-                      style: figmaText(18, 24, figmaInk))),
+                  child: Text(
+                      AppL10n.of(context)
+                          .t('Сколько гостей?', 'Қанша қонақ келеді?'),
+                      style: figmaText(18, 24, figmaColor(context, figmaInk)))),
               IconButton(
-                tooltip: 'Уменьшить',
+                tooltip: AppL10n.of(context).t('Уменьшить', 'Азайту'),
                 onPressed: guests > 1 ? () => changeGuests(-1) : null,
-                icon: const Icon(Icons.remove, color: figmaPurple),
+                icon: Icon(Icons.remove,
+                    color:
+                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple),
               ),
-              Text('$guests', style: figmaText(24, 30, figmaPurple)),
+              Text('$guests',
+                  style: figmaText(24, 30,
+                      figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
               IconButton(
-                tooltip: 'Увеличить',
+                tooltip: AppL10n.of(context).t('Увеличить', 'Көбейту'),
                 onPressed: guests < 30 ? () => changeGuests(1) : null,
-                icon: const Icon(Icons.add, color: figmaPurple),
+                icon: Icon(Icons.add,
+                    color:
+                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple),
               ),
             ],
           ),
@@ -258,23 +285,28 @@ class FigmaContactRequestForm extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (contextLabel != null)
-                Text(contextLabel!, style: figmaText(18, 24, figmaInk)),
+                Text(contextLabel!,
+                    style: figmaText(18, 24, figmaColor(context, figmaInk))),
               if (contextLabel != null) ...[
                 const SizedBox(height: 8),
-                Text('Запрос уйдёт менеджеру по выбранному филиалу.',
-                    style: figmaText(15, 21, figmaMuted, nunito: true)),
+                Text(
+                    AppL10n.of(context).t(
+                        'Запрос уйдёт менеджеру по выбранному филиалу.',
+                        'Өтінім таңдалған бөлімшенің менеджеріне жіберіледі.'),
+                    style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                        nunito: true)),
                 const SizedBox(height: 16),
               ],
               if (controller.submissionErrorText != null)
                 _ErrorText(controller.submissionErrorText!),
               _RequestField(
-                label: 'Имя родителя',
+                label: AppL10n.of(context).t('Имя родителя', 'Ата-ананың аты'),
                 controller: controller.nameController,
                 validator: controller.validateName,
                 onChanged: (_) => controller.clearTransientFeedback(),
               ),
               _RequestField(
-                label: 'Телефон',
+                label: AppL10n.of(context).t('Телефон', 'Телефон'),
                 controller: controller.phoneController,
                 keyboardType: TextInputType.phone,
                 validator: controller.validatePhone,
@@ -288,7 +320,8 @@ class FigmaContactRequestForm extends StatelessWidget {
                 onChanged: (_) => controller.clearTransientFeedback(),
               ),
               _RequestField(
-                label: 'Что нужно уточнить',
+                label: AppL10n.of(context)
+                    .t('Что нужно уточнить', 'Нені нақтылау керек'),
                 controller: controller.messageController,
                 lines: 4,
                 onChanged: (_) => controller.clearTransientFeedback(),
@@ -328,11 +361,11 @@ class _RequestField extends StatelessWidget {
           maxLines: lines,
           validator: validator,
           onChanged: onChanged,
-          style: figmaText(16, 22, figmaInk, nunito: true),
+          style: figmaText(16, 22, figmaColor(context, figmaInk), nunito: true),
           decoration: InputDecoration(
             labelText: label,
             filled: true,
-            fillColor: const Color(0xfffafafa),
+            fillColor: figmaSurface(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
               borderSide: const BorderSide(color: Color(0xffd9ccf5)),

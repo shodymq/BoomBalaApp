@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/phone_mask.dart';
+import '../../../../core/figma/figma_screen.dart';
 import 'figma_auth_controls.dart';
 
 class FigmaPhoneEntry extends StatelessWidget {
@@ -54,13 +55,14 @@ class FigmaPhoneEntry extends StatelessWidget {
                 Text(
                   label('Ваш номер телефона', 'Телефон нөміріңіз'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'AuthRubik',
                     letterSpacing: 0,
-                    fontVariations: [FontVariation('wght', 600)],
+                    fontVariations: const [FontVariation('wght', 600)],
                     fontSize: 28,
                     height: 34 / 28,
-                    color: Color(0xff3a1380),
+                    color:
+                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -68,12 +70,12 @@ class FigmaPhoneEntry extends StatelessWidget {
                   label('Номер казахстанского оператора.',
                       'Қазақстан операторының нөмірі.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     letterSpacing: 0,
-                    fontVariations: [FontVariation('wght', 500)],
+                    fontVariations: const [FontVariation('wght', 500)],
                     fontSize: 15,
                     height: 21 / 15,
-                    color: Color(0xff6b6285),
+                    color: figmaColor(context, figmaMuted),
                   ),
                 ),
                 const SizedBox(height: 37),

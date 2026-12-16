@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/app_l10n.dart';
 import 'figma_screen.dart';
 
-const figmaDarkBackground = Color(0xff120e24);
-const figmaDarkHeading = Color(0xffe9e1ff);
-
 class FigmaFailureState extends StatelessWidget {
   const FigmaFailureState({
     super.key,

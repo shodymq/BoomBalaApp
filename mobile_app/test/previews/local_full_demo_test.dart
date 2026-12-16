@@ -79,6 +79,22 @@ void main() {
     await tester.tap(find.text('‹'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Выбрать филиал'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Выбрать парк'));
+    await tester.pumpAndSettle();
+    expect(find.text('Локальный просмотр'), findsOneWidget);
+
+    await tester.tap(find.text('Акции'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('−30% на праздники'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выбрать пакет'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Праздники').first);
     await tester.pumpAndSettle();
     expect(find.text('Праздники'), findsWidgets);

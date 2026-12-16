@@ -12,6 +12,7 @@ import 'package:star_kids_mobile/core/figma/figma_failure_state.dart';
 import 'package:star_kids_mobile/core/figma/figma_screen.dart';
 import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
+import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
@@ -49,7 +50,10 @@ void main() {
 }
 
 class LocalFullDemo extends StatefulWidget {
-  const LocalFullDemo({super.key});
+  const LocalFullDemo({super.key, this.locale, this.themeMode});
+
+  final String? locale;
+  final ThemeMode? themeMode;
 
   @override
   State<LocalFullDemo> createState() => _LocalFullDemoState();
@@ -85,10 +89,12 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
   @override
   void initState() {
     super.initState();
-    if (Uri.base.queryParameters['locale'] == 'kk') {
+    if ((widget.locale ?? Uri.base.queryParameters['locale']) == 'kk') {
       unawaited(_settings.setLocale('kk'));
     }
-    if (Uri.base.queryParameters['theme'] == 'dark') {
+    if (widget.themeMode == ThemeMode.dark ||
+        (widget.themeMode == null &&
+            Uri.base.queryParameters['theme'] == 'dark')) {
       unawaited(_settings.setThemeMode(ThemeMode.dark));
     }
     _selected.selectBranch(demoBranch.id, selectedBranch: demoBranch);
@@ -139,7 +145,9 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       void back() => Navigator.of(context).maybePop();
       switch (settings.name) {
         case '/local/auth':
-          return FigmaAuthMethods(phone: () => _go('/local/phone'));
+          return FigmaAuthMethods(
+              phone: () => _go('/local/phone'),
+              kazakh: _settings.locale == 'kk');
         case '/local/phone':
           return PhonePasswordFlowPage(
               controller: _auth,
@@ -243,7 +251,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               ]));
         case AppRoutes.promotions:
           return FigmaScreen(
-              title: 'Акции',
+              title: AppL10n.of(context).t('Акции', 'Акциялар'),
               onBack: back,
               body: ListView(padding: const EdgeInsets.all(16), children: [
                 for (final entry in offers.asMap().entries) ...[
@@ -414,6 +422,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
             onGenerateRoute: _route,
             home: FigmaAuthMethods(
               phone: () => _go('/local/phone'),
+              kazakh: _settings.locale == 'kk',
               footer: const Padding(
                   padding: EdgeInsets.only(top: 16),
                   child: Text(

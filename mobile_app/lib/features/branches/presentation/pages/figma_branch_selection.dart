@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/branch_option.dart';
 
 class FigmaBranchSelection extends StatefulWidget {
@@ -44,20 +45,22 @@ class _FigmaBranchSelectionState extends State<FigmaBranchSelection> {
       if (branch.id == chosenId) chosen = branch;
     }
     return FigmaScreen(
-      title: 'Выберите парк',
+      title: AppL10n.of(context).t('Выберите парк', 'Парк таңдаңыз'),
       onBack: widget.onBack,
       footer: chosen == null || widget.loading || widget.error
           ? null
           : FigmaFooter(
-              label: 'Выбрать парк',
+              label: AppL10n.of(context).t('Выбрать парк', 'Парк таңдау'),
               onPressed: () => widget.onSelect(chosen!),
             ),
       body: widget.loading
           ? const Center(child: CircularProgressIndicator())
           : widget.error || widget.branches.isEmpty
               ? Center(
-                  child: Text('Филиалы пока недоступны',
-                      style: figmaText(20, 26, figmaInk)),
+                  child: Text(
+                      AppL10n.of(context).t('Филиалы пока недоступны',
+                          'Бөлімшелер әзірге қолжетімсіз'),
+                      style: figmaText(20, 26, figmaColor(context, figmaInk))),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -108,7 +111,7 @@ class _BranchCard extends StatelessWidget {
             ),
           ),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
             borderRadius: BorderRadius.circular(30),
             boxShadow: const [
               BoxShadow(
@@ -171,7 +174,9 @@ class _BranchCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(branch.name, style: figmaText(24, 30, figmaInk)),
+                        Text(branch.name,
+                            style: figmaText(
+                                24, 30, figmaColor(context, figmaInk))),
                         if (branch.address.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Row(
@@ -188,12 +193,14 @@ class _BranchCard extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(branch.address,
-                                        style: figmaText(15, 20, figmaInk,
+                                        style: figmaText(15, 20,
+                                            figmaColor(context, figmaInk),
                                             weight: 700, nunito: true)),
                                     if (branch.shortLabel.isNotEmpty &&
                                         branch.shortLabel != branch.name)
                                       Text(branch.shortLabel,
-                                          style: figmaText(13, 18, figmaMuted,
+                                          style: figmaText(13, 18,
+                                              figmaColor(context, figmaMuted),
                                               weight: 500, nunito: true)),
                                   ],
                                 ),
@@ -252,10 +259,14 @@ class _MapCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Как добраться',
+                  Text(
+                      AppL10n.of(context)
+                          .t('Как добраться', 'Қалай жетуге болады'),
                       style: figmaText(20, 24, const Color(0xff14532d))),
                   const SizedBox(height: 6),
-                  Text('Откроется в 2ГИС',
+                  Text(
+                      AppL10n.of(context)
+                          .t('Откроется в 2ГИС', '2ГИС ішінде ашылады'),
                       style: figmaText(13, 18, const Color(0xff28643a),
                           weight: 700, nunito: true)),
                   const SizedBox(height: 16),
@@ -267,13 +278,22 @@ class _MapCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 11),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: figmaIsDark(context)
+                              ? figmaDarkSurface
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                               color: const Color(0xffd9ccf5), width: 1.5),
                         ),
-                        child: Text('Построить маршрут',
-                            style: figmaText(15, 20, figmaPurple)),
+                        child: Text(
+                            AppL10n.of(context)
+                                .t('Построить маршрут', 'Маршрут құру'),
+                            style: figmaText(
+                                15,
+                                20,
+                                figmaIsDark(context)
+                                    ? figmaDarkHeading
+                                    : figmaPurple)),
                       ),
                     ),
                   ),

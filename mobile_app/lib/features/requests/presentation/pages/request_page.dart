@@ -6,6 +6,7 @@ import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
 import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../birthdays/domain/birthday_package.dart';
 import '../../../birthdays/domain/birthday_package_repository.dart';
 import '../../../branches/domain/branch_option.dart';
@@ -136,6 +137,7 @@ class _RequestPageState extends State<RequestPage> {
         _children,
       ]),
       builder: (context, _) {
+        final l = AppL10n.of(context);
         final branch = _branch.selectedBranch;
         final package = _birthdayController.selectedPackage;
         final birthdaySubmission = _birthdayController.submission;
@@ -147,15 +149,19 @@ class _RequestPageState extends State<RequestPage> {
 
         return FigmaScreen(
           title: hasSubmission
-              ? _selectedType.successTitle
+              ? (isBirthdayRequest
+                  ? l.t(_selectedType.successTitle, 'Өтінім қабылданды')
+                  : l.t(_selectedType.successTitle, 'Сұрау жіберілді'))
               : isBirthdayRequest
-                  ? 'Дата и гости'
-                  : _selectedType.screenTitle,
+                  ? l.t('Дата и гости', 'Күн және қонақтар')
+                  : l.t(_selectedType.screenTitle, 'Менеджерге'),
           onBack: () => popNestedOrHome(context),
           footer: hasSubmission
               ? null
               : FigmaFooter(
-                  label: _selectedType.submitButtonLabel,
+                  label: isBirthdayRequest
+                      ? l.t(_selectedType.submitButtonLabel, 'Өтінім жіберу')
+                      : l.t(_selectedType.submitButtonLabel, 'Сұрау жіберу'),
                   onPressed:
                       _isSubmitting ? null : () => _submitActiveForm(branch),
                 ),
@@ -418,57 +424,65 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
     return Stack(
       children: [
         SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text(widget.type.successTitle,
-                  style: figmaText(28, 34, figmaPurple)),
+              Text(l.t(widget.type.successTitle, 'Өтінім қабылданды'),
+                  style: figmaText(28, 34,
+                      figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
               const SizedBox(height: 12),
               Text(widget.description ?? widget.type.successDescription,
-                  style: figmaText(16, 22, figmaMuted, nunito: true)),
+                  style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                      nunito: true)),
               const SizedBox(height: 32),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xfffafafa),
+                  color: figmaSurface(context),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xffd9ccf5)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _SuccessRow(label: 'Филиал', value: widget.branch.name),
+                    _SuccessRow(
+                        label: l.t('Филиал', 'Бөлімше'),
+                        value: widget.branch.name),
                     const SizedBox(height: 12),
                     _SuccessRow(
-                      label: 'Пакет',
+                      label: l.t('Пакет', 'Пакет'),
                       value: widget.selectedPackage?.name ??
-                          'Менеджер поможет подобрать',
+                          l.t('Менеджер поможет подобрать',
+                              'Менеджер таңдауға көмектеседі'),
                     ),
                     const SizedBox(height: 12),
                     _SuccessRow(
-                      label: 'Дата',
+                      label: l.t('Дата', 'Күн'),
                       value: widget.selectedDate == null
-                          ? 'Дата пока не выбрана'
+                          ? l.t('Дата пока не выбрана', 'Күн әлі таңдалмаған')
                           : _formatSuccessDate(widget.selectedDate!),
                     ),
                     const SizedBox(height: 12),
                     _SuccessRow(
-                      label: 'Номер заявки',
+                      label: l.t('Номер заявки', 'Өтінім нөмірі'),
                       value: widget.submission.requestId,
                     ),
                     const SizedBox(height: 12),
                     _SuccessRow(
-                      label: 'Следующий шаг',
+                      label: l.t('Следующий шаг', 'Келесі қадам'),
                       value: widget.submission.nextStep,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 32),
-              FigmaFooter(label: 'На главную', onPressed: widget.onBackHome),
+              FigmaFooter(
+                  label: l.t('На главную', 'Басты бетке'),
+                  onPressed: widget.onBackHome),
               const SizedBox(height: 8),
               Center(
                 child: TextButton(
@@ -704,9 +718,11 @@ class _SuccessRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: figmaText(14, 20, figmaMuted, nunito: true)),
+        Text(label,
+            style: figmaText(14, 20, figmaColor(context, figmaMuted),
+                nunito: true)),
         const SizedBox(height: 4),
-        Text(value, style: figmaText(18, 24, figmaInk)),
+        Text(value, style: figmaText(18, 24, figmaColor(context, figmaInk))),
       ],
     );
   }

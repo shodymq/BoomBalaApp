@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../core/figma/figma_screen.dart';
+
 class FigmaAuthScaffold extends StatelessWidget {
   const FigmaAuthScaffold(
       {super.key,
@@ -19,12 +21,14 @@ class FigmaAuthScaffold extends StatelessWidget {
     return Theme(
       data: ThemeData(
         fontFamily: 'AuthNunitoVariable',
+        brightness: Theme.of(context).brightness,
         splashFactory: InkRipple.splashFactory,
       ),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
-          backgroundColor: const Color(0xfff4f2f8),
+          backgroundColor:
+              figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
           body: Stack(
             children: [
               Positioned(
@@ -189,18 +193,18 @@ class FigmaAuthField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             letterSpacing: 0,
-            fontVariations: [FontVariation('wght', 600)],
+            fontVariations: const [FontVariation('wght', 600)],
             fontSize: 14,
             height: 19 / 14,
-            color: Color(0xff231048),
+            color: figmaColor(context, figmaInk),
           ),
         ),
         const SizedBox(height: 5),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -225,16 +229,16 @@ class FigmaAuthField extends StatelessWidget {
             enableSuggestions: false,
             onChanged: onChanged,
             onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-            style: const TextStyle(
+            style: TextStyle(
               letterSpacing: 0,
-              fontVariations: [FontVariation('wght', 500)],
+              fontVariations: const [FontVariation('wght', 500)],
               fontSize: 16,
               height: 24 / 16,
-              color: Color(0xff231048),
+              color: figmaColor(context, figmaInk),
             ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(color: Color(0xff6b6285)),
+              hintStyle: TextStyle(color: figmaColor(context, figmaMuted)),
               filled: false,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -360,7 +364,8 @@ class FigmaAuthLink extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
-        foregroundColor: const Color(0xff481b94),
+        foregroundColor:
+            figmaIsDark(context) ? figmaDarkHeading : const Color(0xff481b94),
         textStyle: const TextStyle(
           letterSpacing: 0,
           fontVariations: [FontVariation('wght', 600)],

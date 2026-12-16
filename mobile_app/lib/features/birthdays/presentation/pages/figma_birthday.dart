@@ -72,24 +72,30 @@ class FigmaBirthdayOverview extends StatelessWidget {
                     top: 20,
                     left: 20,
                     right: 140,
-                    child: Text(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: Text(
                         AppL10n.of(context).t('Твой день.\nТвой BOOM!',
                             'Сенің күнің.\nСенің BOOM!'),
-                        style: figmaText(26, 31, Colors.white)),
+                        style: figmaText(26, 31, Colors.white),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 18),
             Text(AppL10n.of(context).t('Пакеты', 'Пакеттер'),
-                style: figmaText(20, 26, figmaInk)),
+                style: figmaText(20, 26, figmaColor(context, figmaInk))),
             const SizedBox(height: 8),
             if (packages.isEmpty)
               Text(
                   AppL10n.of(context).t(
                       'Для филиала пока нет опубликованных пакетов.',
                       'Бұл филиал үшін пакеттер әлі жарияланбаған.'),
-                  style: figmaText(16, 22, figmaMuted, nunito: true))
+                  style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                      nunito: true))
             else
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -114,7 +120,8 @@ class FigmaBirthdayOverview extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text('${block.title}\n${block.body}',
-                    style: figmaText(16, 22, figmaMuted, nunito: true)),
+                    style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                        nunito: true)),
               ),
             if (onRequest != null) ...[
               const SizedBox(height: 16),
@@ -146,7 +153,7 @@ class _PackageTile extends StatelessWidget {
           width: 106,
           constraints: const BoxConstraints(minHeight: 138),
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          decoration: _packageCardDecoration(false),
+          decoration: _packageCardDecoration(context, false),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -158,11 +165,12 @@ class _PackageTile extends StatelessWidget {
                       ? package.name
                       : package.name.replaceAll(' PARTY', ''),
                   textAlign: TextAlign.center,
-                  style:
-                      figmaText(12, 16, figmaMuted, weight: 700, nunito: true)),
+                  style: figmaText(12, 16, figmaColor(context, figmaMuted),
+                      weight: 700, nunito: true)),
               Text(package.priceLabel,
                   textAlign: TextAlign.center,
-                  style: figmaText(16, 22, figmaPurple)),
+                  style: figmaText(16, 22,
+                      figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
             ],
           ),
         ),
@@ -171,8 +179,9 @@ class _PackageTile extends StatelessWidget {
   }
 }
 
-BoxDecoration _packageCardDecoration(bool selected) => BoxDecoration(
-      color: Colors.white,
+BoxDecoration _packageCardDecoration(BuildContext context, bool selected) =>
+    BoxDecoration(
+      color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
       borderRadius: BorderRadius.circular(22),
       border: selected
           ? Border.all(color: const Color(0xff481b94), width: 2)
@@ -237,7 +246,7 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 150),
                   padding: const EdgeInsets.all(14),
-                  decoration: _packageCardDecoration(package.id == id),
+                  decoration: _packageCardDecoration(context, package.id == id),
                   child: Row(
                     children: [
                       Expanded(
@@ -246,20 +255,32 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(package.name,
-                                style: figmaText(18, 24, figmaInk)),
+                                style: figmaText(
+                                    18, 24, figmaColor(context, figmaInk))),
                             Text(package.guestLabel,
-                                style: figmaText(14, 20, figmaMuted,
+                                style: figmaText(
+                                    14, 20, figmaColor(context, figmaMuted),
                                     weight: 500, nunito: true)),
                             const SizedBox(height: 8),
                             Text(package.priceLabel,
-                                style: figmaText(26, 30, figmaPurple)),
+                                style: figmaText(
+                                    26,
+                                    30,
+                                    figmaIsDark(context)
+                                        ? figmaDarkHeading
+                                        : figmaPurple)),
                             const SizedBox(height: 8),
                             GestureDetector(
                               onTap: () => widget.onDetails(package),
                               child: Text(
                                   AppL10n.of(context)
                                       .t('Что входит', 'Не кіреді'),
-                                  style: figmaText(14, 20, figmaPurple,
+                                  style: figmaText(
+                                      14,
+                                      20,
+                                      figmaIsDark(context)
+                                          ? figmaDarkHeading
+                                          : figmaPurple,
                                       nunito: true)),
                             ),
                           ],
@@ -282,7 +303,7 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
             Text(
                 AppL10n.of(context).t('Пакеты пока не опубликованы.',
                     'Пакеттер әлі жарияланбаған.'),
-                style: figmaText(16, 22, figmaMuted)),
+                style: figmaText(16, 22, figmaColor(context, figmaMuted))),
         ],
       ),
     );
@@ -320,7 +341,8 @@ class FigmaBirthdayDetail extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: figmaBackground,
+        backgroundColor:
+            figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
         bottomNavigationBar: onContinue == null
             ? null
             : FigmaFooter(
@@ -374,7 +396,7 @@ class FigmaBirthdayDetail extends StatelessWidget {
                         Positioned(
                           top: 56 + top,
                           left: 56,
-                          child: Text('Пакет',
+                          child: Text(AppL10n.of(context).t('Пакет', 'Пакет'),
                               style: figmaText(22, 28, Colors.white)),
                         ),
                       ],
@@ -387,23 +409,36 @@ class FigmaBirthdayDetail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(package.name, style: figmaText(24, 30, figmaPurple)),
+                    Text(package.name,
+                        style: figmaText(
+                            24,
+                            30,
+                            figmaIsDark(context)
+                                ? figmaDarkHeading
+                                : figmaPurple)),
                     if (package.description.isNotEmpty)
                       Text(package.description,
-                          style: figmaText(15, 21, figmaMuted,
+                          style: figmaText(
+                              15, 21, figmaColor(context, figmaMuted),
                               weight: 500, nunito: true)),
                     const SizedBox(height: 16),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
-                      decoration: _packageCardDecoration(false),
+                      decoration: _packageCardDecoration(context, false),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(package.priceLabel,
-                              style: figmaText(26, 32, figmaPurple)),
+                              style: figmaText(
+                                  26,
+                                  32,
+                                  figmaIsDark(context)
+                                      ? figmaDarkHeading
+                                      : figmaPurple)),
                           Text(package.guestLabel,
-                              style: figmaText(15, 21, figmaMuted,
+                              style: figmaText(
+                                  15, 21, figmaColor(context, figmaMuted),
                                   weight: 500, nunito: true)),
                         ],
                       ),
@@ -411,12 +446,15 @@ class FigmaBirthdayDetail extends StatelessWidget {
                     if (package.highlights.isNotEmpty) ...[
                       const SizedBox(height: 24),
                       Text(AppL10n.of(context).t('Что входит', 'Не кіреді'),
-                          style: figmaText(20, 26, figmaInk)),
+                          style:
+                              figmaText(20, 26, figmaColor(context, figmaInk))),
                       for (final highlight in package.highlights)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(highlight,
-                              style: figmaText(16, 22, figmaInk, nunito: true)),
+                              style: figmaText(
+                                  16, 22, figmaColor(context, figmaInk),
+                                  nunito: true)),
                         ),
                     ],
                   ],

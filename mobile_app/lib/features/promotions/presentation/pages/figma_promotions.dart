@@ -154,7 +154,8 @@ class FigmaPromotionDetail extends StatelessWidget {
           ],
           Text(offer.description,
               textAlign: TextAlign.center,
-              style: figmaText(26, 32, figmaPurple)),
+              style: figmaText(26, 32,
+                  figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
         ],
       ),
     );
@@ -171,7 +172,8 @@ class FigmaPromotionDetail extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: figmaBackground,
+        backgroundColor:
+            figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
         bottomNavigationBar: footer,
         body: SingleChildScrollView(
           child: Column(

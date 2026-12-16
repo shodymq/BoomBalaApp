@@ -50,13 +50,13 @@ class FigmaFamilyPage extends StatelessWidget {
                   const SizedBox(height: 29),
                   Text(l.t('Больше радости вместе', 'Бірге көңілдірек'),
                       textAlign: TextAlign.center,
-                      style: figmaText(25, 35, figmaInk)),
+                      style: figmaText(25, 35, figmaColor(context, figmaInk))),
                   const SizedBox(height: 12),
                   Text(
                       l.t('Добавьте профиль ребёнка для семейных визитов и праздников.',
                           'Отбасылық сапарлар мен мерекелер үшін бала профилін қосыңыз.'),
                       textAlign: TextAlign.center,
-                      style: figmaText(15, 21, figmaMuted,
+                      style: figmaText(15, 21, figmaColor(context, figmaMuted),
                           weight: 500, nunito: true)),
                 ],
               ),
@@ -126,11 +126,12 @@ class FigmaChildDetail extends StatelessWidget {
                 const SizedBox(height: 17),
                 Text(child.name,
                     textAlign: TextAlign.center,
-                    style: figmaText(30, 36, figmaPurple)),
+                    style: figmaText(30, 36,
+                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
                 const SizedBox(height: 8),
                 Text(_dateLabel(child.birthDate),
                     textAlign: TextAlign.center,
-                    style: figmaText(15, 21, figmaMuted,
+                    style: figmaText(15, 21, figmaColor(context, figmaMuted),
                         weight: 500, nunito: true)),
                 const SizedBox(height: 38),
                 FigmaRow(
@@ -257,14 +258,17 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
                 height: 126, excludeFromSemantics: true),
             const SizedBox(height: 12),
             Text(l.childName,
-                style: figmaText(14, 20, figmaInk, weight: 600, nunito: true)),
+                style: figmaText(14, 20, figmaColor(context, figmaInk),
+                    weight: 600, nunito: true)),
             const SizedBox(height: 4),
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              style: figmaText(16, 24, figmaInk, weight: 500, nunito: true),
+              style: figmaText(16, 24, figmaColor(context, figmaInk),
+                  weight: 500, nunito: true),
               onChanged: (_) => setState(() {}),
               decoration: figmaFieldDecoration(
+                context,
                 hint: l.t('Например, Амина', 'Мысалы, Амина'),
                 highlighted: true,
                 error: _submitted && _name.text.trim().isEmpty
@@ -276,13 +280,14 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
             ),
             const SizedBox(height: 16),
             Text(l.childBirthDate,
-                style: figmaText(14, 20, figmaInk, weight: 600, nunito: true)),
+                style: figmaText(14, 20, figmaColor(context, figmaInk),
+                    weight: 600, nunito: true)),
             const SizedBox(height: 4),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _pickDate(l),
               child: InputDecorator(
-                decoration: figmaFieldDecoration(
+                decoration: figmaFieldDecoration(context,
                     hint: 'ДД.ММ.ГГГГ',
                     error: _submitted && _date == null
                         ? l.childBirthDateRequired
@@ -298,8 +303,8 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
               Text(
                   l.t('Данные используются для семейного профиля.',
                       'Деректер отбасы профилі үшін пайдаланылады.'),
-                  style:
-                      figmaText(15, 21, figmaMuted, weight: 500, nunito: true)),
+                  style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                      weight: 500, nunito: true)),
               const SizedBox(height: 12),
             ],
             DropdownButton<ChildGender>(
@@ -329,7 +334,8 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
                       'Я родитель или законный представитель ребёнка и даю согласие на обработку данных ребёнка (имя, дата рождения; пол — по желанию)',
                       'Мен баланың ата-анасымын немесе заңды өкілімін және баланың деректерін (аты, туған күні; жынысы — қалауым бойынша) өңдеуге келісім беремін',
                     ),
-                    style: figmaText(14, 20, figmaInk, weight: 400)),
+                    style: figmaText(14, 20, figmaColor(context, figmaInk),
+                        weight: 400)),
               ),
             if (_submitted && !editing && !_consent)
               Text(
@@ -359,15 +365,16 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
   }
 }
 
-InputDecoration figmaFieldDecoration(
+InputDecoration figmaFieldDecoration(BuildContext context,
         {required String hint, String? error, bool highlighted = false}) =>
     InputDecoration(
       hintText: hint,
       errorText: error,
       filled: true,
-      fillColor: const Color(0xfffafafa),
+      fillColor: figmaSurface(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      hintStyle: figmaText(16, 24, figmaMuted, weight: 500, nunito: true),
+      hintStyle: figmaText(16, 24, figmaColor(context, figmaMuted),
+          weight: 500, nunito: true),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(

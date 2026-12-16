@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/figma/figma_screen.dart';
 import 'figma_auth_controls.dart';
 
 class FigmaCreatePasswordEntry extends StatelessWidget {
@@ -109,11 +110,11 @@ class FigmaCreatePasswordEntry extends StatelessWidget {
                     'Минимум $minimumLength символов. Цифры и заглавные буквы не обязательны.',
                     'Кемінде $minimumLength таңба. Сан мен бас әріп міндетті емес.',
                   ),
-                  style: const TextStyle(
-                    fontVariations: [FontVariation('wght', 400)],
+                  style: TextStyle(
+                    fontVariations: const [FontVariation('wght', 400)],
                     fontSize: 13,
                     height: 18 / 13,
-                    color: Color(0xff6b6285),
+                    color: figmaColor(context, figmaMuted),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -164,11 +165,11 @@ class FigmaCreatePasswordEntry extends StatelessWidget {
                       'Я согласен(на) на обработку персональных данных',
                       'Жеке деректерді өңдеуге келісемін',
                     ),
-                    style: const TextStyle(
-                      fontVariations: [FontVariation('wght', 500)],
+                    style: TextStyle(
+                      fontVariations: const [FontVariation('wght', 500)],
                       fontSize: 14,
                       height: 19 / 14,
-                      color: Color(0xff231048),
+                      color: figmaColor(context, figmaInk),
                     ),
                   ),
                 ),

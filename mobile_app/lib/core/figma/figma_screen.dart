@@ -10,6 +10,22 @@ const figmaBackground = Color(0xfff4f2f8);
 const figmaInk = Color(0xff231048);
 const figmaPurple = Color(0xff3a1380);
 const figmaMuted = Color(0xff6b6285);
+const figmaDarkBackground = Color(0xff120e24);
+const figmaDarkSurface = Color(0xff221a44);
+const figmaDarkHeading = Color(0xfff1eaff);
+
+bool figmaIsDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color figmaSurface(BuildContext context) =>
+    figmaIsDark(context) ? figmaDarkSurface : const Color(0xfffafafa);
+
+Color figmaColor(BuildContext context, Color color) {
+  if (!figmaIsDark(context)) return color;
+  if (color == figmaInk) return figmaDarkHeading;
+  if (color == figmaMuted) return const Color(0xffb8abd4);
+  return color;
+}
 
 TextStyle figmaText(double size, double height, Color color,
         {double weight = 600, bool nunito = false}) =>
@@ -30,14 +46,14 @@ class FigmaScreen extends StatelessWidget {
     super.key,
     required this.title,
     required this.body,
-    this.backgroundColor = figmaBackground,
+    this.backgroundColor,
     this.onBack,
     this.footer,
   });
 
   final String title;
   final Widget body;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final VoidCallback? onBack;
   final Widget? footer;
 
@@ -47,7 +63,8 @@ class FigmaScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: backgroundColor,
+        backgroundColor: backgroundColor ??
+            (figmaIsDark(context) ? figmaDarkBackground : figmaBackground),
         body: Column(
           children: [
             AnnotatedRegion<SystemUiOverlayStyle>(
@@ -139,10 +156,11 @@ class FigmaFooter extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(24, floating ? 0 : 18, 24, bottom),
       decoration: floating
           ? null
-          : const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              boxShadow: [
+          : BoxDecoration(
+              color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: const [
                 BoxShadow(
                   color: Color(0x24481b94),
                   offset: Offset(0, -6),
@@ -212,10 +230,10 @@ class FigmaTabBar extends StatelessWidget {
     final ids = ['home', 'ticket', 'gift', 'user'];
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: const [
           BoxShadow(
               color: Color(0x1f481b94), offset: Offset(0, -6), blurRadius: 24),
         ],
@@ -261,8 +279,14 @@ class FigmaTabBar extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(labels[i],
                               maxLines: 1,
-                              style: figmaText(12, 16,
-                                  current == ids[i] ? figmaPurple : figmaMuted,
+                              style: figmaText(
+                                  12,
+                                  16,
+                                  current == ids[i]
+                                      ? (figmaIsDark(context)
+                                          ? figmaDarkHeading
+                                          : figmaPurple)
+                                      : figmaColor(context, figmaMuted),
                                   weight: current == ids[i] ? 600 : 500,
                                   nunito: true)),
                         ),
@@ -311,7 +335,7 @@ class FigmaRow extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: const Color(0xfffafafa),
+            color: figmaSurface(context),
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               onTap: onTap,
@@ -333,11 +357,13 @@ class FigmaRow extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(title,
-                                style: figmaText(17, 22, figmaInk,
+                                style: figmaText(
+                                    17, 22, figmaColor(context, figmaInk),
                                     weight: 600, nunito: true)),
                             if (subtitle != null)
                               Text(subtitle!,
-                                  style: figmaText(14, 20, figmaMuted,
+                                  style: figmaText(
+                                      14, 20, figmaColor(context, figmaMuted),
                                       weight: 500, nunito: true)),
                           ],
                         ),

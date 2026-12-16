@@ -130,7 +130,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       l.t('Вы сможете снова войти в свой аккаунт.',
                           'Аккаунтыңызға қайта кіре аласыз.'),
                       textAlign: TextAlign.center,
-                      style: figmaText(16, 22, figmaMuted, weight: 400)),
+                      style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                          weight: 400)),
                 ],
               ),
             ),
@@ -145,7 +146,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 TextButton(
                     onPressed: () => Navigator.of(page).pop(false),
                     child: Text(l.t('Остаться', 'Қалу'),
-                        style: figmaText(16, 22, figmaInk))),
+                        style:
+                            figmaText(16, 22, figmaColor(context, figmaInk)))),
                 SizedBox(height: MediaQuery.paddingOf(page).bottom + 12),
               ],
             ),
@@ -235,9 +237,9 @@ class _ProfilePageState extends State<ProfilePage> {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
   }
 
-  Widget _profileValue({required String label, required String value}) =>
-      Text('$label · $value',
-          style: figmaText(16, 22, figmaMuted, weight: 400));
+  Widget _profileValue({required String label, required String value}) => Text(
+      '$label · $value',
+      style: figmaText(16, 22, figmaColor(context, figmaMuted), weight: 400));
 
   Future<void> _saveProfile(BuildContext page) async {
     await _controller.saveChanges();
@@ -276,41 +278,51 @@ class _ProfilePageState extends State<ProfilePage> {
                   height: 120, excludeFromSemantics: true),
               const SizedBox(height: 16),
               Text(l.firstName,
-                  style: figmaText(14, 20, figmaInk, weight: 500)),
+                  style: figmaText(14, 20, figmaColor(context, figmaInk),
+                      weight: 500)),
               TextField(
                 controller: _firstNameTextController,
-                style: figmaText(16, 22, figmaInk, weight: 400),
-                decoration: figmaFieldDecoration(
+                style: figmaText(16, 22, figmaColor(context, figmaInk),
+                    weight: 400),
+                decoration: figmaFieldDecoration(page,
                     hint: l.firstName, error: _controller.firstNameError),
                 onChanged: _controller.updateFirstName,
                 textCapitalization: TextCapitalization.words,
               ),
               const SizedBox(height: 16),
-              Text(l.lastName, style: figmaText(14, 20, figmaInk, weight: 500)),
+              Text(l.lastName,
+                  style: figmaText(14, 20, figmaColor(context, figmaInk),
+                      weight: 500)),
               TextField(
                 controller: _lastNameTextController,
-                style: figmaText(16, 22, figmaInk, weight: 400),
-                decoration: figmaFieldDecoration(
+                style: figmaText(16, 22, figmaColor(context, figmaInk),
+                    weight: 400),
+                decoration: figmaFieldDecoration(page,
                     hint: l.lastName, error: _controller.lastNameError),
                 onChanged: _controller.updateLastName,
                 textCapitalization: TextCapitalization.words,
               ),
               const SizedBox(height: 16),
               Text(l.t('Номер телефона', 'Телефон нөмірі'),
-                  style: figmaText(14, 20, figmaInk, weight: 500)),
+                  style: figmaText(14, 20, figmaColor(context, figmaInk),
+                      weight: 500)),
               InputDecorator(
-                decoration: figmaFieldDecoration(hint: '—'),
+                decoration: figmaFieldDecoration(page, hint: '—'),
                 child: Text(
                     profile?.phone?.isNotEmpty == true ? profile!.phone! : '—',
-                    style: figmaText(16, 22, figmaInk, weight: 400)),
+                    style: figmaText(16, 22, figmaColor(context, figmaInk),
+                        weight: 400)),
               ),
               const SizedBox(height: 16),
-              Text(l.email, style: figmaText(14, 20, figmaInk, weight: 500)),
+              Text(l.email,
+                  style: figmaText(14, 20, figmaColor(context, figmaInk),
+                      weight: 500)),
               TextField(
                 readOnly: true,
                 controller: _emailTextController,
-                style: figmaText(16, 22, figmaInk, weight: 400),
-                decoration: figmaFieldDecoration(
+                style: figmaText(16, 22, figmaColor(context, figmaInk),
+                    weight: 400),
+                decoration: figmaFieldDecoration(page,
                     hint: l.t('Необязательно', 'Міндетті емес')),
               ),
               if (AppEnvironment.whatsappOtpEnabled) _buildWhatsappRow(page, l),
@@ -409,7 +421,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               if (widget.appVersionOverride?.isNotEmpty ?? false)
                 Text('${l.version} ${widget.appVersionOverride}',
-                    style: figmaText(14, 20, figmaMuted)),
+                    style: figmaText(14, 20, figmaColor(context, figmaMuted))),
             ],
           ),
         );
@@ -434,7 +446,8 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(l.profileLoadError, style: figmaText(20, 26, figmaInk)),
+                  Text(l.profileLoadError,
+                      style: figmaText(20, 26, figmaColor(context, figmaInk))),
                   if (_controller.errorMessage != null)
                     Text(_controller.errorMessage!),
                   TextButton(
@@ -447,7 +460,7 @@ class _ProfilePageState extends State<ProfilePage> {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: [
               Material(
-                color: const Color(0xfffafafa),
+                color: figmaSurface(context),
                 borderRadius: BorderRadius.circular(24),
                 child: InkWell(
                   onTap: _editProfile,
@@ -461,14 +474,21 @@ class _ProfilePageState extends State<ProfilePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(l.t('Мой аккаунт', 'Менің аккаунтым'),
-                                style: figmaText(24, 30, figmaInk)),
+                                style: figmaText(
+                                    20, 26, figmaColor(context, figmaInk))),
                             const SizedBox(height: 4),
                             Text(l.t('Данные профиля', 'Профиль деректері'),
-                                style:
-                                    figmaText(14, 20, figmaMuted, weight: 400)),
+                                style: figmaText(
+                                    14, 20, figmaColor(context, figmaMuted),
+                                    weight: 400)),
                             const SizedBox(height: 12),
                             Text(l.t('Редактировать', 'Өңдеу'),
-                                style: figmaText(14, 20, figmaPurple,
+                                style: figmaText(
+                                    14,
+                                    20,
+                                    figmaIsDark(context)
+                                        ? figmaDarkHeading
+                                        : figmaPurple,
                                     weight: 500)),
                           ],
                         )),

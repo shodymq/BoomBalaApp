@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/branch_option.dart';
 
 class FigmaBranchDetails extends StatelessWidget {
@@ -27,7 +29,6 @@ class FigmaBranchDetails extends StatelessWidget {
   final VoidCallback? onWhatsApp;
   final VoidCallback? onPrices;
 
-  static const _background = Color(0xfff4f2f8);
   static const _heading = Color(0xff3a1380);
   static const _primary = Color(0xff231048);
   static const _secondary = Color(0xff6b6285);
@@ -55,13 +56,17 @@ class FigmaBranchDetails extends StatelessWidget {
     final padding = MediaQuery.paddingOf(context);
     final topExtra = math.max(0.0, padding.top - 44);
     final data = branch;
+    final l = AppL10n.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
-        systemNavigationBarColor: Colors.white,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor:
+            figmaIsDark(context) ? figmaDarkBackground : Colors.white,
+        systemNavigationBarIconBrightness:
+            figmaIsDark(context) ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: _background,
+        backgroundColor:
+            figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
         body: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,8 +146,11 @@ class FigmaBranchDetails extends StatelessWidget {
               else if (data == null)
                 Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('Филиал пока недоступен',
-                      style: _headingStyle(22, 28, _heading)),
+                  child: Text(
+                      l.t('Филиал пока недоступен',
+                          'Бөлімше әзірге қолжетімсіз'),
+                      style: _headingStyle(22, 28,
+                          figmaIsDark(context) ? figmaDarkHeading : _heading)),
                 )
               else
                 Padding(
@@ -150,21 +158,29 @@ class FigmaBranchDetails extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(data.name, style: _headingStyle(28, 34, _heading)),
+                      Text(data.name,
+                          style: _headingStyle(
+                              28,
+                              34,
+                              figmaIsDark(context)
+                                  ? figmaDarkHeading
+                                  : _heading)),
                       const SizedBox(height: 16),
-                      _address(data),
+                      _address(context, data),
                       const SizedBox(height: 14),
-                      _mapCard(),
+                      _mapCard(context),
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 12,
                         runSpacing: 12,
                         children: [
                           SizedBox(
-                              width: 106, child: _contact('Позвонить', onCall)),
+                              width: 106,
+                              child: _contact(context,
+                                  l.t('Позвонить', 'Қоңырау шалу'), onCall)),
                           SizedBox(
                               width: 106,
-                              child: _contact('WhatsApp', onWhatsApp)),
+                              child: _contact(context, 'WhatsApp', onWhatsApp)),
                         ],
                       ),
                     ],
@@ -178,10 +194,11 @@ class FigmaBranchDetails extends StatelessWidget {
             : Container(
                 padding: EdgeInsets.fromLTRB(
                     24, 18, 24, math.max(36, padding.bottom + 2)),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                  boxShadow: [
+                decoration: BoxDecoration(
+                  color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
+                  boxShadow: const [
                     BoxShadow(
                       color: Color(0x24481b94),
                       offset: Offset(0, -6),
@@ -223,7 +240,7 @@ class FigmaBranchDetails extends StatelessWidget {
                           top: BorderSide(color: Color(0x99ffffff), width: 2),
                         ),
                       ),
-                      child: Text('Посмотреть цены',
+                      child: Text(l.t('Посмотреть цены', 'Бағаларды көру'),
                           style:
                               _headingStyle(18, 24, const Color(0xff2a0c63))),
                     ),
@@ -234,12 +251,12 @@ class FigmaBranchDetails extends StatelessWidget {
     );
   }
 
-  Widget _address(BranchOption branch) {
+  Widget _address(BuildContext context, BranchOption branch) {
     return Container(
       constraints: const BoxConstraints(minHeight: 84),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
         borderRadius: BorderRadius.circular(26),
         boxShadow: const [_cardShadow],
       ),
@@ -264,19 +281,20 @@ class FigmaBranchDetails extends StatelessWidget {
               children: [
                 Text(
                   branch.address.trim().isEmpty
-                      ? 'Адрес не указан'
+                      ? AppL10n.of(context)
+                          .t('Адрес не указан', 'Мекенжай көрсетілмеген')
                       : branch.address,
-                  style: _headingStyle(18, 24, _primary),
+                  style: _headingStyle(18, 24, figmaColor(context, _primary)),
                 ),
                 if (branch.workingHours.trim().isNotEmpty)
                   Text(
                     branch.workingHours,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'AuthNunitoVariable',
                       fontSize: 13,
                       height: 1.4,
-                      fontVariations: [FontVariation('wght', 500)],
-                      color: _secondary,
+                      fontVariations: const [FontVariation('wght', 500)],
+                      color: figmaColor(context, _secondary),
                     ),
                   ),
               ],
@@ -287,7 +305,7 @@ class FigmaBranchDetails extends StatelessWidget {
     );
   }
 
-  Widget _mapCard() {
+  Widget _mapCard(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
@@ -331,7 +349,14 @@ class FigmaBranchDetails extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(mapTitle,
+                        child: Text(
+                            mapTitle == 'Маршрут на карте'
+                                ? AppL10n.of(context)
+                                    .t(mapTitle, 'Картадағы бағыт')
+                                : (mapTitle == 'Маршрут в 2ГИС'
+                                    ? AppL10n.of(context)
+                                        .t(mapTitle, '2ГИС-те маршрут')
+                                    : mapTitle),
                             style:
                                 _headingStyle(18, 24, const Color(0xff14532d))),
                       ),
@@ -341,7 +366,9 @@ class FigmaBranchDetails extends StatelessWidget {
                     left: 18,
                     top: 64,
                     child: _outlined(
-                      'Построить маршрут',
+                      context,
+                      AppL10n.of(context)
+                          .t('Построить маршрут', 'Маршрут құру'),
                       onMap,
                       width: 178,
                       height: 44,
@@ -357,7 +384,9 @@ class FigmaBranchDetails extends StatelessWidget {
     );
   }
 
-  Widget _contact(String label, VoidCallback? callback) => _outlined(
+  Widget _contact(BuildContext context, String label, VoidCallback? callback) =>
+      _outlined(
+        context,
         label,
         callback,
         height: 48,
@@ -365,6 +394,7 @@ class FigmaBranchDetails extends StatelessWidget {
       );
 
   Widget _outlined(
+    BuildContext context,
     String label,
     VoidCallback? callback, {
     required double height,
@@ -375,7 +405,7 @@ class FigmaBranchDetails extends StatelessWidget {
       button: true,
       enabled: callback != null,
       child: Material(
-        color: Colors.white,
+        color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -392,7 +422,11 @@ class FigmaBranchDetails extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(label,
                   style: _headingStyle(
-                      15, 20, callback == null ? _secondary : color)),
+                      15,
+                      20,
+                      callback == null
+                          ? figmaColor(context, _secondary)
+                          : (figmaIsDark(context) ? figmaDarkHeading : color))),
             ),
           ),
         ),
