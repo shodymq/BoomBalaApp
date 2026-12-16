@@ -2193,6 +2193,9 @@ class _AvatarSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
+    if (!AppEnvironment.avatarUploadEnabled) {
+      return _AvatarCircle(profile: profile, isUploading: false);
+    }
     return GestureDetector(
       onTap: isUploading ? null : onPickAvatar,
       child: Stack(

@@ -41,6 +41,15 @@ phone_v2="${MOBILE_PHONE_PASSWORD_V2_ENABLED:-$([[ "$social" == "false" ]] && ec
 [[ "$phone_v2" == "true" || "$phone_v2" == "false" ]] || { echo "MOBILE_PHONE_PASSWORD_V2_ENABLED must be exactly true or false" >&2; exit 2; }
 if [[ "$social" == "false" && "$phone_v2" != "true" ]]; then echo "Option A needs MOBILE_PHONE_PASSWORD_V2_ENABLED=true (no other sign-in method)" >&2; exit 2; fi
 
+# Adult Closed Testing lock (Option A). Everything beyond phone + password is refused unless the
+# caller deliberately sets ALLOW_BEYOND_ADULT_CT=true (not for the Google Play submission of 17 Dec).
+if [[ "${ALLOW_BEYOND_ADULT_CT:-false}" != "true" ]]; then
+  for f in MOBILE_FAMILY_ENABLED MOBILE_REQUEST_FORMS_ENABLED MOBILE_FIREBASE_ENABLED MOBILE_LOYALTY_VISIBLE \
+           MOBILE_SOCIAL_AUTH_ENABLED MOBILE_AVATAR_UPLOAD_ENABLED MOBILE_ONLINE_PAYMENTS_ENABLED; do
+    [[ "${!f:-false}" == "false" ]] || { echo "$f=${!f} is outside the Adult Closed Testing scope (set ALLOW_BEYOND_ADULT_CT=true only for a non-store build)" >&2; exit 2; }
+  done
+fi
+
 # Adult build: the family module is off, so no child-data consent version applies.
 export MOBILE_FAMILY_ENABLED="${MOBILE_FAMILY_ENABLED:-false}"
 if [[ "$MOBILE_FAMILY_ENABLED" != "true" ]]; then
@@ -115,6 +124,7 @@ flutter build appbundle --release \
   --dart-define=MOBILE_TERMS_VERSION="${MOBILE_TERMS_VERSION:-}" \
   --dart-define=MOBILE_FAMILY_ENABLED="$MOBILE_FAMILY_ENABLED" \
   --dart-define=MOBILE_LOYALTY_VISIBLE=false \
+  --dart-define=MOBILE_AVATAR_UPLOAD_ENABLED="${MOBILE_AVATAR_UPLOAD_ENABLED:-false}" \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \
   --dart-define=MOBILE_SOCIAL_AUTH_ENABLED="$social" \
   --dart-define=MOBILE_PHONE_PASSWORD_V2_ENABLED="$phone_v2" \

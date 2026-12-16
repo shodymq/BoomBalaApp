@@ -79,3 +79,16 @@ Remaining (silent, no UI): Home still requests `/visits/*` and Profile still req
 backend rejects them and the UI ignores the result. Harmless; left to avoid touching shared controllers.
 
 Tests: `flutter analyze` clean; `flutter test` 907 passed, 17 skipped (E2E needs a backend).
+
+## Addendum 2026-12-16 (night): final release delta
+- Avatar upload hidden (`MOBILE_AVATAR_UPLOAD_ENABLED`, default false; camera badge and tap target removed).
+- `build_android_release.sh` now refuses any non-Adult-CT flag (family, request forms, Firebase, loyalty,
+  social, avatar, payments) unless `ALLOW_BEYOND_ADULT_CT=true`.
+- `scripts/release/adult_ct_release.env` (non-secret): legal URLs RU/KK, delete-account URL, Terms version
+  `2.4-adult-ct-terms-1` (Issue #11, Legal publication batch 1). `check_legal_urls.sh` verifies HTTP 200.
+  Live status at commit time: all five routes still HTTP 404.
+- Store screenshots retaken: `02_prices.png` removed (it showed harness-seed prices and the placeholder address
+  "ул. Примерная, 1"; no verified real price list exists in the repo or on a public API). Replaced by `02_tickets.png`
+  (no prices). `04_profile.png` is scrolled past the branch card. Home/Celebrations still come from the synthetic
+  harness: re-shoot against the reviewer account on the real HTTPS API before submission if real content is wanted.
+- Owner instruction: `docs/release/OWNER_SIGNING_INSTRUCTIONS_ADULT_CT.md`.

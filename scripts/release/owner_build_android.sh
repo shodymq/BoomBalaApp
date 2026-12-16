@@ -70,6 +70,16 @@ read -r -p "Does this SHA256 equal the one you recorded when you created the key
 export ANDROID_UPLOAD_CERT_SHA256="$sha256_ks"
 
 # 4. Non-secret configuration. Values already in the environment win.
+# Pre-filled non-secret Adult CT configuration (legal routes, Terms version). Values already in the
+# environment win; anything missing is asked for below.
+cfg="$root/scripts/release/adult_ct_release.env"
+if [[ -f "$cfg" ]]; then
+  while IFS='=' read -r k v; do
+    [[ "$k" =~ ^MOBILE_[A-Z_]+$ ]] || continue
+    v="${v%\"}"; v="${v#\"}"
+    [[ -n "${!k:-}" ]] || export "$k=$v"
+  done < <(grep -E '^MOBILE_[A-Z_]+=' "$cfg")
+fi
 ask() { # name, prompt
   local n="$1"
   if [[ -z "${!n:-}" ]]; then read -r -p "$2: " "$n"; fi

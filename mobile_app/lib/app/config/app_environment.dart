@@ -85,6 +85,25 @@ abstract final class AppEnvironment {
     _requestFormsTestOverride = value;
   }
 
+  /// Profile photo upload. OFF for the adult Closed Testing build (owner
+  /// decision; the server rejects avatar writes while Adult CT is on).
+  static const _avatarUploadRequested = bool.fromEnvironment(
+    'MOBILE_AVATAR_UPLOAD_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _avatarUploadTestOverride;
+
+  static bool get avatarUploadEnabled =>
+      _avatarUploadTestOverride ?? _avatarUploadRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set avatarUploadTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _avatarUploadTestOverride = value;
+  }
+
   /// Sign in with Apple is enabled by default in supported iOS builds.
   static const appleSignInEnabled = bool.fromEnvironment(
     'MOBILE_APPLE_SIGN_IN_ENABLED',
