@@ -4,7 +4,19 @@ The preview uses the real Flutter auth screens and controller with the
 in-memory repositories in `local_auth_fixture.dart`. It does not initialize
 the production app or an API client.
 
-From `mobile_app/`:
+For a browser preview with external requests blocked, run from `mobile_app/`:
+
+```sh
+flutter build web --no-pub --no-web-resources-cdn \
+  -t test/previews/local_auth_preview.dart
+python3 test/previews/serve_local_auth_preview.py
+```
+
+Open <http://127.0.0.1:8766>. The local server adds a Content Security Policy
+that permits resources from the preview origin and blocks external services.
+Rebuild after changing the preview or app code.
+
+For Flutter's development server, the existing command remains available:
 
 ```sh
 flutter run --no-pub -d web-server \
@@ -13,7 +25,8 @@ flutter run --no-pub -d web-server \
   -t test/previews/local_auth_preview.dart
 ```
 
-Open <http://127.0.0.1:8765> and choose **Войти по телефону**. The fictional
+Open <http://127.0.0.1:8765> and choose **Войти по телефону**. The development
+server does not add the preview's Content Security Policy. The fictional
 phone `+7 700 000 00 00` is prefilled. Submit `not the fixture password` to
 see the error, then `violet comet fern 2048` to sign in. The next screen is
 the existing onboarding page; it has not been ported from Figma.
@@ -49,6 +62,9 @@ The [wrong-password render](../../../evidence/local-auth-preview/wrong-password.
 and [post-login render](../../../evidence/local-auth-preview/successful-login-next-screen.png)
 come from the local Flutter test. The post-login onboarding page still uses
 the existing design.
+
+The [onboarding route review](../../../evidence/onboarding-route-review/README.md)
+explains why the Figma first-run frame has not been applied to this page.
 
 Figma's [recovery frame](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-197)
 links to `24:131`. The existing recovery flow also requires independent proof
