@@ -1,19 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
-import '../../../../core/design_system/sk_design_tokens.dart';
-import '../../../../core/design_system/sk_theme.dart';
-import '../../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../../core/design_system/widgets/primary_button.dart';
-import '../../../../core/design_system/widgets/star_kids_media_image.dart';
+import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../news/domain/news_item.dart';
 import '../../../news/domain/news_repository.dart';
 import '../../../news/presentation/models/news_details_page_args.dart';
-import '../../../news/presentation/widgets/news_image_resolver.dart';
 import '../../domain/app_notification.dart';
 import '../../domain/notification_destination.dart';
 import '../controllers/notification_history_controller.dart';
@@ -58,109 +54,55 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: GlassAppBar(
-        leading: const NestedBackButton(),
-        title: Text(
-          'Уведомления',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-      ),
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final items = _controller.items;
-
-            if (_controller.isLoading && items.isEmpty) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (_controller.errorMessage != null &&
-                items.isEmpty &&
-                !_controller.isOffline) {
-              return _NotificationsStateView(
-                title: 'Не удалось загрузить уведомления',
-                description: _controller.errorMessage!,
-                actionLabel: 'Повторить',
-                onActionTap: _controller.forceRefresh,
-              );
-            }
-
-            if (_controller.isOffline && items.isEmpty) {
-              return _NotificationsStateView(
-                title: 'Нет соединения',
-                description:
-                    'Показаны последние данные после первой успешной загрузки.',
-                actionLabel: 'Повторить',
-                onActionTap: _controller.forceRefresh,
-              );
-            }
-
-            if (items.isEmpty) {
-              return const _NotificationsStateView(
-                title: 'Пока нет уведомлений',
-                description:
-                    'История появится здесь, как только в приложении будут опубликованы новости.',
-              );
-            }
-
-            return RefreshIndicator(
-              onRefresh: _controller.forceRefresh,
-              child: ListView.separated(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(SKSpacing.x5),
-                itemCount: items.length + _extraItemCount,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: SKSpacing.x4),
-                itemBuilder: (context, index) {
-                  if (_showBanner && index == 0) {
-                    if (_controller.isOffline) {
-                      return const _NotificationsInlineInfoCard(
-                        title: 'Нет соединения',
-                        description: 'Показаны последние данные',
-                      );
-                    }
-
-                    return _NotificationsInlineErrorCard(
-                      message: _controller.errorMessage!,
-                      onRetry: _controller.forceRefresh,
-                    );
-                  }
-
-                  final contentOffset = _showBanner ? 1 : 0;
-                  final itemIndex = index - contentOffset;
-
-                  if (itemIndex >= 0 && itemIndex < items.length) {
-                    final item = items[itemIndex];
-                    return _NewsListCard(
-                      item: item,
-                      onTap: item.destination != null
-                          ? () => _openNotification(item)
-                          : null,
-                    );
-                  }
-
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: SKSpacing.x3),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                },
-              ),
+    final l = AppL10n.of(context);
+    return FigmaScreen(
+      title: l.t('Уведомления', 'Хабарландырулар'),
+      onBack: () => popNestedOrHome(context),
+      body: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final items = _controller.items;
+          if (_controller.isLoading && items.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (items.isEmpty) {
+            final error =
+                _controller.errorMessage != null || _controller.isOffline;
+            return FigmaScreenEmptyNotifications(
+              error: error,
+              onAction: error
+                  ? _controller.forceRefresh
+                  : () => Navigator.of(context)
+                      .pushReplacementNamed(AppRoutes.home),
             );
-          },
-        ),
+          }
+          return RefreshIndicator(
+            onRefresh: _controller.forceRefresh,
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              children: [
+                if (_controller.isOffline || _controller.errorMessage != null)
+                  FigmaRow(
+                      title: _controller.isOffline
+                          ? l.t('Нет соединения', 'Байланыс жоқ')
+                          : _controller.errorMessage!,
+                      onTap: _controller.forceRefresh),
+                for (final item in items)
+                  FigmaRow(
+                      title: item.title,
+                      subtitle: item.description,
+                      onTap: item.destination == null
+                          ? null
+                          : () => _openNotification(item)),
+                if (_controller.isLoadingMore)
+                  const Center(child: CircularProgressIndicator()),
+              ],
+            ),
+          );
+        },
       ),
     );
-  }
-
-  bool get _showBanner {
-    return _controller.isOffline ||
-        (_controller.errorMessage != null && !_controller.isOffline);
-  }
-
-  int get _extraItemCount {
-    return (_showBanner ? 1 : 0) + (_controller.isLoadingMore ? 1 : 0);
   }
 
   void _handleScroll() {
@@ -208,196 +150,51 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 }
 
-class _NotificationsStateView extends StatelessWidget {
-  const _NotificationsStateView({
-    required this.title,
-    required this.description,
-    this.actionLabel,
-    this.onActionTap,
-  });
+class FigmaScreenEmptyNotifications extends StatelessWidget {
+  const FigmaScreenEmptyNotifications(
+      {super.key, required this.error, required this.onAction});
 
-  final String title;
-  final String description;
-  final String? actionLabel;
-  final Future<void> Function()? onActionTap;
-
-  @override
-  Widget build(BuildContext context) => BBStatePanel(
-        title: title,
-        description: description,
-        action: actionLabel != null && onActionTap != null
-            ? PrimaryButton(
-                label: actionLabel!, onPressed: () => onActionTap!())
-            : null,
-      );
-}
-
-class _NotificationsInlineErrorCard extends StatelessWidget {
-  const _NotificationsInlineErrorCard({
-    required this.message,
-    required this.onRetry,
-  });
-
-  final String message;
-  final Future<void> Function() onRetry;
+  final bool error;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      decoration: BoxDecoration(
-        color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(SKRadius.lg),
-        border: Border.all(color: c.danger.withValues(alpha: 0.3), width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Не удалось обновить историю',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: SKSpacing.x1),
-          Text(message, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: SKSpacing.x3),
-          SecondaryButton(label: 'Повторить', onPressed: () => onRetry()),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotificationsInlineInfoCard extends StatelessWidget {
-  const _NotificationsInlineInfoCard({
-    required this.title,
-    required this.description,
-  });
-
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      decoration: BoxDecoration(
-        color: c.warningSoft,
-        borderRadius: BorderRadius.circular(SKRadius.lg),
-        border: Border.all(color: c.warning.withValues(alpha: 0.3), width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: SKSpacing.x1),
-          Text(description, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-}
-
-class _NewsListCard extends StatelessWidget {
-  const _NewsListCard({required this.item, this.onTap});
-
-  final AppNotification item;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-    final imageUrl = resolveNewsImageUrl(item.imageUrl ?? '');
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(SKRadius.lg),
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.elevated,
-            borderRadius: BorderRadius.circular(SKRadius.lg),
-            border: Border.all(color: c.hairline, width: 0.5),
-            boxShadow: SKShadows.sm,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(SKRadius.lg),
+    final l = AppL10n.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: StarKidsMediaImage(
-                    source: imageUrl,
-                    fallbackSource: 'assets/images/home_hero.jpg',
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(SKSpacing.x4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _formatDate(item.createdAt),
-                        style: textTheme.labelMedium?.copyWith(
-                          color: c.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: SKSpacing.x1),
-                      Text(
-                        _typeLabel(item.type),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: c.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: SKSpacing.x2),
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleLarge,
-                      ),
-                      if ((item.description ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(height: SKSpacing.x2),
-                        Text(
-                          item.description!.trim(),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyMedium,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                Image.asset('assets/images/figma_notifications.png',
+                    height: 240, excludeFromSemantics: true),
+                const SizedBox(height: 20),
+                Text(
+                    error
+                        ? l.t('Нет соединения', 'Байланыс жоқ')
+                        : l.t('Пока ничего нового', 'Әзірге жаңалық жоқ'),
+                    textAlign: TextAlign.center,
+                    style: figmaText(28, 34, figmaPurple)),
+                const SizedBox(height: 20),
+                Text(
+                    error
+                        ? l.t('Не удалось загрузить уведомления.',
+                            'Хабарландырулар жүктелмеді.')
+                        : l.t('Здесь появятся новости и напоминания.',
+                            'Жаңалықтар мен еске салулар осында шығады.'),
+                    textAlign: TextAlign.center,
+                    style: figmaText(16, 22, figmaMuted, weight: 400)),
               ],
             ),
           ),
         ),
-      ),
+        FigmaFooter(
+            floating: true,
+            label: error ? l.retry : l.t('На главную', 'Басты бетке'),
+            purple: true,
+            onPressed: onAction),
+      ],
     );
-  }
-
-  String _formatDate(DateTime value) {
-    final localDate = value.toLocal();
-    final day = localDate.day.toString().padLeft(2, '0');
-    final month = localDate.month.toString().padLeft(2, '0');
-    final year = localDate.year.toString();
-    return '$day.$month.$year';
-  }
-
-  String _typeLabel(NotificationType value) {
-    switch (value) {
-      case NotificationType.system:
-        return 'Системное уведомление';
-      case NotificationType.promo:
-        return 'Промо';
-      case NotificationType.news:
-        return 'Новость';
-    }
   }
 }

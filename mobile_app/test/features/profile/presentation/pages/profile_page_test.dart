@@ -30,8 +30,7 @@ void main() {
   });
 
   group('ProfilePage', () {
-    testWidgets(
-        'success state renders user name, personal data section and request preview',
+    testWidgets('success state opens personal data and settings',
         (tester) async {
       const profile = UserProfile(
         id: 'user-1',
@@ -83,11 +82,18 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Алима Тест'), findsOneWidget);
-      expect(find.text('Личные данные'), findsOneWidget);
-      expect(find.text('Мои заявки'), findsOneWidget);
+      expect(find.text('Мой аккаунт'), findsOneWidget);
+      expect(find.text('Моя семья'), findsOneWidget);
       expect(find.text('Настройки'), findsOneWidget);
-      expect(find.text('Менеджеру'), findsOneWidget);
+      await tester.tap(find.text('Редактировать'));
+      await tester.pumpAndSettle();
+      expect(find.text('Алима'), findsOneWidget);
+      expect(find.text('Тест'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Назад'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      expect(find.text('Мои заявки'), findsOneWidget);
       // Push is off by default (MOBILE_FIREBASE_ENABLED=false): no toggle
       // that would ask for OS permission and then deliver nothing.
       expect(find.text('Push-уведомления'), findsNothing);

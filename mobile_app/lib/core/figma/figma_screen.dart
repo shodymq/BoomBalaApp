@@ -17,6 +17,7 @@ TextStyle figmaText(double size, double height, Color color,
       inherit: false,
       fontFamily: nunito ? 'AuthNunitoVariable' : 'AuthRubik',
       fontSize: size,
+      textBaseline: TextBaseline.alphabetic,
       height: height / size,
       fontWeight: FontWeight.w400,
       fontVariations: [FontVariation('wght', weight)],
@@ -120,28 +121,33 @@ class FigmaFooter extends StatelessWidget {
       {super.key,
       required this.label,
       required this.onPressed,
-      this.purple = false});
+      this.purple = false,
+      this.floating = false});
 
   final String label;
   final VoidCallback? onPressed;
   final bool purple;
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
-    final bottom = math.max(36.0, MediaQuery.paddingOf(context).bottom + 2);
+    final bottom = math.max(
+        floating ? 44.0 : 36.0, MediaQuery.paddingOf(context).bottom + 2);
     return Container(
-      padding: EdgeInsets.fromLTRB(24, 18, 24, bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x24481b94),
-            offset: Offset(0, -6),
-            blurRadius: 22,
-          ),
-        ],
-      ),
+      padding: EdgeInsets.fromLTRB(24, floating ? 0 : 18, 24, bottom),
+      decoration: floating
+          ? null
+          : const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x24481b94),
+                  offset: Offset(0, -6),
+                  blurRadius: 22,
+                ),
+              ],
+            ),
       child: Semantics(
         button: true,
         enabled: onPressed != null,
@@ -166,7 +172,7 @@ class FigmaFooter extends StatelessWidget {
                       : const Color(0x59ffb300),
                   offset: const Offset(0, 16),
                   blurRadius: 24,
-                  spreadRadius: -4,
+                  spreadRadius: floating ? 0 : -4,
                 ),
                 BoxShadow(
                   color: purple
@@ -264,4 +270,92 @@ class FigmaTabBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class FigmaRow extends StatelessWidget {
+  const FigmaRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.image,
+    this.imageAtEnd = false,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? image;
+  final bool imageAtEnd;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x12481b94),
+                  offset: Offset(0, 6),
+                  blurRadius: 18,
+                  spreadRadius: -2),
+            ],
+          ),
+          child: Material(
+            color: const Color(0xfffafafa),
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: imageAtEnd ? 104 : 76),
+                child: Row(
+                  children: [
+                    if (image != null && !imageAtEnd) ...[
+                      Image.asset(image!,
+                          width: 60, height: 60, excludeFromSemantics: true),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(title,
+                                style: figmaText(17, 22, figmaInk,
+                                    weight: 600, nunito: true)),
+                            if (subtitle != null)
+                              Text(subtitle!,
+                                  style: figmaText(14, 20, figmaMuted,
+                                      weight: 500, nunito: true)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (image != null && imageAtEnd)
+                      Image.asset(image!,
+                          width: 100, height: 88, excludeFromSemantics: true)
+                    else if (trailing != null)
+                      trailing!
+                    else if (onTap != null && !imageAtEnd)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: SvgPicture.asset(
+                            'assets/images/figma_chevron.svg',
+                            width: 24,
+                            height: 24,
+                            excludeFromSemantics: true),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }

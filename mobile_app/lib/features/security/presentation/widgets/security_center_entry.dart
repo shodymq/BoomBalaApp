@@ -18,6 +18,44 @@ class SecurityCenterEntry extends StatefulWidget {
   /// Tests inject a ready bundle; the app builds the real one on tap.
   final SecurityDeps? deps;
 
+  static bool get available =>
+      AppEnvironment.phonePasswordV2Enabled &&
+      ServiceRegistry.accountSecurityRepository != null &&
+      ServiceRegistry.phoneOtpRepository != null;
+
+  static Future<void> open(BuildContext context, {SecurityDeps? deps}) async {
+    if (deps == null && !available) return;
+    final navigator = Navigator.of(context);
+    final isIos = Theme.of(context).platform == TargetPlatform.iOS;
+    final auth = deps?.auth ?? ServiceRegistry.mobileAuthController;
+    if (deps == null) await auth.loadPhoneV2Config();
+    if (!navigator.mounted) return;
+    final google = NativeGoogleClerkSessionTokenRequester();
+    final apple = NativeAppleClerkSessionTokenRequester();
+    final built = deps ??
+        SecurityDeps(
+          security: ServiceRegistry.accountSecurityRepository!,
+          otp: ServiceRegistry.phoneOtpRepository!,
+          auth: auth,
+          secretScreen: PlatformSecretScreen(),
+          config: auth.phoneV2Config,
+          consentVersion: AppEnvironment.privacyConsentVersion,
+          signInMethods: ServiceRegistry.signInMethodsRepository,
+          clerkStepUps: [
+            if (AppEnvironment.hasGoogleSignInConfig)
+              ClerkStepUp(
+                  label: 'Google', request: (ctx) => google.request(ctx)),
+            if (isIos &&
+                AppEnvironment.appleSignInEnabled &&
+                AppEnvironment.hasClerkPublishableKey)
+              ClerkStepUp(label: 'Apple', request: (ctx) => apple.request(ctx)),
+          ],
+        );
+    await navigator.push<void>(
+      MaterialPageRoute(builder: (_) => SecurityCenterPage(deps: built)),
+    );
+  }
+
   @override
   State<SecurityCenterEntry> createState() => _SecurityCenterEntryState();
 }
@@ -32,39 +70,7 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
         .refreshKeyUnconfirmed();
   }
 
-  bool get _available =>
-      deps != null ||
-      (AppEnvironment.phonePasswordV2Enabled &&
-          ServiceRegistry.accountSecurityRepository != null &&
-          ServiceRegistry.phoneOtpRepository != null);
-
-  Future<SecurityDeps> _build(BuildContext context) async {
-    final injected = deps;
-    if (injected != null) return injected;
-    final isIos = Theme.of(context).platform == TargetPlatform.iOS;
-    final auth = ServiceRegistry.mobileAuthController;
-    // The switches are global; a fresh read keeps the page honest.
-    await auth.loadPhoneV2Config();
-    final google = NativeGoogleClerkSessionTokenRequester();
-    final apple = NativeAppleClerkSessionTokenRequester();
-    return SecurityDeps(
-      security: ServiceRegistry.accountSecurityRepository!,
-      otp: ServiceRegistry.phoneOtpRepository!,
-      auth: auth,
-      secretScreen: PlatformSecretScreen(),
-      config: auth.phoneV2Config,
-      consentVersion: AppEnvironment.privacyConsentVersion,
-      signInMethods: ServiceRegistry.signInMethodsRepository,
-      clerkStepUps: [
-        if (AppEnvironment.hasGoogleSignInConfig)
-          ClerkStepUp(label: 'Google', request: (ctx) => google.request(ctx)),
-        if (isIos &&
-            AppEnvironment.appleSignInEnabled &&
-            AppEnvironment.hasClerkPublishableKey)
-          ClerkStepUp(label: 'Apple', request: (ctx) => apple.request(ctx)),
-      ],
-    );
-  }
+  bool get _available => deps != null || SecurityCenterEntry.available;
 
   @override
   Widget build(BuildContext context) {
@@ -112,13 +118,7 @@ class _SecurityCenterEntryState extends State<SecurityCenterEntry> {
                 )
               : null),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () async {
-        final navigator = Navigator.of(context);
-        final built = await _build(context);
-        navigator.push<void>(
-          MaterialPageRoute(builder: (_) => SecurityCenterPage(deps: built)),
-        );
-      },
+      onTap: () => SecurityCenterEntry.open(context, deps: deps),
     );
   }
 }
