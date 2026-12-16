@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/core/api/api_client.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/auth/data/api_mobile_auth_repository.dart';
@@ -72,7 +73,12 @@ Future<ApiOnboardingRepository> _repo(http.Response Function() me) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // Legacy family contract by default; the adult test overrides it.
+    AppEnvironment.familyTestOverride = true;
+  });
+  tearDown(() => AppEnvironment.familyTestOverride = null);
 
   // Regression: a 2xx without a real profile was read as "onboarding not
   // completed" and sent a registered user back to onboarding.
@@ -130,5 +136,12 @@ void main() {
     final body = await submit(const [], childConsent: 'child-v1');
     expect(body.containsKey('childConsentAccepted'), isFalse);
     expect(body.containsKey('childConsentVersion'), isFalse);
+  });
+
+  test('adult CT (family off): body is exactly {} - no name, consent or kids',
+      () async {
+    AppEnvironment.familyTestOverride = false;
+    final body = await submit(const [], childConsent: 'child-v1');
+    expect(body, isEmpty);
   });
 }

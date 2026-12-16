@@ -1,3 +1,4 @@
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
 import '../../auth/data/mobile_auth_authorization.dart';
@@ -52,29 +53,34 @@ class ApiOnboardingRepository implements OnboardingRepository {
     required String privacyConsentVersion,
     String? childConsentVersion,
   }) async {
-    final body = <String, dynamic>{
-      'firstName': firstName.trim(),
-      'children': [
-        for (final child in children)
-          {
-            'name': child.name.trim(),
-            'birthDate': _formatDate(child.birthDate),
-            'gender': switch (child.gender) {
-              ChildGender.male => 'male',
-              ChildGender.female => 'female',
-              ChildGender.unspecified => 'unspecified',
+    // Adult closed testing (family module off): the registration already
+    // collected the name and both acceptances; the server rejects any second
+    // consent or name write, so the body is intentionally empty.
+    final body = !AppEnvironment.familyEnabled
+        ? <String, dynamic>{}
+        : <String, dynamic>{
+            'firstName': firstName.trim(),
+            'children': [
+              for (final child in children)
+                {
+                  'name': child.name.trim(),
+                  'birthDate': _formatDate(child.birthDate),
+                  'gender': switch (child.gender) {
+                    ChildGender.male => 'male',
+                    ChildGender.female => 'female',
+                    ChildGender.unspecified => 'unspecified',
+                  },
+                },
+            ],
+            'privacyConsentAccepted': true,
+            'privacyConsentVersion': privacyConsentVersion,
+            // Separate parent/guardian consent, only when children are submitted.
+            if (childConsentVersion != null && children.isNotEmpty) ...{
+              'guardianConfirmed': true,
+              'childConsentAccepted': true,
+              'childConsentVersion': childConsentVersion,
             },
-          },
-      ],
-      'privacyConsentAccepted': true,
-      'privacyConsentVersion': privacyConsentVersion,
-      // Separate parent/guardian consent, only when children are submitted.
-      if (childConsentVersion != null && children.isNotEmpty) ...{
-        'guardianConfirmed': true,
-        'childConsentAccepted': true,
-        'childConsentVersion': childConsentVersion,
-      },
-    };
+          };
     return _authorized(
       perform: (session) => _apiClient.postJson(
         '/onboarding/complete',

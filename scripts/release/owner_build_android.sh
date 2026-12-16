@@ -80,6 +80,7 @@ ask MOBILE_API_BASE_URL "API base URL (https)"
 ask MOBILE_PRIVACY_POLICY_URL "Hosted privacy policy URL (https)"
 ask MOBILE_PRIVACY_CONSENT_VERSION "Approved consent version (from legal, not a draft)"
 ask MOBILE_TERMS_URL "Approved Terms of Use URL (https, RU)"
+ask MOBILE_TERMS_VERSION "Approved Terms version (must match the server Legal 2.3 document set)"
 export MOBILE_FAMILY_ENABLED="${MOBILE_FAMILY_ENABLED:-false}"
 if [[ "$MOBILE_FAMILY_ENABLED" == "true" ]]; then
   ask MOBILE_CHILD_CONSENT_VERSION "Approved child-data (parent/guardian) consent version (from legal, not a draft)"

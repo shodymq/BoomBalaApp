@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../profile/domain/profile_update_payload.dart';
-import '../../../../app/di/service_registry.dart';
 
 import 'package:flutter/material.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
@@ -21,7 +19,7 @@ import '../controllers/mobile_auth_controller.dart';
 import 'phone_v2_texts.dart';
 import 'phone_v2_widgets.dart';
 
-enum PhoneV2Step { phone, gateway, signIn, create, resume }
+enum PhoneV2Step { age, phone, gateway, signIn, create, resume }
 
 /// Auth V2 (phone + password) flow: Phone Entry -> universal Password Gateway
 /// -> Enter Password / Create Password / Resume. Shown only behind
@@ -68,7 +66,9 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   bool _terms = false;
   final _lastName = TextEditingController();
   final _firstName = TextEditingController();
-  final _middleName = TextEditingController();
+  final _patronymic = TextEditingController();
+  bool _patronymicAbsent = false;
+  bool _documentsOutdated = false;
   bool _showPassword = false;
   Timer? _cooldownTimer;
   int _cooldown = 0;
@@ -101,7 +101,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     _handle.dispose();
     _lastName.dispose();
     _firstName.dispose();
-    _middleName.dispose();
+    _patronymic.dispose();
     super.dispose();
   }
 
@@ -155,40 +155,54 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   }
 
   bool get _namesValid =>
-      _lastName.text.trim().isNotEmpty && _firstName.text.trim().isNotEmpty;
+      _lastName.text.trim().isNotEmpty &&
+      _firstName.text.trim().isNotEmpty &&
+      (_patronymicAbsent || _patronymic.text.trim().isNotEmpty);
 
   bool get _createReady =>
       _passwordValid && _consent && _adult && _terms && _namesValid;
 
+  /// Legal 2.3 wire contract (`POST /auth/phone/password/register`, strict
+  /// JSON, one request, no pre-submit transport of the entered data). The
+  /// server owns document hashes and timestamps; the client sends only the
+  /// approved version pair and the locale in which Consent A was shown.
+  Map<String, Object?> _legalExtras() {
+    final patronymic = _patronymicAbsent ? null : _patronymic.text.trim();
+    return {
+      'givenName': _firstName.text.trim(),
+      'familyName': _lastName.text.trim(),
+      'patronymic': patronymic,
+      'patronymicAbsent': _patronymicAbsent,
+      'adultConfirmed': true,
+      'consentAccepted': true,
+      'termsAccepted': true,
+      'consentLocale': AppL10n.of(context).isKk ? 'kk' : 'ru',
+      'termsVersion': AppEnvironment.termsVersion,
+    };
+  }
+
   Future<void> _create() async {
     if (!_canSubmit || !_createReady) return;
-    final last = _lastName.text.trim();
-    final first = _firstName.text.trim();
-    final middle = _middleName.text.trim();
     final ok = await _c.registerWithPhonePassword(
       phone: _phone.text,
       password: _password.text,
       consentVersion: widget.consentVersion,
-      extras: AppEnvironment.registrationExtendedContract
-          ? {
-              'lastName': last,
-              'firstName': first,
-              if (middle.isNotEmpty) 'middleName': middle,
-              'adultConfirmed': true,
-              'termsVersion': AppEnvironment.termsVersion,
-            }
-          : null,
+      extras: _legalExtras(),
     );
-    if (ok && !AppEnvironment.registrationExtendedContract) {
-      // Current contract: names go through the existing profile endpoint.
-      // Best effort; the user can edit them later in the profile.
-      unawaited(
-        ServiceRegistry.profileRepository.updateProfile(
-          ProfileUpdatePayload(firstName: first, lastName: last),
-        ),
-      );
+    if (ok) {
+      if (mounted) _password.clear();
+      return;
     }
-    if (ok && mounted) _password.clear();
+    if (_c.phonePasswordError?.code == 'consent_outdated') {
+      // The approved document pair changed: refresh it and make the user
+      // accept both documents again (never reuse a stale acceptance).
+      setState(() {
+        _consent = false;
+        _terms = false;
+        _documentsOutdated = true;
+      });
+      await _c.loadPhoneV2Config();
+    }
   }
 
   Future<void> _openLegal(bool privacy) async {
@@ -275,6 +289,8 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       );
     }
     switch (_step) {
+      case PhoneV2Step.age:
+        return _buildAge(context);
       case PhoneV2Step.phone:
         return _buildPhone(context);
       case PhoneV2Step.gateway:
@@ -289,6 +305,31 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   }
 
   // ---- Phone entry -----------------------------------------------------------
+
+  Widget _buildAge(BuildContext context) {
+    final l = AppL10n.of(context);
+    return PhoneV2Scaffold(
+      title: l.t('Только для взрослых', 'Тек ересектерге арналған'),
+      subtitle: l.t(
+        'Приложение предназначено для пользователей от 18 лет.',
+        'Қолданба 18 жастан асқан пайдаланушыларға арналған.',
+      ),
+      children: [
+        _checkRow(
+          key: const ValueKey('v2-age-gate'),
+          value: _adult,
+          onChanged: (v) => setState(() => _adult = v),
+          text: l.t('Мне исполнилось 18 лет', 'Мен 18 жасқа толдым'),
+        ),
+        const SizedBox(height: SK.s4),
+        PhoneV2PrimaryButton(
+          key: const ValueKey('v2-age-continue'),
+          label: l.t('Продолжить', 'Жалғастыру'),
+          onPressed: _adult ? () => _go(PhoneV2Step.phone) : null,
+        ),
+      ],
+    );
+  }
 
   Widget _buildPhone(BuildContext context) {
     final l = AppL10n.of(context);
@@ -576,16 +617,26 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           autofillHints: const [AutofillHints.givenName],
           onChanged: (_) => setState(() {}),
         ),
-        if (AppEnvironment.registrationExtendedContract) ...[
-          const SizedBox(height: SK.s2),
-          AppTextField(
-            key: const ValueKey('v2-middle-name'),
-            controller: _middleName,
-            label: l.t('Отчество (если есть)', 'Әкесінің аты (бар болса)'),
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
+        const SizedBox(height: SK.s2),
+        AppTextField(
+          key: const ValueKey('v2-patronymic'),
+          controller: _patronymic,
+          label: l.t('Отчество', 'Әкесінің аты'),
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+        ),
+        _checkRow(
+          key: const ValueKey('v2-patronymic-absent'),
+          value: _patronymicAbsent,
+          onChanged: (v) => setState(() {
+            _patronymicAbsent = v;
+            if (v) _patronymic.clear();
+          }),
+          text: l.t(
+            'Нет отчества по документу',
+            'Құжат бойынша әкесінің аты жоқ',
           ),
-        ],
+        ),
         const SizedBox(height: SK.s3),
         _passwordField(l, creating: true, onSubmit: _create),
         const SizedBox(height: SK.s2),
@@ -615,12 +666,13 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
           ),
         ],
         const SizedBox(height: SK.s4),
-        _checkRow(
-          key: const ValueKey('v2-adult'),
-          value: _adult,
-          onChanged: (v) => setState(() => _adult = v),
-          text: l.t('Мне исполнилось 18 лет', 'Мен 18 жасқа толдым'),
-        ),
+        if (!_adult)
+          _checkRow(
+            key: const ValueKey('v2-adult'),
+            value: _adult,
+            onChanged: (v) => setState(() => _adult = v),
+            text: l.t('Мне исполнилось 18 лет', 'Мен 18 жасқа толдым'),
+          ),
         _checkRow(
           key: const ValueKey('v2-consent'),
           value: _consent,
@@ -647,7 +699,19 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
               : l.t('Пользовательское соглашение', 'Пайдаланушы келісімі'),
           onLink: () => _openLegal(false),
         ),
-        if (error != null) error,
+        if (_documentsOutdated)
+          Padding(
+            key: const ValueKey('v2-documents-outdated'),
+            padding: const EdgeInsets.only(top: SK.s3),
+            child: PhoneV2ErrorText(
+              l.t(
+                'Документы обновились. Прочитайте и примите их заново.',
+                'Құжаттар жаңарды. Оларды қайта оқып, қабылдаңыз.',
+              ),
+            ),
+          ),
+        if (error != null && _c.phonePasswordError?.code != 'consent_outdated')
+          error,
         const SizedBox(height: SK.s4),
         PhoneV2PrimaryButton(
           key: const ValueKey('v2-create-submit'),

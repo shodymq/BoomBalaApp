@@ -328,18 +328,22 @@ abstract final class AppEnvironment {
   );
 
   /// Version of the Terms of Use the user accepts at registration.
-  static const termsVersion = String.fromEnvironment(
+  static const _termsVersionRequested = String.fromEnvironment(
     'MOBILE_TERMS_VERSION',
     defaultValue: '',
   );
 
-  /// The backend accepts first/last/middle name, `adultConfirmed` and
-  /// `termsVersion` on `/register`. OFF until Jarvis confirms the contract
-  /// (the current endpoint rejects unknown fields).
-  static const registrationExtendedContract = bool.fromEnvironment(
-    'MOBILE_REG_EXTENDED_CONTRACT',
-    defaultValue: false,
-  );
+  static String? _termsVersionTestOverride;
+
+  static String get termsVersion =>
+      _termsVersionTestOverride ?? _termsVersionRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set termsVersionTestOverride(String? value) {
+    if (kReleaseMode) return;
+    _termsVersionTestOverride = value;
+  }
 
   static String legalUrl({required bool privacy, required bool kk}) {
     final ru = (privacy ? privacyPolicyUrl : termsUrl).trim();

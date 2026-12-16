@@ -1,0 +1,59 @@
+[
+  {
+    "scenario": "ru_absent",
+    "method": "POST",
+    "path": "/api/v1/mobile/auth/phone/password/register",
+    "body": {
+      "phone": "+77050000001",
+      "password": "<synthetic-redacted>",
+      "consentVersion": "consentA-2.3",
+      "givenName": "Синтетик",
+      "familyName": "Пример",
+      "patronymic": null,
+      "patronymicAbsent": true,
+      "adultConfirmed": true,
+      "consentAccepted": true,
+      "termsAccepted": true,
+      "consentLocale": "ru",
+      "termsVersion": "terms-2.3"
+    }
+  },
+  {
+    "scenario": "kk_patronymic",
+    "method": "POST",
+    "path": "/api/v1/mobile/auth/phone/password/register",
+    "body": {
+      "phone": "+77050000001",
+      "password": "<synthetic-redacted>",
+      "consentVersion": "consentA-2.3",
+      "givenName": "Синтетик",
+      "familyName": "Пример",
+      "patronymic": "Тестовна",
+      "patronymicAbsent": false,
+      "adultConfirmed": true,
+      "consentAccepted": true,
+      "termsAccepted": true,
+      "consentLocale": "kk",
+      "termsVersion": "terms-2.3"
+    }
+  },
+  {
+    "scenario": "consent_outdated",
+    "method": "POST",
+    "path": "/api/v1/mobile/auth/phone/password/register",
+    "body": {
+      "phone": "+77050000001",
+      "password": "<synthetic-redacted>",
+      "consentVersion": "consentA-2.3",
+      "givenName": "Синтетик",
+      "familyName": "Пример",
+      "patronymic": null,
+      "patronymicAbsent": true,
+      "adultConfirmed": true,
+      "consentAccepted": true,
+      "termsAccepted": true,
+      "consentLocale": "ru",
+      "termsVersion": "terms-2.3"
+    }
+  }
+]

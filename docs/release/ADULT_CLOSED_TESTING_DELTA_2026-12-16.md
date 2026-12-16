@@ -6,7 +6,7 @@ Nothing is merged, uploaded or published. Legal texts are drafts until the owner
 ## 1. What changed in the app
 | Area | Change | Flag (dart-define, default) |
 |---|---|---|
-| Registration | Last name, first name (required); middle name (only with extended contract); checkboxes: **18+**, **Consent A (personal data)** with link, **Terms** with link. Submit stays disabled until all are set | `MOBILE_REG_EXTENDED_CONTRACT=false` |
+| Registration | Last name, first name (required); patronymic or an explicit "no patronymic in the document" toggle; checkboxes: **18+**, **Consent A (personal data)** with link, **Terms** with link. Submit stays disabled until all are set | — |
 | Legal links | Privacy policy and Terms open in the system browser; RU URL, KK URL when given. No link shown when no URL is configured | `MOBILE_PRIVACY_POLICY_URL[_KK]`, `MOBILE_TERMS_URL[_KK]`, `MOBILE_TERMS_VERSION` |
 | Family module | Child profiles on Home/Profile, child step in onboarding (now 2 steps: name, consent), children loading: all off | `MOBILE_FAMILY_ENABLED=false` |
 | Birthday lead | Home lead card, "Заявка на праздник" button, request forms: off (code default is now `false`) | `MOBILE_REQUEST_FORMS_ENABLED=false` |

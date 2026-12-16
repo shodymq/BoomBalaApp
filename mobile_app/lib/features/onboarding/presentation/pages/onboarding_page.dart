@@ -113,6 +113,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
     setState(() => _error = null);
 
     if (_step == 0) {
+      if (!AppEnvironment.familyEnabled) {
+        // Adult flow: nothing more to collect (name and acceptances were
+        // sent with the registration); just complete onboarding.
+        _submit();
+        return;
+      }
       setState(() => _step = 1);
       return;
     }
@@ -170,7 +176,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   Future<void> _submit() async {
-    if (!_consentAccepted) {
+    if (AppEnvironment.familyEnabled && !_consentAccepted) {
       setState(
         () => _error = AppL10n.of(context).t(
           'Подтвердите согласие, чтобы продолжить.',

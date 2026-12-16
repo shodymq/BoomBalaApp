@@ -392,7 +392,7 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
                                                   initialStep:
                                                       _auth.sessionDisplaced
                                                           ? PhoneV2Step.resume
-                                                          : PhoneV2Step.phone,
+                                                          : PhoneV2Step.age,
                                                 ),
                                               ),
                                             ),

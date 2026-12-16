@@ -64,6 +64,35 @@ void main() {
     expect(onboarding.status, OnboardingStatus.complete);
   });
 
+  testWidgets(
+      'adult CT: Continue completes onboarding with no name or second consent',
+      (tester) async {
+    AppEnvironment.familyTestOverride = false;
+    final auth = MobileAuthController(repository: _UnusedAuthRepository());
+    final onboarding = OnboardingController(
+      authController: auth,
+      repository: _FakeOnboardingRepository(),
+    );
+    await auth.loginWithEmail(email: 'a@example.com', password: 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {AppRoutes.home: (_) => const Scaffold(body: Text('Home'))},
+        home: OnboardingPage(controller: onboarding),
+        builder: (context, child) => SKTheme(
+          dark: false,
+          colors: SKColorScheme.light(),
+          child: child!,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Продолжить'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+    expect(onboarding.status, OnboardingStatus.complete);
+  });
+
   testWidgets('onboarding offers a confirmed way to sign out', (
     tester,
   ) async {

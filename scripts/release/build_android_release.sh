@@ -47,6 +47,7 @@ if [[ "$MOBILE_FAMILY_ENABLED" != "true" ]]; then
   export MOBILE_CHILD_CONSENT_VERSION="${MOBILE_CHILD_CONSENT_VERSION:-family-off}"
 fi
 [[ -n "${MOBILE_TERMS_URL:-}" ]] || { echo "missing environment variable: MOBILE_TERMS_URL (approved Terms of Use URL)" >&2; exit 2; }
+[[ -n "${MOBILE_TERMS_VERSION:-}" ]] || { echo "missing environment variable: MOBILE_TERMS_VERSION (approved Terms version; must equal the server release document pair)" >&2; exit 2; }
 
 missing=0
 for v in MOBILE_API_BASE_URL MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_CONSENT_VERSION MOBILE_CHILD_CONSENT_VERSION \
@@ -112,7 +113,6 @@ flutter build appbundle --release \
   --dart-define=MOBILE_TERMS_URL_KK="${MOBILE_TERMS_URL_KK:-}" \
   --dart-define=MOBILE_PRIVACY_POLICY_URL_KK="${MOBILE_PRIVACY_POLICY_URL_KK:-}" \
   --dart-define=MOBILE_TERMS_VERSION="${MOBILE_TERMS_VERSION:-}" \
-  --dart-define=MOBILE_REG_EXTENDED_CONTRACT="${MOBILE_REG_EXTENDED_CONTRACT:-false}" \
   --dart-define=MOBILE_FAMILY_ENABLED="$MOBILE_FAMILY_ENABLED" \
   --dart-define=MOBILE_LOYALTY_VISIBLE=false \
   --dart-define=MOBILE_DELETE_ACCOUNT_URL="${MOBILE_DELETE_ACCOUNT_URL:-}" \

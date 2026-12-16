@@ -38,6 +38,13 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
   int calls = 0;
   final log = <String>[];
 
+  /// Captured request body parts of the last `register` call.
+  Map<String, Object?>? lastExtras;
+  String? lastConsentVersion;
+
+  /// Fails only the next register call (e.g. 409 `consent_outdated`).
+  PhonePasswordException? registerFailOnce;
+
   Future<void> _enter(String what) async {
     calls++;
     log.add(what);
@@ -59,7 +66,14 @@ class FakePhonePasswordRepository implements PhonePasswordRepository {
     required String consentVersion,
     Map<String, Object?>? extras,
   }) async {
+    lastConsentVersion = consentVersion;
+    lastExtras = extras;
     await _enter('register:$phone');
+    final once = registerFailOnce;
+    if (once != null) {
+      registerFailOnce = null;
+      throw once;
+    }
     return PhonePasswordRegistration(
       session: v2Session(),
       recoveryHandle: handleToReturn,

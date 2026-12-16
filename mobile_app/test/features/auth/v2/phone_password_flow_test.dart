@@ -63,7 +63,12 @@ Future<void> _pump(
 Future<void> _acceptCreate(WidgetTester tester) async {
   await tester.enterText(find.byKey(const ValueKey('v2-last-name')), 'Тестов');
   await tester.enterText(find.byKey(const ValueKey('v2-first-name')), 'Тест');
-  for (final k in ['v2-adult', 'v2-consent', 'v2-terms']) {
+  for (final k in [
+    'v2-patronymic-absent',
+    'v2-adult',
+    'v2-consent',
+    'v2-terms',
+  ]) {
     await tester.ensureVisible(find.byKey(ValueKey(k)));
     await tester.tap(find.byKey(ValueKey(k)));
     await tester.pump();
@@ -72,6 +77,141 @@ Future<void> _acceptCreate(WidgetTester tester) async {
 }
 
 void main() {
+  group('Legal 2.3 registration wire', () {
+    // Exact contract (issue #11 comment 7749128705; backend
+    // adult_consent.py AdultActions): strict keys, patronymic null + absent
+    // flag, three literal-true acceptances, ru|kk locale, document versions.
+    const wireKeys = {
+      'givenName',
+      'familyName',
+      'patronymic',
+      'patronymicAbsent',
+      'adultConfirmed',
+      'consentAccepted',
+      'termsAccepted',
+      'consentLocale',
+      'termsVersion',
+    };
+
+    testWidgets('age gate comes before phone entry and gates Continue',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env, step: PhoneV2Step.age);
+      expect(find.byKey(const ValueKey('v2-phone')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('v2-age-continue')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('v2-phone')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('v2-age-gate')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('v2-age-continue')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-phone')), findsOneWidget);
+      expect(env.repo.calls, 0, reason: 'nothing sent before submit');
+    });
+
+    testWidgets('no patronymic: null + patronymicAbsent true', (tester) async {
+      final env = _Env();
+      await _pump(tester, env, step: PhoneV2Step.create, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await _acceptCreate(tester);
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      final body = env.repo.lastExtras!;
+      expect(body.keys.toSet(), wireKeys);
+      expect(body['givenName'], 'Тест');
+      expect(body['familyName'], 'Тестов');
+      expect(body['patronymic'], isNull);
+      expect(body.containsKey('patronymic'), isTrue,
+          reason: 'explicit null, not omitted');
+      expect(body['patronymicAbsent'], isTrue);
+      expect(body['adultConfirmed'], isTrue);
+      expect(body['consentAccepted'], isTrue);
+      expect(body['termsAccepted'], isTrue);
+      expect(body['consentLocale'], 'ru');
+      expect(env.repo.lastConsentVersion, 'v1-test');
+    });
+
+    testWidgets('with patronymic: text + absent false; kk locale',
+        (tester) async {
+      final env = _Env();
+      await _pump(tester, env,
+          step: PhoneV2Step.create,
+          phone: '+77011234567',
+          locale: const Locale('kk'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.enterText(find.byKey(const ValueKey('v2-last-name')), 'А');
+      await tester.enterText(find.byKey(const ValueKey('v2-first-name')), 'Б');
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-patronymic')), 'Ивановна');
+      for (final k in ['v2-adult', 'v2-consent', 'v2-terms']) {
+        await tester.ensureVisible(find.byKey(ValueKey(k)));
+        await tester.tap(find.byKey(ValueKey(k)));
+        await tester.pump();
+      }
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      final body = env.repo.lastExtras!;
+      expect(body.keys.toSet(), wireKeys);
+      expect(body['patronymic'], 'Ивановна');
+      expect(body['patronymicAbsent'], isFalse);
+      expect(body['consentLocale'], 'kk');
+    });
+
+    testWidgets('patronymic required unless explicitly absent', (tester) async {
+      final env = _Env();
+      await _pump(tester, env, step: PhoneV2Step.create, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await tester.enterText(find.byKey(const ValueKey('v2-last-name')), 'А');
+      await tester.enterText(find.byKey(const ValueKey('v2-first-name')), 'Б');
+      for (final k in ['v2-adult', 'v2-consent', 'v2-terms']) {
+        await tester.ensureVisible(find.byKey(ValueKey(k)));
+        await tester.tap(find.byKey(ValueKey(k)));
+        await tester.pump();
+      }
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pump();
+      expect(env.repo.calls, 0);
+    });
+
+    testWidgets('409 consent_outdated clears Consent A and Terms',
+        (tester) async {
+      final env = _Env();
+      env.repo.registerFailOnce =
+          const PhonePasswordException('consent_outdated', statusCode: 409);
+      await _pump(tester, env, step: PhoneV2Step.create, phone: '+77011234567');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
+      await _acceptCreate(tester);
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      expect(env.controller.isAuthenticated, isFalse);
+      expect(
+          find.byKey(const ValueKey('v2-documents-outdated')), findsOneWidget);
+      bool checked(String k) =>
+          tester.widget<Checkbox>(find.byKey(ValueKey(k))).value ?? false;
+      expect(checked('v2-consent'), isFalse);
+      expect(checked('v2-terms'), isFalse);
+      // Accepting again re-enables submit and the retry succeeds.
+      for (final k in ['v2-consent', 'v2-terms']) {
+        await tester.ensureVisible(find.byKey(ValueKey(k)));
+        await tester.tap(find.byKey(ValueKey(k)));
+        await tester.pump();
+      }
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.tap(find.byKey(const ValueKey('v2-create-submit')));
+      await tester.pumpAndSettle();
+      expect(env.repo.log.where((e) => e.startsWith('register:')).length, 2);
+    });
+  });
+
   group('phone entry', () {
     testWidgets('mask is applied and Continue needs a valid KZ number',
         (tester) async {
