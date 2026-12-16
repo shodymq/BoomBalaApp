@@ -124,7 +124,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 20),
                   Text(l.t('До скорой встречи!', 'Көріскенше!'),
                       textAlign: TextAlign.center,
-                      style: figmaText(28, 34, figmaPurple)),
+                      style: figmaText(28, 34,
+                          figmaIsDark(page) ? figmaDarkHeading : figmaPurple)),
                   const SizedBox(height: 20),
                   Text(
                       l.t('Вы сможете снова войти в свой аккаунт.',
@@ -143,11 +144,25 @@ class _ProfilePageState extends State<ProfilePage> {
                     label: l.logout,
                     purple: true,
                     onPressed: () => Navigator.of(page).pop(true)),
-                TextButton(
-                    onPressed: () => Navigator.of(page).pop(false),
-                    child: Text(l.t('Остаться', 'Қалу'),
-                        style:
-                            figmaText(16, 22, figmaColor(context, figmaInk)))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(page).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: figmaSurface(page),
+                        side: const BorderSide(
+                            color: Color(0xffd9ccf5), width: 1.5),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18)),
+                      ),
+                      child: Text(l.t('Остаться', 'Қалу'),
+                          style: figmaText(18, 24, figmaColor(page, figmaInk))),
+                    ),
+                  ),
+                ),
                 SizedBox(height: MediaQuery.paddingOf(page).bottom + 12),
               ],
             ),
@@ -285,7 +300,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 style: figmaText(16, 22, figmaColor(context, figmaInk),
                     weight: 400),
                 decoration: figmaFieldDecoration(page,
-                    hint: l.firstName, error: _controller.firstNameError),
+                    hint: l.firstName,
+                    highlighted: true,
+                    error: _controller.firstNameError),
                 onChanged: _controller.updateFirstName,
                 textCapitalization: TextCapitalization.words,
               ),
@@ -330,11 +347,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   onPressed: _controller.isUploadingAvatar
                       ? null
                       : _pickAndUploadAvatar,
-                  child: Text(l.t('Изменить фото', 'Фотоны өзгерту'))),
+                  child: Text(l.t('Изменить фото', 'Фотоны өзгерту'),
+                      style: figmaText(16, 22,
+                          figmaIsDark(page) ? figmaDarkHeading : figmaPurple))),
               if (_controller.profile?.hasAvatar ?? false)
                 TextButton(
                     onPressed: _handleDeleteAvatar,
-                    child: Text(l.t('Удалить фото', 'Фотоны жою'))),
+                    child: Text(l.t('Удалить фото', 'Фотоны жою'),
+                        style: figmaText(16, 22, const Color(0xffbd2860)))),
               if (_controller.errorMessage != null)
                 Text(_controller.errorMessage!,
                     style: const TextStyle(color: Colors.red)),
@@ -342,7 +362,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 TextButton(
                     onPressed:
                         _controller.canSave ? () => _saveProfile(page) : null,
-                    child: Text(l.save)),
+                    child: Text(l.save,
+                        style: figmaText(
+                            16,
+                            22,
+                            figmaIsDark(page)
+                                ? figmaDarkHeading
+                                : figmaPurple))),
             ],
           ),
         );
@@ -537,28 +563,33 @@ class _ProfilePageState extends State<ProfilePage> {
     final l = AppL10n.of(context);
     final selected = await showModalBottomSheet<String>(
       context: context,
-      showDragHandle: true,
+      backgroundColor:
+          figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              minTileHeight: 52,
-              title: Text(l.langRu),
-              trailing: _settingsController.locale == 'ru'
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop('ru'),
-            ),
-            ListTile(
-              minTileHeight: 52,
-              title: Text(l.langKk),
-              trailing: _settingsController.locale == 'kk'
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop('kk'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.language,
+                  style: figmaText(22, 28, figmaColor(context, figmaInk))),
+              const SizedBox(height: 16),
+              for (final option in [('ru', l.langRu), ('kk', l.langKk)])
+                FigmaRow(
+                  title: option.$2,
+                  trailing: _settingsController.locale == option.$1
+                      ? Icon(Icons.check_rounded,
+                          color: figmaIsDark(context)
+                              ? figmaDarkHeading
+                              : figmaPurple)
+                      : const SizedBox(width: 32),
+                  onTap: () => Navigator.of(sheetContext).pop(option.$1),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -569,28 +600,39 @@ class _ProfilePageState extends State<ProfilePage> {
     final l = AppL10n.of(context);
     final selected = await showModalBottomSheet<ThemeMode>(
       context: context,
-      showDragHandle: true,
+      backgroundColor:
+          figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              minTileHeight: 52,
-              title: Text(l.themeLight),
-              trailing: !_settingsController.isDark
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop(ThemeMode.light),
-            ),
-            ListTile(
-              minTileHeight: 52,
-              title: Text(l.themeDark),
-              trailing: _settingsController.isDark
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop(ThemeMode.dark),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.theme,
+                  style: figmaText(22, 28, figmaColor(context, figmaInk))),
+              const SizedBox(height: 16),
+              for (final option in [
+                (ThemeMode.light, l.themeLight),
+                (ThemeMode.dark, l.themeDark),
+              ])
+                FigmaRow(
+                  title: option.$2,
+                  trailing: (_settingsController.isDark
+                              ? ThemeMode.dark
+                              : ThemeMode.light) ==
+                          option.$1
+                      ? Icon(Icons.check_rounded,
+                          color: figmaIsDark(context)
+                              ? figmaDarkHeading
+                              : figmaPurple)
+                      : const SizedBox(width: 32),
+                  onTap: () => Navigator.of(sheetContext).pop(option.$1),
+                ),
+            ],
+          ),
         ),
       ),
     );

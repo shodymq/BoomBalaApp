@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" {
+        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "bell" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -233,10 +233,57 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await enter("violet comet fern 2048", x: Int(size.width / 2), y: 435)
         try await submit(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
         try await snapshot("home")
+        if mode == "family-extra" {
+            try await tap("Профиль")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Өңдеу" : "Редактировать")
+            try await verify(kk ? "Тегі" : "Фамилия")
+            try await snapshot("profile-edit")
+            try await tap("Назад")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Тақырып" : "Тема")
+            try await snapshot("theme")
+            try await tap(theme == "dark" ? (kk ? "Күңгірт" : "Тёмная") : (kk ? "Ашық" : "Светлая"))
+            try await tap("Назад")
+            try await verify(kk ? "Профиль" : "Профиль")
+            try await tap(kk ? "Басты бет" : "Главная")
+            try await tap(kk ? "Хабарландырулар" : "Уведомления")
+            try await verify(kk ? "Әзірге жаңалық жоқ" : "Пока ничего нового")
+            try await snapshot("notifications")
+            try await tap("Назад")
+            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            return
+        }
+        if mode == "family" {
+            try await tap(kk ? "Профиль" : "Профиль")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await snapshot("profile")
+            try await tap(kk ? "Менің отбасым" : "Моя семья")
+            try await verify(kk ? "Бала қосу" : "Добавить ребёнка")
+            try await snapshot("family")
+            try await tap(kk ? "Бала қосу" : "Добавить ребёнка")
+            try await verify(kk ? "Баланың аты" : "Имя ребёнка")
+            try await snapshot("child-add")
+            try await tap("Назад")
+            try await verify(kk ? "Бала қосу" : "Добавить ребёнка")
+            try await tap("Назад")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Параметрлер" : "Настройки")
+            try await verify(kk ? "Тіл" : "Язык")
+            try await snapshot("settings")
+            try await tap(kk ? "Тіл" : "Язык")
+            try await snapshot("language")
+            try await tap(kk ? "Қазақша" : "Русский")
+            try await verify(kk ? "Тақырып" : "Тема")
+            try await tap("Назад")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            return
+        }
         if mode == "capture" { return }
         if mode == "bell" {
             try await tap(kk ? "Хабарландырулар" : "Уведомления")
-            try await verify(kk ? "Хабарландырулар" : "Уведомления")
+            try await verify(kk ? "Әзірге жаңалық жоқ" : "Пока ничего нового")
             try await snapshot("notifications")
             try await tap("Назад")
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")

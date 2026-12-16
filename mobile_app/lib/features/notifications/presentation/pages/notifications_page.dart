@@ -181,7 +181,7 @@ class _NotificationCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: const Color(0xfffafafa),
+        color: figmaSurface(context),
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -202,16 +202,23 @@ class _NotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(dateLabel,
-                        style: figmaText(13, 18, figmaMuted, nunito: true)),
+                        style: figmaText(
+                            13, 18, figmaColor(context, figmaMuted),
+                            nunito: true)),
                     Text(typeLabel,
-                        style: figmaText(13, 18, figmaMuted, nunito: true)),
+                        style: figmaText(
+                            13, 18, figmaColor(context, figmaMuted),
+                            nunito: true)),
                     const SizedBox(height: 8),
                     Text(item.title,
-                        style: figmaText(18, 24, figmaInk, nunito: true)),
+                        style: figmaText(18, 24, figmaColor(context, figmaInk),
+                            nunito: true)),
                     if (item.description?.trim().isNotEmpty ?? false) ...[
                       const SizedBox(height: 8),
                       Text(item.description!.trim(),
-                          style: figmaText(15, 21, figmaMuted, nunito: true)),
+                          style: figmaText(
+                              15, 21, figmaColor(context, figmaMuted),
+                              nunito: true)),
                     ],
                   ],
                 ),
@@ -244,13 +251,15 @@ class FigmaScreenEmptyNotifications extends StatelessWidget {
                 const SizedBox(height: 20),
                 Text(l.t('Пока ничего нового', 'Әзірге жаңалық жоқ'),
                     textAlign: TextAlign.center,
-                    style: figmaText(28, 34, figmaPurple)),
+                    style: figmaText(28, 34,
+                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
                 const SizedBox(height: 20),
                 Text(
                     l.t('Здесь появятся новости и напоминания.',
                         'Жаңалықтар мен еске салулар осында шығады.'),
                     textAlign: TextAlign.center,
-                    style: figmaText(16, 22, figmaMuted, weight: 400)),
+                    style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                        weight: 400)),
               ],
             ),
           ),

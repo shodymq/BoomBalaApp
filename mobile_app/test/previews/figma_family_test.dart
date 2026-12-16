@@ -66,6 +66,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Выбрать'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Девочка'));
+    await tester.tap(find.text('Девочка'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Добавить ребёнка').last);
     await tester.pumpAndSettle();
     expect(find.text('Подтвердите согласие, чтобы добавить ребёнка.'),
@@ -75,6 +78,7 @@ void main() {
     await tester.tap(find.text('Добавить ребёнка').last);
     await tester.pumpAndSettle();
     expect(repository.children.single.name, 'Амина');
+    expect(repository.children.single.gender, ChildGender.female);
     expect(controller.children.single.name, 'Амина');
   });
 
@@ -143,6 +147,16 @@ void main() {
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
     await _capture(tester, 'settings');
+    await tester.tap(find.text('Язык'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Қазақша'));
+    await tester.pumpAndSettle();
+    expect(settings.locale, 'kk');
+    await tester.tap(find.text('Тема'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Тёмная'));
+    await tester.pumpAndSettle();
+    expect(settings.themeMode, ThemeMode.dark);
     await tester.tap(find.bySemanticsLabel('Назад'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Выйти из аккаунта'));
@@ -207,6 +221,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
       object.markNeedsPaint();
       object.visitChildren(repaint);
     }
+
     repaint(boundary);
     await tester.pump();
     await tester.runAsync(() async {

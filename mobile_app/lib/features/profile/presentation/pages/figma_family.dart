@@ -187,6 +187,47 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
       helpText: l.datePickerHelpText,
       cancelText: l.datePickerCancel,
       confirmText: l.datePickerConfirm,
+      builder: (context, child) {
+        final dark = figmaIsDark(context);
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+                  primary: figmaPurple,
+                  surface: figmaSurface(context),
+                  onSurface: figmaColor(context, figmaInk),
+                ),
+            datePickerTheme: DatePickerThemeData(
+              backgroundColor: figmaSurface(context),
+              surfaceTintColor: Colors.transparent,
+              headerBackgroundColor: figmaPurple,
+              headerForegroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24)),
+              headerHelpStyle: figmaText(14, 20, Colors.white, nunito: true),
+              headerHeadlineStyle: figmaText(28, 34, Colors.white),
+              dayStyle: figmaText(16, 22, figmaColor(context, figmaInk),
+                  weight: 500, nunito: true),
+              yearStyle: figmaText(16, 22, figmaColor(context, figmaInk),
+                  weight: 500, nunito: true),
+              dayForegroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Colors.white
+                      : dark
+                          ? figmaDarkHeading
+                          : figmaInk),
+              dayBackgroundColor: WidgetStateProperty.resolveWith((states) =>
+                  states.contains(WidgetState.selected)
+                      ? figmaPurple
+                      : Colors.transparent),
+            ),
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(
+                  foregroundColor: dark ? figmaDarkHeading : figmaPurple),
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (date != null && mounted) setState(() => _date = date);
   }
@@ -218,14 +259,20 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(l.confirmDeleteChild),
+        backgroundColor: figmaSurface(context),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(l.confirmDeleteChild,
+            style: figmaText(20, 26, figmaColor(context, figmaInk))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: Text(l.cancel)),
+              child: Text(l.cancel,
+                  style: figmaText(16, 22, figmaColor(context, figmaMuted)))),
           TextButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(l.delete)),
+              child: Text(l.delete,
+                  style: figmaText(16, 22, const Color(0xffbd2860)))),
         ],
       ),
     );
@@ -294,8 +341,12 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
                         : null),
                 child: Text(_date == null ? 'ДД.ММ.ГГГГ' : _dateLabel(_date!),
                     style: figmaText(
-                        16, 24, _date == null ? figmaMuted : figmaInk,
-                        weight: 500, nunito: true)),
+                        16,
+                        24,
+                        figmaColor(
+                            context, _date == null ? figmaMuted : figmaInk),
+                        weight: 500,
+                        nunito: true)),
               ),
             ),
             const SizedBox(height: 24),
@@ -307,35 +358,72 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
                       weight: 500, nunito: true)),
               const SizedBox(height: 12),
             ],
-            DropdownButton<ChildGender>(
-              value: _gender,
-              isExpanded: true,
-              items: [
-                DropdownMenuItem(
-                    value: ChildGender.unspecified,
-                    child: Text(l.t('Пол не указан', 'Жынысы көрсетілмеген'))),
-                DropdownMenuItem(
-                    value: ChildGender.male, child: Text(l.genderBoy)),
-                DropdownMenuItem(
-                    value: ChildGender.female, child: Text(l.genderGirl)),
+            Text(l.t('Пол · необязательно', 'Жынысы · міндетті емес'),
+                style: figmaText(14, 20, figmaColor(context, figmaInk),
+                    weight: 600, nunito: true)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in [
+                  (ChildGender.unspecified, l.t('Не указан', 'Көрсетілмеген')),
+                  (ChildGender.male, l.genderBoy),
+                  (ChildGender.female, l.genderGirl),
+                ])
+                  ChoiceChip(
+                    label: Text(option.$2,
+                        style: figmaText(
+                            14,
+                            20,
+                            _gender == option.$1
+                                ? Colors.white
+                                : figmaColor(context, figmaInk),
+                            weight: 600,
+                            nunito: true)),
+                    selected: _gender == option.$1,
+                    showCheckmark: false,
+                    selectedColor: figmaPurple,
+                    backgroundColor: figmaSurface(context),
+                    side: BorderSide(
+                        color: _gender == option.$1
+                            ? figmaPurple
+                            : const Color(0xffd9ccf5)),
+                    onSelected: (_) => setState(() => _gender = option.$1),
+                  ),
               ],
-              onChanged: (value) {
-                if (value != null) setState(() => _gender = value);
-              },
             ),
             if (!editing)
-              CheckboxListTile(
+              InkWell(
                 key: const ValueKey('guardian-consent'),
-                contentPadding: EdgeInsets.zero,
-                value: _consent,
-                onChanged: (value) => setState(() => _consent = value ?? false),
-                title: Text(
-                    l.t(
-                      'Я родитель или законный представитель ребёнка и даю согласие на обработку данных ребёнка (имя, дата рождения; пол — по желанию)',
-                      'Мен баланың ата-анасымын немесе заңды өкілімін және баланың деректерін (аты, туған күні; жынысы — қалауым бойынша) өңдеуге келісім беремін',
-                    ),
-                    style: figmaText(14, 20, figmaColor(context, figmaInk),
-                        weight: 400)),
+                onTap: () => setState(() => _consent = !_consent),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Checkbox(
+                        value: _consent,
+                        activeColor: figmaPurple,
+                        side: const BorderSide(
+                            color: Color(0xff8a3cff), width: 2),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5)),
+                        onChanged: (value) =>
+                            setState(() => _consent = value ?? false),
+                      ),
+                      Expanded(
+                          child: Text(
+                              l.t(
+                                'Я родитель или законный представитель ребёнка и даю согласие на обработку данных ребёнка (имя, дата рождения; пол — по желанию)',
+                                'Мен баланың ата-анасымын немесе заңды өкілімін және баланың деректерін (аты, туған күні; жынысы — қалауым бойынша) өңдеуге келісім беремін',
+                              ),
+                              style: figmaText(
+                                  14, 20, figmaColor(context, figmaInk),
+                                  weight: 400, nunito: true))),
+                    ],
+                  ),
+                ),
               ),
             if (_submitted && !editing && !_consent)
               Text(

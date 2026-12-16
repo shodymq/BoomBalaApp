@@ -180,14 +180,15 @@ class FigmaContactsView extends StatelessWidget {
               height: 180, excludeFromSemantics: true),
           const SizedBox(height: 12),
           Text(l.t('Всегда на связи', 'Әрдайым байланыстамыз'),
-              style: figmaText(24, 30, figmaInk)),
+              style: figmaText(24, 30, figmaColor(context, figmaInk))),
           const SizedBox(height: 12),
           Text(has(contacts.address) ? contacts.address : branch.address,
-              style: figmaText(15, 21, figmaMuted, weight: 500, nunito: true)),
+              style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                  weight: 500, nunito: true)),
           if (has(branch.workingHours))
             Text(branch.workingHours,
-                style:
-                    figmaText(15, 21, figmaMuted, weight: 500, nunito: true)),
+                style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                    weight: 500, nunito: true)),
           const SizedBox(height: 36),
           if (onWhatsApp != null)
             FigmaRow(
@@ -214,10 +215,14 @@ class FigmaContactsView extends StatelessWidget {
               Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(hint!,
-                      style: figmaText(16, 22, figmaMuted, weight: 400))),
+                      style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                          weight: 400))),
           for (final block in content) ...[
-            Text(block.title, style: figmaText(20, 26, figmaInk)),
-            Text(block.body, style: figmaText(16, 22, figmaMuted, weight: 400)),
+            Text(block.title,
+                style: figmaText(20, 26, figmaColor(context, figmaInk))),
+            Text(block.body,
+                style: figmaText(16, 22, figmaColor(context, figmaMuted),
+                    weight: 400)),
             const SizedBox(height: 16),
           ],
         ],
