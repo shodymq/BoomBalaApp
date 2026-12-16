@@ -18,11 +18,11 @@ is never written to a file, printed, or sent to anyone (GitHub, chat, agents).
 ```bash
 git fetch origin && git checkout --detach <FINAL_COMMIT_SHA_FROM_ISSUE_11>
 MOBILE_API_BASE_URL="https://<real-api-host>/api/v1/mobile" \
-MOBILE_PRIVACY_CONSENT_VERSION="<Consent A version from the final Legal manifest>" \
 scripts/release/owner_build_android.sh production
 ```
 Already pre-filled from `scripts/release/adult_ct_release.env`: privacy/terms RU+KK URLs, delete-account URL,
-Terms version `2.4-adult-ct-terms-1`. Edit that file (and commit) if Legal changes a route or version, never
+Terms version `2.4-adult-ct-terms-1`, Consent A version `2.4-adult-ct-consent-a-1`. Before building run
+`scripts/release/check_legal_urls.sh`: every route must be HTTP 200 (privacy and consent routes were still 404 at the last check). Edit that file (and commit) if Legal changes a route or version, never
 by hand-typing different values at build time.
 
 The script asks, in order: keystore password (hidden) → shows the certificate SHA-256 from the keystore

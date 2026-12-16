@@ -146,6 +146,11 @@ PYX
            REQUEST_INSTALL_PACKAGES QUERY_ALL_PACKAGES; do
     if grep -qx "android.permission.$p" <<<"$perms"; then bad "unexpected permission android.permission.$p"; fi
   done
+  # Adult Closed Testing ships without push: no notification permission.
+  if [[ "${ALLOW_BEYOND_ADULT_CT:-false}" != "true" ]]; then
+    if grep -qx "android.permission.POST_NOTIFICATIONS" <<<"$perms"; then bad "POST_NOTIFICATIONS present (push is off in Adult CT)"; fi
+    if grep -qx "com.google.android.c2dm.permission.RECEIVE" <<<"$perms"; then bad "c2dm RECEIVE present (push is off in Adult CT)"; fi
+  fi
   if grep -q 'AD_ID' <<<"$perms"; then bad "AD_ID permission present (Play ads declaration says no ads)"; fi
   ok "permission review done"
   # targetSdk >= 36, versionCode (> EXPECT_MIN_VERSION_CODE when given) and Google Play's

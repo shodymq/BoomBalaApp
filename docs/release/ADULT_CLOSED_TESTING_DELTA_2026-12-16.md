@@ -92,3 +92,9 @@ Tests: `flutter analyze` clean; `flutter test` 907 passed, 17 skipped (E2E needs
   (no prices). `04_profile.png` is scrolled past the branch card. Home/Celebrations still come from the synthetic
   harness: re-shoot against the reviewer account on the real HTTPS API before submission if real content is wanted.
 - Owner instruction: `docs/release/OWNER_SIGNING_INSTRUCTIONS_ADULT_CT.md`.
+
+## Addendum: push permissions removed (16 Dec, evening)
+- `AndroidManifest.xml`: `POST_NOTIFICATIONS` and `com.google.android.c2dm.permission.RECEIVE` removed with `tools:node="remove"`. Merged manifest of a profile build checked: neither appears. Remaining: INTERNET, WAKE_LOCK, ACCESS_NETWORK_STATE and library-added USE_BIOMETRIC/USE_FINGERPRINT/USE_CREDENTIALS.
+- Runtime: with `MOBILE_FIREBASE_ENABLED=false` the notification toggle is hidden and `PushTokenController` is never made ready, so no OS permission request is issued (existing guards, unchanged).
+- `verify_release_binary.sh` now fails an AAB that still contains POST_NOTIFICATIONS or c2dm RECEIVE (override only with `ALLOW_BEYOND_ADULT_CT=true`).
+- `adult_ct_release.env`: Consent A `2.4-adult-ct-consent-a-1` (Legal Batch 2). `check_legal_urls.sh` also checks the two consent routes.

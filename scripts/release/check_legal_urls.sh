@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 set -a; . "${1:-$here/adult_ct_release.env}"; set +a
 rc=0
-for n in MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_POLICY_URL_KK MOBILE_TERMS_URL MOBILE_TERMS_URL_KK MOBILE_DELETE_ACCOUNT_URL; do
+for n in MOBILE_PRIVACY_POLICY_URL MOBILE_PRIVACY_POLICY_URL_KK MOBILE_TERMS_URL MOBILE_TERMS_URL_KK MOBILE_DELETE_ACCOUNT_URL MOBILE_CONSENT_URL MOBILE_CONSENT_URL_KK; do
   u="${!n}"
   code="$(curl -s -o /tmp/_legal_body -w '%{http_code}' -L --max-time 20 "$u" || echo 000)"
   bad=""; grep -qiE 'placeholder|\bTODO\b|draft' /tmp/_legal_body 2>/dev/null && bad=" (contains draft/placeholder text)"
