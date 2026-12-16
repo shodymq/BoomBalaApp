@@ -391,7 +391,12 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                       Text(
                         l.t('Удалить аккаунт?', 'Аккаунтты жою керек пе?'),
                         textAlign: TextAlign.center,
-                        style: figmaText(28, 34, figmaPurple),
+                        style: figmaText(
+                            28,
+                            34,
+                            figmaIsDark(context)
+                                ? figmaDarkHeading
+                                : figmaPurple),
                       ),
                       const SizedBox(height: 24),
                       Text(
@@ -400,7 +405,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                           'Жою алдында жеке басыңызды растап, деректер мен билеттерге әсерін оқып шығыңыз.',
                         ),
                         textAlign: TextAlign.center,
-                        style: figmaText(15, 21, figmaMuted,
+                        style: figmaText(
+                            15, 21, figmaColor(context, figmaMuted),
                             weight: 500, nunito: true),
                       ),
                     ],
@@ -440,7 +446,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                 ? l.t('Удаление запланировано', 'Жою жоспарланды')
                 : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
             key: const ValueKey('deletion-done'),
-            style: figmaText(28, 34, figmaPurple),
+            style: figmaText(
+                28, 34, figmaIsDark(context) ? figmaDarkHeading : figmaPurple),
           ),
           const SizedBox(height: 12),
           Text(
@@ -453,14 +460,16 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                     'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без вашего имени и контактов.',
                     'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер атыңызсыз және байланыс деректеріңізсіз сақталады.',
                   ),
-            style: figmaText(18, 24, figmaInk, nunito: true),
+            style:
+                figmaText(18, 24, figmaColor(context, figmaInk), nunito: true),
           ),
           if (_scheduled)
             for (final b in _scheduledFor)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text('• ${_blockerText(l, b)}',
-                    style: figmaText(15, 21, figmaMuted, nunito: true)),
+                    style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                        nunito: true)),
               ),
           if (_appleUnconfirmed) ...[
             const SizedBox(height: 12),
@@ -470,7 +479,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                 '«Apple арқылы кіру» рұқсатының қайтарылғанын растай алмадық. Өзіңіз алып тастау үшін: iPhone Параметрлері → Apple ID → Құпиясөз және қауіпсіздік → Apple арқылы кіру → Boom Bala → Қолдануды тоқтату.',
               ),
               key: const ValueKey('deletion-apple-note'),
-              style: figmaText(15, 21, figmaMuted, nunito: true),
+              style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                  nunito: true),
             ),
           ],
           if (_identityPending && !_scheduled) ...[
@@ -480,7 +490,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                 'Удаление входа через Google/Apple завершится автоматически; повторный вход с этим аккаунтом пока недоступен.',
                 'Google/Apple арқылы кіруді жою автоматты түрде аяқталады; бұл аккаунтпен қайта кіру әзірге қолжетімсіз.',
               ),
-              style: figmaText(15, 21, figmaMuted, nunito: true),
+              style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                  nunito: true),
             ),
           ],
           const SizedBox(height: 24),
@@ -508,13 +519,13 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             'Это действие нельзя отменить.',
             'Бұл әрекетті қайтару мүмкін емес.',
           ),
-          style: figmaText(18, 24, figmaInk),
+          style: figmaText(18, 24, figmaColor(context, figmaInk)),
         ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xfffafafa),
+            color: figmaSurface(context),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xffd9ccf5)),
           ),
@@ -522,7 +533,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l.t('Будет удалено', 'Жойылады'),
-                  style: figmaText(18, 24, figmaInk)),
+                  style: figmaText(18, 24, figmaColor(context, figmaInk))),
               const SizedBox(height: 8),
               Text(
                 l.t(
@@ -531,7 +542,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                   '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер'
                       '${AppEnvironment.socialAuthEnabled ? '\n• Boom Bala-ға Google/Apple арқылы кіру' : ''}',
                 ),
-                style: figmaText(15, 21, figmaMuted, nunito: true),
+                style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                    nunito: true),
               ),
               const SizedBox(height: 12),
               Text(
@@ -539,7 +551,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                   'Сохраняется без вашего имени и контактов',
                   'Атыңызсыз және байланыс деректеріңізсіз сақталады',
                 ),
-                style: figmaText(18, 24, figmaInk),
+                style: figmaText(18, 24, figmaColor(context, figmaInk)),
               ),
               const SizedBox(height: 8),
               Text(
@@ -547,7 +559,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                   '• записи об оплатах, билетах и посещениях (бухгалтерский и правовой учёт)\n• история бонусов',
                   '• төлемдер, билеттер және келулер жазбалары (бухгалтерлік және құқықтық есеп)\n• бонустар тарихы',
                 ),
-                style: figmaText(15, 21, figmaMuted, nunito: true),
+                style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                    nunito: true),
               ),
             ],
           ),
@@ -555,6 +568,11 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         const SizedBox(height: 16),
         CheckboxListTile(
           key: const ValueKey('deletion-understood'),
+          activeColor: figmaPurple,
+          checkColor: Colors.white,
+          side: const BorderSide(color: Color(0xff8a3cff), width: 2),
+          checkboxShape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           value: _understood,
@@ -565,7 +583,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               'Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
               'Аккаунт пен деректер қайтарымсыз жойылатынын түсінемін.',
             ),
-            style: figmaText(15, 21, figmaMuted, nunito: true),
+            style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                nunito: true),
           ),
         ),
         const SizedBox(height: 8),
@@ -574,7 +593,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             'Чтобы подтвердить, что это вы, войдите ещё раз тем же способом.',
             'Бұл сіз екеніңізді растау үшін сол әдіспен қайта кіріңіз.',
           ),
-          style: figmaText(15, 21, figmaMuted, nunito: true),
+          style:
+              figmaText(15, 21, figmaColor(context, figmaMuted), nunito: true),
         ),
         const SizedBox(height: 12),
         if (_error != null) ...[
@@ -587,7 +607,8 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('• ${_blockerText(l, b)}',
-                  style: figmaText(15, 21, figmaMuted, nunito: true)),
+                  style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                      nunito: true)),
             ),
           const SizedBox(height: 12),
         ],
@@ -685,12 +706,13 @@ class _DeletionAction extends StatelessWidget {
             const BoxConstraints(minWidth: double.infinity, minHeight: 54),
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(
-            backgroundColor: const Color(0xfffafafa),
-            foregroundColor: figmaInk,
+            backgroundColor: figmaSurface(context),
+            foregroundColor: figmaColor(context, figmaInk),
             side: const BorderSide(color: Color(0xffd9ccf5), width: 1.5),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            textStyle: figmaText(17, 22, figmaInk, weight: 500),
+            textStyle:
+                figmaText(17, 22, figmaColor(context, figmaInk), weight: 500),
           ),
           onPressed: onPressed,
           child: Text(label),

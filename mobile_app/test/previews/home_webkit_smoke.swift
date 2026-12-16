@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "bell" || mode == "references" {
+        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -255,6 +255,33 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await enter("violet comet fern 2048", x: Int(size.width / 2), y: 435)
         try await submit(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
         try await snapshot("home")
+        if mode == "family-system" {
+            try await tap("Профиль")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Қолдау" : "Поддержка")
+            try await verify(kk ? "Әрдайым байланыстамыз" : "Всегда на связи")
+            try await snapshot("support")
+            try await tap("Назад")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Аккаунттан шығу" : "Выйти из аккаунта")
+            try await verify(kk ? "Көріскенше!" : "До скорой встречи!")
+            try await snapshot("logout")
+            try await tap("Назад")
+            try await verify(kk ? "Параметрлер" : "Настройки")
+            try await tap(kk ? "Параметрлер" : "Настройки")
+            try await scrollToButton(kk ? "Аккаунтты жою" : "Удалить аккаунт")
+            try await tap(kk ? "Аккаунтты жою" : "Удалить аккаунт")
+            try await verify(kk ? "Аккаунтты жою керек пе?" : "Удалить аккаунт?")
+            try await snapshot("delete-intro")
+            try await tap(kk ? "Жоюды сұрау" : "Запросить удаление")
+            try await verify(kk ? "Бұл әрекетті қайтару мүмкін емес." : "Это действие нельзя отменить.")
+            try await snapshot("delete-form")
+            try await tap("Назад")
+            try await verify(kk ? "Аккаунтты жою керек пе?" : "Удалить аккаунт?")
+            try await tap("Назад")
+            try await verify(kk ? "Тақырып" : "Тема")
+            return
+        }
         if mode == "family-extra" {
             try await tap("Профиль")
             try await verify(kk ? "Параметрлер" : "Настройки")

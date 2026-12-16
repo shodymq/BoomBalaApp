@@ -16,8 +16,8 @@
 Из mobile_app сборка и запуск
 
 ```sh
-python3 test/previews/build_branch_preview.py --target test/previews/local_full_demo.dart --output build/full-demo-v1-final
-python3 test/previews/serve_local_auth_preview.py --directory build/full-demo-v1-final --port 8795
+python3 test/previews/build_branch_preview.py --target test/previews/local_full_demo.dart --output build/full-demo-v1-reviewed
+python3 test/previews/serve_local_auth_preview.py --directory build/full-demo-v1-reviewed --port 8797
 ```
 
-[Каталог](http://127.0.0.1:8795/?view=catalog) открывает витрину по строке «Макеты onboarding A и QR». Обычный адрес [демо](http://127.0.0.1:8795/) начинает с локального входа. WebKit проверил переключение трёх кадров, возврат и переход к локальным билетам. Flutter-тест проверяет переключение кадров и обработчик билетов без HTTP-запросов.
+[Каталог](http://127.0.0.1:8797/?view=catalog) открывает витрину по строке «Макеты onboarding A и QR». Обычный адрес [демо](http://127.0.0.1:8797/) начинает с локального входа. WebKit проверил переключение трёх кадров, возврат и переход к локальным билетам. Flutter-тест проверяет переключение кадров и обработчик билетов без HTTP-запросов.

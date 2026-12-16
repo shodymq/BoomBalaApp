@@ -113,20 +113,20 @@ class _ProfilePageState extends State<ProfilePage> {
         builder: (page) {
           final l = AppL10n.of(page);
           return FigmaScreen(
-            title: l.logout,
+            title: l.t('Выйти из аккаунта', 'Аккаунттан шығу'),
             onBack: () => Navigator.of(page).pop(false),
             body: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
               child: Column(
                 children: [
                   Image.asset('assets/images/figma_logout.png',
-                      height: 240, excludeFromSemantics: true),
-                  const SizedBox(height: 20),
+                      height: 230, excludeFromSemantics: true),
+                  const SizedBox(height: 28),
                   Text(l.t('До скорой встречи!', 'Көріскенше!'),
                       textAlign: TextAlign.center,
                       style: figmaText(28, 34,
                           figmaIsDark(page) ? figmaDarkHeading : figmaPurple)),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 27),
                   Text(
                       l.t('Вы сможете снова войти в свой аккаунт.',
                           'Аккаунтыңызға қайта кіре аласыз.'),
@@ -141,29 +141,46 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 FigmaFooter(
                     floating: true,
+                    bottomPadding: 0,
                     label: l.logout,
                     purple: true,
                     onPressed: () => Navigator.of(page).pop(true)),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(page).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: figmaSurface(page),
-                        side: const BorderSide(
-                            color: Color(0xffd9ccf5), width: 1.5),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18)),
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x14481b94),
+                            offset: Offset(0, 6),
+                            blurRadius: 16,
+                            spreadRadius: -2),
+                      ],
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(page).pop(false),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: figmaSurface(page),
+                          side: const BorderSide(
+                              color: Color(0xffd9ccf5), width: 1.5),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18)),
+                        ),
+                        child: Text(l.t('Остаться', 'Қалу'),
+                            style:
+                                figmaText(18, 24, figmaColor(page, figmaInk))),
                       ),
-                      child: Text(l.t('Остаться', 'Қалу'),
-                          style: figmaText(18, 24, figmaColor(page, figmaInk))),
                     ),
                   ),
                 ),
-                SizedBox(height: MediaQuery.paddingOf(page).bottom + 12),
+                SizedBox(
+                    height: MediaQuery.paddingOf(page).bottom > 36
+                        ? MediaQuery.paddingOf(page).bottom + 12
+                        : 48),
               ],
             ),
           );

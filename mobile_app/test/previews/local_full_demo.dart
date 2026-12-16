@@ -13,6 +13,7 @@ import 'package:star_kids_mobile/core/figma/figma_screen.dart';
 import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
+import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
 import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
@@ -391,12 +392,19 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               onLogout: _logout,
               onPickAvatar: () async =>
                   _message('Изменение фото отключено в локальном просмотре.'),
-              onDeleteAccount: () => _message(
-                  'Удаление аккаунта отключено в локальном просмотре.'),
+              onDeleteAccount: () => _go('/local/delete-account'),
               onOpenSecurity: () => _message(
                   'Изменение безопасности отключено в локальном просмотре.'),
               onLinkPhone: () =>
                   _message('Привязка номера отключена в локальном просмотре.'));
+        case '/local/delete-account':
+          return const AccountDeletionPage(
+            passwordAvailable: false,
+            appleAvailable: false,
+            hasPhoneIdentity: false,
+            hasProviderIdentity: false,
+            passwordFlowWired: false,
+          );
         case AppRoutes.contacts:
           return FigmaContactsView(
               branch: demoBranch,

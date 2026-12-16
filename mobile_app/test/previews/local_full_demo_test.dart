@@ -272,6 +272,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Сохранить'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('profile-delete-account')));
+    await tester.tap(find.byKey(const ValueKey('profile-delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.text('Удалить аккаунт?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deletion-intro-request')));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('deletion-understood')));
+    await tester.tap(find.byKey(const ValueKey('deletion-understood')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('deletion-google')), findsNothing);
+    expect(find.byKey(const ValueKey('deletion-password')), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Главная'));
     await tester.pumpAndSettle();
     expect(find.text('Айша'), findsOneWidget);
