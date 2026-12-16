@@ -1023,7 +1023,7 @@ void main() {
     });
   });
 
-  group('gateway recovery gating', () {
+  group('password recovery gating', () {
     Future<void> pumpFlow(WidgetTester tester, _Env env,
         {bool withBuilder = true}) async {
       env.auth = MobileAuthController(
@@ -1038,7 +1038,7 @@ void main() {
           controller: env.auth,
           consentVersion: 'v1',
           secretScreen: env.secret,
-          initialStep: PhoneV2Step.gateway,
+          initialStep: PhoneV2Step.signIn,
           initialPhone: '7011234567',
           recoveryPageBuilder: withBuilder
               ? (context, phone) => const Scaffold(
@@ -1056,33 +1056,29 @@ void main() {
       env.phoneRepo.configResult = const PhoneV2Config(
           loginEnabled: true, recoveryEnabled: true, otpTransports: ['sms']);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
+      await tester.tap(_k('v2-signin-forgot'));
       await tester.pumpAndSettle();
       expect(_k('rp'), findsOneWidget);
       expect(_k('v2-recovery-info'), findsNothing);
     });
 
-    testWidgets('recovery on but NO transport: honest dialog, no flow',
+    testWidgets('recovery on but NO transport: action is hidden',
         (tester) async {
       final env = _Env();
       env.phoneRepo.configResult =
           const PhoneV2Config(loginEnabled: true, recoveryEnabled: true);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
-      await tester.pumpAndSettle();
-      expect(_k('v2-recovery-info'), findsOneWidget);
+      expect(_k('v2-signin-forgot'), findsNothing);
       expect(_k('rp'), findsNothing);
     });
 
-    testWidgets('recovery disabled: honest dialog even with a builder',
+    testWidgets('recovery disabled: action is hidden even with a builder',
         (tester) async {
       final env = _Env();
       env.phoneRepo.configResult = const PhoneV2Config(
           loginEnabled: true, recoveryEnabled: false, otpTransports: ['sms']);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
-      await tester.pumpAndSettle();
-      expect(_k('v2-recovery-info'), findsOneWidget);
+      expect(_k('v2-signin-forgot'), findsNothing);
     });
   });
 

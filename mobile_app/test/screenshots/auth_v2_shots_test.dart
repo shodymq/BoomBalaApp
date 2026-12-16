@@ -93,9 +93,9 @@ void main() {
           tester, v, (c, r, s) => flow(c, s, PhoneV2Step.phone, phone: ''),
           name: '01-phone');
     });
-    testWidgets('gateway ${v.name}', (tester) async {
-      await show(tester, v, (c, r, s) => flow(c, s, PhoneV2Step.gateway),
-          name: '02-gateway');
+    testWidgets('password entry ${v.name}', (tester) async {
+      await show(tester, v, (c, r, s) => flow(c, s, PhoneV2Step.signIn),
+          name: '02-password-entry');
     });
     testWidgets('enter password error ${v.name}', (tester) async {
       await show(
@@ -108,6 +108,9 @@ void main() {
           await tester.enterText(find.byKey(const ValueKey('v2-password')),
               'correct horse battery');
           await tester.pump();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('v2-signin-submit')),
+          );
           await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
           await tester.pumpAndSettle();
         },
@@ -131,16 +134,16 @@ void main() {
       await show(tester, v, (c, r, s) => flow(c, s, PhoneV2Step.resume),
           name: '05-resume');
     });
-    testWidgets('gateway without OTP/recovery ${v.name}', (tester) async {
+    testWidgets('password entry without recovery ${v.name}', (tester) async {
       await show(
         tester,
         v,
         (c, r, s) {
           r.configResult =
               const PhoneV2Config(loginEnabled: true, resumeEnabled: true);
-          return flow(c, s, PhoneV2Step.gateway);
+          return flow(c, s, PhoneV2Step.signIn);
         },
-        name: '07-gateway-no-otp',
+        name: '07-password-entry-no-recovery',
       );
     });
     testWidgets('account key ${v.name}', (tester) async {

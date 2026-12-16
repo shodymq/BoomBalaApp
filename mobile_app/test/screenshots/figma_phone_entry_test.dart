@@ -82,7 +82,8 @@ void main() {
       final next = find.byKey(const ValueKey('v2-phone-continue'));
       final field = find.byKey(const ValueKey('v2-phone'));
       expect(tester.widget<InkWell>(next).onTap, isNull);
-      await tester.tap(find.byKey(const ValueKey('v2-phone-password')));
+      await tester.enterText(field, '7011234');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('Введите корректный номер телефона'), findsOneWidget);
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
@@ -94,7 +95,7 @@ void main() {
       await capture('flutter-validation');
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
-      await tester.enterText(field, '7011234');
+      await tester.enterText(field, '70112345');
       await tester.pump();
       expect(find.text('Введите корректный номер телефона'), findsNothing);
       expect(tester.widget<InkWell>(next).onTap, isNull);
@@ -106,13 +107,11 @@ void main() {
       await tester.tap(next);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-signin-submit')), findsOneWidget);
       expect(repo.calls, 0);
-      await tester.tap(find.byKey(const ValueKey('v2-change-phone')));
+      await tester.tap(find.byKey(const ValueKey('v2-back')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('v2-phone-password')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-password')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-phone')), findsOneWidget);
       expect(repo.calls, 0);
     } finally {
       debugDisableShadows = true;

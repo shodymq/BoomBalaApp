@@ -123,22 +123,29 @@ class _SocialAuthGatePageState extends State<SocialAuthGatePage> {
   }
 
   void _openPhone() {
+    final config = _auth.phoneV2Config;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => PhonePasswordFlowPage(
         controller: _auth,
         consentVersion: AppEnvironment.privacyConsentVersion,
         secretScreen: PlatformSecretScreen(),
         recoveryPageBuilder: _recoveryBuilder(),
-        initialStep:
-            _auth.sessionDisplaced ? PhoneV2Step.resume : PhoneV2Step.phone,
+        initialStep: _auth.sessionDisplaced ||
+                (!config.loginEnabled &&
+                    !config.registrationEnabled &&
+                    config.resumeEnabled)
+            ? PhoneV2Step.resume
+            : PhoneV2Step.phone,
+        onPhoneOtp: _auth.canPhoneSignIn ? (phone) => _openOtp(phone) : null,
       ),
     ));
   }
 
-  void _openOtp() {
+  void _openOtp([String initialPhone = '']) {
     showPhoneOtpSheet(
       context,
       title: AppL10n.of(context).t('Вход по номеру', 'Нөмір арқылы кіру'),
+      initialPhone: initialPhone,
       requestCode: (phone, locale) =>
           _auth.requestPhoneSignInCode(phone: phone, locale: locale),
       verifyCode: (challenge, code) => _auth.verifyPhoneSignIn(

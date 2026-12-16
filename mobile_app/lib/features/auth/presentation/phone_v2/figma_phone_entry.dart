@@ -15,6 +15,7 @@ class FigmaPhoneEntry extends StatelessWidget {
     required this.onBack,
     required this.onContinue,
     required this.onPassword,
+    required this.onCreate,
   });
 
   final TextEditingController controller;
@@ -26,6 +27,7 @@ class FigmaPhoneEntry extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onContinue;
   final VoidCallback? onPassword;
+  final VoidCallback? onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -98,19 +100,16 @@ class FigmaPhoneEntry extends StatelessWidget {
                     ),
                   ),
                 if (onPassword != null)
-                  TextButton(
+                  FigmaAuthLink(
                     key: const ValueKey('v2-phone-password'),
-                    onPressed: onPassword,
-                    child: Text(
-                      label('Войти по паролю', 'Құпиясөзбен кіру'),
-                      style: const TextStyle(
-                        letterSpacing: 0,
-                        fontVariations: [FontVariation('wght', 600)],
-                        fontSize: 15,
-                        height: 22 / 15,
-                        color: Color(0xff481b94),
-                      ),
-                    ),
+                    label: label('Войти по паролю', 'Құпиясөзбен кіру'),
+                    onPressed: onPassword!,
+                  ),
+                if (onCreate != null)
+                  FigmaAuthLink(
+                    key: const ValueKey('v2-phone-create'),
+                    label: label('Создать аккаунт', 'Аккаунт құру'),
+                    onPressed: onCreate!,
                   ),
               ],
             ),

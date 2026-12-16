@@ -134,7 +134,7 @@ void main() {
       expect(find.byKey(const ValueKey('v2-signin-use-key')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v2-back')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-phone')), findsOneWidget);
     } finally {
       debugDisableShadows = true;
     }

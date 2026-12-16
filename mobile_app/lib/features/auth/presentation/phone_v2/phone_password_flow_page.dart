@@ -15,15 +15,15 @@ import '../../domain/phone_mask.dart';
 import '../../domain/phone_password_auth.dart';
 import '../../domain/recovery_handle.dart';
 import '../controllers/mobile_auth_controller.dart';
+import 'figma_create_password_entry.dart';
 import 'figma_password_entry.dart';
 import 'figma_phone_entry.dart';
 import 'phone_v2_texts.dart';
 import 'phone_v2_widgets.dart';
 
-enum PhoneV2Step { phone, gateway, signIn, create, resume }
+enum PhoneV2Step { phone, signIn, create, resume }
 
-/// Auth V2 (phone + password) flow: Phone Entry -> universal Password Gateway
-/// -> Enter Password / Create Password / Resume. Shown only behind
+/// Auth V2 phone and password flow. Shown only behind
 /// `AppEnvironment.phonePasswordV2Enabled`. After a registration it shows the
 /// one-time account-key screen until the user confirms it is saved; only then
 /// does the existing onboarding/consent gate take over.
@@ -36,14 +36,15 @@ class PhonePasswordFlowPage extends StatefulWidget {
     this.initialStep = PhoneV2Step.phone,
     this.initialPhone = '',
     this.recoveryPageBuilder,
+    this.onPhoneOtp,
   });
 
   /// Builds the OTP password-recovery page. Supplied only when the app can
   /// reach the recovery endpoints; used only when the server's `phoneV2`
-  /// block enables it AND lists an OTP transport. Otherwise the honest
-  /// "unavailable" dialog is shown (no fake flow).
+  /// block enables it AND lists an OTP transport.
   final Widget Function(BuildContext context, String phone)?
       recoveryPageBuilder;
+  final ValueChanged<String>? onPhoneOtp;
 
   final MobileAuthController controller;
   final String consentVersion;
@@ -59,6 +60,7 @@ class PhonePasswordFlowPage extends StatefulWidget {
 
 class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   late PhoneV2Step _step = widget.initialStep;
+  PhoneV2Step _backStep = PhoneV2Step.phone;
   late final TextEditingController _phone;
   final _password = TextEditingController();
   final _handle = TextEditingController();
@@ -77,6 +79,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   @override
   void initState() {
     super.initState();
+    _backStep = PhoneV2Step.phone;
     _phone = TextEditingController(
       text: KzPhoneMaskFormatter.format(widget.initialPhone),
     );
@@ -121,11 +124,12 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     });
   }
 
-  void _go(PhoneV2Step step) {
+  void _go(PhoneV2Step step, {PhoneV2Step? backStep}) {
     _c.clearPhonePasswordError();
     _cooldownTimer?.cancel();
     _cooldown = 0;
     setState(() {
+      _backStep = backStep ?? _step;
       _step = step;
       _showPassword = false;
       _phoneError = false;
@@ -155,6 +159,11 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   Future<void> _create() async {
     if (!_canSubmit || !_passwordValid || !_consent) return;
+    if (_normalizedPhone == null) {
+      setState(() => _phoneError = true);
+      _phoneFocus.requestFocus();
+      return;
+    }
     final ok = await _c.registerWithPhonePassword(
       phone: _phone.text,
       password: _password.text,
@@ -188,8 +197,6 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     switch (_step) {
       case PhoneV2Step.phone:
         return _buildPhone(context);
-      case PhoneV2Step.gateway:
-        return _buildGateway(context);
       case PhoneV2Step.signIn:
         return _buildSignIn(context);
       case PhoneV2Step.create:
@@ -201,7 +208,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   // ---- Phone entry -----------------------------------------------------------
 
-  void _continuePhone(PhoneV2Step step) {
+  void _continuePhone() {
     if (_c.isBusy) return;
     if (_normalizedPhone == null) {
       setState(() => _phoneError = true);
@@ -210,113 +217,40 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
     }
     _phoneFocus.unfocus();
     _phoneError = false;
-    _go(step);
+    if (widget.onPhoneOtp != null) {
+      widget.onPhoneOtp!(_phone.text);
+      return;
+    }
+    final step = _config.loginEnabled
+        ? PhoneV2Step.signIn
+        : _config.registrationEnabled
+            ? PhoneV2Step.create
+            : PhoneV2Step.resume;
+    _go(step, backStep: PhoneV2Step.phone);
   }
 
   Widget _buildPhone(BuildContext context) {
+    final otpAvailable = widget.onPhoneOtp != null;
+    final createIsPrimary =
+        !otpAvailable && !_config.loginEnabled && _config.registrationEnabled;
     return FigmaPhoneEntry(
       controller: _phone,
       focusNode: _phoneFocus,
       kazakh: Localizations.localeOf(context).languageCode == 'kk',
       error: _phoneError,
-      canContinue: _normalizedPhone != null && !_c.isBusy,
+      canContinue: _configLoaded &&
+          _config.anyFlowEnabled &&
+          _normalizedPhone != null &&
+          !_c.isBusy,
       onChanged: (_) => setState(() => _phoneError = false),
       onBack: () => Navigator.of(context).maybePop(),
-      onContinue: () => _continuePhone(PhoneV2Step.gateway),
-      onPassword: _configLoaded && _config.loginEnabled
-          ? () => _continuePhone(PhoneV2Step.signIn)
+      onContinue: _continuePhone,
+      onPassword: _configLoaded && otpAvailable && _config.loginEnabled
+          ? () => _go(PhoneV2Step.signIn, backStep: PhoneV2Step.phone)
           : null,
-    );
-  }
-
-  // ---- Password Gateway ------------------------------------------------------
-
-  Widget _buildGateway(BuildContext context) {
-    final l = AppL10n.of(context);
-    final c = SKTheme.of(context).colors;
-    final config = _config;
-    final unavailable = _configLoaded && !config.anyFlowEnabled;
-    return PhoneV2Scaffold(
-      title: l.t('Вход по номеру', 'Нөмір арқылы кіру'),
-      onBack: () => _go(PhoneV2Step.phone),
-      children: [
-        Row(
-          children: [
-            Icon(Icons.phone_outlined, size: 20, color: c.textSecondary),
-            const SizedBox(width: SK.s2),
-            Expanded(
-              child: Text(
-                _phone.text,
-                key: const ValueKey('v2-gateway-phone'),
-                style: SKTextStyles.bodyL.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        PhoneV2LinkButton(
-          key: const ValueKey('v2-change-phone'),
-          label: l.t('Изменить номер', 'Нөмірді өзгерту'),
-          onPressed: () => _go(PhoneV2Step.phone),
-        ),
-        const SizedBox(height: SK.s3),
-        if (!_configLoaded)
-          const Center(child: CircularProgressIndicator())
-        else if (unavailable) ...[
-          PhoneV2ErrorText(
-            phoneV2ErrorText(
-              l,
-              _c.phonePasswordError ??
-                  const PhonePasswordException('feature_unavailable'),
-              PhoneV2Context.login,
-            ),
-          ),
-          const SizedBox(height: SK.s3),
-          PhoneV2PrimaryButton(
-            key: const ValueKey('v2-config-retry'),
-            label: l.t('Повторить', 'Қайталау'),
-            variant: BBButtonVariant.outline,
-            onPressed: () {
-              setState(() => _configLoaded = false);
-              _loadConfig();
-            },
-          ),
-        ] else ...[
-          if (config.loginEnabled) ...[
-            PhoneV2PrimaryButton(
-              key: const ValueKey('v2-gateway-signin'),
-              label: l.t('Войти', 'Кіру'),
-              onPressed: () => _go(PhoneV2Step.signIn),
-            ),
-            const SizedBox(height: SK.s3),
-          ],
-          if (config.registrationEnabled) ...[
-            PhoneV2PrimaryButton(
-              key: const ValueKey('v2-gateway-create'),
-              label: l.t('Создать аккаунт', 'Аккаунт құру'),
-              variant: BBButtonVariant.outline,
-              onPressed: () => _go(PhoneV2Step.create),
-            ),
-            const SizedBox(height: SK.s2),
-          ],
-          if (config.resumeEnabled)
-            PhoneV2LinkButton(
-              key: const ValueKey('v2-gateway-resume'),
-              label: l.t('Войти по ключу аккаунта', 'Аккаунт кілтімен кіру'),
-              onPressed: () => _go(PhoneV2Step.resume),
-            ),
-        ],
-        // Always visible (no-OTP builds included). Phone recovery is not part
-        // of this build, so it answers honestly instead of faking a flow.
-        if (_configLoaded)
-          PhoneV2LinkButton(
-            key: const ValueKey('v2-gateway-forgot'),
-            label: l.t('Не помню пароль', 'Құпиясөзді ұмыттым'),
-            onPressed: () => _openRecovery(context, config),
-          ),
-      ],
+      onCreate: _configLoaded && _config.registrationEnabled && !createIsPrimary
+          ? () => _go(PhoneV2Step.create, backStep: PhoneV2Step.phone)
+          : null,
     );
   }
 
@@ -328,38 +262,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       Navigator.of(context).push<void>(
         MaterialPageRoute(builder: (ctx) => builder(ctx, _phone.text)),
       );
-      return;
     }
-    _showRecoveryInfo(context);
-  }
-
-  // Password recovery itself is a separate, later change.
-  void _showRecoveryInfo(BuildContext context) {
-    final l = AppL10n.of(context);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.t('Восстановление пароля', 'Құпиясөзді қалпына келтіру')),
-        content: Text(
-          key: const ValueKey('v2-recovery-info'),
-          l.t(
-            AppEnvironment.socialAuthEnabled
-                ? 'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли вы входили через Google или Apple, используйте этот способ.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.'
-                : 'Восстановление пароля по телефону сейчас недоступно.\n\nЕсли у вас есть ключ аккаунта: ключ вместе с паролем возвращает в свой ограниченный аккаунт, но не заменяет забытый пароль.',
-            AppEnvironment.socialAuthEnabled
-                ? 'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nЕгер Google немесе Apple арқылы кірген болсаңыз, сол тәсілді қолданыңыз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.'
-                : 'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.\n\nАккаунт кілтіңіз болса: кілт құпиясөзбен бірге өз шектеулі аккаунтыңызға қайтарады, бірақ ұмытқан құпиясөзді алмастырмайды.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
   }
 
   // ---- Password field --------------------------------------------------------
@@ -408,18 +311,22 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
   }
 
   Widget? _errorFor(AppL10n l, PhoneV2Context context) {
-    final e = _c.phonePasswordError;
-    if (e == null) return null;
+    final message = _errorText(l, context);
+    if (message == null) return null;
     return Padding(
       padding: const EdgeInsets.only(top: SK.s3),
-      child: PhoneV2ErrorText(
-        phoneV2ErrorText(
-          l,
-          e,
-          context,
-          secondsLeft: e.code == 'rate_limited' ? _cooldown : null,
-        ),
-      ),
+      child: PhoneV2ErrorText(message),
+    );
+  }
+
+  String? _errorText(AppL10n l, PhoneV2Context context) {
+    final error = _c.phonePasswordError;
+    if (error == null) return null;
+    return phoneV2ErrorText(
+      l,
+      error,
+      context,
+      secondsLeft: error.code == 'rate_limited' ? _cooldown : null,
     );
   }
 
@@ -470,7 +377,7 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       showPassword: _showPassword,
       canSubmit: _normalizedPhone != null && _passwordValid && _canSubmit,
       busy: _c.isBusy,
-      onBack: _c.isBusy ? null : () => _go(PhoneV2Step.gateway),
+      onBack: _c.isBusy ? null : () => _go(PhoneV2Step.phone),
       onChanged: (_) {
         if (_c.phonePasswordError != null && _cooldown == 0) {
           _c.clearPhonePasswordError();
@@ -481,17 +388,18 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
         });
       },
       onSubmit: _submitPassword,
-      onForgot: () {
-        if (_normalizedPhone == null) {
-          setState(() => _phoneError = true);
-          _phoneFocus.requestFocus();
-          return;
-        }
-        _openRecovery(context, _config);
-      },
+      onForgot: _configLoaded &&
+              _config.recoveryEnabled &&
+              _config.otpTransports.isNotEmpty &&
+              widget.recoveryPageBuilder != null
+          ? () => _openRecovery(context, _config)
+          : null,
+      onCreate: _configLoaded && _config.registrationEnabled
+          ? () => _go(PhoneV2Step.create, backStep: PhoneV2Step.signIn)
+          : null,
       onTogglePassword: () => setState(() => _showPassword = !_showPassword),
-      onUseKey: error != null && _config.resumeEnabled
-          ? () => _go(PhoneV2Step.resume)
+      onUseKey: _configLoaded && _config.resumeEnabled
+          ? () => _go(PhoneV2Step.resume, backStep: PhoneV2Step.signIn)
           : null,
     );
   }
@@ -500,79 +408,32 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
 
   Widget _buildCreate(BuildContext context) {
     final l = AppL10n.of(context);
-    final c = SKTheme.of(context).colors;
     final min = _config.passwordPolicy.minLength;
     final len = PasswordRules.length(_password.text);
-    final error = _errorFor(l, PhoneV2Context.register);
-    return PhoneV2Scaffold(
-      title: l.t('Создайте пароль', 'Құпиясөз құрыңыз'),
-      subtitle: _phone.text,
-      onBack: _c.isBusy ? null : () => _go(PhoneV2Step.gateway),
-      children: [
-        _passwordField(l, creating: true, onSubmit: _create),
-        const SizedBox(height: SK.s2),
-        Text(
-          l.t(
-            'Не короче $min символов. Правил про цифры и заглавные нет: подойдёт фраза из нескольких слов. Менеджер паролей и вставка работают.',
-            'Кемінде $min таңба. Сан мен бас әріпке талап жоқ: бірнеше сөзден тұратын тіркес жарайды. Құпиясөз менеджері мен қою жұмыс істейді.',
-          ),
-          style: SKTextStyles.small.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: SK.s1),
-        Text(
-          l.t('Введено: $len из $min', 'Енгізілді: $len / $min'),
-          key: const ValueKey('v2-length'),
-          style: SKTextStyles.small.copyWith(
-            color: len >= min ? c.cta : c.textTertiary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (len > _config.passwordPolicy.maxLength) ...[
-          const SizedBox(height: SK.s2),
-          PhoneV2ErrorText(
-            l.t(
-              'Пароль слишком длинный: не больше ${_config.passwordPolicy.maxLength} символов.',
-              'Құпиясөз тым ұзын: ${_config.passwordPolicy.maxLength} таңбадан аспауы керек.',
-            ),
-          ),
-        ],
-        const SizedBox(height: SK.s4),
-        InkWell(
-          key: const ValueKey('v2-consent'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _consent = !_consent),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Checkbox(
-                  value: _consent,
-                  onChanged: (v) => setState(() => _consent = v ?? false),
-                ),
-                Expanded(
-                  child: Text(
-                    l.t(
-                      'Я согласен(на) на обработку персональных данных',
-                      'Жеке деректерді өңдеуге келісемін',
-                    ),
-                    style: SKTextStyles.body.copyWith(color: c.textPrimary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (error != null) error,
-        const SizedBox(height: SK.s4),
-        PhoneV2PrimaryButton(
-          key: const ValueKey('v2-create-submit'),
-          label: l.t('Создать аккаунт', 'Аккаунт құру'),
-          busy: _c.isBusy,
-          onPressed:
-              (_passwordValid && _consent && _canSubmit) ? _create : null,
-        ),
-      ],
+    final error = _errorText(l, PhoneV2Context.register);
+    return FigmaCreatePasswordEntry(
+      password: _password,
+      focusNode: _passwordFocus,
+      kazakh: Localizations.localeOf(context).languageCode == 'kk',
+      passwordLength: len,
+      minimumLength: min,
+      maximumLength: _config.passwordPolicy.maxLength,
+      showPassword: _showPassword,
+      passwordError: _passwordError,
+      message: error,
+      consent: _consent,
+      busy: _c.isBusy,
+      canSubmit: _passwordValid && _consent && _canSubmit,
+      onBack: _c.isBusy ? null : () => _go(_backStep),
+      onChanged: (_) {
+        if (_c.phonePasswordError != null && _cooldown == 0) {
+          _c.clearPhonePasswordError();
+        }
+        setState(() => _passwordError = false);
+      },
+      onTogglePassword: () => setState(() => _showPassword = !_showPassword),
+      onConsentChanged: (value) => setState(() => _consent = value),
+      onSubmit: _create,
     );
   }
 
@@ -595,11 +456,13 @@ class _PhonePasswordFlowPageState extends State<PhonePasswordFlowPage> {
       ),
       onBack: _c.isBusy
           ? null
-          : () => _go(
-                _normalizedPhone == null
-                    ? PhoneV2Step.phone
-                    : PhoneV2Step.gateway,
-              ),
+          : () {
+              if (widget.initialStep == PhoneV2Step.resume) {
+                Navigator.of(context).maybePop();
+              } else {
+                _go(_backStep);
+              }
+            },
       children: [
         AppTextField(
           key: const ValueKey('v2-handle'),

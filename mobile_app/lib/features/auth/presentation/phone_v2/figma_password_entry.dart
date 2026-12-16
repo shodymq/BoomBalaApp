@@ -21,6 +21,7 @@ class FigmaPasswordEntry extends StatelessWidget {
     required this.onChanged,
     required this.onSubmit,
     required this.onForgot,
+    required this.onCreate,
     required this.onTogglePassword,
     required this.onUseKey,
   });
@@ -39,7 +40,8 @@ class FigmaPasswordEntry extends StatelessWidget {
   final VoidCallback? onBack;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmit;
-  final VoidCallback onForgot;
+  final VoidCallback? onForgot;
+  final VoidCallback? onCreate;
   final VoidCallback onTogglePassword;
   final VoidCallback? onUseKey;
 
@@ -122,26 +124,24 @@ class FigmaPasswordEntry extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 13),
-                TextButton(
-                  key: const ValueKey('v2-signin-forgot'),
-                  onPressed: busy ? null : onForgot,
-                  child: Text(
-                    label('Забыли пароль?', 'Құпиясөзді ұмыттыңыз ба?'),
-                    style: const TextStyle(
-                      letterSpacing: 0,
-                      fontVariations: [FontVariation('wght', 600)],
-                      fontSize: 15,
-                      height: 22 / 15,
-                      color: Color(0xff481b94),
-                    ),
+                if (onForgot != null)
+                  FigmaAuthLink(
+                    key: const ValueKey('v2-signin-forgot'),
+                    label: label('Забыли пароль?', 'Құпиясөзді ұмыттыңыз ба?'),
+                    onPressed: busy ? null : onForgot,
                   ),
-                ),
+                if (onCreate != null)
+                  FigmaAuthLink(
+                    key: const ValueKey('v2-signin-create'),
+                    label: label('Создать аккаунт', 'Аккаунт құру'),
+                    onPressed: busy ? null : onCreate,
+                  ),
                 if (onUseKey != null)
-                  TextButton(
+                  FigmaAuthLink(
                     key: const ValueKey('v2-signin-use-key'),
-                    onPressed: onUseKey,
-                    child: Text(label(
-                        'Войти по ключу аккаунта', 'Аккаунт кілтімен кіру')),
+                    label: label(
+                        'Войти по ключу аккаунта', 'Аккаунт кілтімен кіру'),
+                    onPressed: busy ? null : onUseKey,
                   ),
               ],
             ),

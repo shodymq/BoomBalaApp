@@ -343,3 +343,32 @@ class FigmaAuthButton extends StatelessWidget {
     );
   }
 }
+
+class FigmaAuthLink extends StatelessWidget {
+  const FigmaAuthLink({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: const Color(0xff481b94),
+        textStyle: const TextStyle(
+          letterSpacing: 0,
+          fontVariations: [FontVariation('wght', 600)],
+          fontSize: 15,
+          height: 22 / 15,
+        ),
+      ),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+  }
+}
