@@ -83,6 +83,7 @@ void main() {
         ));
     await _capture(tester, 'happy-detail');
     expect(find.text('Комната 4 ч'), findsOneWidget);
+    await tester.ensureVisible(find.text('Узнать о свободной дате'));
     await tester.tap(find.text('Узнать о свободной дате'));
     expect(requested, isTrue);
     await _show(
@@ -112,6 +113,8 @@ void main() {
             onBack: () {},
             onContinue: () {},
           ));
+      expect(find.text('ОПТИМАЛЬНЫЙ ВЫБОР'),
+          entry.$1.isFeatured ? findsOneWidget : findsNothing);
       await _capture(tester, entry.$3);
     }
   });

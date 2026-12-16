@@ -50,10 +50,14 @@ Widget _art(PreviewRoom room, double size) => Image.asset(
 
 class PreviewRoomSection extends StatefulWidget {
   const PreviewRoomSection(
-      {super.key, required this.onOpen, required this.onList});
+      {super.key,
+      required this.onOpen,
+      required this.onList,
+      this.detail = false});
 
   final ValueChanged<PreviewRoom> onOpen;
   final VoidCallback onList;
+  final bool detail;
 
   @override
   State<PreviewRoomSection> createState() => _PreviewRoomSectionState();
@@ -70,7 +74,11 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
             button: true,
             child: GestureDetector(
               onTap: widget.onList,
-              child: Text(AppL10n.of(context).t('Комнаты', 'Бөлмелер'),
+              child: Text(
+                  widget.detail
+                      ? AppL10n.of(context)
+                          .t('Комната для праздника', 'Мереке бөлмесі')
+                      : AppL10n.of(context).t('Комнаты', 'Бөлмелер'),
                   style: figmaText(20, 26, figmaColor(context, figmaInk))),
             ),
           ),
@@ -81,19 +89,19 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
               for (final room in previewRooms) ...[
                 Semantics(
                   button: true,
-                  selected: room == _selected,
+                  selected: widget.detail && room == _selected,
                   child: GestureDetector(
                     onTap: () {
                       setState(() => _selected = room);
                       widget.onOpen(room);
                     },
                     child: Container(
-                      width: 76,
-                      height: 104,
+                      width: widget.detail ? 100 : 76,
+                      height: widget.detail ? 128 : 104,
                       decoration: BoxDecoration(
                         color: figmaSurface(context),
                         borderRadius: BorderRadius.circular(22),
-                        border: room == _selected
+                        border: widget.detail && room == _selected
                             ? Border.all(
                                 color: const Color(0xff8a3cff), width: 2)
                             : null,
@@ -109,7 +117,7 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                         Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            _art(room, 56),
+                            _art(room, widget.detail ? 76 : 56),
                             const SizedBox(height: 6),
                             Text(room.name,
                                 style: figmaText(
@@ -117,7 +125,7 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                                     weight: 700, nunito: true)),
                           ],
                         ),
-                        if (room == _selected)
+                        if (widget.detail && room == _selected)
                           const Positioned(
                             top: 2,
                             right: 2,
@@ -131,7 +139,7 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: widget.detail ? 12 : 8),
               ],
             ]),
           ),

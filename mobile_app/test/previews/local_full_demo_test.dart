@@ -175,6 +175,7 @@ void main() {
             .widget<FigmaBirthdayDetail>(find.byType(FigmaBirthdayDetail));
         expect(detail.package.id,
             ['preview-happy', 'preview-star', 'preview-boom'][index]);
+        await tester.ensureVisible(find.text('Узнать о свободной дате'));
         await tester.tap(find.text('Узнать о свободной дате'));
         await tester.pumpAndSettle();
         final form = tester.widget<FigmaBirthdayRequestForm>(

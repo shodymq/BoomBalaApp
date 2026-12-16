@@ -263,8 +263,9 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
       footer: selected == null || widget.onContinue == null
           ? null
           : FigmaFooter(
+              floating: true,
               label: AppL10n.of(context).t(
-                  'Продолжить с ${selected.name.replaceAll(' PARTY', '')}',
+                  'Продолжить ${selected.name.toUpperCase().startsWith('STAR') ? 'со' : 'с'} ${selected.name.replaceAll(' PARTY', '')}',
                   '${selected.name} пакетімен жалғастыру'),
               onPressed: () => widget.onContinue!(selected)),
       body: ListView(
@@ -379,12 +380,6 @@ class FigmaBirthdayDetail extends StatelessWidget {
       child: Scaffold(
         backgroundColor:
             figmaIsDark(context) ? figmaDarkBackground : figmaBackground,
-        bottomNavigationBar: onContinue == null
-            ? null
-            : FigmaFooter(
-                label: AppL10n.of(context)
-                    .t('Узнать о свободной дате', 'Бос күнді білу'),
-                onPressed: onContinue),
         body: SingleChildScrollView(
           child: Column(
             children: [
@@ -442,8 +437,36 @@ class FigmaBirthdayDetail extends StatelessWidget {
                   ),
                 ),
               ),
+              if (package.isFeatured)
+                Transform.translate(
+                  offset: const Offset(0, -4),
+                  child: Container(
+                    width: 176,
+                    height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xffffe066), Color(0xffffb300)],
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0xffb86a00), offset: Offset(0, 2)),
+                      ],
+                    ),
+                    child: Text(
+                      AppL10n.of(context)
+                          .t('ОПТИМАЛЬНЫЙ ВЫБОР', 'ОҢТАЙЛЫ ТАҢДАУ'),
+                      style: figmaText(12, 16, figmaPurple),
+                    ),
+                  ),
+                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                padding: EdgeInsets.fromLTRB(
+                    24, package.isFeatured ? 10 : 32, 24, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -511,6 +534,12 @@ class FigmaBirthdayDetail extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onContinue != null)
+                FigmaFooter(
+                  label: AppL10n.of(context)
+                      .t('Узнать о свободной дате', 'Бос күнді білу'),
+                  onPressed: onContinue,
+                ),
             ],
           ),
         ),

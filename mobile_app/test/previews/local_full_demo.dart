@@ -317,6 +317,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               package: package,
               onBack: back,
               rooms: PreviewRoomSection(
+                detail: true,
                 onList: () => _go('/local/rooms'),
                 onOpen: (room) => _go('/local/room', room),
               ),

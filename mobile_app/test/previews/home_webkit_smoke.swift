@@ -133,6 +133,21 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await waitFor("!!(\(labelQuery(label)))", label)
     }
 
+    private func scrollToButton(_ label: String) async throws {
+        let visible = """
+            (() => { const e = \(labelQuery(label, button: true));
+              if (!e) return false;
+              const r = e.getBoundingClientRect();
+              return r.top >= 0 && r.bottom <= innerHeight;
+            })()
+            """
+        for _ in 0..<12 {
+            if (try? await js(visible)) as? Bool == true { return }
+            _ = try await js("document.elementFromPoint(innerWidth / 2, innerHeight / 2).dispatchEvent(new WheelEvent('wheel', {bubbles:true, deltaY:600, clientX:innerWidth / 2, clientY:innerHeight / 2}))")
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+    }
+
     private func click(_ x: Int, _ y: Int) async throws {
         _ = try await js("""
             (() => {
@@ -270,13 +285,15 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify("HAPPY PARTY")
             try await tap("STAR PARTY")
-            try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить с STAR")
+            try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить со STAR")
             try await snapshot("packages")
             for (index, name) in ["HAPPY", "STAR", "BOOM BALA"].enumerated() {
                 try await tapAt(kk ? "Не кіреді" : "Что входит", index)
                 try await verify("\(name) PARTY")
                 try await snapshot(name.lowercased().replacingOccurrences(of: " ", with: "-"))
-                try await tap(kk ? "Бос күнді білу" : "Узнать о свободной дате")
+                let continueLabel = kk ? "Бос күнді білу" : "Узнать о свободной дате"
+                try await scrollToButton(continueLabel)
+                try await tap(continueLabel)
                 try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
                 if index == 0 { try await snapshot("date-guests") }
                 try await back(to: kk ? "Не кіреді" : "Что входит")
@@ -326,6 +343,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await tap("Что входит")
         try await verify("Что входит")
         try await snapshot("detail")
+        try await scrollToButton("Узнать о свободной дате")
         try await tap("Узнать о свободной дате")
         try await verify("Дата и гости")
         try await snapshot("request")
