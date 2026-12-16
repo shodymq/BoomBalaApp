@@ -38,6 +38,7 @@ import 'package:star_kids_mobile/features/requests/domain/request_type.dart';
 import 'package:star_kids_mobile/features/requests/presentation/models/request_page_args.dart';
 import 'package:star_kids_mobile/features/requests/presentation/pages/request_page.dart';
 import 'package:star_kids_mobile/features/tickets/presentation/sheets/figma_ticket_prices.dart';
+import 'package:star_kids_mobile/features/tickets/presentation/pages/tickets_page.dart';
 
 import 'local_auth_fixture.dart';
 import 'figma_room_preview.dart';
@@ -45,6 +46,7 @@ import 'local_birthday_fixture.dart';
 import 'local_demo_fixture.dart';
 import 'local_discovery_fixture.dart';
 import 'local_profile_fixture.dart';
+import 'local_ticket_fixture.dart';
 
 void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -377,17 +379,12 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
         case AppRoutes.notifications:
           return NotificationsPage(controller: _notifications);
         case AppRoutes.tickets:
-          return FigmaScreen(
-              title: 'Билеты',
-              footer: const FigmaRootNavigation(current: 'ticket'),
-              body: Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('Билеты и покупки недоступны в просмотре.',
-                    style: figmaText(16, 22, figmaMuted, nunito: true)),
-                TextButton(
-                    onPressed: () => _go('/local/prices'),
-                    child: const Text('Посмотреть цены'))
-              ])));
+          return TicketsPage(
+            repository: LocalIssuedTickets(),
+            passRepository: LocalPasses(),
+            branchId: demoBranch.id,
+            onOpenPrices: () => _go('/local/prices'),
+          );
         default:
           return FigmaScreen(
               title: 'Экран недоступен',

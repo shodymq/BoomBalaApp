@@ -141,17 +141,20 @@ class FigmaFooter extends StatelessWidget {
       required this.label,
       required this.onPressed,
       this.purple = false,
-      this.floating = false});
+      this.floating = false,
+      this.bottomPadding});
 
   final String label;
   final VoidCallback? onPressed;
   final bool purple;
   final bool floating;
+  final double? bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    final bottom = math.max(
-        floating ? 44.0 : 36.0, MediaQuery.paddingOf(context).bottom + 2);
+    final bottom = bottomPadding ??
+        math.max(
+            floating ? 44.0 : 36.0, MediaQuery.paddingOf(context).bottom + 2);
     return Container(
       padding: EdgeInsets.fromLTRB(24, floating ? 0 : 18, 24, bottom),
       decoration: floating

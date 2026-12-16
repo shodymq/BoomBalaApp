@@ -172,8 +172,13 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" { try await Task.sleep(nanoseconds: 700_000_000) }
+        if mode != "full" && mode != "party" && mode != "tickets" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" {
+            try await Task.sleep(nanoseconds: 900_000_000)
+        }
+        if mode == "tickets" {
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+        }
         let image = try await web.takeSnapshot(configuration: nil)
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
               let png = bitmap.representation(using: .png, properties: [:]) else {
@@ -206,6 +211,31 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await tap("Назад")
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await snapshot("home-return")
+            return
+        }
+        if mode == "tickets" {
+            let ticketLabel = kk ? "Билеттер" : "Билеты"
+            let ticketTab = """
+                [...document.querySelectorAll('flt-semantics[role=button]')].filter(e =>
+                  (e.getAttribute('aria-label') || e.textContent || '').includes('\(ticketLabel)')).at(-1)
+                """
+            try await waitFor("!!(\(ticketTab))", "Tickets tab")
+            _ = try await js("(\(ticketTab)).click()")
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            try await verify(kk ? "Әзірге билеттер жоқ" : "Пока нет билетов")
+            try await snapshot("tickets")
+            try await tap(kk ? "Тарих" : "История")
+            try await verify(kk ? "Әзірге келулер жоқ" : "Пока нет посещений")
+            try await snapshot("ticket-history")
+            try await back(to: kk ? "Әзірге билеттер жоқ" : "Пока нет билетов")
+            try await tap(kk ? "Бағаларды көру" : "Посмотреть цены")
+            try await verify(kk ? "Кіру билеттері" : "Входные билеты")
+            try await back(to: kk ? "Бағаларды көру" : "Посмотреть цены")
+            try await tap(kk ? "Абонементтер" : "Абонементы")
+            try await verify(kk ? "Абонементтер әзірге жоқ" : "Абонементов пока нет")
+            try await back(to: kk ? "Бағаларды көру" : "Посмотреть цены")
+            try await tap(kk ? "Басты бет" : "Главная")
+            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
         if mode == "party" {

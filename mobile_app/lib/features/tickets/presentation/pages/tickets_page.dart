@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
-import '../ticket_sales.dart';
-import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
-import '../../../../app/widgets/star_kids_root_navigation.dart';
-import '../../../../core/design_system/sk_color_scheme.dart';
-import '../../../../core/design_system/sk_design_tokens.dart';
-import '../../../../core/design_system/widgets/bb_brand.dart';
-import '../../../../core/design_system/sk_theme.dart';
-import '../../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../../core/design_system/widgets/primary_button.dart';
-import '../../../../core/design_system/widgets/star_kids_cosmic_canvas.dart';
-import '../../../../core/design_system/widgets/star_kids_motion.dart';
+import '../../../../app/router/app_routes.dart';
+import '../../../../app/widgets/figma_root_navigation.dart';
+import '../../../../core/figma/figma_screen.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/utils/result.dart';
 import '../../../passes/domain/pass.dart';
 import '../../../passes/domain/pass_repository.dart';
@@ -21,6 +14,7 @@ import '../../data/api_issued_ticket_repository.dart';
 import '../../domain/issued_ticket.dart';
 import '../../domain/issued_ticket_repository.dart';
 import '../models/tickets_page_args.dart';
+import '../ticket_sales.dart';
 import 'ticket_detail_page.dart';
 
 class TicketsPage extends StatefulWidget {
@@ -28,10 +22,14 @@ class TicketsPage extends StatefulWidget {
     super.key,
     this.repository,
     this.passRepository,
+    this.branchId,
+    this.onOpenPrices,
     this.initialSection = TicketsSection.tickets,
   });
   final IssuedTicketRepository? repository;
   final PassRepository? passRepository;
+  final String? branchId;
+  final VoidCallback? onOpenPrices;
   final TicketsSection initialSection;
   @override
   State<TicketsPage> createState() => _TicketsPageState();
@@ -46,6 +44,7 @@ class _TicketsPageState extends State<TicketsPage> {
   List<IssuedTicket> _tickets = const [];
   List<CustomerPass> _passes = const [];
   List<PassPlan> _plans = const [];
+  bool _history = false;
   bool _ticketsLoading = true;
   bool _passesLoading = false;
   bool _passesLoaded = false;
@@ -101,7 +100,8 @@ class _TicketsPageState extends State<TicketsPage> {
     final results = await Future.wait([
       _passRepository.listPasses(),
       _passRepository.listPlans(
-        branchId: ServiceRegistry.selectedBranchController.selectedBranch.id,
+        branchId: widget.branchId ??
+            ServiceRegistry.selectedBranchController.selectedBranch.id,
       ),
     ]);
     if (!mounted) return;
@@ -137,6 +137,10 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   Future<void> _openPurchase() async {
+    if (widget.onOpenPrices != null) {
+      widget.onOpenPrices!();
+      return;
+    }
     final completed = await TicketSales.open(context);
     if (mounted && completed) await _loadTickets();
   }
@@ -177,209 +181,219 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        extendBody: true,
-        appBar: GlassAppBar(
-          leading: const SizedBox(width: 44),
-          title: Center(
-            child: Text(
-              AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
-              style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
-            ),
-          ),
-          trailing: const SizedBox(width: 44),
-        ),
-        bottomNavigationBar: const StarKidsRootNavigation(current: 'tickets'),
-        body: StarKidsCosmicCanvas(
-          child: SafeArea(bottom: false, child: _body(context)),
-        ),
-      );
-
-  Widget _body(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final passes = _section == TicketsSection.passes;
+    return FigmaScreen(
+      title: passes
+          ? l.t('Абонементы', 'Абонементтер')
+          : _history
+              ? l.t('История посещений', 'Қатысу тарихы')
+              : l.t('Мои билеты', 'Менің билеттерім'),
+      onBack: passes
+          ? () => _selectSection(TicketsSection.tickets)
+          : _history
+              ? () => setState(() => _history = false)
+              : null,
+      footer: passes || _history
+          ? null
+          : const FigmaRootNavigation(current: 'ticket'),
+      body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SKSpacing.x5,
-              SKSpacing.x3,
-              SKSpacing.x5,
-              0,
+          if (!passes && !_history)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                      child: _TicketTab(
+                    label: l.t('Активные', 'Белсенді'),
+                    selected: true,
+                    onTap: null,
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: _TicketTab(
+                    label: l.t('История', 'Тарих'),
+                    selected: false,
+                    onTap: () => setState(() => _history = true),
+                  )),
+                ],
+              ),
             ),
-            child: _SectionToggle(section: _section, onChanged: _selectSection),
-          ),
           Expanded(
-            child: _section == TicketsSection.tickets
-                ? RefreshIndicator(
-                    onRefresh: _loadTickets,
-                    child: _ticketsBody(context),
-                  )
-                : RefreshIndicator(
-                    onRefresh: _loadPasses,
-                    child: _passesBody(context),
-                  ),
+            child: RefreshIndicator(
+              onRefresh: passes ? _loadPasses : _loadTickets,
+              child: passes ? _passesBody(context) : _ticketsBody(context),
+            ),
           ),
         ],
-      );
+      ),
+    );
+  }
 
   Widget _ticketsBody(BuildContext context) {
+    final l = AppL10n.of(context);
+    final visible =
+        _tickets.where((ticket) => ticket.isIssued != _history).toList();
     if (_ticketsLoading && _tickets.isEmpty) return _loadingList();
     if (_ticketsError != null && _tickets.isEmpty) {
-      return _stateList(
-        _TicketsStateCard(
-          title: AppL10n.of(
-            context,
-          ).t('Не удалось загрузить билеты', 'Билеттер жүктелмеді'),
-          description: _ticketsError!,
-          action: SecondaryButton(
-            label: AppL10n.of(context).t('Повторить', 'Қайталау'),
-            fullWidth: true,
-            onPressed: _loadTickets,
-          ),
-        ),
-      );
+      return _stateList(_TicketState(
+        title: l.t('Не удалось загрузить билеты', 'Билеттер жүктелмеді'),
+        description: _ticketsError!,
+        actionLabel: l.t('Повторить', 'Қайталау'),
+        onAction: _loadTickets,
+      ));
     }
-    if (_tickets.isEmpty) {
-      return _stateList(
-        _TicketsStateCard(
-          title: AppL10n.of(
-            context,
-          ).t('У вас пока нет билетов', 'Сізде әзірге билет жоқ'),
-          description: TicketSales.online
-              ? AppL10n.of(context).t(
-                  'Купите билет, и он появится здесь после подтверждения оплаты.',
-                  'Билет сатып алыңыз, ол төлем расталған соң осы жерде пайда болады.',
-                )
-              : AppL10n.of(context).t(
-                  'Билеты продаются на кассе центра. Здесь появятся билеты, выпущенные системой.',
-                  'Билеттер орталықтың кассасында сатылады. Мұнда жүйе шығарған билеттер көрінеді.',
-                ),
-          action: PrimaryButton(
-            label: TicketSales.ctaLabel(context),
-            onPressed: _openPurchase,
+    if (visible.isEmpty) {
+      return LayoutBuilder(builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 32, 0, 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _TicketState(
+                    art: _history
+                        ? 'assets/images/figma_history_empty.png'
+                        : 'assets/images/figma_ticket_empty.png',
+                    title: _history
+                        ? l.t('Пока нет посещений', 'Әзірге келулер жоқ')
+                        : TicketSales.online
+                            ? l.t('У вас пока нет билетов',
+                                'Сізде әзірге билет жоқ')
+                            : l.t('Пока нет билетов', 'Әзірге билеттер жоқ'),
+                    description: _history
+                        ? l.t('Здесь будут ваши прошлые визиты.',
+                            'Мұнда бұрынғы келулеріңіз көрсетіледі.')
+                        : TicketSales.online
+                            ? l.t('Здесь будут ваши билеты и пропуска.',
+                                'Мұнда билеттеріңіз бен рұқсаттарыңыз болады.')
+                            : l.t(
+                                'Здесь будут ваши билеты и пропуска.\nБилеты продаются на кассе центра.',
+                                'Мұнда билеттеріңіз бен рұқсаттарыңыз болады.\nБилеттер орталықтың кассасында сатылады.'),
+                  ),
+                  Column(
+                    children: [
+                      if (!_history) ...[
+                        TextButton(
+                          onPressed: () =>
+                              _selectSection(TicketsSection.passes),
+                          child: Text(l.t('Абонементы', 'Абонементтер')),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      FigmaFooter(
+                        floating: true,
+                        purple: true,
+                        bottomPadding: 0,
+                        label: _history
+                            ? l.t('Посмотреть парк', 'Паркті көру')
+                            : TicketSales.online
+                                ? TicketSales.ctaLabel(context)
+                                : l.t('Посмотреть цены', 'Бағаларды көру'),
+                        onPressed: _history
+                            ? () => Navigator.of(context)
+                                .pushReplacementNamed(AppRoutes.home)
+                            : _openPurchase,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      );
+        );
+      });
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        SKSpacing.x5,
-        SKSpacing.x4,
-        SKSpacing.x5,
-        120,
-      ),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                AppL10n.of(
-                  context,
-                ).t('Билеты к посещению', 'Келуге арналған билеттер'),
-                style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
-              ),
-            ),
-            TextButton(
+        for (final ticket in visible)
+          _TicketCard(
+            title: ticket.title,
+            status: l.t(ticket.statusLabels.$1, ticket.statusLabels.$2),
+            number: ticket.ticketNumber,
+            details: [ticket.branchName, _formatTicketDate(ticket.visitDate)],
+            action: l.t('Открыть билет', 'Билетті ашу'),
+            onTap: () => _openTicket(ticket),
+          ),
+        if (!_history) ...[
+          TextButton(
+            onPressed: () => _selectSection(TicketsSection.passes),
+            child: Text(l.t('Абонементы', 'Абонементтер')),
+          ),
+          if (TicketSales.online)
+            FigmaFooter(
+              floating: true,
+              label: TicketSales.ctaLabel(context, another: true),
               onPressed: _openPurchase,
-              child: Text(TicketSales.ctaLabel(context)),
             ),
-          ],
-        ),
-        const SizedBox(height: SKSpacing.x4),
-        ..._tickets.asMap().entries.map(
-              (entry) => Padding(
-                padding: const EdgeInsets.only(bottom: SKSpacing.x3),
-                child: _IssuedTicketCard(
-                  ticket: entry.value,
-                  revealDelay: starKidsStaggerDelay(entry.key),
-                  onTap: () => _openTicket(entry.value),
-                ),
-              ),
-            ),
+        ],
       ],
     );
   }
 
   Widget _passesBody(BuildContext context) {
+    final l = AppL10n.of(context);
     if (_passesLoading && _passes.isEmpty) return _loadingList();
     if (_passesError != null && _passes.isEmpty) {
-      return _stateList(
-        _TicketsStateCard(
-          title: 'Не удалось загрузить абонементы',
-          description: _passesError!,
-          action: SecondaryButton(
-            label: AppL10n.of(context).t('Повторить', 'Қайталау'),
-            fullWidth: true,
-            onPressed: _loadPasses,
-          ),
-        ),
-      );
+      return _stateList(_TicketState(
+        title:
+            l.t('Не удалось загрузить абонементы', 'Абонементтер жүктелмеді'),
+        description: _passesError!,
+        actionLabel: l.t('Повторить', 'Қайталау'),
+        onAction: _loadPasses,
+      ));
     }
     if (_plansError != null && _passes.isEmpty) {
-      return _stateList(
-        _TicketsStateCard(
-          title: 'Не удалось загрузить планы',
-          description: _plansError!,
-          action: SecondaryButton(
-            label: AppL10n.of(context).t('Повторить', 'Қайталау'),
-            fullWidth: true,
-            onPressed: _loadPasses,
-          ),
-        ),
-      );
+      return _stateList(_TicketState(
+        title: l.t('Не удалось загрузить планы', 'Жоспарлар жүктелмеді'),
+        description: _plansError!,
+        actionLabel: l.t('Повторить', 'Қайталау'),
+        onAction: _loadPasses,
+      ));
     }
     if (_passes.isEmpty) {
-      return _stateList(
-        _TicketsStateCard(
-          title: AppL10n.of(
-            context,
-          ).t('Абонементов пока нет', 'Абонементтер әзірге жоқ'),
-          description: !TicketSales.online
-              ? 'Абонементы оформляются в центре. Здесь появятся абонементы, выпущенные системой.'
-              : _plans.isEmpty
-                  ? 'Для выбранного филиала сейчас нет доступных планов.'
-                  : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
-          action: (_plans.isEmpty || !TicketSales.online)
-              ? const SizedBox.shrink()
-              : PrimaryButton(
-                  label: AppL10n.of(
-                    context,
-                  ).t('Купить абонемент', 'Абонемент сатып алу'),
-                  onPressed: _openPassPurchase,
-                ),
-        ),
-      );
+      return _stateList(_TicketState(
+        title: l.t('Абонементов пока нет', 'Абонементтер әзірге жоқ'),
+        description: !TicketSales.online
+            ? l.t(
+                'Абонементы оформляются в центре. Здесь появятся абонементы, выпущенные системой.',
+                'Абонементтер орталықта рәсімделеді. Мұнда жүйе шығарған абонементтер көрінеді.')
+            : _plans.isEmpty
+                ? l.t('Для выбранного филиала сейчас нет доступных планов.',
+                    'Таңдалған бөлімшеде қолжетімді жоспарлар жоқ.')
+                : l.t('Оформите абонемент для ребёнка.',
+                    'Балаға абонемент рәсімдеңіз.'),
+        actionLabel: TicketSales.online && _plans.isNotEmpty
+            ? l.t('Купить абонемент', 'Абонемент сатып алу')
+            : null,
+        onAction: _openPassPurchase,
+      ));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        SKSpacing.x5,
-        SKSpacing.x4,
-        SKSpacing.x5,
-        120,
-      ),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                AppL10n.of(context).t('Абонементы', 'Абонементтер'),
-                style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
-              ),
-            ),
-            if (TicketSales.online)
-              TextButton(
-                onPressed: _openPassPurchase,
-                child: Text(AppL10n.of(context).t('Купить', 'Сатып алу')),
-              ),
-          ],
-        ),
-        const SizedBox(height: SKSpacing.x4),
-        ..._passes.map(
-          (pass) => Padding(
-            padding: const EdgeInsets.only(bottom: SKSpacing.x3),
-            child: _PassCard(pass: pass, onTap: () => _openPass(pass)),
+        for (final pass in _passes)
+          _TicketCard(
+            title: pass.planName,
+            status: customerPassStatusLabel(pass.status),
+            details: [
+              l.t('Ребёнок: ${pass.childName}', 'Бала: ${pass.childName}'),
+              l.t('Осталось: ${pass.remainingVisits} из ${pass.visitLimit}',
+                  'Қалды: ${pass.remainingVisits} / ${pass.visitLimit}'),
+              l.t('До ${_formatPassDate(pass.expiresAt)}',
+                  'Дейін ${_formatPassDate(pass.expiresAt)}'),
+            ],
+            action: l.t('Открыть абонемент', 'Абонементті ашу'),
+            onTap: () => _openPass(pass),
           ),
-        ),
       ],
     );
   }
@@ -387,352 +401,173 @@ class _TicketsPageState extends State<TicketsPage> {
   Widget _loadingList() => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: const [
-          SizedBox(height: 260),
+          SizedBox(height: 180),
           Center(child: CircularProgressIndicator()),
         ],
       );
+
   Widget _stateList(Widget child) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          SKSpacing.x5,
-          SKSpacing.x6,
-          SKSpacing.x5,
-          120,
-        ),
-        children: [child],
+        padding: const EdgeInsets.all(24),
+        children: [const SizedBox(height: 48), child],
       );
 }
 
-/// Pill segmented control (site nav language): grape-100 track, violet thumb.
-class _SectionToggle extends StatelessWidget {
-  const _SectionToggle({required this.section, required this.onChanged});
-  final TicketsSection section;
-  final ValueChanged<TicketsSection> onChanged;
+class _TicketTab extends StatelessWidget {
+  const _TicketTab(
+      {required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    Widget seg(TicketsSection value, String label) {
-      final on = section == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(value),
-            child: AnimatedContainer(
-              duration: SKMotion.fast,
-              curve: SKMotion.curve,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on ? c.cta : Colors.transparent,
-                borderRadius: BorderRadius.circular(SKRadius.pill),
-              ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: SKTextStyles.button.copyWith(
-                  fontSize: 15,
-                  color: on ? Colors.white : c.accent,
-                ),
-              ),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: selected ? null : figmaSurface(context),
+              gradient: selected
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xff6a35c8), Color(0xff481b94)],
+                    )
+                  : null,
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x24481b94),
+                  offset: Offset(0, 4),
+                  blurRadius: 12,
+                  spreadRadius: -2,
+                )
+              ],
             ),
+            child: Text(label,
+                style: figmaText(
+                  14,
+                  20,
+                  selected ? Colors.white : figmaColor(context, figmaInk),
+                  nunito: true,
+                )),
           ),
         ),
       );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: c.accentSoft,
-        borderRadius: BorderRadius.circular(SKRadius.pill),
-      ),
-      child: Row(
-        children: [
-          seg(TicketsSection.tickets, 'Билеты'),
-          seg(TicketsSection.passes, 'Абонементы'),
-        ],
-      ),
-    );
-  }
 }
 
-/// Empty / error panel with the mascot, used for every tickets state.
-class _TicketsStateCard extends StatelessWidget {
-  const _TicketsStateCard({
+class _TicketState extends StatelessWidget {
+  const _TicketState({
     required this.title,
     required this.description,
-    required this.action,
+    this.art,
+    this.actionLabel,
+    this.onAction,
   });
+
   final String title;
   final String description;
-  final Widget action;
+  final String? art;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x5),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline),
-        boxShadow: SKShadows.soft,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Column(
         children: [
-          const Center(
-            child: BBMascot(pose: BBMascotPose.emptyHands, height: 190),
-          ),
-          const SizedBox(height: SKSpacing.x4),
-          Text(
-            title,
-            style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
-          ),
-          const SizedBox(height: SKSpacing.x2),
-          Text(
-            description,
-            style: SKTextStyles.bodyL.copyWith(color: c.textSecondary),
-          ),
-          if (action is! SizedBox) ...[
-            const SizedBox(height: SKSpacing.x5),
-            action,
+          if (art != null) ...[
+            Image.asset(art!,
+                width: 244, height: 238, excludeFromSemantics: true),
+            const SizedBox(height: 16),
+          ],
+          Text(title,
+              textAlign: TextAlign.center,
+              style: figmaText(28, 34,
+                  figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
+          const SizedBox(height: 12),
+          Text(description,
+              textAlign: TextAlign.center,
+              style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                  weight: 500, nunito: true)),
+          if (actionLabel != null) ...[
+            const SizedBox(height: 24),
+            FigmaFooter(
+                floating: true,
+                purple: true,
+                label: actionLabel!,
+                onPressed: onAction),
           ],
         ],
-      ),
-    );
-  }
+      );
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.positive});
-  final String label;
-  final bool positive;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: positive ? c.successSoft : c.accentSoft,
-        borderRadius: BorderRadius.circular(SKRadius.pill),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: SKTextStyles.nav.copyWith(
-          fontSize: 13,
-          color: positive ? c.success : c.accent,
-        ),
-      ),
-    );
-  }
-}
-
-class _StubRow extends StatelessWidget {
-  const _StubRow(this.icon, this.text);
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: SKSpacing.x2),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: c.accent),
-          const SizedBox(width: SKSpacing.x2),
-          Expanded(
-            child: Text(
-              text,
-              style: SKTextStyles.body.copyWith(color: c.textPrimary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Ticket stub: violet header band with title + status, white body, perforated
-/// divider, action. Shared by tickets and passes.
-class _Stub extends StatelessWidget {
-  const _Stub({
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({
     required this.title,
     required this.status,
-    required this.positive,
-    required this.number,
-    required this.rows,
-    required this.actionLabel,
+    required this.details,
+    required this.action,
     required this.onTap,
+    this.number,
   });
 
   final String title;
   final String status;
-  final bool positive;
   final String? number;
-  final List<Widget> rows;
-  final String actionLabel;
+  final List<String> details;
+  final String action;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    final r = BorderRadius.circular(SKRadius.xl);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: r,
-        border: Border.all(color: c.hairline),
-        boxShadow: SKShadows.soft,
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              color: c.slab,
-              padding: const EdgeInsets.fromLTRB(
-                SKSpacing.x5,
-                SKSpacing.x4,
-                SKSpacing.x4,
-                SKSpacing.x4,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: SKTextStyles.h1.copyWith(color: c.onSlab),
-                    ),
-                  ),
-                  const SizedBox(width: SKSpacing.x2),
-                  _StatusChip(label: status, positive: positive),
-                ],
-              ),
-            ),
-            // Perforation.
-            SizedBox(
-              height: 14,
-              child: LayoutBuilder(
-                builder: (context, box) => Row(
-                  children: [
-                    for (var i = 0; i < (box.maxWidth / 14).floor(); i++)
-                      Expanded(
-                        child: Center(
-                          child: Container(
-                            width: 6,
-                            height: 2,
-                            color: c.hairline,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SKSpacing.x5,
-                0,
-                SKSpacing.x5,
-                SKSpacing.x5,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (number != null)
-                    Text(
-                      number!,
-                      style: SKTextStyles.h2.copyWith(
-                        color: SKColors.grape800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ...rows,
-                  const SizedBox(height: SKSpacing.x4),
-                  PrimaryButton(
-                    label: actionLabel,
-                    size: SKButtonSize.md,
-                    onPressed: onTap,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _IssuedTicketCard extends StatelessWidget {
-  const _IssuedTicketCard({
-    required this.ticket,
-    required this.revealDelay,
-    required this.onTap,
-  });
-  final IssuedTicket ticket;
-  final Duration revealDelay;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => StarKidsReveal(
-        delay: revealDelay,
-        child: _Stub(
-          title: ticket.title,
-          status: AppL10n.of(
-            context,
-          ).t(ticket.statusLabels.$1, ticket.statusLabels.$2),
-          positive: ticket.isIssued,
-          number: ticket.ticketNumber,
-          rows: [
-            _StubRow(Icons.location_on_outlined, ticket.branchName),
-            _StubRow(
-              Icons.calendar_today_rounded,
-              _formatTicketDate(ticket.visitDate),
-            ),
-          ],
-          actionLabel: AppL10n.of(context).t('Открыть билет', 'Билетті ашу'),
-          onTap: onTap,
-        ),
-      );
-}
-
-class _PassCard extends StatelessWidget {
-  const _PassCard({required this.pass, required this.onTap});
-  final CustomerPass pass;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => _Stub(
-        title: pass.planName,
-        status: customerPassStatusLabel(pass.status),
-        positive: pass.isActive,
-        number: null,
-        rows: [
-          _StubRow(Icons.child_care_rounded, 'Ребёнок: ${pass.childName}'),
-          _StubRow(
-            Icons.confirmation_num_outlined,
-            'Осталось: ${pass.remainingVisits} из ${pass.visitLimit}',
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: figmaSurface(context),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x24481b94),
+                offset: Offset(0, 6),
+                blurRadius: 16,
+                spreadRadius: -4,
+              )
+            ],
           ),
-          _StubRow(
-              Icons.event_rounded, 'До ${_formatPassDate(pass.expiresAt)}'),
-        ],
-        actionLabel:
-            AppL10n.of(context).t('Открыть абонемент', 'Абонементті ашу'),
-        onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title,
+                  style: figmaText(22, 28, figmaColor(context, figmaInk))),
+              const SizedBox(height: 4),
+              Text(status,
+                  style: figmaText(14, 20, figmaColor(context, figmaMuted),
+                      nunito: true)),
+              if (number != null) ...[
+                const SizedBox(height: 8),
+                Text(number!,
+                    style: figmaText(18, 24, figmaColor(context, figmaInk))),
+              ],
+              for (final detail in details) ...[
+                const SizedBox(height: 4),
+                Text(detail,
+                    style: figmaText(15, 21, figmaColor(context, figmaMuted),
+                        weight: 500, nunito: true)),
+              ],
+              const SizedBox(height: 16),
+              FigmaFooter(
+                  floating: true,
+                  purple: true,
+                  label: action,
+                  onPressed: onTap),
+            ],
+          ),
+        ),
       );
 }
 
