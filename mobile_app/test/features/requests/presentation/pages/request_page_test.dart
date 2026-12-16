@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,8 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Менеджеру'), findsWidgets);
-    expect(find.textContaining('Короткий запрос'), findsOneWidget);
-    expect(find.textContaining('без переписок.'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(4));
     expect(find.text('Отправить запрос'), findsOneWidget);
     expect(find.text('Пакет праздника'), findsNothing);
   });
@@ -70,7 +70,7 @@ void main() {
     expect(find.text('Пакет праздника'), findsOneWidget);
     expect(find.text('Отправить заявку'), findsOneWidget);
 
-    expect(find.textContaining('Короткий запрос'), findsNothing);
+    expect(find.byType(TextFormField), findsNWidgets(3));
     expect(find.text('Отправить запрос'), findsNothing);
   });
 

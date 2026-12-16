@@ -1,52 +1,75 @@
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/motion/bb_celebration.dart';
 import '../../../../core/design_system/motion/bb_motion.dart';
-import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
-import '../../../../core/design_system/foundations/sk_tokens.dart';
-import '../../../../core/design_system/sk_design_tokens.dart';
-import '../../../../core/design_system/sk_theme.dart';
-import '../../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../../core/design_system/widgets/glass_bottom_sheet.dart';
-import '../../../../core/design_system/widgets/primary_button.dart';
-import '../../../../core/design_system/widgets/sk_date_pill_row.dart';
-import '../../../../core/design_system/widgets/sk_guest_stepper.dart';
-import '../../../../core/design_system/widgets/star_kids_bottom_cta_bar.dart';
-import '../../../../core/design_system/widgets/star_kids_input_field.dart';
-import '../../../../core/design_system/widgets/star_kids_motion.dart';
-import '../../../../core/design_system/widgets/star_kids_section_header.dart';
-import '../../../../core/design_system/widgets/star_kids_select_field.dart';
+import '../../../../core/figma/figma_screen.dart';
 import '../../../birthdays/domain/birthday_package.dart';
+import '../../../birthdays/domain/birthday_package_repository.dart';
 import '../../../branches/domain/branch_option.dart';
+import '../../../branches/domain/branch_repository.dart';
+import '../../../branches/presentation/controllers/selected_branch_controller.dart';
 import '../../../children/domain/child.dart';
 import '../../../children/presentation/controllers/children_controller.dart';
+import '../../../profile/domain/user_profile.dart';
+import '../../domain/birthday_request_repository.dart';
+import '../../domain/contact_request_repository.dart';
 import '../../domain/birthday_request_submission.dart';
 import '../../domain/contact_request_submission.dart';
 import '../../domain/request_type.dart';
 import '../controllers/birthday_request_form_controller.dart';
 import '../controllers/contact_request_form_controller.dart';
-import '../formatters/kz_phone_input_formatter.dart';
 import '../models/request_page_args.dart';
+import 'figma_request_form.dart';
+
+class RequestPageData {
+  const RequestPageData({
+    required this.branches,
+    required this.selectedBranch,
+    required this.children,
+    required this.packages,
+    required this.birthdays,
+    required this.contacts,
+    this.profile,
+    this.submissionDescription,
+  });
+
+  final BranchRepository branches;
+  final SelectedBranchController selectedBranch;
+  final ChildrenController children;
+  final BirthdayPackageRepository packages;
+  final BirthdayRequestRepository birthdays;
+  final ContactRequestRepository contacts;
+  final UserProfile? profile;
+  final String? submissionDescription;
+}
 
 class RequestPage extends StatefulWidget {
-  const RequestPage({super.key, this.args});
+  const RequestPage({super.key, this.args, this.data});
 
   final RequestPageArgs? args;
+  final RequestPageData? data;
 
   @override
   State<RequestPage> createState() => _RequestPageState();
 }
 
 class _RequestPageState extends State<RequestPage> {
+  BranchRepository get _branches =>
+      widget.data?.branches ?? ServiceRegistry.branchRepository;
+  SelectedBranchController get _branch =>
+      widget.data?.selectedBranch ?? ServiceRegistry.selectedBranchController;
+  ChildrenController get _children =>
+      widget.data?.children ?? ServiceRegistry.childrenController;
+  BirthdayPackageRepository get _packages =>
+      widget.data?.packages ?? ServiceRegistry.birthdayPackageRepository;
   final _birthdayFormKey = GlobalKey<FormState>();
   final _contactFormKey = GlobalKey<FormState>();
   late final BirthdayRequestFormController _birthdayController;
   late final ContactRequestFormController _contactController;
-  late RequestType _selectedType;
+  late final RequestType _selectedType;
   late final String? _contactContextLabel;
 
   @override
@@ -55,8 +78,9 @@ class _RequestPageState extends State<RequestPage> {
     _selectedType = widget.args?.initialType ?? RequestType.birthdayRequest;
     _contactContextLabel = widget.args?.initialContactContextLabel;
     _birthdayController = BirthdayRequestFormController(
-      repository: ServiceRegistry.birthdayRequestRepository,
-      packageRepository: ServiceRegistry.birthdayPackageRepository,
+      repository:
+          widget.data?.birthdays ?? ServiceRegistry.birthdayRequestRepository,
+      packageRepository: _packages,
       initialPackageId: widget.args?.initialPackageId,
       initialPackage: widget.args?.initialPackage,
       initialChildId: widget.args?.initialChildId,
@@ -65,33 +89,37 @@ class _RequestPageState extends State<RequestPage> {
       birthdayCycleId: widget.args?.birthdayCycleId,
     );
     _contactController = ContactRequestFormController(
-      repository: ServiceRegistry.contactRequestRepository,
+      repository:
+          widget.data?.contacts ?? ServiceRegistry.contactRequestRepository,
       initialMessage: widget.args?.initialContactMessage,
     );
-    final profile = ServiceRegistry.profileController.profile;
+    final profile = widget.data == null
+        ? ServiceRegistry.profileController.profile
+        : widget.data!.profile;
     if (profile != null) {
       _birthdayController.nameController.text = profile.firstName ?? '';
       _birthdayController.phoneController.text = profile.phone ?? '';
     }
-    if (ServiceRegistry.mobileAuthController.isAuthenticated &&
-        ServiceRegistry.childrenController.status == ChildrenStatus.loading) {
-      ServiceRegistry.childrenController.load();
+    if ((widget.data != null ||
+            ServiceRegistry.mobileAuthController.isAuthenticated) &&
+        _children.status == ChildrenStatus.loading) {
+      _children.load();
     }
-    ServiceRegistry.childrenController.addListener(_selectInitialChild);
+    _children.addListener(_selectInitialChild);
     _selectInitialChild();
   }
 
   @override
   void dispose() {
     _birthdayController.dispose();
-    ServiceRegistry.childrenController.removeListener(_selectInitialChild);
+    _children.removeListener(_selectInitialChild);
     _contactController.dispose();
     super.dispose();
   }
 
   void _selectInitialChild() {
     _birthdayController.selectInitialChild(
-      ServiceRegistry.childrenController.children,
+      _children.children,
     );
   }
 
@@ -104,11 +132,11 @@ class _RequestPageState extends State<RequestPage> {
       animation: Listenable.merge([
         _birthdayController,
         _contactController,
-        ServiceRegistry.selectedBranchController,
-        ServiceRegistry.childrenController,
+        _branch,
+        _children,
       ]),
       builder: (context, _) {
-        final branch = ServiceRegistry.selectedBranchController.selectedBranch;
+        final branch = _branch.selectedBranch;
         final package = _birthdayController.selectedPackage;
         final birthdaySubmission = _birthdayController.submission;
         final contactSubmission = _contactController.submission;
@@ -117,87 +145,69 @@ class _RequestPageState extends State<RequestPage> {
             ? birthdaySubmission != null
             : contactSubmission != null;
 
-        return Scaffold(
-          appBar: GlassAppBar(
-            leading: const NestedBackButton(),
-            title: Text(
-              hasSubmission
-                  ? _selectedType.successTitle
+        return FigmaScreen(
+          title: hasSubmission
+              ? _selectedType.successTitle
+              : isBirthdayRequest
+                  ? 'Дата и гости'
                   : _selectedType.screenTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
-          bottomNavigationBar: hasSubmission
+          onBack: () => popNestedOrHome(context),
+          footer: hasSubmission
               ? null
-              : StarKidsBottomCtaBar(
-                  child: PrimaryButton(
-                    label: _selectedType.submitButtonLabel,
-                    icon: isBirthdayRequest
-                        ? Icons.send_rounded
-                        : Icons.chat_bubble_rounded,
-                    onPressed:
-                        _isSubmitting ? null : () => _submitActiveForm(branch),
-                  ),
+              : FigmaFooter(
+                  label: _selectedType.submitButtonLabel,
+                  onPressed:
+                      _isSubmitting ? null : () => _submitActiveForm(branch),
                 ),
-          body: StarKidsContentSwitcher(
-            child: hasSubmission
-                ? isBirthdayRequest
-                    ? _RequestSuccessView(
-                        key: const ValueKey('birthday-request-success'),
-                        branch: branch,
-                        selectedPackage: package,
-                        selectedDate: _birthdayController.desiredDate,
-                        type: RequestType.birthdayRequest,
-                        submission: birthdaySubmission!,
-                        onBackHome: () =>
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                          AppRoutes.home,
-                          (route) => false,
-                        ),
-                        onCreateAnother: () => _birthdayController.resetForm(
-                          preserveSelectedPackage: package != null,
-                        ),
-                      )
-                    : _ContactRequestSuccessView(
-                        key: const ValueKey('contact-request-success'),
-                        submission: contactSubmission!,
-                        contextLabel: _contactContextLabel,
-                        onBackHome: () =>
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                          AppRoutes.home,
-                          (route) => false,
-                        ),
-                        onCreateAnother: _contactController.resetForm,
-                      )
-                : isBirthdayRequest
-                    ? _BirthdayRequestFormView(
-                        key: const ValueKey('birthday-request-form'),
-                        formKey: _birthdayFormKey,
-                        type: RequestType.birthdayRequest,
-                        typeSelector: _RequestTypeSelector(
-                          selectedType: _selectedType,
-                          onSelected: _selectRequestType,
-                        ),
-                        controller: _birthdayController,
-                        branch: branch,
-                        selectedPackage: package,
-                        selectedChild: _birthdayController.selectedChild,
-                        onPickBranch: _showBranchPicker,
-                        onPickPackage: _showPackagePicker,
-                        onPickChild: _showChildPicker,
-                      )
-                    : _ContactRequestFormView(
-                        key: const ValueKey('contact-request-form'),
-                        formKey: _contactFormKey,
-                        type: RequestType.contact,
-                        typeSelector: _RequestTypeSelector(
-                          selectedType: _selectedType,
-                          onSelected: _selectRequestType,
-                        ),
-                        controller: _contactController,
-                        contextLabel: _contactContextLabel,
+          body: hasSubmission
+              ? isBirthdayRequest
+                  ? _RequestSuccessView(
+                      key: const ValueKey('birthday-request-success'),
+                      branch: branch,
+                      selectedPackage: package,
+                      selectedDate: _birthdayController.desiredDate,
+                      type: RequestType.birthdayRequest,
+                      submission: birthdaySubmission!,
+                      description: widget.data?.submissionDescription,
+                      onBackHome: () =>
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                        AppRoutes.home,
+                        (route) => false,
                       ),
-          ),
+                      onCreateAnother: () => _birthdayController.resetForm(
+                        preserveSelectedPackage: package != null,
+                      ),
+                    )
+                  : _ContactRequestSuccessView(
+                      key: const ValueKey('contact-request-success'),
+                      submission: contactSubmission!,
+                      description: widget.data?.submissionDescription,
+                      contextLabel: _contactContextLabel,
+                      onBackHome: () =>
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                        AppRoutes.home,
+                        (route) => false,
+                      ),
+                      onCreateAnother: _contactController.resetForm,
+                    )
+              : isBirthdayRequest
+                  ? FigmaBirthdayRequestForm(
+                      key: const ValueKey('birthday-request-form'),
+                      formKey: _birthdayFormKey,
+                      controller: _birthdayController,
+                      branch: branch,
+                      selectedPackage: package,
+                      selectedChild: _birthdayController.selectedChild,
+                      onPickBranch: _showBranchPicker,
+                      onPickPackage: _showPackagePicker,
+                      onPickChild: _showChildPicker,
+                    )
+                  : FigmaContactRequestForm(
+                      key: const ValueKey('contact-request-form'),
+                      formKey: _contactFormKey,
+                      controller: _contactController,
+                      contextLabel: _contactContextLabel,
+                    ),
         );
       },
     );
@@ -206,18 +216,6 @@ class _RequestPageState extends State<RequestPage> {
   bool get _isSubmitting => _selectedType.isBirthdayRequest
       ? _birthdayController.isSubmitting
       : _contactController.isSubmitting;
-
-  void _selectRequestType(RequestType type) {
-    if (_selectedType == type) {
-      return;
-    }
-
-    _birthdayController.clearTransientFeedback();
-    _contactController.clearTransientFeedback();
-    setState(() {
-      _selectedType = type;
-    });
-  }
 
   Future<void> _submitActiveForm(BranchOption branch) async {
     if (_selectedType.isBirthdayRequest) {
@@ -255,7 +253,7 @@ class _RequestPageState extends State<RequestPage> {
   Future<void> _showBranchPicker() async {
     List<BranchOption> branches;
     try {
-      branches = await ServiceRegistry.branchRepository.listBranches();
+      branches = await _branches.listBranches();
     } catch (_) {
       if (mounted) {
         _showLoadError('Не удалось загрузить филиалы. Попробуйте позже.');
@@ -272,12 +270,14 @@ class _RequestPageState extends State<RequestPage> {
       return;
     }
 
-    final selectedBranchId = await showGlassBottomSheet<String>(
+    final selectedBranchId = await showModalBottomSheet<String>(
       context: context,
-      title: 'Выберите филиал',
-      builder: (context, _) => _SelectionSheet<BranchOption>(
+      isScrollControlled: true,
+      backgroundColor: figmaBackground,
+      builder: (context) => _SelectionSheet<BranchOption>(
+        title: 'Выберите филиал',
         items: branches,
-        currentId: ServiceRegistry.selectedBranchController.selectedBranchId,
+        currentId: _branch.selectedBranchId,
         titleBuilder: (branch) => branch.name,
         subtitleBuilder: (branch) => branch.address,
         itemIdBuilder: (branch) => branch.id,
@@ -288,7 +288,7 @@ class _RequestPageState extends State<RequestPage> {
       return;
     }
 
-    await ServiceRegistry.selectedBranchController.selectBranch(
+    await _branch.selectBranch(
       selectedBranchId,
     );
   }
@@ -296,8 +296,8 @@ class _RequestPageState extends State<RequestPage> {
   Future<void> _showPackagePicker() async {
     List<BirthdayPackage> packages;
     try {
-      packages = await ServiceRegistry.birthdayPackageRepository.listPackages(
-        branchId: ServiceRegistry.selectedBranchController.selectedBranchId,
+      packages = await _packages.listPackages(
+        branchId: _branch.selectedBranchId,
       );
     } catch (_) {
       _showLoadError('Не удалось загрузить пакеты. Попробуйте позже.');
@@ -313,10 +313,12 @@ class _RequestPageState extends State<RequestPage> {
       return;
     }
 
-    final selectedPackageId = await showGlassBottomSheet<String>(
+    final selectedPackageId = await showModalBottomSheet<String>(
       context: context,
-      title: 'Выберите пакет',
-      builder: (context, _) => _SelectionSheet<BirthdayPackage>(
+      isScrollControlled: true,
+      backgroundColor: figmaBackground,
+      builder: (context) => _SelectionSheet<BirthdayPackage>(
+        title: 'Выберите пакет',
         items: packages,
         currentId: _birthdayController.selectedPackageId,
         titleBuilder: (item) => item.name,
@@ -339,7 +341,7 @@ class _RequestPageState extends State<RequestPage> {
   }
 
   Future<void> _showChildPicker() async {
-    final controller = ServiceRegistry.childrenController;
+    final controller = _children;
     if (controller.status == ChildrenStatus.loading) {
       await controller.load();
     }
@@ -349,10 +351,12 @@ class _RequestPageState extends State<RequestPage> {
       return;
     }
     if (!mounted) return;
-    final selectedId = await showGlassBottomSheet<String>(
+    final selectedId = await showModalBottomSheet<String>(
       context: context,
-      title: 'Для какого ребёнка праздник?',
-      builder: (context, _) => _SelectionSheet<Child>(
+      isScrollControlled: true,
+      backgroundColor: figmaBackground,
+      builder: (context) => _SelectionSheet<Child>(
+        title: 'Для какого ребёнка праздник?',
         items: children,
         currentId: _birthdayController.selectedChild?.id,
         titleBuilder: (child) => child.name,
@@ -378,449 +382,6 @@ class _RequestPageState extends State<RequestPage> {
   }
 }
 
-class _RequestTypeSelector extends StatelessWidget {
-  const _RequestTypeSelector({
-    required this.selectedType,
-    required this.onSelected,
-  });
-
-  final RequestType selectedType;
-  final ValueChanged<RequestType> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const StarKidsSectionHeader(
-          title: 'Какой запрос нужен',
-          description:
-              'Можно оставить заявку на праздник или короткий запрос на обратную связь.',
-        ),
-        const SizedBox(height: SKSpacing.x4),
-        ...RequestType.values.map(
-          (type) => Padding(
-            padding: const EdgeInsets.only(bottom: SKSpacing.x3),
-            child: _RequestTypeOptionCard(
-              type: type,
-              isSelected: type == selectedType,
-              onTap: () => onSelected(type),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RequestTypeOptionCard extends StatelessWidget {
-  const _RequestTypeOptionCard({
-    required this.type,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final RequestType type;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Material(
-      color: c.elevated,
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(SKRadius.xl),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(SKSpacing.x4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(SKRadius.xl),
-            border: Border.all(
-              color: isSelected ? c.cta : c.hairline,
-              width: isSelected ? 1.5 : 0.5,
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: c.elevated,
-                  borderRadius: BorderRadius.circular(SKRadius.lg),
-                  border: Border.all(color: c.hairline, width: 0.5),
-                ),
-                child: Icon(
-                  type.isBirthdayRequest
-                      ? Icons.cake_rounded
-                      : Icons.support_agent_rounded,
-                  color: c.cta,
-                ),
-              ),
-              const SizedBox(width: SKSpacing.x3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(type.label, style: textTheme.titleMedium),
-                    const SizedBox(height: SKSpacing.x1),
-                    Text(type.selectorDescription, style: textTheme.bodyMedium),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BirthdayRequestFormView extends StatelessWidget {
-  const _BirthdayRequestFormView({
-    super.key,
-    required this.formKey,
-    required this.typeSelector,
-    required this.type,
-    required this.controller,
-    required this.branch,
-    required this.selectedPackage,
-    required this.selectedChild,
-    required this.onPickBranch,
-    required this.onPickPackage,
-    required this.onPickChild,
-  });
-
-  final GlobalKey<FormState> formKey;
-  final Widget typeSelector;
-  final RequestType type;
-  final BirthdayRequestFormController controller;
-  final BranchOption branch;
-  final BirthdayPackage? selectedPackage;
-  final Child? selectedChild;
-  final VoidCallback onPickBranch;
-  final VoidCallback onPickPackage;
-  final VoidCallback onPickChild;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return SafeArea(
-      child: Form(
-        key: formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            SKSpacing.x5,
-            SKSpacing.x4,
-            SKSpacing.x5,
-            SKSpacing.x12,
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: SKSpacing.x5),
-              child: Text.rich(
-                const TextSpan(
-                  children: [
-                    TextSpan(text: 'Соберём праздник\nза '),
-                    TextSpan(
-                      text: 'пару минут.',
-                      style: TextStyle(fontStyle: FontStyle.italic),
-                    ),
-                  ],
-                ),
-                style: TextStyle(
-                  fontFamily: SKTypography.display,
-                  fontSize: 34,
-                  height: 1.05,
-                  letterSpacing: -0.85,
-                  color: SK.ink,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(SKSpacing.x4),
-              decoration: BoxDecoration(
-                color: c.elevated,
-                borderRadius: BorderRadius.circular(SKRadius.xl),
-                border: Border.all(color: c.hairline, width: 0.5),
-              ),
-              child: Column(
-                children: [
-                  StarKidsSelectField(
-                    label: 'Ребёнок',
-                    value: selectedChild?.name,
-                    placeholderText: 'Не указан (необязательно)',
-                    helperText: selectedChild == null
-                        ? 'Можно добавить данные позже — менеджер свяжется с вами.'
-                        : 'Возраст: ${selectedChild!.ageYears}',
-                    leadingIcon: Icons.child_care_rounded,
-                    onTap: onPickChild,
-                  ),
-                  const SizedBox(height: SKSpacing.x4),
-                  StarKidsSelectField(
-                    label: 'Филиал',
-                    value: branch.name,
-                    helperText: branch.address,
-                    leadingIcon: Icons.location_on_rounded,
-                    onTap: onPickBranch,
-                  ),
-                  const SizedBox(height: SKSpacing.x4),
-                  StarKidsSelectField(
-                    label: 'Пакет праздника',
-                    value: selectedPackage?.name,
-                    placeholderText: 'Помогите выбрать (необязательно)',
-                    helperText: selectedPackage == null
-                        ? 'Менеджер поможет подобрать формат и стоимость.'
-                        : '${selectedPackage!.priceLabel} • ${selectedPackage!.guestLabel}',
-                    leadingIcon: Icons.cake_rounded,
-                    onTap: onPickPackage,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: SKSpacing.x6),
-            if (controller.submissionErrorText != null) ...[
-              _RequestStatusBanner(
-                title: 'Заявка пока не отправлена',
-                description: controller.submissionErrorText!,
-                backgroundColor: c.dangerSoft,
-                foregroundColor: c.danger,
-                icon: Icons.error_rounded,
-              ),
-              const SizedBox(height: SKSpacing.x4),
-            ],
-            StarKidsInputField(
-              controller: controller.nameController,
-              label: 'Имя родителя',
-              hintText: 'Например, Айдана',
-              prefixIcon: Icons.person_rounded,
-              textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.words,
-              validator: controller.validateName,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.phoneController,
-              label: 'Телефон',
-              hintText: '+7 707 000 00 00',
-              prefixIcon: Icons.call_rounded,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              validator: controller.validatePhone,
-              inputFormatters: [KzPhoneInputFormatter()],
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ближайшие даты', style: textTheme.labelMedium),
-                const SizedBox(height: SKSpacing.x2),
-                SkDatePillRow(
-                  selectedDate: controller.desiredDate,
-                  onDateSelected: (date) {
-                    controller.updateDesiredDate(date);
-                  },
-                  daysAhead: 30,
-                ),
-              ],
-            ),
-            const SizedBox(height: SKSpacing.x3),
-            StarKidsSelectField(
-              label: 'Или выберите другую дату',
-              value: controller.desiredDate == null
-                  ? null
-                  : controller.formatDate(controller.desiredDate),
-              placeholderText: 'Выберите дату',
-              helperText: 'Выберите удобную дату праздника.',
-              leadingIcon: Icons.calendar_month_rounded,
-              onTap: () => controller.pickDesiredDate(context),
-              errorText: controller.dateErrorText,
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            AnimatedBuilder(
-              animation: controller,
-              builder: (context, _) {
-                final guests =
-                    int.tryParse(controller.guestCountController.text) ?? 10;
-                return SkGuestStepper(
-                  value: guests.clamp(1, 30),
-                  onChanged: (newVal) {
-                    controller.guestCountController.text = newVal.toString();
-                    controller.clearTransientFeedback();
-                  },
-                );
-              },
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.commentController,
-              label: 'Комментарий',
-              hintText: 'Торт, аниматор, любимые герои, время начала',
-              helperText:
-                  'Необязательно. Напишите пожелания, чтобы менеджер подготовил подходящий сценарий.',
-              maxLines: 4,
-              minLines: 4,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x5),
-            Text(
-              'Запрос уйдёт менеджеру филиала ${branch.name}.',
-              style: textTheme.bodyMedium,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ContactRequestFormView extends StatelessWidget {
-  const _ContactRequestFormView({
-    super.key,
-    required this.formKey,
-    required this.typeSelector,
-    required this.type,
-    required this.controller,
-    this.contextLabel,
-  });
-
-  final GlobalKey<FormState> formKey;
-  final Widget typeSelector;
-  final RequestType type;
-  final ContactRequestFormController controller;
-  final String? contextLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return SafeArea(
-      child: Form(
-        key: formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            SKSpacing.x5,
-            SKSpacing.x4,
-            SKSpacing.x5,
-            SKSpacing.x12,
-          ),
-          children: [
-            Text.rich(
-              const TextSpan(
-                children: [
-                  TextSpan(text: 'Короткий запрос\n'),
-                  TextSpan(
-                    text: 'без переписок.',
-                    style: TextStyle(fontStyle: FontStyle.italic),
-                  ),
-                ],
-              ),
-              style: TextStyle(
-                fontFamily: SKTypography.display,
-                fontSize: 34,
-                height: 1.05,
-                letterSpacing: -0.85,
-                color: SK.ink,
-              ),
-            ),
-            const SizedBox(height: SKSpacing.x2),
-            Text(
-              'Опишите вопрос — перезвоним и поможем без лишних уточнений.',
-              style: TextStyle(
-                fontFamily: SKTypography.body,
-                fontSize: 15,
-                height: 1.45,
-                color: SK.ink3,
-              ),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            if (contextLabel != null) ...[
-              _RequestContextCard(
-                label: contextLabel!,
-                description: 'Запрос уйдёт менеджеру по выбранному филиалу.',
-              ),
-              const SizedBox(height: SKSpacing.x4),
-            ],
-            if (controller.submissionErrorText != null) ...[
-              _RequestStatusBanner(
-                title: 'Запрос пока не отправлен',
-                description: controller.submissionErrorText!,
-                backgroundColor: c.dangerSoft,
-                foregroundColor: c.danger,
-                icon: Icons.error_rounded,
-              ),
-              const SizedBox(height: SKSpacing.x4),
-            ],
-            StarKidsInputField(
-              controller: controller.nameController,
-              label: 'Имя родителя',
-              hintText: 'Например, Айдана',
-              prefixIcon: Icons.person_rounded,
-              textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.words,
-              validator: controller.validateName,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.phoneController,
-              label: 'Телефон',
-              hintText: '+7 707 000 00 00',
-              prefixIcon: Icons.call_rounded,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              validator: controller.validatePhone,
-              inputFormatters: [KzPhoneInputFormatter()],
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.emailController,
-              label: 'Email',
-              hintText: 'Например, family@example.com',
-              helperText:
-                  'Необязательно. Если удобно, продублируем детали на почту.',
-              prefixIcon: Icons.alternate_email_rounded,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              validator: controller.validateEmail,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x4),
-            StarKidsInputField(
-              controller: controller.messageController,
-              label: 'Что нужно уточнить',
-              hintText: 'Например: свободные даты на 12 мая',
-              helperText: null,
-              maxLines: 4,
-              minLines: 4,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => controller.clearTransientFeedback(),
-            ),
-            const SizedBox(height: SKSpacing.x5),
-            Text(
-              'Запрос уйдёт менеджеру по филиалу Al-Farabi.',
-              style: textTheme.bodyMedium,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _RequestSuccessView extends StatefulWidget {
   const _RequestSuccessView({
     super.key,
@@ -829,6 +390,7 @@ class _RequestSuccessView extends StatefulWidget {
     required this.selectedDate,
     required this.type,
     required this.submission,
+    this.description,
     required this.onBackHome,
     required this.onCreateAnother,
   });
@@ -838,6 +400,7 @@ class _RequestSuccessView extends StatefulWidget {
   final DateTime? selectedDate;
   final RequestType type;
   final BirthdayRequestSubmission submission;
+  final String? description;
   final VoidCallback onBackHome;
   final VoidCallback onCreateAnother;
 
@@ -855,49 +418,48 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
     return Stack(
       children: [
         SafeArea(
           child: ListView(
-            padding: const EdgeInsets.all(SKSpacing.x5),
+            padding: const EdgeInsets.all(24),
             children: [
-              _CelebrationHeader(
-                title: widget.type.successTitle,
-                description: widget.type.successDescription,
-              ),
-              const SizedBox(height: SKSpacing.x6),
+              Text(widget.type.successTitle,
+                  style: figmaText(28, 34, figmaPurple)),
+              const SizedBox(height: 12),
+              Text(widget.description ?? widget.type.successDescription,
+                  style: figmaText(16, 22, figmaMuted, nunito: true)),
+              const SizedBox(height: 32),
               Container(
-                padding: const EdgeInsets.all(SKSpacing.x4),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: c.elevated,
-                  borderRadius: BorderRadius.circular(SKRadius.xl),
-                  border: Border.all(color: c.hairline, width: 0.5),
+                  color: const Color(0xfffafafa),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xffd9ccf5)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _SuccessRow(label: 'Филиал', value: widget.branch.name),
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Пакет',
                       value: widget.selectedPackage?.name ??
                           'Менеджер поможет подобрать',
                     ),
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Дата',
                       value: widget.selectedDate == null
                           ? 'Дата пока не выбрана'
                           : _formatSuccessDate(widget.selectedDate!),
                     ),
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Номер заявки',
                       value: widget.submission.requestId,
                     ),
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Следующий шаг',
                       value: widget.submission.nextStep,
@@ -905,13 +467,9 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
                   ],
                 ),
               ),
-              const SizedBox(height: SKSpacing.x6),
-              PrimaryButton(
-                label: 'На главную',
-                icon: Icons.home_rounded,
-                onPressed: widget.onBackHome,
-              ),
-              const SizedBox(height: SKSpacing.x2),
+              const SizedBox(height: 32),
+              FigmaFooter(label: 'На главную', onPressed: widget.onBackHome),
+              const SizedBox(height: 8),
               Center(
                 child: TextButton(
                   onPressed: widget.onCreateAnother,
@@ -932,64 +490,6 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
 
 /// Violet success header: Boom celebrates a sent request. The text keeps the
 /// request wording ("заявка", not "бронь") supplied by the request type.
-class _CelebrationHeader extends StatelessWidget {
-  const _CelebrationHeader({required this.title, required this.description});
-
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-    const pose = BBMascotPose.celebrate;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SKRadius.xl),
-      child: ColoredBox(
-        color: c.slab,
-        child: BBCelebrationBurst(
-          child: Stack(
-            children: [
-              Positioned(
-                right: pose.heroRight,
-                bottom: pose.heroBottom,
-                child: BBMascot(pose: pose, height: pose.heroHeight),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(SKSpacing.x5),
-                child: LayoutBuilder(
-                  builder: (context, box) => ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: 190,
-                      maxWidth: box.maxWidth * pose.textFraction,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
-                        ),
-                        const SizedBox(height: SKSpacing.x2),
-                        Text(
-                          description,
-                          style: SKTextStyles.body.copyWith(
-                            color: c.onSlabMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 String _formatSuccessDate(DateTime value) {
   final month = value.month.toString().padLeft(2, '0');
   final day = value.day.toString().padLeft(2, '0');
@@ -1000,12 +500,14 @@ class _ContactRequestSuccessView extends StatefulWidget {
   const _ContactRequestSuccessView({
     super.key,
     required this.submission,
+    this.description,
     this.contextLabel,
     required this.onBackHome,
     required this.onCreateAnother,
   });
 
   final ContactRequestSubmission submission;
+  final String? description;
   final String? contextLabel;
   final VoidCallback onBackHome;
   final VoidCallback onCreateAnother;
@@ -1030,28 +532,27 @@ class _ContactRequestSuccessViewState
 
   @override
   Widget build(BuildContext context) {
-    final c = SKTheme.of(context).colors;
-
     return Stack(
       children: [
         SafeArea(
           child: ListView(
-            padding: const EdgeInsets.all(SKSpacing.x5),
+            padding: const EdgeInsets.all(24),
             children: [
               _RequestStatusBanner(
                 title: widget.submission.type.successTitle,
-                description: widget.submission.type.successDescription,
-                backgroundColor: c.successSoft,
-                foregroundColor: c.success,
+                description: widget.description ??
+                    widget.submission.type.successDescription,
+                backgroundColor: const Color(0xffe5f3eb),
+                foregroundColor: const Color(0xff167446),
                 icon: Icons.check_circle_rounded,
               ),
-              const SizedBox(height: SKSpacing.x6),
+              const SizedBox(height: 32),
               Container(
-                padding: const EdgeInsets.all(SKSpacing.x4),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: c.elevated,
-                  borderRadius: BorderRadius.circular(SKRadius.xl),
-                  border: Border.all(color: c.hairline, width: 0.5),
+                  color: const Color(0xfffafafa),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xffd9ccf5)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1061,38 +562,34 @@ class _ContactRequestSuccessViewState
                       value: widget.submission.type.label,
                     ),
                     if (widget.contextLabel != null) ...[
-                      const SizedBox(height: SKSpacing.x3),
+                      const SizedBox(height: 12),
                       _SuccessRow(
                         label: 'Контекст',
                         value: widget.contextLabel!,
                       ),
                     ],
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Номер заявки',
                       value: widget.submission.requestId,
                     ),
-                    const SizedBox(height: SKSpacing.x3),
+                    const SizedBox(height: 12),
                     _SuccessRow(
                       label: 'Статус',
                       value: widget.submission.status.label,
                     ),
-                    const SizedBox(height: SKSpacing.x3),
-                    const _SuccessRow(
+                    const SizedBox(height: 12),
+                    _SuccessRow(
                       label: 'Следующий шаг',
-                      value:
+                      value: widget.description ??
                           'Менеджер свяжется с вами и поможет с вопросом по филиалу или формату праздника.',
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: SKSpacing.x6),
-              PrimaryButton(
-                label: 'На главную',
-                icon: Icons.home_rounded,
-                onPressed: widget.onBackHome,
-              ),
-              const SizedBox(height: SKSpacing.x2),
+              const SizedBox(height: 32),
+              FigmaFooter(label: 'На главную', onPressed: widget.onBackHome),
+              const SizedBox(height: 8),
               Center(
                 child: TextButton(
                   onPressed: widget.onCreateAnother,
@@ -1107,38 +604,9 @@ class _ContactRequestSuccessViewState
   }
 }
 
-class _RequestContextCard extends StatelessWidget {
-  const _RequestContextCard({required this.label, required this.description});
-
-  final String label;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: textTheme.titleMedium?.copyWith(color: c.cta)),
-          const SizedBox(height: SKSpacing.x1),
-          Text(description, style: textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-}
-
 class _SelectionSheet<T> extends StatelessWidget {
   const _SelectionSheet({
+    required this.title,
     required this.items,
     required this.currentId,
     required this.titleBuilder,
@@ -1146,6 +614,7 @@ class _SelectionSheet<T> extends StatelessWidget {
     required this.itemIdBuilder,
   });
 
+  final String title;
   final List<T> items;
   final String? currentId;
   final String Function(T item) titleBuilder;
@@ -1153,79 +622,27 @@ class _SelectionSheet<T> extends StatelessWidget {
   final String Function(T item) itemIdBuilder;
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        SKSpacing.x5,
-        0,
-        SKSpacing.x5,
-        SKSpacing.x5,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: items.map((item) {
-          final itemId = itemIdBuilder(item);
-          final isCurrent = itemId == currentId;
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: SKSpacing.x2),
-            child: Material(
-              color: c.elevated,
-              borderRadius: BorderRadius.circular(SKRadius.lg),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(SKRadius.lg),
-                onTap: () => Navigator.of(context).pop(itemId),
-                child: Container(
-                  padding: const EdgeInsets.all(SKSpacing.x4),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(SKRadius.lg),
-                    border: Border.all(
-                      color: isCurrent ? c.cta : c.hairline,
-                      width: isCurrent ? 1.5 : 0.5,
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              titleBuilder(item),
-                              style: textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: SKSpacing.x1),
-                            Text(
-                              subtitleBuilder(item),
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: SKSpacing.x3),
-                      Icon(
-                        isCurrent
-                            ? Icons.check_circle_rounded
-                            : Icons.chevron_right_rounded,
-                        color: isCurrent ? c.cta : c.textSecondary,
-                      ),
-                    ],
-                  ),
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: figmaText(22, 28, figmaPurple)),
+              const SizedBox(height: 16),
+              for (final item in items)
+                FigmaRow(
+                  title: titleBuilder(item),
+                  subtitle: subtitleBuilder(item),
+                  trailing: itemIdBuilder(item) == currentId
+                      ? const Icon(Icons.check, color: figmaPurple)
+                      : null,
+                  onTap: () => Navigator.of(context).pop(itemIdBuilder(item)),
                 ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
+            ],
+          ),
+        ),
+      );
 }
 
 class _RequestStatusBanner extends StatelessWidget {
@@ -1245,29 +662,28 @@ class _RequestStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Container(
-      padding: const EdgeInsets.all(SKSpacing.x4),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(SKRadius.xl),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: foregroundColor),
-          const SizedBox(width: SKSpacing.x3),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: textTheme.titleLarge?.copyWith(color: foregroundColor),
+                  style: figmaText(20, 26, foregroundColor),
                 ),
-                const SizedBox(height: SKSpacing.x1),
-                Text(description, style: textTheme.bodyMedium),
+                const SizedBox(height: 4),
+                Text(description,
+                    style: figmaText(15, 21, figmaMuted, nunito: true)),
               ],
             ),
           ),
@@ -1285,14 +701,12 @@ class _SuccessRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: textTheme.labelMedium),
-        const SizedBox(height: SKSpacing.x1),
-        Text(value, style: textTheme.bodyLarge),
+        Text(label, style: figmaText(14, 20, figmaMuted, nunito: true)),
+        const SizedBox(height: 4),
+        Text(value, style: figmaText(18, 24, figmaInk)),
       ],
     );
   }
@@ -1306,11 +720,9 @@ class _RequestFormsUnavailable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: GlassAppBar(
-        leading: const NestedBackButton(),
-        title: Text('Заявка', style: Theme.of(context).textTheme.titleLarge),
-      ),
+    return FigmaScreen(
+      title: 'Заявка',
+      onBack: () => popNestedOrHome(context),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -1318,7 +730,7 @@ class _RequestFormsUnavailable extends StatelessWidget {
             'Онлайн-заявки скоро появятся. Пока свяжитесь с нами по телефону '
             'или загляните в Boom Bala.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: figmaText(17, 24, figmaInk, nunito: true),
           ),
         ),
       ),
