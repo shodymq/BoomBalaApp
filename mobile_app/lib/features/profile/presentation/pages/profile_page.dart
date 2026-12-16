@@ -439,11 +439,16 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: _handleOpenAllRequests),
               TextButton(
                 key: const ValueKey('profile-delete-account'),
+                style: TextButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
                 onPressed: widget.onDeleteAccount ??
                     () => Navigator.of(page).push<void>(MaterialPageRoute(
                         builder: (_) => const AccountDeletionPage())),
                 child: Text(l.t('Удалить аккаунт', 'Аккаунтты жою'),
-                    style: const TextStyle(color: Colors.red)),
+                    style: figmaText(16, 21, const Color(0xffc0392b),
+                        nunito: true)),
               ),
               if (widget.appVersionOverride?.isNotEmpty ?? false)
                 Text('${l.version} ${widget.appVersionOverride}',

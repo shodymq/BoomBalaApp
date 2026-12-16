@@ -40,8 +40,9 @@ import 'package:star_kids_mobile/features/requests/presentation/pages/request_pa
 import 'package:star_kids_mobile/features/tickets/presentation/sheets/figma_ticket_prices.dart';
 import 'package:star_kids_mobile/features/tickets/presentation/pages/tickets_page.dart';
 
-import 'local_auth_fixture.dart';
+import 'figma_auth_reference.dart';
 import 'figma_room_preview.dart';
+import 'local_auth_fixture.dart';
 import 'local_birthday_fixture.dart';
 import 'local_demo_fixture.dart';
 import 'local_discovery_fixture.dart';
@@ -198,6 +199,10 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                     onTap: () => _go(AppRoutes.notifications)),
                 FigmaRow(title: 'Заставка', onTap: () => _go('/local/splash')),
                 FigmaRow(
+                    title: 'Макеты onboarding A и QR',
+                    subtitle: 'Статичный просмотр Figma',
+                    onTap: () => _go('/local/auth-references')),
+                FigmaRow(
                     title: 'Нет соединения',
                     subtitle: 'Системное состояние',
                     onTap: () => _go('/local/offline')),
@@ -214,6 +219,31 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
           );
         case '/local/splash':
           return const FigmaSplash();
+        case '/local/auth-references':
+          return FigmaScreen(
+            title: 'Макеты для просмотра',
+            onBack: back,
+            body: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                for (final entry in [
+                  'Детство на максимум · 24:10',
+                  'Больше времени вместе · 24:29',
+                  'Праздники, которые помнят · 24:48',
+                  'Билет для входа · 24:551',
+                ].asMap().entries)
+                  FigmaRow(
+                      title: entry.value,
+                      onTap: () => _go('/local/auth-reference', entry.key)),
+              ],
+            ),
+          );
+        case '/local/auth-reference':
+          return FigmaAuthReference(
+            frame: args as int,
+            onBack: back,
+            onTickets: () => _go(AppRoutes.tickets),
+          );
         case '/local/offline':
         case '/local/error':
           return FigmaScreen(

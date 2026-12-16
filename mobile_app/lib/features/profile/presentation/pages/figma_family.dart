@@ -445,7 +445,13 @@ class _FigmaChildFormState extends State<FigmaChildForm> {
             if (keyboard != 0)
               TextButton(
                   onPressed: widget.controller.isSaving ? null : _submit,
-                  child: Text(editing ? l.save : l.addChild)),
+                  child: Text(editing ? l.save : l.addChild,
+                      style: figmaText(
+                          16,
+                          22,
+                          figmaIsDark(context)
+                              ? figmaDarkHeading
+                              : figmaPurple))),
           ],
         ),
       ),

@@ -50,7 +50,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         window.level = .floating
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
-        let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : ""
+        let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : mode == "references" ? "&view=catalog" : ""
         web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)\(view)")!))
         Task {
             do {
@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "bell" {
+        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -207,6 +207,28 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         let kk = locale == "kk"
         try await waitFor("!!document.querySelector('flt-semantics-placeholder, flt-semantics')", "Flutter")
         _ = try await js("document.querySelector('flt-semantics-placeholder')?.click()")
+        if mode == "references" {
+            try await verify("Макеты onboarding A и QR")
+            try await tap("Макеты onboarding A и QR")
+            try await tap("Детство на максимум")
+            try await verify("Далее")
+            try await snapshot("onboarding-1")
+            try await tap("Далее")
+            try await verify("Больше времени вместе")
+            try await snapshot("onboarding-2")
+            try await tap("Далее")
+            try await verify("Начать")
+            try await snapshot("onboarding-3")
+            try await tap("Начать")
+            try await tap("Билет для входа")
+            try await verify("QR появится после")
+            try await snapshot("qr")
+            try await tap("Назад")
+            try await tap("Билет для входа")
+            try await tap("К билетам")
+            try await verify("Пока нет билетов")
+            return
+        }
         if mode == "states" || mode == "offline" {
             let offline = mode == "offline"
             let title = offline ? (kk ? "Интернет жоқ" : "Нет соединения") : (kk ? "Жүктелмеді" : "Не удалось загрузить")

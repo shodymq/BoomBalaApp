@@ -8,6 +8,7 @@ import 'package:star_kids_mobile/features/birthdays/presentation/pages/figma_bir
 import 'package:star_kids_mobile/features/requests/presentation/pages/figma_request_form.dart';
 
 import 'local_auth_fixture.dart';
+import 'figma_auth_reference.dart';
 import 'local_full_demo.dart';
 
 class _NetworkGuard extends HttpOverrides {
@@ -29,6 +30,48 @@ void main() {
           ..addFont(
               rootBundle.load('assets/figma_auth/fonts/Nunito-Variable.ttf')))
         .load();
+  });
+
+  testWidgets(
+      'auth reference gallery changes static frames and opens local tickets',
+      (tester) async {
+    final guard = _NetworkGuard();
+    HttpOverrides.global = guard;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      HttpOverrides.global = null;
+      tester.view.reset();
+    });
+    var back = false;
+    var tickets = false;
+    await tester.pumpWidget(MaterialApp(
+      home: FigmaAuthReference(
+          frame: 0, onBack: () => back = true, onTickets: () => tickets = true),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Детство на максимум'), findsOneWidget);
+    await tester.tap(find.text('Далее'));
+    await tester.pumpAndSettle();
+    expect(find.text('Больше времени вместе'), findsOneWidget);
+    await tester.tap(find.text('Далее'));
+    await tester.pumpAndSettle();
+    expect(find.text('Праздники, которые помнят'), findsOneWidget);
+    await tester.tap(find.text('Начать'));
+    expect(back, isTrue);
+
+    await tester.pumpWidget(MaterialApp(
+      home: FigmaAuthReference(
+          key: const ValueKey('ticket-reference'),
+          frame: 3,
+          onBack: () => back = true,
+          onTickets: () => tickets = true),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('QR появится после\nполучения билета'), findsOneWidget);
+    await tester.tap(find.text('К билетам'));
+    expect(tickets, isTrue);
+    expect(guard.requests, 0);
   });
 
   testWidgets('KK dark Home opens each V1 section and returns', (tester) async {
