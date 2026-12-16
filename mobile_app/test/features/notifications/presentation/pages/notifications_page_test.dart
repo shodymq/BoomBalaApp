@@ -81,7 +81,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Не удалось загрузить уведомления.'), findsOneWidget);
+    expect(find.text('Не удалось загрузить'), findsOneWidget);
     expect(find.text('Повторить'), findsOneWidget);
   });
 

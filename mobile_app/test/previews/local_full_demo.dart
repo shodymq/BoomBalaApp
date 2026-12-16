@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,7 +8,9 @@ import 'package:star_kids_mobile/app/router/app_routes.dart';
 import 'package:star_kids_mobile/app/widgets/figma_root_navigation.dart';
 import 'package:star_kids_mobile/core/design_system/sk_color_scheme.dart';
 import 'package:star_kids_mobile/core/design_system/sk_theme.dart';
+import 'package:star_kids_mobile/core/figma/figma_failure_state.dart';
 import 'package:star_kids_mobile/core/figma/figma_screen.dart';
+import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
@@ -81,6 +85,12 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
   @override
   void initState() {
     super.initState();
+    if (Uri.base.queryParameters['locale'] == 'kk') {
+      unawaited(_settings.setLocale('kk'));
+    }
+    if (Uri.base.queryParameters['theme'] == 'dark') {
+      unawaited(_settings.setThemeMode(ThemeMode.dark));
+    }
     _selected.selectBranch(demoBranch.id, selectedBranch: demoBranch);
     _auth.addListener(_onAuthChanged);
   }
@@ -169,11 +179,33 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                 FigmaRow(
                     title: 'Уведомления',
                     onTap: () => _go(AppRoutes.notifications)),
+                FigmaRow(title: 'Заставка', onTap: () => _go('/local/splash')),
+                FigmaRow(
+                    title: 'Нет соединения',
+                    subtitle: 'Системное состояние',
+                    onTap: () => _go('/local/offline')),
+                FigmaRow(
+                    title: 'Ошибка загрузки',
+                    subtitle: 'Системное состояние',
+                    onTap: () => _go('/local/error')),
                 FigmaRow(
                     title: 'Мои заявки',
                     subtitle: 'Прежний вид',
                     onTap: () => _go(AppRoutes.myRequests)),
               ],
+            ),
+          );
+        case '/local/splash':
+          return const FigmaSplash();
+        case '/local/offline':
+        case '/local/error':
+          return FigmaScreen(
+            title: '',
+            backgroundColor:
+                _settings.isDark ? figmaDarkBackground : figmaBackground,
+            body: FigmaFailureState(
+              offline: settings.name == '/local/offline',
+              onRetry: back,
             ),
           );
         case AppRoutes.branchSelection:
@@ -368,9 +400,17 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            theme: ThemeData(fontFamily: 'AuthRubik'),
+            theme: ThemeData(
+              fontFamily: 'AuthRubik',
+              brightness: _settings.isDark ? Brightness.dark : Brightness.light,
+            ),
             builder: (context, child) => SKTheme(
-                colors: SKColorScheme.light(), dark: false, child: child!),
+              colors: _settings.isDark
+                  ? SKColorScheme.dark()
+                  : SKColorScheme.light(),
+              dark: _settings.isDark,
+              child: child!,
+            ),
             onGenerateRoute: _route,
             home: FigmaAuthMethods(
               phone: () => _go('/local/phone'),

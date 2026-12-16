@@ -122,6 +122,23 @@ final class BranchSmoke: NSObject, WKScriptMessageHandler {
                 self.fail("Snapshot failed: \(String(describing: error))")
                 return
             }
+            var purple = 0
+            var orange = 0
+            for y in stride(from: 0, to: bitmap.pixelsHigh / 3, by: 8) {
+                for x in stride(from: 0, to: bitmap.pixelsWide, by: 8) {
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                    if color.blueComponent > 0.65 && color.redComponent > 0.25 && color.greenComponent < 0.4 {
+                        purple += 1
+                    }
+                    if color.redComponent > 0.7 && color.greenComponent > 0.25 && color.blueComponent < 0.4 {
+                        orange += 1
+                    }
+                }
+            }
+            guard purple > 30 && (name != "webkit-branch.png" || orange > 30) else {
+                self.fail("Expected artwork is missing from \(name)")
+                return
+            }
             do {
                 try png.write(to: self.output.appendingPathComponent(name))
                 then()

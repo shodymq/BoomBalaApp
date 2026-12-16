@@ -43,7 +43,32 @@ source = bootstrap.read_text()
 initialize = "engineInitializer.initializeEngine()"
 if source.count(initialize) != 1:
     raise SystemExit("Flutter bootstrap changed. Review the preview configuration.")
-bootstrap.write_text(source.replace(
+source = source.replace(
     initialize,
     'engineInitializer.initializeEngine({fontFallbackBaseUrl: "/preview-fonts/"})',
-))
+)
+
+# WebKit can suspend animation frames in a hidden preview window.
+source = """
+(() => {
+  const requestFrame = window.requestAnimationFrame.bind(window);
+  const cancelFrame = window.cancelAnimationFrame.bind(window);
+  const timers = new Map();
+  let nextId = 0;
+  window.requestAnimationFrame = callback => {
+    if (!document.hidden) return requestFrame(callback);
+    const id = --nextId;
+    timers.set(id, setTimeout(() => {
+      timers.delete(id);
+      callback(performance.now());
+    }, 16));
+    return id;
+  };
+  window.cancelAnimationFrame = id => {
+    if (id >= 0) return cancelFrame(id);
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+  };
+})();
+""" + source
+bootstrap.write_text(source)

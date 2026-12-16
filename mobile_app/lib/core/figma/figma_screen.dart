@@ -30,12 +30,14 @@ class FigmaScreen extends StatelessWidget {
     super.key,
     required this.title,
     required this.body,
+    this.backgroundColor = figmaBackground,
     this.onBack,
     this.footer,
   });
 
   final String title;
   final Widget body;
+  final Color backgroundColor;
   final VoidCallback? onBack;
   final Widget? footer;
 
@@ -45,7 +47,7 @@ class FigmaScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: figmaBackground,
+        backgroundColor: backgroundColor,
         body: Column(
           children: [
             AnnotatedRegion<SystemUiOverlayStyle>(

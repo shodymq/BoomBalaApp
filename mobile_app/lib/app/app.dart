@@ -13,7 +13,7 @@ import 'router/notification_navigation_coordinator.dart';
 import 'theme/app_theme.dart';
 import '../core/design_system/sk_color_scheme.dart';
 import '../core/design_system/sk_theme.dart';
-import '../core/design_system/widgets/sk_splash_view.dart';
+import '../core/figma/figma_splash.dart';
 import '../features/auth/presentation/controllers/mobile_auth_controller.dart';
 import '../features/auth/domain/mobile_auth_session.dart';
 import '../features/auth/presentation/pages/social_auth_gate_page.dart';
@@ -313,7 +313,7 @@ class _AuthGateLoadingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kk = Localizations.localeOf(context).languageCode == 'kk';
-    return SkSplashView(
+    return FigmaSplash(
       slowHint: kk ? kSecureStorageSlowHintKk : kSecureStorageSlowHintRu,
     );
   }

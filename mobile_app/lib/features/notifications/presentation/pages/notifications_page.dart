@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/router/nested_navigation.dart';
+import '../../../../core/figma/figma_failure_state.dart';
 import '../../../../core/figma/figma_screen.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../news/domain/news_item.dart';
@@ -58,6 +59,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final l = AppL10n.of(context);
     return FigmaScreen(
       title: l.t('Уведомления', 'Хабарландырулар'),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? figmaDarkBackground
+          : figmaBackground,
       onBack: () => popNestedOrHome(context),
       body: AnimatedBuilder(
         animation: _controller,
@@ -69,12 +73,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
           if (items.isEmpty) {
             final error =
                 _controller.errorMessage != null || _controller.isOffline;
+            if (error) {
+              return FigmaFailureState(
+                offline: _controller.isOffline,
+                onRetry: _controller.forceRefresh,
+              );
+            }
             return FigmaScreenEmptyNotifications(
-              error: error,
-              onAction: error
-                  ? _controller.forceRefresh
-                  : () => Navigator.of(context)
-                      .pushReplacementNamed(AppRoutes.home),
+              onAction: () =>
+                  Navigator.of(context).pushReplacementNamed(AppRoutes.home),
             );
           }
           return RefreshIndicator(
@@ -216,10 +223,8 @@ class _NotificationCard extends StatelessWidget {
 }
 
 class FigmaScreenEmptyNotifications extends StatelessWidget {
-  const FigmaScreenEmptyNotifications(
-      {super.key, required this.error, required this.onAction});
+  const FigmaScreenEmptyNotifications({super.key, required this.onAction});
 
-  final bool error;
   final VoidCallback onAction;
 
   @override
@@ -235,19 +240,13 @@ class FigmaScreenEmptyNotifications extends StatelessWidget {
                 Image.asset('assets/images/figma_notifications.png',
                     height: 240, excludeFromSemantics: true),
                 const SizedBox(height: 20),
-                Text(
-                    error
-                        ? l.t('Нет соединения', 'Байланыс жоқ')
-                        : l.t('Пока ничего нового', 'Әзірге жаңалық жоқ'),
+                Text(l.t('Пока ничего нового', 'Әзірге жаңалық жоқ'),
                     textAlign: TextAlign.center,
                     style: figmaText(28, 34, figmaPurple)),
                 const SizedBox(height: 20),
                 Text(
-                    error
-                        ? l.t('Не удалось загрузить уведомления.',
-                            'Хабарландырулар жүктелмеді.')
-                        : l.t('Здесь появятся новости и напоминания.',
-                            'Жаңалықтар мен еске салулар осында шығады.'),
+                    l.t('Здесь появятся новости и напоминания.',
+                        'Жаңалықтар мен еске салулар осында шығады.'),
                     textAlign: TextAlign.center,
                     style: figmaText(16, 22, figmaMuted, weight: 400)),
               ],
@@ -256,7 +255,7 @@ class FigmaScreenEmptyNotifications extends StatelessWidget {
         ),
         FigmaFooter(
             floating: true,
-            label: error ? l.retry : l.t('На главную', 'Басты бетке'),
+            label: l.t('На главную', 'Басты бетке'),
             purple: true,
             onPressed: onAction),
       ],
