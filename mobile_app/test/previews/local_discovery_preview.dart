@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:star_kids_mobile/core/figma/figma_screen.dart';
+import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
+import 'package:star_kids_mobile/features/birthdays/presentation/pages/figma_birthday.dart';
 import 'package:star_kids_mobile/features/branches/presentation/pages/figma_branch_selection.dart';
 import 'package:star_kids_mobile/features/promotions/presentation/pages/figma_promotions.dart';
 import 'package:star_kids_mobile/features/tickets/presentation/sheets/figma_ticket_prices.dart';
 
+import 'local_birthday_fixture.dart';
 import 'local_discovery_fixture.dart';
 
 void main() => runApp(const LocalDiscoveryPreview());
@@ -58,6 +61,39 @@ class LocalDiscoveryPreview extends StatelessWidget {
                           onBack: () => Navigator.of(page).pop(),
                           onConditions: () => message('Оплата на кассе'),
                         )),
+                  ),
+                  ListTile(
+                    title: const Text('Праздники'),
+                    onTap: () => open((page) {
+                      void detail(BirthdayPackage package) {
+                        open((context) => FigmaBirthdayDetail(
+                              package: package,
+                              onBack: () => Navigator.of(context).pop(),
+                              onContinue: () =>
+                                  message('Заявка отключена в просмотре'),
+                            ));
+                      }
+
+                      void packages([String? id]) {
+                        open((context) => FigmaBirthdayPackages(
+                              packages: previewPackages,
+                              initialId: id,
+                              onBack: () => Navigator.of(context).pop(),
+                              onDetails: detail,
+                              onContinue: (_) =>
+                                  message('Заявка отключена в просмотре'),
+                            ));
+                      }
+
+                      return FigmaBirthdayOverview(
+                        packages: previewPackages,
+                        footer: FigmaTabBar(
+                            current: 'gift',
+                            onChanged: (_) => Navigator.of(page).pop()),
+                        onPackages: packages,
+                        onPackage: (package) => packages(package.id),
+                      );
+                    }),
                   ),
                   ListTile(
                     title: const Text('Акции'),

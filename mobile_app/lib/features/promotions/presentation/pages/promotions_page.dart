@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
+import '../../../../app/widgets/figma_root_navigation.dart';
 import '../../../../core/figma/figma_screen.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/design_system/widgets/stable_future_builder.dart';
@@ -40,21 +41,7 @@ class PromotionsPage extends StatelessWidget {
           final blocks = snapshot.data?.$2 ?? const <PublicContentBlock>[];
           return FigmaScreen(
             title: l.t('Акции', 'Акциялар'),
-            footer: FigmaTabBar(
-              current: 'home',
-              onChanged: (id) {
-                final route = switch (id) {
-                  'home' => AppRoutes.home,
-                  'ticket' => AppRoutes.tickets,
-                  'gift' => AppRoutes.birthdays,
-                  'user' => AppRoutes.profile,
-                  _ => null,
-                };
-                if (route != null) {
-                  Navigator.of(context).pushReplacementNamed(route);
-                }
-              },
-            ),
+            footer: const FigmaRootNavigation(current: 'home'),
             body: snapshot.connectionState == ConnectionState.waiting
                 ? const Center(child: CircularProgressIndicator())
                 : snapshot.hasError || offers.isEmpty
