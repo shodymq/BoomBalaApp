@@ -5,28 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:star_kids_mobile/core/utils/result.dart';
-import 'package:star_kids_mobile/features/auth/data/secret_screen.dart';
-import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
-import 'package:star_kids_mobile/features/auth/domain/mobile_auth_repository.dart';
-import 'package:star_kids_mobile/features/auth/domain/mobile_auth_session.dart';
-import 'package:star_kids_mobile/features/auth/domain/mobile_auth_user.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_mask.dart';
-import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
-import 'package:star_kids_mobile/features/onboarding/domain/onboarding_completion.dart';
-import 'package:star_kids_mobile/features/onboarding/domain/onboarding_repository.dart';
 import 'package:star_kids_mobile/features/onboarding/presentation/controllers/onboarding_controller.dart';
 import 'package:star_kids_mobile/features/onboarding/presentation/pages/onboarding_page.dart';
-import 'package:star_kids_mobile/features/profile/domain/user_profile.dart';
 
 import '../helpers/test_app_harness.dart';
-
-const _phone = '+77000000000';
-const _password = 'violet comet fern 2048';
-const _wrongPassword = 'not the fixture password';
+import 'local_auth_fixture.dart';
 
 class _NetworkGuard extends HttpOverrides {
   static int blockedRequests = 0;
@@ -43,85 +30,14 @@ class _BlockedHttpClient implements HttpClient {
   }
 }
 
-class _LocalAuth implements MobileAuthRepository {
-  @override
-  Future<void> clearSession() async {}
-
-  @override
-  Future<Result<void>> logout(MobileAuthSession session) async =>
-      const Success(null);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('Auth remains in memory in this demo.');
-}
-
-class _LocalPhone implements PhonePasswordRepository {
-  int attempts = 0;
-
-  @override
-  Future<PhoneV2Config> config() async => const PhoneV2Config(
-        loginEnabled: true,
-        registrationEnabled: false,
-        resumeEnabled: false,
-        recoveryEnabled: false,
-      );
-
-  @override
-  Future<MobileAuthSession> login({
-    required String phone,
-    required String password,
-  }) async {
-    attempts++;
-    if (phone != _phone || password != _password) {
-      throw const PhonePasswordException('invalid_credentials');
-    }
-    return MobileAuthSession(
-      user: const MobileAuthUser(id: 'preview-user', phone: _phone),
-      phone: _phone,
-      accessToken: '',
-      refreshToken: '',
-      tokenType: 'preview',
-      verifiedAt: DateTime.utc(2026, 12, 16),
-      authState: const AuthState(
-        phoneStatus: PhoneStatus.verified,
-        hasPassword: true,
-      ),
-    );
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('Only the in-memory login fixture is enabled.');
-}
-
-class _LocalOnboarding implements OnboardingRepository {
-  int reads = 0;
-
-  @override
-  Future<Result<UserProfile>> fetchProfile() async {
-    reads++;
-    return const Success(UserProfile(id: 'preview-user', phone: _phone));
-  }
-
-  @override
-  Future<Result<OnboardingCompletion>> complete({
-    required String firstName,
-    required List<OnboardingChildDraft> children,
-    required String privacyConsentVersion,
-    String? childConsentVersion,
-  }) async =>
-      const Failure('Writing is disabled in the preview.');
-}
-
 class _AuthPreview extends StatefulWidget {
   const _AuthPreview({
     required this.phoneRepository,
     required this.onboardingRepository,
   });
 
-  final _LocalPhone phoneRepository;
-  final _LocalOnboarding onboardingRepository;
+  final LocalPhoneRepository phoneRepository;
+  final LocalOnboardingRepository onboardingRepository;
 
   @override
   State<_AuthPreview> createState() => _AuthPreviewState();
@@ -129,7 +45,7 @@ class _AuthPreview extends StatefulWidget {
 
 class _AuthPreviewState extends State<_AuthPreview> {
   late final _auth = MobileAuthController(
-    repository: _LocalAuth(),
+    repository: LocalAuthRepository(),
     phonePasswordRepository: widget.phoneRepository,
     phonePasswordAllowed: () => true,
   );
@@ -167,27 +83,13 @@ class _AuthPreviewState extends State<_AuthPreview> {
                 return PhonePasswordFlowPage(
                   controller: _auth,
                   consentVersion: 'local-preview',
-                  secretScreen: _PreviewSecretScreen(),
+                  secretScreen: LocalSecretScreen(),
                 );
               },
             ),
           ),
         )),
       );
-}
-
-class _PreviewSecretScreen implements SecretScreen {
-  @override
-  bool get canShare => false;
-
-  @override
-  Future<void> setSecure(bool secure) async {}
-
-  @override
-  Future<void> copySensitive(String text) async {}
-
-  @override
-  Future<void> share(String text) async {}
 }
 
 Future<void> _capture(WidgetTester tester, String name) async {
@@ -232,8 +134,8 @@ void main() {
       tester.platformDispatcher.clearAllTestValues();
     });
 
-    final phoneRepository = _LocalPhone();
-    final onboardingRepository = _LocalOnboarding();
+    final phoneRepository = LocalPhoneRepository();
+    final onboardingRepository = LocalOnboardingRepository();
     await tester.pumpWidget(buildTestApp(
       child: _AuthPreview(
         phoneRepository: phoneRepository,
@@ -245,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('v2-phone')),
-      KzPhoneMaskFormatter.format(_phone.substring(2)),
+      KzPhoneMaskFormatter.format(previewPhone.substring(2)),
     );
     await tester.pump();
     expect(
@@ -266,7 +168,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const ValueKey('v2-password')),
-      _wrongPassword,
+      previewWrongPassword,
     );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
@@ -276,7 +178,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const ValueKey('v2-password')),
-      _password,
+      previewPassword,
     );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
