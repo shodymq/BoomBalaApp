@@ -1,12 +1,17 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/app/router/app_routes.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:star_kids_mobile/core/design_system/sk_color_scheme.dart';
+import 'package:star_kids_mobile/core/design_system/sk_theme.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/storage/local_storage.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/children/domain/child.dart';
 import 'package:star_kids_mobile/features/children/domain/children_repository.dart';
 import 'package:star_kids_mobile/features/children/presentation/controllers/children_controller.dart';
+import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:star_kids_mobile/features/notifications/domain/notification_permission_status.dart';
 import 'package:star_kids_mobile/features/notifications/domain/notification_settings_repository.dart';
 import 'package:star_kids_mobile/features/notifications/presentation/controllers/mobile_notifications_controller.dart';
@@ -17,6 +22,8 @@ import 'package:star_kids_mobile/features/profile/presentation/controllers/profi
 import 'package:star_kids_mobile/features/profile/presentation/pages/profile_page.dart';
 import 'package:star_kids_mobile/features/request_history/domain/request_history_item.dart';
 import 'package:star_kids_mobile/features/request_history/domain/request_history_repository.dart';
+import 'package:star_kids_mobile/features/request_history/presentation/controllers/request_history_controller.dart';
+import 'package:star_kids_mobile/features/request_history/presentation/pages/request_history_page.dart';
 import 'package:star_kids_mobile/features/requests/domain/request_status.dart';
 import 'package:star_kids_mobile/features/requests/domain/request_type.dart';
 
@@ -30,6 +37,94 @@ void main() {
   });
 
   group('ProfilePage', () {
+    testWidgets(
+        'settings opens the real request history with an active request',
+        (tester) async {
+      final item = RequestHistoryItem(
+        id: 'request-1',
+        type: RequestType.birthdayRequest,
+        status: RequestStatus.inProgress,
+        createdAt: DateTime(2026, 4, 9),
+      );
+      final requests = _FakeRequestHistoryRepository(items: [item], total: 1);
+      final profile = ProfileController(
+        profileRepository: _FakeProfileRepository(
+          profile: const UserProfile(id: 'user-1', firstName: 'Алима'),
+        ),
+        requestHistoryRepository: requests,
+      );
+      final children = ChildrenController(
+          repository: _FakeChildrenRepository(children: const []));
+      final notifications = MobileNotificationsController(
+        repository: const _FakeNotificationSettingsRepository(
+          loadStatus: NotificationPermissionStatus.unknown,
+        ),
+      );
+      final settings = AppSettingsController(localStorage: LocalStorage());
+      final history = RequestHistoryController(repository: requests);
+      addTearDown(() {
+        profile.dispose();
+        children.dispose();
+        notifications.dispose();
+        settings.dispose();
+        history.dispose();
+      });
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => SKTheme(
+          dark: false,
+          colors: SKColorScheme.light(),
+          child: child!,
+        ),
+        home: HomePage(
+          profileController: profile,
+          childrenController: children,
+        ),
+        onGenerateRoute: (route) {
+          if (route.name == AppRoutes.home) {
+            return MaterialPageRoute<void>(
+              builder: (_) => HomePage(
+                profileController: profile,
+                childrenController: children,
+              ),
+            );
+          }
+          if (route.name == AppRoutes.profile) {
+            return MaterialPageRoute<void>(
+              builder: (_) => ProfilePage(
+                controller: profile,
+                childrenControllerOverride: children,
+                notificationsController: notifications,
+                settingsControllerOverride: settings,
+              ),
+            );
+          }
+          expect(route.name, AppRoutes.myRequests);
+          return MaterialPageRoute<void>(
+            builder: (_) => RequestHistoryPage(controller: history),
+          );
+        },
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Профиль'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Мои заявки'));
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Мои заявки'));
+      await tester.pumpAndSettle();
+      expect(find.text('В работе'), findsOneWidget);
+      expect(find.text('День рождения'), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Главная'));
+      await tester.pumpAndSettle();
+      expect(find.text('Сравнить пакеты'), findsOneWidget);
+    });
+
     testWidgets('success state opens personal data and settings',
         (tester) async {
       const profile = UserProfile(

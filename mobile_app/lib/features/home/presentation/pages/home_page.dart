@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -35,7 +36,28 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _profile.load();
+    _profile.addListener(_profileChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _profile.load();
+    });
+  }
+
+  void _profileChanged() {
+    // The profile route can reload this controller while its widgets mount.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _profile.removeListener(_profileChanged);
+    super.dispose();
   }
 
   void _open(String route) => Navigator.of(context).pushNamed(route);
@@ -74,9 +96,8 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
         backgroundColor: dark ? figmaDarkBackground : figmaBackground,
         bottomNavigationBar: const FigmaRootNavigation(current: 'home'),
-        body: AnimatedBuilder(
-          animation: _profile,
-          builder: (context, _) {
+        body: Builder(
+          builder: (context) {
             final name = _profile.profile?.firstName?.trim();
             return Stack(
               children: [
