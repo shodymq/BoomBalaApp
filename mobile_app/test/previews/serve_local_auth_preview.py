@@ -6,6 +6,7 @@ from pathlib import Path
 
 class PreviewHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self' data: blob:; "

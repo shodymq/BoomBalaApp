@@ -71,3 +71,26 @@ links to `24:131`. The existing recovery flow also requires independent proof
 and a new password, so that prototype branch has not replaced it. The
 [success frame](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-210)
 links to `107:74`; the app still follows its account-key and onboarding gates.
+
+## Local branch preview
+
+From `mobile_app/`, build and serve the offline branch preview with
+
+```sh
+python3 test/previews/build_branch_preview.py
+python3 test/previews/serve_local_auth_preview.py --directory build/branch-preview --port 8767
+```
+
+Open <http://127.0.0.1:8767> and select **Филиал**. On macOS, the isolated
+WebKit smoke test captures the home and branch screens and checks for blocked
+external font requests. With the server running, use
+
+```sh
+swift test/previews/branch_webkit_smoke.swift http://127.0.0.1:8767/ /tmp
+```
+
+The build registers the Flutter SDK's local Roboto for CanvasKit and keeps
+fallback requests on the preview origin. The server blocks external resources
+and disables caching for local rebuilds. Flutter's Google sign-in plugin may
+attempt to load its script at startup. The preview's CSP blocks it.
+The WebKit captures are in [branch-safari](../../../evidence/branch-safari/).

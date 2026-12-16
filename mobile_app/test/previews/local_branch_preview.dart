@@ -24,6 +24,7 @@ class LocalBranchPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'AuthRubik'),
         home: Builder(
           builder: (context) => Scaffold(
             appBar: AppBar(title: const Text('Локальный просмотр филиала')),

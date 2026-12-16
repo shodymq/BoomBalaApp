@@ -1,0 +1,44 @@
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+
+root = Path(__file__).resolve().parents[2]
+flutter = shutil.which("flutter")
+if not flutter:
+    raise SystemExit("Flutter must be on PATH.")
+
+output = root / "build" / "branch-preview"
+subprocess.run(
+    [
+        flutter, "build", "web", "--no-pub", "--no-web-resources-cdn",
+        f"--output={output}", "-t", "test/previews/local_branch_preview.dart",
+    ],
+    cwd=root,
+    check=True,
+)
+
+# CanvasKit otherwise fetches its default Roboto from Google Fonts.
+sdk = Path(flutter).resolve().parents[1]
+fonts = sdk / "bin" / "cache" / "artifacts" / "material_fonts"
+local_fonts = output / "assets" / "preview_fonts"
+local_fonts.mkdir(parents=True, exist_ok=True)
+shutil.copy2(fonts / "Roboto-Regular.ttf", local_fonts)
+shutil.copy2(fonts / "Roboto_LICENSE.txt", local_fonts)
+manifest_path = output / "assets" / "FontManifest.json"
+manifest = json.loads(manifest_path.read_text())
+if any(font["family"] == "Roboto" for font in manifest):
+    raise SystemExit("Roboto is already registered. Review the preview build.")
+manifest.append({"family": "Roboto", "fonts": [{"asset": "preview_fonts/Roboto-Regular.ttf"}]})
+manifest_path.write_text(json.dumps(manifest))
+
+bootstrap = output / "flutter_bootstrap.js"
+source = bootstrap.read_text()
+initialize = "engineInitializer.initializeEngine()"
+if source.count(initialize) != 1:
+    raise SystemExit("Flutter bootstrap changed. Review the preview configuration.")
+bootstrap.write_text(source.replace(
+    initialize,
+    'engineInitializer.initializeEngine({fontFallbackBaseUrl: "/preview-fonts/"})',
+))
