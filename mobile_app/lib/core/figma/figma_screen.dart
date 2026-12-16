@@ -219,7 +219,7 @@ class FigmaTabBar extends StatelessWidget {
         ],
       ),
       child: SizedBox(
-        height: 63,
+        height: math.max(63.0, 42 + MediaQuery.textScalerOf(context).scale(16)),
         child: Row(
           children: [
             for (var i = 0; i < ids.length; i++)
@@ -255,11 +255,15 @@ class FigmaTabBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text(labels[i],
-                            style: figmaText(12, 16,
-                                current == ids[i] ? figmaPurple : figmaMuted,
-                                weight: current == ids[i] ? 600 : 500,
-                                nunito: true)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(labels[i],
+                              maxLines: 1,
+                              style: figmaText(12, 16,
+                                  current == ids[i] ? figmaPurple : figmaMuted,
+                                  weight: current == ids[i] ? 600 : 500,
+                                  nunito: true)),
+                        ),
                       ],
                     ),
                   ),

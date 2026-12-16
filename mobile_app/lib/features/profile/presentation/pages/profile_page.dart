@@ -13,9 +13,7 @@ import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/settings/app_settings_controller.dart';
 import '../../../account_deletion/presentation/account_deletion_page.dart';
 import '../../../auth/presentation/widgets/phone_otp_panel.dart';
-import '../../../branches/domain/branch_option.dart';
 import '../../../children/presentation/controllers/children_controller.dart';
-import '../../../loyalty/presentation/controllers/loyalty_controller.dart';
 import '../../../notifications/domain/notification_permission_status.dart';
 import '../../../notifications/presentation/controllers/mobile_notifications_controller.dart';
 import '../../../security/presentation/widgets/security_center_entry.dart';
@@ -30,7 +28,6 @@ class ProfilePage extends StatefulWidget {
     this.notificationsController,
     this.childrenControllerOverride,
     this.settingsControllerOverride,
-    this.selectedBranchOverride,
     this.onOpenBranchSelection,
     this.onOpenAllRequests,
     this.onLogout,
@@ -39,14 +36,12 @@ class ProfilePage extends StatefulWidget {
     this.onOpenSecurity,
     this.onLinkPhone,
     this.appVersionOverride,
-    this.loyaltyControllerOverride,
   });
 
   final ProfileController? controller;
   final MobileNotificationsController? notificationsController;
   final ChildrenController? childrenControllerOverride;
   final AppSettingsController? settingsControllerOverride;
-  final BranchOption? selectedBranchOverride;
   final VoidCallback? onOpenBranchSelection;
   final VoidCallback? onOpenAllRequests;
   final Future<void> Function()? onLogout;
@@ -55,7 +50,6 @@ class ProfilePage extends StatefulWidget {
   final VoidCallback? onOpenSecurity;
   final VoidCallback? onLinkPhone;
   final String? appVersionOverride;
-  final LoyaltyController? loyaltyControllerOverride;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();

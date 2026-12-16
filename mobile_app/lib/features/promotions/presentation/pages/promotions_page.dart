@@ -52,6 +52,9 @@ class PromotionsPage extends StatelessWidget {
                                   'Акциялар әзірге қолжетімсіз')
                               : l.t('Скоро появятся новые предложения',
                                   'Жаңа ұсыныстар жақын арада пайда болады'),
+                          key: snapshot.hasError
+                              ? const ValueKey('promotions-error')
+                              : null,
                           style: figmaText(18, 24, figmaInk),
                         ),
                       )

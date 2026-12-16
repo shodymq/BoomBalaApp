@@ -226,6 +226,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(buildTestApp(
         child: AccountDeletionPage(
+          key: UniqueKey(),
           repository: repo,
           requestGoogleToken: google ?? (_) async => 'tok',
           requestAppleToken: (_) async => 'tok-apple',
@@ -234,6 +235,8 @@ void main() {
         ),
       ));
       await tester.pump();
+      await tester.tap(find.text('Запросить удаление'));
+      await tester.pumpAndSettle();
     }
 
     testWidgets('nothing happens until the checkbox is ticked', (tester) async {

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:star_kids_mobile/core/design_system/widgets/primary_button.dart';
 import 'package:star_kids_mobile/features/account_deletion/domain/account_deletion_repository.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
@@ -124,6 +123,12 @@ Future<void> _pump(
   await tester.pumpWidget(buildTestApp(locale: locale, child: child));
   await tester.pump();
   await tester.pump();
+  if (child is AccountDeletionPage) {
+    final request = find.byKey(const ValueKey('deletion-intro-request'));
+    await tester.ensureVisible(request);
+    await tester.tap(request);
+    await tester.pump();
+  }
 }
 
 Finder _k(String key) => find.byKey(ValueKey(key));
@@ -804,7 +809,12 @@ void main() {
         (tester) async {
       final repo = _FakeDelRepo();
       await pumpDeletion(tester, repo, password: true);
-      expect(tester.widget<PrimaryButton>(_k('deletion-password')).onPressed,
+      expect(
+          tester
+              .widget<OutlinedButton>(find.descendant(
+                  of: _k('deletion-password'),
+                  matching: find.byType(OutlinedButton)))
+              .onPressed,
           isNull,
           reason: 'needs the explicit understanding checkbox first');
       await tester.tap(_k('deletion-understood'));

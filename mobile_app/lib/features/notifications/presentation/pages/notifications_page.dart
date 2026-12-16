@@ -8,6 +8,7 @@ import '../../../../app/router/nested_navigation.dart';
 import '../../../../core/figma/figma_screen.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../news/domain/news_item.dart';
+import '../../../news/presentation/widgets/news_image_resolver.dart';
 import '../../../news/domain/news_repository.dart';
 import '../../../news/presentation/models/news_details_page_args.dart';
 import '../../domain/app_notification.dart';
@@ -89,9 +90,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           : _controller.errorMessage!,
                       onTap: _controller.forceRefresh),
                 for (final item in items)
-                  FigmaRow(
-                      title: item.title,
-                      subtitle: item.description,
+                  _NotificationCard(
+                      item: item,
                       onTap: item.destination == null
                           ? null
                           : () => _openNotification(item)),
@@ -146,6 +146,71 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             )
           : destination.arguments,
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item, this.onTap});
+
+  final AppNotification item;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final date = item.createdAt.toLocal();
+    final dateLabel =
+        '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    final typeLabel = switch (item.type) {
+      NotificationType.news => l.t('Новость', 'Жаңалық'),
+      NotificationType.promo => l.t('Промо', 'Акция'),
+      NotificationType.system =>
+        l.t('Системное уведомление', 'Жүйелік хабарландыру'),
+    };
+    final imageUrl = resolveNewsImageUrl(item.imageUrl ?? '');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: const Color(0xfffafafa),
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (imageUrl.isNotEmpty)
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(dateLabel,
+                        style: figmaText(13, 18, figmaMuted, nunito: true)),
+                    Text(typeLabel,
+                        style: figmaText(13, 18, figmaMuted, nunito: true)),
+                    const SizedBox(height: 8),
+                    Text(item.title,
+                        style: figmaText(18, 24, figmaInk, nunito: true)),
+                    if (item.description?.trim().isNotEmpty ?? false) ...[
+                      const SizedBox(height: 8),
+                      Text(item.description!.trim(),
+                          style: figmaText(15, 21, figmaMuted, nunito: true)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

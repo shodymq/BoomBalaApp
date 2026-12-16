@@ -4,12 +4,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../app/config/app_environment.dart';
 import '../../../app/di/service_registry.dart';
-import '../../../app/router/nested_navigation.dart';
-import '../../../core/design_system/sk_design_tokens.dart';
-import '../../../core/design_system/sk_theme.dart';
-import '../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../core/design_system/widgets/glass_card.dart';
-import '../../../core/design_system/widgets/primary_button.dart';
+import '../../../core/figma/figma_screen.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../auth/data/apple_clerk_session_token_requester.dart';
 import '../../auth/domain/phone_auth.dart';
@@ -93,6 +88,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   final _google = NativeGoogleClerkSessionTokenRequester();
   final _apple = NativeAppleClerkSessionTokenRequester();
   var _understood = false;
+  var _confirming = false;
   var _phase = _Phase.form;
   String? _error;
   List<AccountDeletionBlocker> _blockers = const [];
@@ -355,24 +351,87 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: GlassAppBar(
-        leading: const NestedBackButton(),
-        title: Text(
-          l.t('Удаление аккаунта', 'Аккаунтты жою'),
-          style: text.titleLarge,
-        ),
-      ),
+    return FigmaScreen(
+      title: l.t('Удаление аккаунта', 'Аккаунтты жою'),
+      onBack: () {
+        if (_confirming && _phase == _Phase.form) {
+          setState(() => _confirming = false);
+        } else {
+          Navigator.of(context).maybePop();
+        }
+      },
       body: SafeArea(
-        child: _phase == _Phase.done ? _done(l, text) : _form(l, text),
+        child: _phase == _Phase.done
+            ? _done(l)
+            : _confirming
+                ? _form(l)
+                : _intro(l),
       ),
     );
   }
 
-  Widget _done(AppL10n l, TextTheme text) {
-    return Padding(
-      padding: const EdgeInsets.all(SKSpacing.x5),
+  Widget _intro(AppL10n l) => LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 27, 24, 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    children: [
+                      Image.asset(
+                        'assets/images/figma_account_privacy.png',
+                        width: 170,
+                        height: 170,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(height: 38),
+                      Text(
+                        l.t('Удалить аккаунт?', 'Аккаунтты жою керек пе?'),
+                        textAlign: TextAlign.center,
+                        style: figmaText(28, 34, figmaPurple),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        l.t(
+                          'Перед удалением необходимо подтвердить личность и ознакомиться с последствиями для данных и билетов.',
+                          'Жою алдында жеке басыңызды растап, деректер мен билеттерге әсерін оқып шығыңыз.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: figmaText(15, 21, figmaMuted,
+                            weight: 500, nunito: true),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 32),
+                    child: Column(
+                      children: [
+                        _DeletionAction(
+                          key: const ValueKey('deletion-intro-request'),
+                          label: l.t('Запросить удаление', 'Жоюды сұрау'),
+                          onPressed: () => setState(() => _confirming = true),
+                        ),
+                        const SizedBox(height: 16),
+                        _DeletionAction(
+                          label: l.t('Отмена', 'Бас тарту'),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _done(AppL10n l) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -381,9 +440,9 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                 ? l.t('Удаление запланировано', 'Жою жоспарланды')
                 : l.t('Аккаунт удалён', 'Аккаунт жойылды'),
             key: const ValueKey('deletion-done'),
-            style: text.headlineMedium,
+            style: figmaText(28, 34, figmaPurple),
           ),
-          const SizedBox(height: SKSpacing.x3),
+          const SizedBox(height: 12),
           Text(
             _scheduled
                 ? l.t(
@@ -394,37 +453,38 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                     'Ваши персональные данные удалены, все сессии завершены. Данные об оплатах и посещениях сохраняются без вашего имени и контактов.',
                     'Жеке деректеріңіз жойылды, барлық сессиялар аяқталды. Төлемдер мен келулер туралы деректер атыңызсыз және байланыс деректеріңізсіз сақталады.',
                   ),
-            style: text.bodyLarge,
+            style: figmaText(18, 24, figmaInk, nunito: true),
           ),
           if (_scheduled)
             for (final b in _scheduledFor)
               Padding(
-                padding: const EdgeInsets.only(top: SKSpacing.x1),
-                child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('• ${_blockerText(l, b)}',
+                    style: figmaText(15, 21, figmaMuted, nunito: true)),
               ),
           if (_appleUnconfirmed) ...[
-            const SizedBox(height: SKSpacing.x3),
+            const SizedBox(height: 12),
             Text(
               l.t(
                 'Мы не смогли подтвердить отзыв доступа «Вход через Apple». Чтобы убрать его самостоятельно: Настройки iPhone → Apple ID → Пароль и безопасность → Вход через Apple → Boom Bala → Прекратить использование.',
                 '«Apple арқылы кіру» рұқсатының қайтарылғанын растай алмадық. Өзіңіз алып тастау үшін: iPhone Параметрлері → Apple ID → Құпиясөз және қауіпсіздік → Apple арқылы кіру → Boom Bala → Қолдануды тоқтату.',
               ),
               key: const ValueKey('deletion-apple-note'),
-              style: text.bodyMedium,
+              style: figmaText(15, 21, figmaMuted, nunito: true),
             ),
           ],
           if (_identityPending && !_scheduled) ...[
-            const SizedBox(height: SKSpacing.x3),
+            const SizedBox(height: 12),
             Text(
               l.t(
                 'Удаление входа через Google/Apple завершится автоматически; повторный вход с этим аккаунтом пока недоступен.',
                 'Google/Apple арқылы кіруді жою автоматты түрде аяқталады; бұл аккаунтпен қайта кіру әзірге қолжетімсіз.',
               ),
-              style: text.bodyMedium,
+              style: figmaText(15, 21, figmaMuted, nunito: true),
             ),
           ],
-          const Spacer(),
-          PrimaryButton(
+          const SizedBox(height: 24),
+          _DeletionAction(
             label: l.t('Готово', 'Дайын'),
             onPressed: () async {
               final nav = Navigator.of(context);
@@ -437,26 +497,33 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     );
   }
 
-  Widget _form(AppL10n l, TextTheme text) {
-    final danger = SKTheme.of(context).colors.danger;
+  Widget _form(AppL10n l) {
+    const danger = Color(0xffb3261e);
     final working = _phase == _Phase.working;
     return ListView(
-      padding: const EdgeInsets.all(SKSpacing.x5),
+      padding: const EdgeInsets.all(24),
       children: [
         Text(
           l.t(
             'Это действие нельзя отменить.',
             'Бұл әрекетті қайтару мүмкін емес.',
           ),
-          style: text.titleLarge,
+          style: figmaText(18, 24, figmaInk),
         ),
-        const SizedBox(height: SKSpacing.x4),
-        SolidCard(
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xfffafafa),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xffd9ccf5)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.t('Будет удалено', 'Жойылады'), style: text.titleMedium),
-              const SizedBox(height: SKSpacing.x2),
+              Text(l.t('Будет удалено', 'Жойылады'),
+                  style: figmaText(18, 24, figmaInk)),
+              const SizedBox(height: 8),
               Text(
                 l.t(
                   '• имя, телефон, e-mail, фото\n• дети и их даты рождения\n• данные в заявках на праздник и обращениях\n• токены push-уведомлений, все входы на всех устройствах'
@@ -464,28 +531,28 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                   '• аты, телефоны, e-mail, фото\n• балалар және олардың туған күндері\n• мерекеге өтінімдер мен өтініштердегі деректер\n• push-хабарландыру токендері, барлық құрылғылардағы кірулер'
                       '${AppEnvironment.socialAuthEnabled ? '\n• Boom Bala-ға Google/Apple арқылы кіру' : ''}',
                 ),
-                style: text.bodyMedium,
+                style: figmaText(15, 21, figmaMuted, nunito: true),
               ),
-              const SizedBox(height: SKSpacing.x3),
+              const SizedBox(height: 12),
               Text(
                 l.t(
                   'Сохраняется без вашего имени и контактов',
                   'Атыңызсыз және байланыс деректеріңізсіз сақталады',
                 ),
-                style: text.titleMedium,
+                style: figmaText(18, 24, figmaInk),
               ),
-              const SizedBox(height: SKSpacing.x2),
+              const SizedBox(height: 8),
               Text(
                 l.t(
                   '• записи об оплатах, билетах и посещениях (бухгалтерский и правовой учёт)\n• история бонусов',
                   '• төлемдер, билеттер және келулер жазбалары (бухгалтерлік және құқықтық есеп)\n• бонустар тарихы',
                 ),
-                style: text.bodyMedium,
+                style: figmaText(15, 21, figmaMuted, nunito: true),
               ),
             ],
           ),
         ),
-        const SizedBox(height: SKSpacing.x4),
+        const SizedBox(height: 16),
         CheckboxListTile(
           key: const ValueKey('deletion-understood'),
           contentPadding: EdgeInsets.zero,
@@ -498,34 +565,35 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               'Я понимаю, что аккаунт и данные будут удалены безвозвратно.',
               'Аккаунт пен деректер қайтарымсыз жойылатынын түсінемін.',
             ),
-            style: text.bodyMedium,
+            style: figmaText(15, 21, figmaMuted, nunito: true),
           ),
         ),
-        const SizedBox(height: SKSpacing.x2),
+        const SizedBox(height: 8),
         Text(
           l.t(
             'Чтобы подтвердить, что это вы, войдите ещё раз тем же способом.',
             'Бұл сіз екеніңізді растау үшін сол әдіспен қайта кіріңіз.',
           ),
-          style: text.bodyMedium,
+          style: figmaText(15, 21, figmaMuted, nunito: true),
         ),
-        const SizedBox(height: SKSpacing.x3),
+        const SizedBox(height: 12),
         if (_error != null) ...[
           Text(
             _error!,
             key: const ValueKey('deletion-error'),
-            style: text.bodyMedium?.copyWith(color: danger),
+            style: figmaText(15, 21, danger, nunito: true),
           ),
           for (final b in _blockers)
             Padding(
-              padding: const EdgeInsets.only(top: SKSpacing.x1),
-              child: Text('• ${_blockerText(l, b)}', style: text.bodyMedium),
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('• ${_blockerText(l, b)}',
+                  style: figmaText(15, 21, figmaMuted, nunito: true)),
             ),
-          const SizedBox(height: SKSpacing.x3),
+          const SizedBox(height: 12),
         ],
         if (_config == _ConfigState.loading)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: SKSpacing.x4),
+            padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(
               child: CircularProgressIndicator(
                 key: ValueKey('deletion-config-loading'),
@@ -539,26 +607,25 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               'Растау әдісін тексеру мүмкін болмады. Байланысты тексеріп, қайталаңыз.',
             ),
             key: const ValueKey('deletion-config-error'),
-            style: text.bodyMedium?.copyWith(color: danger),
+            style: figmaText(15, 21, danger, nunito: true),
           ),
-          const SizedBox(height: SKSpacing.x3),
-          SecondaryButton(
+          const SizedBox(height: 12),
+          _DeletionAction(
             key: const ValueKey('deletion-config-retry'),
             label: l.t('Повторить', 'Қайталау'),
-            fullWidth: true,
             onPressed: _loadConfig,
           ),
         ] else ...[
           if (_hasPassword) ...[
-            PrimaryButton(
+            _DeletionAction(
               key: const ValueKey('deletion-password'),
               label: l.t('Подтвердить паролем', 'Құпиясөзбен растау'),
               onPressed: (_understood && !working) ? _runPassword : null,
             ),
-            if (_hasPhone || _hasProvider) const SizedBox(height: SKSpacing.x3),
+            if (_hasPhone || _hasProvider) const SizedBox(height: 12),
           ],
           if (_hasPhone) ...[
-            PrimaryButton(
+            _DeletionAction(
               key: const ValueKey('deletion-phone'),
               label: l.t(
                 'Подтвердить кодом WhatsApp',
@@ -566,10 +633,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
               ),
               onPressed: (_understood && !working) ? _runPhone : null,
             ),
-            if (_hasProvider) const SizedBox(height: SKSpacing.x3),
+            if (_hasProvider) const SizedBox(height: 12),
           ],
           if (_hasProvider)
-            PrimaryButton(
+            _DeletionAction(
               key: const ValueKey('deletion-google'),
               label: l.t('Подтвердить через Google', 'Google арқылы растау'),
               onPressed: (_understood && !working)
@@ -580,11 +647,10 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                   : null,
             ),
           if (_hasProvider && _showApple) ...[
-            const SizedBox(height: SKSpacing.x3),
-            SecondaryButton(
+            const SizedBox(height: 12),
+            _DeletionAction(
               key: const ValueKey('deletion-apple'),
               label: l.t('Подтвердить через Apple', 'Apple арқылы растау'),
-              fullWidth: true,
               onPressed: (_understood && !working)
                   ? () => _run(
                         widget.requestAppleToken ??
@@ -598,10 +664,36 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         ],
         if (working)
           const Padding(
-            padding: EdgeInsets.only(top: SKSpacing.x4),
+            padding: EdgeInsets.only(top: 16),
             child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );
   }
+}
+
+class _DeletionAction extends StatelessWidget {
+  const _DeletionAction(
+      {super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints:
+            const BoxConstraints(minWidth: double.infinity, minHeight: 54),
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xfffafafa),
+            foregroundColor: figmaInk,
+            side: const BorderSide(color: Color(0xffd9ccf5), width: 1.5),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            textStyle: figmaText(17, 22, figmaInk, weight: 500),
+          ),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
+      );
 }
