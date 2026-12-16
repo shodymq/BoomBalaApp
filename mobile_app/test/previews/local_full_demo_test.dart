@@ -1,0 +1,120 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/features/auth/domain/phone_mask.dart';
+
+import 'local_auth_fixture.dart';
+import 'local_full_demo.dart';
+
+class _NetworkGuard extends HttpOverrides {
+  int requests = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    requests++;
+    throw StateError('Network access is disabled in the local demo.');
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    await (FontLoader('AuthRubik')
+          ..addFont(rootBundle.load('assets/figma_auth/fonts/Rubik.ttf')))
+        .load();
+    await (FontLoader('AuthNunitoVariable')
+          ..addFont(
+              rootBundle.load('assets/figma_auth/fonts/Nunito-Variable.ttf')))
+        .load();
+  });
+
+  testWidgets('offline demo signs in and opens real feature screens',
+      (tester) async {
+    final guard = _NetworkGuard();
+    HttpOverrides.global = guard;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      HttpOverrides.global = null;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const LocalFullDemo());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Войти по телефону'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('v2-phone')),
+        KzPhoneMaskFormatter.format(previewPhone.substring(2)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pumpAndSettle();
+    expect(find.text('Вход по номеру'), findsNothing);
+    await tester.enterText(
+        find.byKey(const ValueKey('v2-password')), previewWrongPassword);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Неверный номер или пароль.'), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('v2-password')), previewPassword);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Локальный просмотр'), findsOneWidget);
+
+    await tester.tap(find.text('Филиал'));
+    await tester.pumpAndSettle();
+    expect(find.text('Демо-парк'), findsWidgets);
+    await tester.tap(find.text('Посмотреть цены'));
+    await tester.pumpAndSettle();
+    expect(find.text('Входные билеты'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('Посмотреть цены'), findsOneWidget);
+    await tester.tap(find.text('‹'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Праздники').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Праздники'), findsWidgets);
+    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выберите пакет'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Оставить заявку'));
+    await tester.tap(find.text('Оставить заявку'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${DateTime.now().day}').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отправить заявку'));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('birthday-request-success')), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('На главную'), 400,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('На главную'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Мои заявки'), 400,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Мои заявки'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Демо-парк'), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Профиль и семья'), 400,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Профиль и семья'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Моя семья'));
+    await tester.pumpAndSettle();
+    expect(find.text('Моя семья'), findsWidgets);
+    expect(guard.requests, 0);
+    expect(tester.takeException(), isNull);
+  });
+}

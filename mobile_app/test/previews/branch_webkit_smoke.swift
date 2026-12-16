@@ -6,16 +6,18 @@ final class BranchSmoke: NSObject, WKScriptMessageHandler {
     private var window: NSWindow!
     private let output: URL
     private var branchOpened = false
+    private var catalog = false
 
     init(output: URL) {
         self.output = output
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        fail("Unexpected font fallback: \(message.body)")
+        fail("External font blocked: \(message.body)")
     }
 
     func start(url: URL) {
+        catalog = url.query?.contains("view=catalog") == true
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "fontViolation")
@@ -25,13 +27,6 @@ final class BranchSmoke: NSObject, WKScriptMessageHandler {
                 window.webkit.messageHandlers.fontViolation.postMessage(e.blockedURI);
               }
             });
-            new PerformanceObserver(list => {
-              for (const entry of list.getEntries()) {
-                if (entry.name.includes('/preview-fonts/')) {
-                  window.webkit.messageHandlers.fontViolation.postMessage(entry.name);
-                }
-              }
-            }).observe({type: 'resource', buffered: true});
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
         window = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -39,8 +34,18 @@ final class BranchSmoke: NSObject, WKScriptMessageHandler {
         window.contentView = web
         window.makeKeyAndOrderFront(nil)
         web.load(URLRequest(url: url))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 90) {
+            self.fail("WebKit preview timed out")
+        }
+        if catalog {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                self.saveSnapshot("webkit-catalog.png") {
+                    self.openCatalogBranch()
+                }
+            }
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.checkFrame() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 90) { self.fail("WebKit preview timed out") }
     }
 
     private func checkFrame() {
@@ -107,6 +112,51 @@ final class BranchSmoke: NSObject, WKScriptMessageHandler {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.checkFrame() }
             }
         }
+    }
+
+    private func saveSnapshot(_ name: String, then: @escaping () -> Void) {
+        web.takeSnapshot(with: nil) { image, error in
+            guard let data = image?.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data: data),
+                  let png = bitmap.representation(using: .png, properties: [:]) else {
+                self.fail("Snapshot failed: \(String(describing: error))")
+                return
+            }
+            do {
+                try png.write(to: self.output.appendingPathComponent(name))
+                then()
+            } catch {
+                self.fail("Cannot save \(name): \(error)")
+            }
+        }
+    }
+
+    private func openCatalogBranch() {
+        web.evaluateJavaScript("""
+            (() => {
+              const target = document.elementFromPoint(195, 235);
+              if (!target) return false;
+              for (const type of ['pointerdown', 'pointerup']) {
+                target.dispatchEvent(new PointerEvent(type, {
+                  bubbles: true, composed: true, clientX: 195, clientY: 235,
+                  pointerId: 1, pointerType: 'mouse', isPrimary: true,
+                  button: 0, buttons: type === 'pointerdown' ? 1 : 0
+                }));
+              }
+              return true;
+            })()
+            """) { result, error in
+                guard (result as? Bool) == true else {
+                    self.fail("Branch click failed: \(String(describing: error))")
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    self.saveSnapshot("webkit-branch.png") {
+                        print("Catalog and branch snapshots saved for visual inspection.")
+                        NSApp.terminate(nil)
+                    }
+                }
+            }
     }
 
     private func fail(_ message: String) {

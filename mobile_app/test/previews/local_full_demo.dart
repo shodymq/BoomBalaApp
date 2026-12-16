@@ -1,0 +1,385 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:star_kids_mobile/app/config/app_environment.dart';
+import 'package:star_kids_mobile/app/router/app_routes.dart';
+import 'package:star_kids_mobile/app/widgets/figma_root_navigation.dart';
+import 'package:star_kids_mobile/core/design_system/sk_color_scheme.dart';
+import 'package:star_kids_mobile/core/design_system/sk_theme.dart';
+import 'package:star_kids_mobile/core/figma/figma_screen.dart';
+import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
+import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
+import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
+import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
+import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
+import 'package:star_kids_mobile/features/birthdays/presentation/pages/figma_birthday.dart';
+import 'package:star_kids_mobile/features/branches/presentation/controllers/selected_branch_controller.dart';
+import 'package:star_kids_mobile/features/branches/presentation/pages/figma_branch_details.dart';
+import 'package:star_kids_mobile/features/branches/presentation/pages/figma_branch_selection.dart';
+import 'package:star_kids_mobile/features/children/presentation/controllers/children_controller.dart';
+import 'package:star_kids_mobile/features/contacts/domain/branch_contact_links.dart';
+import 'package:star_kids_mobile/features/contacts/presentation/pages/contacts_map_page.dart';
+import 'package:star_kids_mobile/features/notifications/presentation/controllers/mobile_notifications_controller.dart';
+import 'package:star_kids_mobile/features/notifications/presentation/controllers/notification_history_controller.dart';
+import 'package:star_kids_mobile/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:star_kids_mobile/features/profile/presentation/controllers/profile_controller.dart';
+import 'package:star_kids_mobile/features/profile/presentation/pages/profile_page.dart';
+import 'package:star_kids_mobile/features/promotions/domain/promotion_offer.dart';
+import 'package:star_kids_mobile/features/promotions/presentation/pages/figma_promotions.dart';
+import 'package:star_kids_mobile/features/request_history/presentation/controllers/request_history_controller.dart';
+import 'package:star_kids_mobile/features/request_history/presentation/pages/request_history_page.dart';
+import 'package:star_kids_mobile/features/requests/domain/request_type.dart';
+import 'package:star_kids_mobile/features/requests/presentation/models/request_page_args.dart';
+import 'package:star_kids_mobile/features/requests/presentation/pages/request_page.dart';
+import 'package:star_kids_mobile/features/tickets/presentation/sheets/figma_ticket_prices.dart';
+
+import 'local_auth_fixture.dart';
+import 'local_birthday_fixture.dart';
+import 'local_demo_fixture.dart';
+import 'local_discovery_fixture.dart';
+import 'local_profile_fixture.dart';
+
+void main() {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  runApp(const LocalFullDemo());
+}
+
+class LocalFullDemo extends StatefulWidget {
+  const LocalFullDemo({super.key});
+
+  @override
+  State<LocalFullDemo> createState() => _LocalFullDemoState();
+}
+
+class _LocalFullDemoState extends State<LocalFullDemo> {
+  final _navigator = GlobalKey<NavigatorState>();
+  final _storage = LocalDemoStorage();
+  final _branches = LocalBranchRepository();
+  final _packages = LocalPackageRepository();
+  final _profiles = LocalProfileRepository();
+  final _requests = LocalRequests();
+  late final _auth = MobileAuthController(
+    repository: LocalAuthRepository(),
+    phonePasswordRepository: LocalPhoneRepository(),
+    phonePasswordAllowed: () => true,
+  );
+  late final _selected = SelectedBranchController(
+      localStorage: _storage, branchRepository: _branches);
+  late final _children =
+      ChildrenController(repository: LocalChildrenRepository());
+  late final _profile = ProfileController(
+      profileRepository: _profiles, requestHistoryRepository: _requests);
+  late final _settings = AppSettingsController(localStorage: _storage);
+  late final _permissions = MobileNotificationsController(
+      repository: LocalNotificationSettingsRepository());
+  late final _notifications = NotificationHistoryController(
+      repository: LocalNotificationHistoryRepository());
+  late final _history = RequestHistoryController(repository: _requests);
+
+  bool _openedHome = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected.selectBranch(demoBranch.id, selectedBranch: demoBranch);
+    _auth.addListener(_onAuthChanged);
+  }
+
+  void _onAuthChanged() {
+    if (!_auth.isAuthenticated || _openedHome) return;
+    _openedHome = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _auth.isAuthenticated) {
+        _navigator.currentState!
+            .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      }
+    });
+  }
+
+  Future<void> _logout() async {
+    await _auth.logout();
+    _openedHome = false;
+    if (mounted) {
+      _navigator.currentState!
+          .pushNamedAndRemoveUntil('/local/auth', (_) => false);
+    }
+  }
+
+  void _message(String message) {
+    final context = _navigator.currentContext;
+    if (context == null) return;
+    showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(message),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: const Text('Закрыть'))
+              ],
+            ));
+  }
+
+  void _go(String route, [Object? arguments]) =>
+      _navigator.currentState!.pushNamed(route, arguments: arguments);
+
+  Route<dynamic> _route(RouteSettings settings) {
+    final args = settings.arguments;
+    Widget page(BuildContext context) {
+      void back() => Navigator.of(context).maybePop();
+      switch (settings.name) {
+        case '/local/auth':
+          return FigmaAuthMethods(phone: () => _go('/local/phone'));
+        case '/local/phone':
+          return PhonePasswordFlowPage(
+              controller: _auth,
+              consentVersion: 'local-preview',
+              secretScreen: LocalSecretScreen());
+        case AppRoutes.home:
+          return FigmaScreen(
+            title: 'Локальный просмотр',
+            footer: const FigmaRootNavigation(current: 'home'),
+            body: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                    'Каталог для просмотра. Главная и onboarding остаются в работе.',
+                    style: figmaText(16, 22, figmaMuted,
+                        weight: 500, nunito: true)),
+                const SizedBox(height: 16),
+                FigmaRow(
+                    title: 'Филиал',
+                    subtitle: demoBranch.name,
+                    onTap: () => _go(AppRoutes.branchDetails)),
+                FigmaRow(
+                    title: 'Выбрать филиал',
+                    onTap: () => _go(AppRoutes.branchSelection)),
+                FigmaRow(
+                    title: 'Цены на посещение',
+                    onTap: () => _go('/local/prices')),
+                FigmaRow(
+                    title: 'Акции', onTap: () => _go(AppRoutes.promotions)),
+                FigmaRow(
+                    title: 'Праздники', onTap: () => _go(AppRoutes.birthdays)),
+                FigmaRow(
+                    title: 'Профиль и семья',
+                    onTap: () => _go(AppRoutes.profile)),
+                FigmaRow(
+                    title: 'Поддержка', onTap: () => _go(AppRoutes.contacts)),
+                FigmaRow(
+                    title: 'Уведомления',
+                    onTap: () => _go(AppRoutes.notifications)),
+                FigmaRow(
+                    title: 'Мои заявки',
+                    subtitle: 'Прежний вид',
+                    onTap: () => _go(AppRoutes.myRequests)),
+              ],
+            ),
+          );
+        case AppRoutes.branchSelection:
+          return FigmaBranchSelection(
+              branches: const [demoBranch],
+              selectedId: _selected.selectedBranchId,
+              onBack: back,
+              onMap: (_) => _message('Карта отключена в локальном просмотре.'),
+              onSelect: (branch) async {
+                await _selected.selectBranch(branch.id, selectedBranch: branch);
+                if (context.mounted) Navigator.of(context).pop();
+              });
+        case AppRoutes.branchDetails:
+          return FigmaBranchDetails(
+              branch: demoBranch,
+              loading: false,
+              onBack: back,
+              onMap: () => _message('Карта отключена в локальном просмотре.'),
+              onCall: () => _message('Звонки отключены в локальном просмотре.'),
+              onWhatsApp: () =>
+                  _message('WhatsApp отключён в локальном просмотре.'),
+              onPrices: () => _go('/local/prices'));
+        case '/local/prices':
+          return FigmaTicketPrices(
+              config: prices,
+              onBack: back,
+              onConditions: () => _go('/local/conditions'));
+        case '/local/conditions':
+          return FigmaScreen(
+              title: 'Условия посещения',
+              onBack: back,
+              body: ListView(padding: const EdgeInsets.all(24), children: [
+                for (final note in prices.notes)
+                  Text(note, style: figmaText(16, 22, figmaInk))
+              ]));
+        case AppRoutes.promotions:
+          return FigmaScreen(
+              title: 'Акции',
+              onBack: back,
+              body: ListView(padding: const EdgeInsets.all(16), children: [
+                for (final entry in offers.asMap().entries) ...[
+                  FigmaPromoCard(
+                      offer: entry.value,
+                      index: entry.key,
+                      onTap: () => _go(AppRoutes.promotionDetail, entry.value)),
+                  const SizedBox(height: 12),
+                ],
+              ]));
+        case AppRoutes.promotionDetail:
+          final offer = args as PromotionOffer;
+          return FigmaPromotionDetail(
+              offer: offer,
+              onBack: back,
+              onAction: AppEnvironment.requestFormsEnabled
+                  ? () => _go(AppRoutes.requests, const RequestPageArgs())
+                  : null);
+        case AppRoutes.birthdays:
+          return FigmaBirthdayOverview(
+              packages: previewPackages,
+              footer: const FigmaRootNavigation(current: 'gift'),
+              onRequest: AppEnvironment.requestFormsEnabled
+                  ? () => _go(AppRoutes.requests)
+                  : null,
+              onPackages: () => _go('/local/packages'),
+              onPackage: (package) => _go('/local/packages', package));
+        case '/local/packages':
+          return FigmaBirthdayPackages(
+              packages: previewPackages,
+              initialId: (args as BirthdayPackage?)?.id,
+              onBack: back,
+              onDetails: (package) => _go('/local/package', package),
+              onContinue: AppEnvironment.requestFormsEnabled
+                  ? (package) => _go(AppRoutes.requests,
+                      RequestPageArgs(initialPackage: package))
+                  : null);
+        case '/local/package':
+          final package = args as BirthdayPackage;
+          return FigmaBirthdayDetail(
+              package: package,
+              onBack: back,
+              onContinue: AppEnvironment.requestFormsEnabled
+                  ? () => _go(AppRoutes.requests,
+                      RequestPageArgs(initialPackage: package))
+                  : null);
+        case AppRoutes.requests:
+          return RequestPage(
+              args: args as RequestPageArgs?,
+              data: RequestPageData(
+                branches: _branches,
+                selectedBranch: _selected,
+                children: _children,
+                packages: _packages,
+                birthdays: _requests,
+                contacts: _requests,
+                profile: _profiles.profile,
+                submissionDescription:
+                    'Запрос сохранён только в памяти локального просмотра.',
+              ));
+        case AppRoutes.myRequests:
+          return RequestHistoryPage(
+              controller: _history,
+              onOpenProfile: () => _go(AppRoutes.profile));
+        case AppRoutes.profile:
+          return ProfilePage(
+              controller: _profile,
+              childrenControllerOverride: _children,
+              notificationsController: _permissions,
+              settingsControllerOverride: _settings,
+              onOpenBranchSelection: () => _go(AppRoutes.branchSelection),
+              onOpenAllRequests: () => _go(AppRoutes.myRequests),
+              onLogout: _logout,
+              onPickAvatar: () async =>
+                  _message('Изменение фото отключено в локальном просмотре.'),
+              onDeleteAccount: () => _message(
+                  'Удаление аккаунта отключено в локальном просмотре.'),
+              onOpenSecurity: () => _message(
+                  'Изменение безопасности отключено в локальном просмотре.'),
+              onLinkPhone: () =>
+                  _message('Привязка номера отключена в локальном просмотре.'));
+        case AppRoutes.contacts:
+          return FigmaContactsView(
+              branch: demoBranch,
+              contacts: const BranchContactLinks(
+                  branchId: 'test-almaty',
+                  address: 'Тестовый адрес, 1',
+                  phone: '+77000000000',
+                  whatsAppPhone: '+77000000000',
+                  mapUrl: '',
+                  routeLabel: ''),
+              onBack: back,
+              onDetails: () => _go(AppRoutes.branchDetails),
+              onCall: () => _message('Звонки отключены в локальном просмотре.'),
+              onWhatsApp: () =>
+                  _message('WhatsApp отключён в локальном просмотре.'),
+              onManager: AppEnvironment.requestFormsEnabled
+                  ? () => _go(AppRoutes.requests,
+                      const RequestPageArgs(initialType: RequestType.contact))
+                  : null);
+        case AppRoutes.notifications:
+          return NotificationsPage(controller: _notifications);
+        case AppRoutes.tickets:
+          return FigmaScreen(
+              title: 'Билеты',
+              footer: const FigmaRootNavigation(current: 'ticket'),
+              body: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Билеты и покупки недоступны в просмотре.',
+                    style: figmaText(16, 22, figmaMuted, nunito: true)),
+                TextButton(
+                    onPressed: () => _go('/local/prices'),
+                    child: const Text('Посмотреть цены'))
+              ])));
+        default:
+          return FigmaScreen(
+              title: 'Экран недоступен',
+              onBack: back,
+              body: const Center(
+                  child: Text('Этот переход не входит в локальный просмотр.')));
+      }
+    }
+
+    return MaterialPageRoute<dynamic>(settings: settings, builder: page);
+  }
+
+  @override
+  void dispose() {
+    _auth.removeListener(_onAuthChanged);
+    _auth.dispose();
+    _selected.dispose();
+    _children.dispose();
+    _profile.dispose();
+    _settings.dispose();
+    _permissions.dispose();
+    _notifications.dispose();
+    _history.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: _settings,
+      builder: (context, _) => MaterialApp(
+            navigatorKey: _navigator,
+            initialRoute: Uri.base.queryParameters['view'] == 'catalog'
+                ? AppRoutes.home
+                : null,
+            debugShowCheckedModeBanner: false,
+            locale: Locale(_settings.locale),
+            supportedLocales: const [Locale('ru'), Locale('kk')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: ThemeData(fontFamily: 'AuthRubik'),
+            builder: (context, child) => SKTheme(
+                colors: SKColorScheme.light(), dark: false, child: child!),
+            onGenerateRoute: _route,
+            home: FigmaAuthMethods(
+              phone: () => _go('/local/phone'),
+              footer: const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Text(
+                      'Локальный просмотр\n+77000000000 · violet comet fern 2048',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70))),
+            ),
+          ));
+}
