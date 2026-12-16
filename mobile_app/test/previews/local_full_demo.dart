@@ -13,6 +13,7 @@ import 'package:star_kids_mobile/core/figma/figma_screen.dart';
 import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
+import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
@@ -154,14 +155,19 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               consentVersion: 'local-preview',
               secretScreen: LocalSecretScreen());
         case AppRoutes.home:
+          return HomePage(
+            profileController: _profile,
+            childrenController: _children,
+            onOpenPrices: () => _go('/local/prices'),
+          );
+        case '/local/catalog':
           return FigmaScreen(
             title: 'Локальный просмотр',
             footer: const FigmaRootNavigation(current: 'home'),
             body: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Text(
-                    'Каталог для просмотра. Главная и onboarding остаются в работе.',
+                Text('Каталог для локального просмотра.',
                     style: figmaText(16, 22, figmaMuted,
                         weight: 500, nunito: true)),
                 const SizedBox(height: 16),
@@ -398,7 +404,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       builder: (context, _) => MaterialApp(
             navigatorKey: _navigator,
             initialRoute: Uri.base.queryParameters['view'] == 'catalog'
-                ? AppRoutes.home
+                ? '/local/catalog'
                 : null,
             debugShowCheckedModeBanner: false,
             locale: Locale(_settings.locale),

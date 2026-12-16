@@ -6,10 +6,7 @@ import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
-import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
-import 'package:star_kids_mobile/features/news/domain/news_item.dart';
-import 'package:star_kids_mobile/features/news/domain/news_repository.dart';
-import 'package:star_kids_mobile/features/news/presentation/controllers/news_feed_controller.dart';
+import 'package:star_kids_mobile/features/tickets/presentation/pages/tickets_page.dart';
 import 'package:star_kids_mobile/features/tickets/data/seed_ticket_config_repository.dart';
 import 'package:star_kids_mobile/features/tickets/domain/branch_ticket_config.dart';
 import 'package:star_kids_mobile/features/tickets/domain/ticket_purchase.dart';
@@ -25,7 +22,6 @@ void main() {
   setUp(() async {
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
     AppEnvironment.onlinePaymentsTestOverride = true;
-    NewsFeedController.clearCache();
     SharedPreferences.setMockInitialValues({});
     ServiceRegistry.ticketConfigRepository = const SeedTicketConfigRepository(
       config: BranchTicketConfig(
@@ -74,11 +70,8 @@ void main() {
       (
     tester,
   ) async {
-    await _pumpHomePage(tester);
+    await _pumpTicketsPage(tester);
 
-    expect(find.text('Билеты'), findsOneWidget);
-
-    await tester.tap(find.text('Билеты'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);
@@ -146,9 +139,8 @@ void main() {
   });
 
   testWidgets('Билеты открывают настоящий экран IssuedTicket', (tester) async {
-    await _pumpHomePage(tester);
+    await _pumpTicketsPage(tester);
 
-    await tester.tap(find.text('Билеты'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мои билеты'), findsOneWidget);
@@ -157,52 +149,12 @@ void main() {
   });
 }
 
-Future<void> _pumpHomePage(WidgetTester tester) async {
+Future<void> _pumpTicketsPage(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-
-  await tester.pumpWidget(
-    buildTestApp(
-      child: HomePage(
-        newsController: NewsFeedController(
-          repository: const _StaticNewsRepository(),
-        ),
-      ),
-    ),
-  );
+  await tester.pumpWidget(buildTestApp(child: const TicketsPage()));
   await tester.pump();
-}
-
-class _StaticNewsRepository implements NewsRepository {
-  const _StaticNewsRepository();
-
-  @override
-  Future<NewsItem> getNewsDetails(String newsId) async {
-    throw StateError('No news details in ticket test.');
-  }
-
-  @override
-  Future<List<NewsItem>> listNotificationHistory({
-    required int limit,
-    required int offset,
-  }) async {
-    return const [];
-  }
-
-  @override
-  Future<List<NewsItem>> listPromotedNews({
-    required int limit,
-    required int offset,
-  }) async {
-    return const [];
-  }
-
-  @override
-  Future<void> trackNewsEvent({
-    required String newsId,
-    required NewsEventType eventType,
-  }) async {}
 }
 
 class _FakeTicketPurchaseRepository implements TicketPurchaseRepository {

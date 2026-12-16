@@ -275,20 +275,24 @@ class FigmaTabBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(labels[i],
-                              maxLines: 1,
-                              style: figmaText(
-                                  12,
-                                  16,
-                                  current == ids[i]
-                                      ? (figmaIsDark(context)
-                                          ? figmaDarkHeading
-                                          : figmaPurple)
-                                      : figmaColor(context, figmaMuted),
-                                  weight: current == ids[i] ? 600 : 500,
-                                  nunito: true)),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 22,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(labels[i],
+                                maxLines: 1,
+                                style: figmaText(
+                                    12,
+                                    16,
+                                    current == ids[i]
+                                        ? (figmaIsDark(context)
+                                            ? figmaDarkHeading
+                                            : figmaPurple)
+                                        : figmaColor(context, figmaMuted),
+                                    weight: current == ids[i] ? 600 : 500,
+                                    nunito: true)),
+                          ),
                         ),
                       ],
                     ),

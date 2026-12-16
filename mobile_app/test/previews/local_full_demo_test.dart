@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_mask.dart';
+import 'package:star_kids_mobile/features/birthdays/presentation/pages/figma_birthday.dart';
+import 'package:star_kids_mobile/features/requests/presentation/pages/figma_request_form.dart';
 
 import 'local_auth_fixture.dart';
 import 'local_full_demo.dart';
@@ -27,6 +29,54 @@ void main() {
           ..addFont(
               rootBundle.load('assets/figma_auth/fonts/Nunito-Variable.ttf')))
         .load();
+  });
+
+  testWidgets('KK dark Home opens each V1 section and returns', (tester) async {
+    final guard = _NetworkGuard();
+    HttpOverrides.global = guard;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      HttpOverrides.global = null;
+      tester.view.reset();
+    });
+
+    await tester.pumpWidget(
+        const LocalFullDemo(locale: 'kk', themeMode: ThemeMode.dark));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Телефон арқылы кіру'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('v2-phone')),
+        KzPhoneMaskFormatter.format(previewPhone.substring(2)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('v2-password')), previewPassword);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+    await tester.pumpAndSettle();
+
+    for (final item in [
+      ('Пакеттерді салыстыру', 'Мерекелер'),
+      ('Кіру бағалары', 'Кіру билеттері'),
+      ('Бөлімшелер', 'Парк таңдаңыз'),
+      ('Акциялар', 'Акциялар'),
+      ('Отбасы', 'Менің отбасым'),
+    ]) {
+      await tester.ensureVisible(find.text(item.$1).last);
+      await tester.tap(find.text(item.$1).last);
+      await tester.pumpAndSettle();
+      expect(find.text(item.$2), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Алима'), findsOneWidget);
+    }
+    expect(guard.requests, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('offline demo signs in and opens real feature screens',
@@ -65,71 +115,73 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
     await tester.pumpAndSettle();
-    expect(find.text('Локальный просмотр'), findsOneWidget);
+    expect(find.text('Алима'), findsOneWidget);
 
-    await tester.tap(find.text('Филиал'));
-    await tester.pumpAndSettle();
-    expect(find.text('Демо-парк'), findsWidgets);
-    await tester.tap(find.text('Посмотреть цены'));
-    await tester.pumpAndSettle();
-    expect(find.text('Входные билеты'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Назад'));
-    await tester.pumpAndSettle();
-    expect(find.text('Посмотреть цены'), findsOneWidget);
-    await tester.tap(find.text('‹'));
-    await tester.pumpAndSettle();
+    for (final item in [
+      ('Цены на вход', 'Входные билеты'),
+      ('Филиалы', 'Выберите парк'),
+      ('Акции', 'Акции'),
+      ('Семья', 'Моя семья'),
+    ]) {
+      await tester.ensureVisible(find.text(item.$1));
+      await tester.tap(find.text(item.$1));
+      await tester.pumpAndSettle();
+      expect(find.text(item.$2), findsWidgets);
+      await tester.tap(find.bySemanticsLabel('Назад'));
+      await tester.pumpAndSettle();
+      expect(find.text('Алима'), findsOneWidget);
+    }
 
-    await tester.tap(find.text('Выбрать филиал'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Выбрать парк'));
-    await tester.pumpAndSettle();
-    expect(find.text('Локальный просмотр'), findsOneWidget);
-
-    await tester.tap(find.text('Акции'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('−30% на праздники'));
-    await tester.pumpAndSettle();
-    expect(find.text('Выбрать пакет'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Праздники').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Праздники'), findsWidgets);
-    await tester.tap(find.text('Сравнить пакеты'));
-    await tester.pumpAndSettle();
-    expect(find.text('Выберите пакет'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Назад'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Оставить заявку'));
-    await tester.tap(find.text('Оставить заявку'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('${DateTime.now().day}').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Отправить заявку'));
-    await tester.pumpAndSettle();
-    expect(
-        find.byKey(const ValueKey('birthday-request-success')), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('На главную'), 400,
-        scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('На главную'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Мои заявки'), 400,
-        scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Мои заявки'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Демо-парк'), findsWidgets);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Профиль и семья'), 400,
-        scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Профиль и семья'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Моя семья'));
-    await tester.pumpAndSettle();
-    expect(find.text('Моя семья'), findsWidgets);
+    for (final fromOverview in [true, false]) {
+      await tester.ensureVisible(find.text('Сравнить пакеты'));
+      await tester.tap(find.text('Сравнить пакеты'));
+      await tester.pumpAndSettle();
+      for (final name in ['HAPPY', 'STAR', 'BOOM BALA']) {
+        if (fromOverview) {
+          await tester.ensureVisible(find.text(name).first);
+          await tester.tap(find.text(name).first);
+          await tester.pumpAndSettle();
+        } else {
+          await tester.tap(find.text('Сравнить пакеты'));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(
+            find.text(name == 'BOOM BALA' ? 'BOOM BALA PARTY' : '$name PARTY'));
+        if (!fromOverview) {
+          await tester.tap(find
+              .text(name == 'BOOM BALA' ? 'BOOM BALA PARTY' : '$name PARTY'));
+          await tester.pumpAndSettle();
+        }
+        final details = find.text('Что входит');
+        await tester.ensureVisible(details.first);
+        final index = ['HAPPY', 'STAR', 'BOOM BALA'].indexOf(name);
+        await tester.tap(details.at(index));
+        await tester.pumpAndSettle();
+        final detail = tester
+            .widget<FigmaBirthdayDetail>(find.byType(FigmaBirthdayDetail));
+        expect(detail.package.id,
+            ['preview-happy', 'preview-star', 'preview-boom'][index]);
+        await tester.tap(find.text('Узнать о свободной дате'));
+        await tester.pumpAndSettle();
+        final form = tester.widget<FigmaBirthdayRequestForm>(
+            find.byType(FigmaBirthdayRequestForm));
+        expect(form.selectedPackage?.id, detail.package.id);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        if (fromOverview) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        } else {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Алима'), findsOneWidget);
+    }
     expect(guard.requests, 0);
     expect(tester.takeException(), isNull);
   });
