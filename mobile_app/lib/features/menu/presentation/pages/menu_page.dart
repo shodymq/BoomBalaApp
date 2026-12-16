@@ -460,60 +460,9 @@ class _MenuItemCard extends StatelessWidget {
   }
 }
 
-String _redesignMenuImage(String title) {
-  const images = <String, String>{
-    'Куриный суп с домашней лапшой':
-        'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=300&q=80',
-    'Суп ребра':
-        'https://images.unsplash.com/photo-1604152135912-04a022e23696?auto=format&fit=crop&w=300&q=80',
-    'Пельмени с говядиной':
-        'https://images.unsplash.com/photo-1626804475297-41608ea09aeb?auto=format&fit=crop&w=300&q=80',
-    'Пельмени с курицей':
-        'https://images.unsplash.com/photo-1518983546435-91f8b87fe561?auto=format&fit=crop&w=300&q=80',
-    'Хрустящие баклажаны':
-        'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80',
-    'Цезарь с курицей':
-        'https://images.unsplash.com/photo-1551248429-40975aa4de74?auto=format&fit=crop&w=300&q=80',
-    'Греческий':
-        'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=300&q=80',
-    'Свежий микс':
-        'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=300&q=80',
-    'Пепперони':
-        'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=300&q=80',
-    'Маргарита':
-        'https://images.unsplash.com/photo-1604068549290-dea0e4a305ca?auto=format&fit=crop&w=300&q=80',
-    'Болоньезе':
-        'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=300&q=80',
-    '4 сезона':
-        'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80',
-    '4 сыра':
-        'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=300&q=80',
-    'Манты домашние':
-        'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=300&q=80',
-    'Курица в соусе терияки':
-        'https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=300&q=80',
-    'Сырная паста':
-        'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=300&q=80',
-    'Чизбургер Beef':
-        'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80',
-    'Наггетсы':
-        'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=300&q=80',
-    'Сырные палочки':
-        'https://images.unsplash.com/photo-1531749668029-2db88e4276c7?auto=format&fit=crop&w=300&q=80',
-    'Крылышки (16 шт)':
-        'https://images.unsplash.com/photo-1608039755401-742074f0548d?auto=format&fit=crop&w=300&q=80',
-    'Фри':
-        'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=300&q=80',
-    'Чёрный / Зелёный':
-        'https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=300&q=80',
-    'Чай с молоком':
-        'https://images.unsplash.com/photo-1545487343-5b5f2da9ffbb?auto=format&fit=crop&w=300&q=80',
-    'Ташкентский / Ягодный':
-        'https://images.unsplash.com/photo-1597318181409-cf64d0b5d8a2?auto=format&fit=crop&w=300&q=80',
-  };
-  return images[title] ??
-      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
-}
+/// No third-party image hosts: dishes without a backend `imageUrl` use the
+/// neutral placeholder, so the app contacts only the Boom Bala API (Data Safety).
+String _redesignMenuImage(String title) => '';
 
 class _MenuStateView extends StatelessWidget {
   const _MenuStateView({
