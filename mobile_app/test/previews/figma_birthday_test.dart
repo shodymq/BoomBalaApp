@@ -56,7 +56,7 @@ void main() {
     await _capture(tester, 'packages');
     await tester.tap(find.text('HAPPY PARTY'));
     await tester.pump();
-    await tester.tap(find.text('Продолжить с HAPPY PARTY'));
+    await tester.tap(find.text('Продолжить с HAPPY'));
     expect(opened, 'request:preview-happy');
     await tester.tap(find.text('Что входит').first);
     expect(opened, 'detail:preview-happy');

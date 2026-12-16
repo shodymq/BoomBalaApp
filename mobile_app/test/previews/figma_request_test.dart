@@ -82,16 +82,16 @@ void main() {
     )));
     await tester.pumpAndSettle();
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('Уменьшить'));
+      await tester.tap(find.bySemanticsLabel('Уменьшить'));
       await tester.pump();
     }
     await _capture(tester, 'date-guests');
     for (var i = 0; i < 4; i++) {
-      await tester.tap(find.byTooltip('Увеличить'));
+      await tester.tap(find.bySemanticsLabel('Увеличить'));
       await tester.pump();
     }
     expect(find.text('11'), findsWidgets);
-    await tester.tap(find.byTooltip('Следующий месяц'));
+    await tester.tap(find.bySemanticsLabel('Следующий месяц'));
     await tester.pump();
     await tester.tap(find.text('1').last);
     await tester.pump();

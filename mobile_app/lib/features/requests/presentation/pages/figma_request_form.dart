@@ -121,8 +121,6 @@ class _DateGuestsState extends State<_DateGuests> {
     final guests = int.tryParse(controller.guestCountController.text) ?? 10;
     final monthButtonColor =
         figmaIsDark(context) ? figmaDarkSurface : const Color(0xfffafafa);
-    final monthIconColor =
-        figmaIsDark(context) ? figmaDarkHeading : figmaPurple;
     void move(int delta) => setState(() {
           month = DateTime(month.year, month.month + delta);
         });
@@ -142,26 +140,22 @@ class _DateGuestsState extends State<_DateGuests> {
               child: Text(monthTitle,
                   style: figmaText(20, 26, figmaColor(context, figmaInk))),
             ),
-            IconButton.filled(
-              style: IconButton.styleFrom(
-                  backgroundColor: monthButtonColor,
-                  disabledBackgroundColor: monthButtonColor),
-              tooltip: AppL10n.of(context).t('Предыдущий месяц', 'Алдыңғы ай'),
-              onPressed: first.isAfter(DateTime(today.year, today.month))
+            _DateControl(
+              label: AppL10n.of(context).t('Предыдущий месяц', 'Алдыңғы ай'),
+              color: monthButtonColor,
+              icon: '‹',
+              onTap: first.isAfter(DateTime(today.year, today.month))
                   ? () => move(-1)
                   : null,
-              icon: Icon(Icons.chevron_left, color: monthIconColor),
             ),
             const SizedBox(width: 8),
-            IconButton.filled(
-              style: IconButton.styleFrom(
-                  backgroundColor: monthButtonColor,
-                  disabledBackgroundColor: monthButtonColor),
-              tooltip: AppL10n.of(context).t('Следующий месяц', 'Келесі ай'),
-              onPressed: DateTime(month.year, month.month + 1).isBefore(last)
+            _DateControl(
+              label: AppL10n.of(context).t('Следующий месяц', 'Келесі ай'),
+              color: monthButtonColor,
+              icon: '›',
+              onTap: DateTime(month.year, month.month + 1).isBefore(last)
                   ? () => move(1)
                   : null,
-              icon: Icon(Icons.chevron_right, color: monthIconColor),
             ),
           ],
         ),
@@ -185,6 +179,7 @@ class _DateGuestsState extends State<_DateGuests> {
             crossAxisCount: 7,
             mainAxisSpacing: 4,
             crossAxisSpacing: 4,
+            childAspectRatio: 0.93,
           ),
           itemCount: offset + days,
           itemBuilder: (context, index) {
@@ -195,10 +190,9 @@ class _DateGuestsState extends State<_DateGuests> {
             return Semantics(
               button: true,
               selected: selected,
-              child: InkWell(
+              child: GestureDetector(
                 onTap:
                     available ? () => controller.updateDesiredDate(date) : null,
-                borderRadius: BorderRadius.circular(14),
                 child: Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
@@ -208,6 +202,9 @@ class _DateGuestsState extends State<_DateGuests> {
                             ? figmaSurface(context)
                             : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
+                    border: !selected && DateUtils.isSameDay(date, today)
+                        ? Border.all(color: figmaPurple, width: 1.5)
+                        : null,
                   ),
                   child: Text('${date.day}',
                       style: figmaText(
@@ -239,22 +236,25 @@ class _DateGuestsState extends State<_DateGuests> {
                       AppL10n.of(context)
                           .t('Сколько гостей?', 'Қанша қонақ келеді?'),
                       style: figmaText(18, 24, figmaColor(context, figmaInk)))),
-              IconButton(
-                tooltip: AppL10n.of(context).t('Уменьшить', 'Азайту'),
-                onPressed: guests > 1 ? () => changeGuests(-1) : null,
-                icon: Icon(Icons.remove,
-                    color:
-                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple),
+              _DateControl(
+                label: AppL10n.of(context).t('Уменьшить', 'Азайту'),
+                color: figmaIsDark(context)
+                    ? figmaDarkBackground
+                    : const Color(0xffebe3fa),
+                icon: '−',
+                onTap: guests > 1 ? () => changeGuests(-1) : null,
               ),
+              const SizedBox(width: 12),
               Text('$guests',
                   style: figmaText(24, 30,
                       figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
-              IconButton(
-                tooltip: AppL10n.of(context).t('Увеличить', 'Көбейту'),
-                onPressed: guests < 30 ? () => changeGuests(1) : null,
-                icon: Icon(Icons.add,
-                    color:
-                        figmaIsDark(context) ? figmaDarkHeading : figmaPurple),
+              const SizedBox(width: 12),
+              _DateControl(
+                label: AppL10n.of(context).t('Увеличить', 'Көбейту'),
+                color: figmaPurple,
+                icon: '+',
+                foreground: Colors.white,
+                onTap: guests < 30 ? () => changeGuests(1) : null,
               ),
             ],
           ),
@@ -262,6 +262,53 @@ class _DateGuestsState extends State<_DateGuests> {
       ],
     );
   }
+}
+
+class _DateControl extends StatelessWidget {
+  const _DateControl({
+    required this.label,
+    required this.color,
+    required this.icon,
+    required this.onTap,
+    this.foreground,
+  });
+
+  final String label;
+  final Color color;
+  final String icon;
+  final VoidCallback? onTap;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        enabled: onTap != null,
+        label: label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Text(icon,
+                    style: figmaText(
+                        22,
+                        26,
+                        foreground ??
+                            (figmaIsDark(context)
+                                ? figmaDarkHeading
+                                : figmaPurple))),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class FigmaContactRequestForm extends StatelessWidget {

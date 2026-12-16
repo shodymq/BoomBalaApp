@@ -7,7 +7,7 @@ const previewPackages = [
     priceLabel: '38 430 ₸',
     guestLabel: '6 детей · 1 час',
     description: 'Для небольшой компании',
-    highlights: ['Комната 4 ч', 'Анимация', 'Поздравление'],
+    highlights: ['Комната 4 ч', 'Анимация', 'Поздравление', 'Шоу', 'Шарики'],
     imagePath: '',
   ),
   BirthdayPackage(
@@ -16,7 +16,14 @@ const previewPackages = [
     priceLabel: '55 930 ₸',
     guestLabel: '7 детей · 1,5 часа',
     description: 'Праздник для компании',
-    highlights: ['Анимация', 'Шоу'],
+    highlights: [
+      'Комната 4 ч',
+      'Поздравление',
+      'Анимация',
+      '2 WOW-шоу',
+      'Челлендж',
+      'Финал и пиньята'
+    ],
     imagePath: '',
     isFeatured: true,
   ),
@@ -26,7 +33,17 @@ const previewPackages = [
     priceLabel: '80 430 ₸',
     guestLabel: '10 детей · 2,5 часа',
     description: 'Большой праздник',
-    highlights: ['Поздравление', 'Шарики'],
+    highlights: [
+      'Welcome',
+      'Поздравление',
+      'Анимация',
+      '2 шоу',
+      'Мастер-класс',
+      'Челлендж',
+      'Финал и пиньята',
+      'Приглашение',
+      'Комната 4 ч'
+    ],
     imagePath: '',
   ),
 ];
