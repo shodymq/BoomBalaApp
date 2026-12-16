@@ -222,7 +222,16 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                 _settings.isDark ? figmaDarkBackground : figmaBackground,
             body: FigmaFailureState(
               offline: settings.name == '/local/offline',
-              onRetry: back,
+              onRetry: () {
+                final view = Uri.base.queryParameters['view'];
+                if (view == 'error' || view == 'offline') {
+                  _navigator.currentState!
+                      .pushNamedAndRemoveUntil('/local/auth', (_) => false);
+                } else {
+                  back();
+                }
+              },
+              onSupport: () => _go(AppRoutes.contacts),
             ),
           );
         case AppRoutes.branchSelection:
@@ -416,9 +425,12 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       listenable: _settings,
       builder: (context, _) => MaterialApp(
             navigatorKey: _navigator,
-            initialRoute: Uri.base.queryParameters['view'] == 'catalog'
-                ? '/local/catalog'
-                : null,
+            initialRoute: switch (Uri.base.queryParameters['view']) {
+              'catalog' => '/local/catalog',
+              'error' => '/local/error',
+              'offline' => '/local/offline',
+              _ => null,
+            },
             debugShowCheckedModeBanner: false,
             locale: Locale(_settings.locale),
             supportedLocales: const [Locale('ru'), Locale('kk')],

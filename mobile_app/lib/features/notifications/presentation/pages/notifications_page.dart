@@ -77,6 +77,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
               return FigmaFailureState(
                 offline: _controller.isOffline,
                 onRetry: _controller.forceRefresh,
+                onSupport: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.contacts),
               );
             }
             return FigmaScreenEmptyNotifications(

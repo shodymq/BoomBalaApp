@@ -48,6 +48,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
       footer: widget.onConditions == null
           ? null
           : FigmaFooter(
+              floating: true,
               label: l.t('Открыть условия', 'Шарттарды ашу'),
               onPressed: widget.onConditions,
               purple: true),
@@ -64,19 +65,30 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                   padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
                   children: [
                     SizedBox(
-                      height: 106,
-                      child: Row(
+                      height: 107,
+                      child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Expanded(
+                          Positioned(
+                            top: 27,
+                            left: 0,
+                            right: 128,
                             child: Text(l.t('Время играть!', 'Ойнайтын уақыт!'),
                                 style: figmaText(
                                     24, 30, figmaColor(context, figmaInk))),
                           ),
-                          Image.asset('assets/images/figma_price_ticket.png',
+                          const Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Image(
+                              image: AssetImage(
+                                  'assets/images/figma_price_ticket.png'),
                               width: 124,
                               height: 111,
                               fit: BoxFit.contain,
-                              excludeFromSemantics: true),
+                              excludeFromSemantics: true,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -139,7 +151,9 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                             ),
                             const SizedBox(width: 12),
                             Text(
-                                '${item.priceTenge.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸',
+                                item.priceTenge == 0
+                                    ? l.t('Бесплатно', 'Тегін')
+                                    : '${item.priceTenge.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸',
                                 style: figmaText(
                                     18, 24, figmaColor(context, figmaInk))),
                           ],

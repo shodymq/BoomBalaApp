@@ -8,10 +8,12 @@ class FigmaFailureState extends StatelessWidget {
     super.key,
     required this.offline,
     required this.onRetry,
+    this.onSupport,
   });
 
   final bool offline;
   final VoidCallback onRetry;
+  final VoidCallback? onSupport;
 
   @override
   Widget build(BuildContext context) {
@@ -51,15 +53,44 @@ class FigmaFailureState extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.only(bottom: offline ? 0 : 68),
-            child: FigmaFooter(
+          if (!offline && onSupport != null) ...[
+            FigmaFooter(
               floating: true,
+              bottomPadding: 0,
               label: l.retry,
               purple: true,
               onPressed: onRetry,
             ),
-          ),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 68),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextButton(
+                  onPressed: onSupport,
+                  child: Text(
+                    l.t('Обратиться в поддержку', 'Қолдау қызметіне жүгіну'),
+                    style: figmaText(
+                      15,
+                      21,
+                      dark ? figmaDarkHeading : figmaPurple,
+                      weight: 500,
+                      nunito: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ] else
+            Padding(
+              padding: EdgeInsets.only(bottom: offline ? 0 : 68),
+              child: FigmaFooter(
+                floating: true,
+                label: l.retry,
+                purple: true,
+                onPressed: onRetry,
+              ),
+            ),
         ],
       ),
     );

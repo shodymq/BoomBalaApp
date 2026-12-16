@@ -50,7 +50,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         window.level = .floating
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
-        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)")!))
+        let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : ""
+        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)\(view)")!))
         Task {
             do {
                 try await run()
@@ -172,11 +173,11 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "tickets" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
         if mode == "party" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
-        if mode == "tickets" {
+        if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
             try await Task.sleep(nanoseconds: 3_000_000_000)
         }
         let image = try await web.takeSnapshot(configuration: nil)
@@ -191,6 +192,20 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         let kk = locale == "kk"
         try await waitFor("!!document.querySelector('flt-semantics-placeholder, flt-semantics')", "Flutter")
         _ = try await js("document.querySelector('flt-semantics-placeholder')?.click()")
+        if mode == "states" || mode == "offline" {
+            let offline = mode == "offline"
+            let title = offline ? (kk ? "Интернет жоқ" : "Нет соединения") : (kk ? "Жүктелмеді" : "Не удалось загрузить")
+            try await verify(title)
+            try await snapshot(offline ? "offline" : "error")
+            if !offline {
+                try await tap(kk ? "Қолдау қызметіне жүгіну" : "Обратиться в поддержку")
+                try await verify(kk ? "Қолдау" : "Поддержка")
+                try await back(to: title)
+            }
+            try await tap(kk ? "Қайталау" : "Повторить")
+            try await verify(kk ? "Қош келдіңіз" : "Добро пожаловать")
+            return
+        }
         try await verify(kk ? "Қош келдіңіз" : "Добро пожаловать")
         try await snapshot("auth")
         try await tap(kk ? "Телефон арқылы кіру" : "Войти по телефону")
@@ -211,6 +226,16 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await tap("Назад")
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await snapshot("home-return")
+            return
+        }
+        if mode == "prices" {
+            try await tap(kk ? "Кіру бағалары" : "Цены на вход")
+            try await verify(kk ? "Кіру билеттері" : "Входные билеты")
+            try await snapshot("prices")
+            try await tap(kk ? "Демалыс күндері" : "Выходные")
+            try await snapshot("weekend")
+            try await tap("Назад")
+            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
         if mode == "tickets" {

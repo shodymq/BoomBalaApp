@@ -94,6 +94,7 @@ void main() {
             onBack: () {},
             onConditions: () => conditions = true));
     await _capture(tester, 'prices');
+    expect(find.text('Бесплатно'), findsOneWidget);
     expect(find.text('1–2 года'), findsOneWidget);
     expect(find.text('4 000 ₸'), findsOneWidget);
     await tester.tap(find.text('Выходные'));

@@ -125,6 +125,33 @@ void main() {
     });
   }
 
+  testWidgets('server error opens support and offline only retries',
+      (tester) async {
+    var supports = 0;
+    for (final offline in [false, true]) {
+      await tester.pumpWidget(_app(
+        FigmaScreen(
+          title: '',
+          body: FigmaFailureState(
+            offline: offline,
+            onRetry: () {},
+            onSupport: () => supports++,
+          ),
+        ),
+        locale: 'ru',
+        dark: false,
+      ));
+      await tester.pumpAndSettle();
+      final support = find.text('Обратиться в поддержку');
+      if (offline) {
+        expect(support, findsNothing);
+      } else {
+        await tester.tap(support);
+        expect(supports, 1);
+      }
+    }
+  });
+
   testWidgets('capture splash at reference size', (tester) async {
     _viewport(tester, const Size(390, 844));
     debugDisableShadows = false;
