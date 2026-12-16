@@ -160,7 +160,8 @@ class _HomePageState extends State<HomePage> {
                                 ],
                                 image: 'assets/images/figma_home_ticket.png',
                                 imageSize: 80,
-                                label: l.t('Цены на вход', 'Кіру бағалары'),
+                                label: l.t('Билеты', 'Билеттер'),
+                                hint: l.t('Цены на вход', 'Кіру бағалары'),
                                 onTap: _openPrices,
                               ),
                               const SizedBox(width: 8),
@@ -185,8 +186,6 @@ class _HomePageState extends State<HomePage> {
                             onTap: () => _open(AppRoutes.birthdays),
                             child: Container(
                               constraints: const BoxConstraints(minHeight: 76),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 8),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   begin: Alignment.topCenter,
@@ -196,34 +195,41 @@ class _HomePageState extends State<HomePage> {
                                     Color(0xffffb300)
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(26),
+                                borderRadius: BorderRadius.circular(24),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x59481b94),
+                                    color: Color(0x40481b94),
                                     offset: Offset(0, 8),
                                     blurRadius: 20,
                                     spreadRadius: -4,
                                   ),
                                 ],
                               ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: largeText
-                                        ? compareText
-                                        : FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerLeft,
-                                            child: compareText,
-                                          ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(24),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: largeText
+                                            ? compareText
+                                            : FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                alignment: Alignment.centerLeft,
+                                                child: compareText,
+                                              ),
+                                      ),
+                                      if (!largeText)
+                                        Image.asset(
+                                            'assets/images/figma_home_cake.png',
+                                            width: 68,
+                                            height: 60,
+                                            excludeFromSemantics: true),
+                                    ],
                                   ),
-                                  if (!largeText)
-                                    Image.asset(
-                                        'assets/images/figma_home_cake.png',
-                                        width: 68,
-                                        height: 60,
-                                        excludeFromSemantics: true),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -300,6 +306,7 @@ class _HomeStory extends StatelessWidget {
     required this.image,
     required this.imageSize,
     this.label,
+    this.hint,
     this.onTap,
   });
 
@@ -308,6 +315,7 @@ class _HomeStory extends StatelessWidget {
   final String image;
   final double imageSize;
   final String? label;
+  final String? hint;
   final VoidCallback? onTap;
 
   @override
@@ -338,6 +346,7 @@ class _HomeStory extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      hint: hint,
       child: GestureDetector(onTap: onTap, child: story),
     );
   }
@@ -364,42 +373,50 @@ class _HomeCard extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 128),
             decoration: BoxDecoration(
-              color: figmaSurface(context),
+              color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
               borderRadius: BorderRadius.circular(26),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x12481b94),
+                  color: Color(0x122a1060),
                   offset: Offset(0, 6),
                   blurRadius: 18,
                   spreadRadius: -2,
                 ),
               ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -8,
-                  bottom: -12,
-                  child: SvgPicture.asset(blob,
-                      width: 96, height: 96, excludeFromSemantics: true),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(12, 12, 12,
-                      MediaQuery.textScalerOf(context).scale(16) > 20 ? 72 : 0),
-                  child: Text(label,
-                      style: figmaText(14, 20, figmaColor(context, figmaInk))),
-                ),
-                Positioned(
-                  right: 12,
-                  bottom: 0,
-                  child: Image.asset(image,
-                      width: 78,
-                      height: 78,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true),
-                ),
-              ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -24,
+                    bottom: -30,
+                    child: SvgPicture.asset(blob,
+                        width: 96, height: 96, excludeFromSemantics: true),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        12,
+                        12,
+                        12,
+                        MediaQuery.textScalerOf(context).scale(16) > 20
+                            ? 72
+                            : 0),
+                    child: Text(label,
+                        style:
+                            figmaText(15, 20, figmaColor(context, figmaInk))),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: -2,
+                    child: Image.asset(image,
+                        width: 86,
+                        height: 86,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

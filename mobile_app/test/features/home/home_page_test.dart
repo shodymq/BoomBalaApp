@@ -63,7 +63,7 @@ void main() {
     await tester.tap(artwork);
     await tester.pumpAndSettle();
     expect(opened, isNull);
-    await tester.tap(find.bySemanticsLabel('Цены на вход').first);
+    await tester.tap(find.bySemanticsLabel('Билеты').first);
     await tester.pumpAndSettle();
     expect(opened, 'prices');
     await tester.ensureVisible(find.bySemanticsLabel('Праздники').first);

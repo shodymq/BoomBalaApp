@@ -222,7 +222,7 @@ class FigmaTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final labels = [
-      l.t('Главная', 'Басты'),
+      l.t('Главная', 'Басты бет'),
       l.t('Билеты', 'Билеттер'),
       l.t('Праздники', 'Мерекелер'),
       l.t('Профиль', 'Профиль'),

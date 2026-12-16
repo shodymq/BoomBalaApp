@@ -182,6 +182,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Алима'), findsOneWidget);
     }
+    await tester.tap(find.text('Профиль'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Редактировать'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Айша');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
+    expect(find.text('Айша'), findsOneWidget);
     expect(guard.requests, 0);
     expect(tester.takeException(), isNull);
   });
