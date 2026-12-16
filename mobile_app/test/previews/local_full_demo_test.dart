@@ -196,6 +196,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Алима'), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('Сравнить пакеты'));
+    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Комнаты'));
+    await tester.tap(find.text('Комнаты'));
+    await tester.pumpAndSettle();
+    for (final room in ['Roblox', 'Ice', 'Magic', 'Rapunzel']) {
+      await tester.ensureVisible(find.text('$room Room'));
+      await tester.tap(find.text('$room Room'));
+      await tester.pumpAndSettle();
+      expect(find.text('Комната'), findsOneWidget);
+      expect(
+          find.text('Видео и бронирование недоступны в локальном просмотре.'),
+          findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Назад'));
+      await tester.pumpAndSettle();
+      expect(find.text('Комнаты'), findsWidgets);
+    }
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Алима'), findsOneWidget);
     await tester.tap(find.text('Профиль'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Редактировать'));

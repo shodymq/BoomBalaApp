@@ -93,8 +93,39 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     private func tap(_ label: String) async throws {
         let query = labelQuery(label, button: true)
         try await waitFor("!!(\(query))", label)
-        _ = try await js("(\(query)).click()")
+        if mode == "party" && label == "Назад" {
+            try await click(28, 62)
+        } else {
+            _ = try await js("(\(query)).click()")
+        }
         print("Tapped:", label)
+        if mode == "party" { try await Task.sleep(nanoseconds: 1_000_000_000) }
+    }
+
+    private func back(to label: String) async throws {
+        let query = labelQuery("Назад", button: true)
+        for _ in 0..<4 {
+            if (try? await js("!!(\(query))")) as? Bool == true {
+                _ = try await js("(\(query)).click()")
+            }
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            if (try? await js("!!(\(labelQuery(label)))")) as? Bool == true {
+                print("Returned to:", label)
+                return
+            }
+        }
+        try await verify(label)
+    }
+
+    private func tapAt(_ label: String, _ index: Int) async throws {
+        let query = """
+            [...document.querySelectorAll('flt-semantics[role=button]')].filter(e =>
+              (e.getAttribute('aria-label') || e.textContent || '').includes('\(label)'))[\(index)]
+            """
+        try await waitFor("!!(\(query))", "\(label) \(index)")
+        _ = try await js("(\(query)).click()")
+        print("Tapped:", label, index)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
     }
 
     private func verify(_ label: String) async throws {
@@ -141,7 +172,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode != "full" && mode != "party" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" { try await Task.sleep(nanoseconds: 700_000_000) }
         let image = try await web.takeSnapshot(configuration: nil)
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
               let png = bitmap.representation(using: .png, properties: [:]) else {
@@ -174,6 +206,42 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await tap("Назад")
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await snapshot("home-return")
+            return
+        }
+        if mode == "party" {
+            try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Мерекелер" : "Праздники")
+            try await snapshot("birthdays")
+            try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify("HAPPY PARTY")
+            try await tap("STAR PARTY")
+            try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить с STAR")
+            try await snapshot("packages")
+            for (index, name) in ["HAPPY", "STAR", "BOOM BALA"].enumerated() {
+                try await tapAt(kk ? "Не кіреді" : "Что входит", index)
+                try await verify("\(name) PARTY")
+                try await snapshot(name.lowercased().replacingOccurrences(of: " ", with: "-"))
+                try await tap(kk ? "Бос күнді білу" : "Узнать о свободной дате")
+                try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
+                if index == 0 { try await snapshot("date-guests") }
+                try await back(to: kk ? "Не кіреді" : "Что входит")
+                try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")
+            }
+            try await tap("Назад")
+            try await verify(kk ? "Мерекелер" : "Праздники")
+            try await tap(kk ? "Бөлмелер" : "Комнаты")
+            try await verify(kk ? "Бөлмелер" : "Комнаты")
+            try await snapshot("rooms")
+            for name in ["Roblox", "Ice", "Magic", "Rapunzel"] {
+                try await tap("\(name) Room")
+                try await verify(kk ? "Бөлме" : "Комната")
+                try await snapshot("room-\(name.lowercased())")
+                try await back(to: kk ? "Бөлмелер" : "Комнаты")
+            }
+            try await tap("Назад")
+            try await verify(kk ? "Мерекелер" : "Праздники")
+            try await tap(kk ? "Басты бет" : "Главная")
+            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
         try await tap("Профиль")

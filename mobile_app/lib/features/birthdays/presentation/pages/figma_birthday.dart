@@ -23,6 +23,7 @@ class FigmaBirthdayOverview extends StatelessWidget {
     required this.footer,
     this.content = const [],
     this.onRequest,
+    this.rooms,
   });
 
   final List<BirthdayPackage> packages;
@@ -31,6 +32,7 @@ class FigmaBirthdayOverview extends StatelessWidget {
   final Widget footer;
   final List<PublicContentBlock> content;
   final VoidCallback? onRequest;
+  final Widget? rooms;
 
   @override
   Widget build(BuildContext context) => FigmaScreen(
@@ -120,6 +122,10 @@ class FigmaBirthdayOverview extends StatelessWidget {
                         ],
                       ),
                     ),
+                  if (rooms != null) ...[
+                    const SizedBox(height: 18),
+                    rooms!,
+                  ],
                   if (packages.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     _BirthdayAction(
@@ -344,11 +350,13 @@ class FigmaBirthdayDetail extends StatelessWidget {
     required this.package,
     required this.onBack,
     this.onContinue,
+    this.rooms,
   });
 
   final BirthdayPackage package;
   final VoidCallback onBack;
   final VoidCallback? onContinue;
+  final Widget? rooms;
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +486,10 @@ class FigmaBirthdayDetail extends StatelessWidget {
                                   ? figmaDarkHeading
                                   : figmaPurple)),
                     ),
+                    if (rooms != null) ...[
+                      const SizedBox(height: 20),
+                      rooms!,
+                    ],
                     if (package.highlights.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       Text(AppL10n.of(context).t('Что входит', 'Не кіреді'),

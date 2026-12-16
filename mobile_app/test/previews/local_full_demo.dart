@@ -40,6 +40,7 @@ import 'package:star_kids_mobile/features/requests/presentation/pages/request_pa
 import 'package:star_kids_mobile/features/tickets/presentation/sheets/figma_ticket_prices.dart';
 
 import 'local_auth_fixture.dart';
+import 'figma_room_preview.dart';
 import 'local_birthday_fixture.dart';
 import 'local_demo_fixture.dart';
 import 'local_discovery_fixture.dart';
@@ -279,6 +280,10 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
         case AppRoutes.birthdays:
           return FigmaBirthdayOverview(
               packages: previewPackages,
+              rooms: PreviewRoomSection(
+                onList: () => _go('/local/rooms'),
+                onOpen: (room) => _go('/local/room', room),
+              ),
               footer: const FigmaRootNavigation(current: 'gift'),
               onRequest: AppEnvironment.requestFormsEnabled
                   ? () => _go(AppRoutes.requests)
@@ -300,10 +305,21 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
           return FigmaBirthdayDetail(
               package: package,
               onBack: back,
+              rooms: PreviewRoomSection(
+                onList: () => _go('/local/rooms'),
+                onOpen: (room) => _go('/local/room', room),
+              ),
               onContinue: AppEnvironment.requestFormsEnabled
                   ? () => _go(AppRoutes.requests,
                       RequestPageArgs(initialPackage: package))
                   : null);
+        case '/local/rooms':
+          return PreviewRoomsPage(
+            onBack: back,
+            onOpen: (room) => _go('/local/room', room),
+          );
+        case '/local/room':
+          return PreviewRoomPage(room: args as PreviewRoom, onBack: back);
         case AppRoutes.requests:
           return RequestPage(
               args: args as RequestPageArgs?,
