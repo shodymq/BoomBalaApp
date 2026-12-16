@@ -1,3 +1,4 @@
+import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,10 +19,18 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    web_root = Path(__file__).resolve().parents[2] / "build" / "web"
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--directory",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "build" / "web",
+    )
+    parser.add_argument("--port", type=int, default=8766)
+    args = parser.parse_args()
+    web_root = args.directory.resolve()
     if not (web_root / "main.dart.js").is_file():
-        raise SystemExit("Build the local auth preview first. See README.md.")
+        raise SystemExit("Build the local preview before starting the server.")
     handler = partial(PreviewHandler, directory=str(web_root))
-    with ThreadingHTTPServer(("127.0.0.1", 8766), handler) as server:
-        print("Local auth preview: http://127.0.0.1:8766", flush=True)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+        print(f"Local preview: http://127.0.0.1:{args.port}", flush=True)
         server.serve_forever()
