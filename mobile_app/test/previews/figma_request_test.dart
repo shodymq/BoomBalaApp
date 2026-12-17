@@ -204,7 +204,7 @@ void main() {
     await tester.ensureVisible(find.bySemanticsLabel('Уменьшить'));
     await tester.tap(find.bySemanticsLabel('Уменьшить'));
     await tester.pumpAndSettle();
-    expect(find.text('Пакеты для 6 гостей'), findsOneWidget);
+    expect(find.text('Подходит для 6 детей'), findsOneWidget);
     expect(requests.items, isEmpty);
   });
 }

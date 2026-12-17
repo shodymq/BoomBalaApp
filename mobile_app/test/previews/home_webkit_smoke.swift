@@ -237,7 +237,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         if mode == "calendar-direct" || mode == "calendar-visual" {
             try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
             for count in stride(from: 9, through: 7, by: -1) {
-                let label = kk ? "\(count) қонаққа арналған пакеттер" : "Пакеты для \(count) гостей"
+                let label = kk ? "\(count) балаға сай келеді" : "Подходит для \(count) детей"
                 for _ in 0..<4 {
                     try await tap(kk ? "Азайту" : "Уменьшить")
                     try await Task.sleep(nanoseconds: 800_000_000)
@@ -245,7 +245,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                 }
                 try await verify(label)
             }
-            try await verify(kk ? "7 қонаққа арналған пакеттер" : "Пакеты для 7 гостей")
+            try await verify(kk ? "7 балаға сай келеді" : "Подходит для 7 детей")
             try await snapshot("calendar-initial")
             if mode == "calendar-visual" { return }
             let today = Calendar.current.component(.day, from: Date())
@@ -269,7 +269,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             }
             try await verify(availability)
             try await snapshot("calendar-selected")
-            let nextCount = kk ? "8 қонаққа арналған пакеттер" : "Пакеты для 8 гостей"
+            let nextCount = kk ? "8 балаға сай келеді" : "Подходит для 8 детей"
             for _ in 0..<4 {
                 try await tap(kk ? "Көбейту" : "Увеличить")
                 try await Task.sleep(nanoseconds: 800_000_000)

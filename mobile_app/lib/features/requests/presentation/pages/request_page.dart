@@ -168,6 +168,7 @@ class _RequestPageState extends State<RequestPage> {
             : contactSubmission != null;
 
         return FigmaScreen(
+          boldBack: true,
           title: hasSubmission
               ? (isBirthdayRequest
                   ? l.t(_selectedType.successTitle, 'Өтінім қабылданды')

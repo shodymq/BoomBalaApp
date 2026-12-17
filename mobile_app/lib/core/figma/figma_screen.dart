@@ -50,8 +50,11 @@ class FigmaScreen extends StatelessWidget {
     this.onBack,
     this.footer,
     this.headerBottom,
+    this.boldBack = false,
   });
 
+  /// Figma frames built with the text chevron use a heavier, taller glyph.
+  final bool boldBack;
   final String title;
   final Widget body;
   final Color? backgroundColor;
@@ -98,7 +101,7 @@ class FigmaScreen extends StatelessWidget {
                         children: [
                           if (onBack != null)
                             Positioned(
-                              top: 40 + top,
+                              top: (boldBack ? 44 : 40) + top,
                               left: 8,
                               child: Semantics(
                                 button: true,
@@ -110,7 +113,9 @@ class FigmaScreen extends StatelessWidget {
                                     height: 44,
                                     child: Center(
                                       child: SvgPicture.asset(
-                                          'assets/images/figma_back.svg',
+                                          boldBack
+                                              ? 'assets/images/figma_back_bold.svg'
+                                              : 'assets/images/figma_back.svg',
                                           width: 24,
                                           height: 24,
                                           excludeFromSemantics: true),
@@ -120,7 +125,7 @@ class FigmaScreen extends StatelessWidget {
                               ),
                             ),
                           Positioned(
-                            top: 54 + top,
+                            top: (boldBack ? 56 : 54) + top,
                             left: onBack == null ? 24 : 56,
                             right: 16,
                             child: Text(title,

@@ -46,7 +46,7 @@ class FigmaBirthdayRequestForm extends StatelessWidget {
   Widget build(BuildContext context) => Form(
         key: formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 9, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -187,8 +187,11 @@ class _DateGuestsState extends State<_DateGuests> {
         Row(
           children: [
             Expanded(
-              child: Text(monthTitle,
-                  style: figmaText(20, 26, figmaColor(context, figmaInk))),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(monthTitle,
+                    style: figmaText(20, 24, figmaColor(context, figmaInk))),
+              ),
             ),
             _DateControl(
               label: AppL10n.of(context).t('Предыдущий месяц', 'Алдыңғы ай'),
@@ -212,7 +215,7 @@ class _DateGuestsState extends State<_DateGuests> {
             ),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         Row(
           children: [
             for (final day in weekdays)
@@ -220,7 +223,7 @@ class _DateGuestsState extends State<_DateGuests> {
                 child: Center(
                   child: Text(day,
                       style: figmaText(12, 16, figmaColor(context, figmaMuted),
-                          nunito: true)),
+                          weight: 700, nunito: true)),
                 ),
               ),
           ],
@@ -327,7 +330,7 @@ class _DateGuestsState extends State<_DateGuests> {
           },
         ),
         if (widget.priceForDate != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Wrap(
             spacing: 16,
             runSpacing: 4,
@@ -365,7 +368,7 @@ class _DateGuestsState extends State<_DateGuests> {
                 nunito: true),
           ),
         ],
-        const SizedBox(height: 12),
+        SizedBox(height: widget.priceForDate != null ? 14 : 50),
         Container(
           constraints: const BoxConstraints(minHeight: 80),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -388,16 +391,15 @@ class _DateGuestsState extends State<_DateGuests> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppL10n.of(context).t('Сколько гостей?', 'Қанша қонақ?'),
+                      AppL10n.of(context).t('Сколько детей?', 'Қанша бала?'),
                       style: figmaText(18, 24, figmaColor(context, figmaInk)),
                     ),
-                    if (widget.priceForDate != null)
-                      Text(
-                          AppL10n.of(context)
-                              .t('включая именинника', 'Туған күн иесін қоса'),
-                          style: figmaText(
-                              12, 16, figmaColor(context, figmaMuted),
-                              weight: 500, nunito: true)),
+                    Text(
+                        AppL10n.of(context)
+                            .t('включая именинника', 'Туған күн иесін қоса'),
+                        style: figmaText(
+                            12, 16, figmaColor(context, figmaMuted),
+                            weight: 500, nunito: true)),
                   ],
                 ),
               ),
@@ -410,8 +412,9 @@ class _DateGuestsState extends State<_DateGuests> {
                 diameter: 40,
                 onTap: guests > 1 ? () => changeGuests(-1) : null,
               ),
-              SizedBox(
-                width: 44,
+              Container(
+                width: 60,
+                padding: const EdgeInsets.only(left: 8),
                 child: Text('$guests',
                     textAlign: TextAlign.center,
                     style: figmaText(
@@ -495,8 +498,8 @@ class _PackageFit extends StatelessWidget {
             children: [
               const SizedBox(height: 16),
               Text(
-                  l.t('Пакеты для $guests гостей',
-                      '$guests қонаққа арналған пакеттер'),
+                  l.t('Подходит для $guests детей',
+                      '$guests балаға сай келеді'),
                   style: figmaText(16, 22, figmaColor(context, figmaInk))),
               const SizedBox(height: 8),
               Wrap(
@@ -616,7 +619,7 @@ class _DateControl extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: SizedBox(
-            width: 44,
+            width: 40,
             height: 44,
             child: Center(
               child: Container(
