@@ -123,6 +123,15 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    for (final label in [
+      '55 930 ₸',
+      'будни −30%',
+      '79 900 ₸',
+      'выходные',
+      '−23 970 ₸'
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
     await tester.ensureVisible(find.text('Узнать о свободной дате'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Узнать о свободной дате'));

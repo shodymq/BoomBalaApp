@@ -502,13 +502,7 @@ class FigmaBirthdayDetail extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       decoration: _packageCardDecoration(context, false),
-                      child: Text(package.priceLabel,
-                          style: figmaText(
-                              32,
-                              38,
-                              figmaIsDark(context)
-                                  ? figmaDarkHeading
-                                  : figmaPurple)),
+                      child: _PackagePrice(package: package),
                     ),
                     if (rooms != null) ...[
                       const SizedBox(height: 20),
@@ -545,6 +539,63 @@ class FigmaBirthdayDetail extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PackagePrice extends StatelessWidget {
+  const _PackagePrice({required this.package});
+
+  final BirthdayPackage package;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = package.priceDetails;
+    final price = Text(package.priceLabel,
+        style: figmaText(
+            32, 38, figmaIsDark(context) ? figmaDarkHeading : figmaPurple));
+    if (details == null) return price;
+
+    final muted = figmaColor(context, figmaMuted);
+    final l10n = AppL10n.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FittedBox(fit: BoxFit.scaleDown, child: price),
+              Text(
+                  l10n.t('будни −${details.discountPercent}%',
+                      'жұмыс күндері −${details.discountPercent}%'),
+                  style: figmaText(13, 18, muted, weight: 700, nunito: true)),
+            ],
+          ),
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(details.weekend,
+                style: figmaText(14, 20, muted, weight: 700, nunito: true)),
+            Text(l10n.t('выходные', 'демалыс күндері'),
+                style: figmaText(12, 16, muted, weight: 500, nunito: true)),
+            Container(
+              height: 26,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xfffff1bf),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Text(details.savings,
+                  style: figmaText(12, 16, const Color(0xff8a5a00),
+                      weight: 700, nunito: true)),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
