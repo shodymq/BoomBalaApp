@@ -588,7 +588,7 @@ class _ContactRequestSuccessViewState
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xfffafafa),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xffd9ccf5)),
                 ),

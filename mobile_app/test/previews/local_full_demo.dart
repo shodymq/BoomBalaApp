@@ -16,6 +16,8 @@ import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
 import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:star_kids_mobile/features/loyalty/presentation/pages/figma_bonuses.dart';
+import 'package:star_kids_mobile/features/quests/presentation/pages/figma_quests.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
@@ -147,13 +149,33 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
   void _go(String route, [Object? arguments]) =>
       _navigator.currentState!.pushNamed(route, arguments: arguments);
 
+  final _quest = _QuestDemo();
+
+  Future<void> _openQuestStep(QuestStep step) async {
+    final route = switch (step.id) {
+      'child' => '/local/child-intro',
+      'park' => AppRoutes.branchSelection,
+      'rooms' => '/local/rooms',
+      _ => '/local/prices',
+    };
+    await _navigator.currentState!.pushNamed(route);
+    if (!mounted) return;
+    _quest.complete(step.id);
+    await _navigator.currentState!
+        .pushNamed('/local/quest-done', arguments: step);
+  }
+
   /// Home with the Figma blocks that have no backend yet. The values are
   /// fixtures for design review; production passes none of them.
-  Widget _home() => HomePage(
+  Widget _home() => ListenableBuilder(
+      listenable: _quest, builder: (context, _) => _homePage());
+
+  Widget _homePage() => HomePage(
         profileController: _profile,
         childrenController: _children,
         onOpenPrices: () => _go('/local/prices'),
-        bonusBalance: 200,
+        bonusBalance: _quest.balance,
+        onOpenBonuses: () => _go('/local/bonuses'),
         hasUnreadNotifications: true,
         rooms: [
           for (final room in previewRooms)
@@ -162,7 +184,8 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
         onOpenRooms: () => _go('/local/rooms'),
         onOpenRoom: (item) => _go('/local/room',
             previewRooms.firstWhere((room) => room.name == item.name)),
-        questProgress: (done: 1, total: 4),
+        questProgress: (done: _quest.done, total: _quest.steps.length),
+        onOpenQuests: () => _go('/local/quests'),
         onContinueBooking: () => _go(AppRoutes.requests),
         onOpenQr: () => _go('/local/qr'),
       );
@@ -183,6 +206,59 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               secretScreen: LocalSecretScreen());
         case AppRoutes.home:
           return _home();
+        case '/local/bonuses':
+          return ListenableBuilder(
+              listenable: _quest,
+              builder: (context, _) => FigmaBonusesPage(
+                    balance: _quest.balance,
+                    onBack: back,
+                    onHome: () => Navigator.of(context).popUntil(
+                        (route) => route.settings.name == AppRoutes.home),
+                  ));
+        case '/local/quests':
+          return ListenableBuilder(
+              listenable: _quest,
+              builder: (context, _) => FigmaQuestsPage(
+                    steps: _quest.steps,
+                    onBack: back,
+                    onStep: _openQuestStep,
+                    onReward: _quest.done == _quest.steps.length
+                        ? () => _go('/local/quest-complete')
+                        : null,
+                  ));
+        case '/local/child-intro':
+          return FigmaChildIntroPage(
+              onSkip: back, onContinue: (name, age) => back());
+        case '/local/quest-done':
+          final done = _quest.done;
+          final total = _quest.steps.length;
+          final step = args as QuestStep;
+          return FigmaQuestResultPage(
+            scene: 'assets/images/figma_quest_done_scene.png',
+            title: AppL10n.of(context).t('Шаг выполнен!', 'Қадам орындалды!'),
+            subtitle: AppL10n.of(context).t(
+                '+${step.reward} бонусов · шаг $done из $total',
+                '+${step.reward} бонус · $done / $total қадам'),
+            dots: (done: done, total: total),
+            buttonLabel:
+                AppL10n.of(context).t('К следующему шагу', 'Келесі қадамға'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              if (done == total) _go('/local/quest-complete');
+            },
+          );
+        case '/local/quest-complete':
+          return FigmaQuestResultPage(
+            scene: 'assets/images/figma_quest_complete_scene.png',
+            title: AppL10n.of(context)
+                .t('Все шаги пройдены!', 'Барлық қадам орындалды!'),
+            subtitle: AppL10n.of(context).t('Ваш подарок и бонусы уже ждут вас',
+                'Сыйлығыңыз бен бонустарыңыз күтіп тұр'),
+            buttonLabel:
+                AppL10n.of(context).t('Забрать награду', 'Сыйлықты алу'),
+            onPressed: () => Navigator.of(context)
+                .popUntil((route) => route.settings.name == AppRoutes.home),
+          );
         case '/local/qr':
           return FigmaScreen(
               title: AppL10n.of(context).t('QR-пропуск', 'QR-рұқсат'),
@@ -223,6 +299,12 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                     title: 'Уведомления',
                     onTap: () => _go(AppRoutes.notifications)),
                 FigmaRow(title: 'Заставка', onTap: () => _go('/local/splash')),
+                FigmaRow(
+                    title: 'Знакомство с героем',
+                    onTap: () => _go('/local/child-intro')),
+                FigmaRow(
+                    title: 'Первые шаги', onTap: () => _go('/local/quests')),
+                FigmaRow(title: 'Бонусы', onTap: () => _go('/local/bonuses')),
                 FigmaRow(
                     title: 'Макеты onboarding A и QR',
                     subtitle: 'Статичный просмотр Figma',
@@ -528,4 +610,56 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                       style: TextStyle(color: Colors.white70))),
             ),
           ));
+}
+
+/// Fixture state for the first-steps scenario in the local demo.
+class _QuestDemo extends ChangeNotifier {
+  int balance = 200;
+  final _done = <String>{'child'};
+
+  static const _all = [
+    QuestStep(
+        id: 'child',
+        title: 'Добавьте ребёнка',
+        titleKk: 'Баланы қосыңыз',
+        art: 'assets/images/figma_child_bear.png',
+        reward: 50),
+    QuestStep(
+        id: 'park',
+        title: 'Выберите парк',
+        titleKk: 'Парк таңдаңыз',
+        art: 'assets/images/figma_branch_entrance.png',
+        reward: 30),
+    QuestStep(
+        id: 'rooms',
+        title: 'Комнаты',
+        titleKk: 'Бөлмелер',
+        art: 'assets/images/figma_room_roblox.png',
+        reward: 30),
+    QuestStep(
+        id: 'ticket',
+        title: 'Первый билет',
+        titleKk: 'Алғашқы билет',
+        art: 'assets/images/figma_home_ticket.png',
+        reward: 100),
+  ];
+
+  List<QuestStep> get steps => [
+        for (final s in _all)
+          QuestStep(
+              id: s.id,
+              title: s.title,
+              titleKk: s.titleKk,
+              art: s.art,
+              reward: s.reward,
+              done: _done.contains(s.id)),
+      ];
+
+  int get done => _done.length;
+
+  void complete(String id) {
+    if (!_done.add(id)) return;
+    balance += _all.firstWhere((s) => s.id == id).reward;
+    notifyListeners();
+  }
 }

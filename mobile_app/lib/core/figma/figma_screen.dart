@@ -18,7 +18,7 @@ bool figmaIsDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color figmaSurface(BuildContext context) =>
-    figmaIsDark(context) ? figmaDarkSurface : const Color(0xfffafafa);
+    figmaIsDark(context) ? figmaDarkSurface : Colors.white;
 
 Color figmaColor(BuildContext context, Color color) {
   if (!figmaIsDark(context)) return color;

@@ -172,7 +172,7 @@ class _DateGuestsState extends State<_DateGuests> {
         : const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
     final guests = int.tryParse(controller.guestCountController.text) ?? 10;
     final monthButtonColor =
-        figmaIsDark(context) ? figmaDarkSurface : const Color(0xfffafafa);
+        figmaIsDark(context) ? figmaDarkSurface : Colors.white;
     void move(int delta) => setState(() {
           month = DateTime(month.year, month.month + delta);
           slots = widget.availability?.freeSlotsByDay(widget.branchId, month);
