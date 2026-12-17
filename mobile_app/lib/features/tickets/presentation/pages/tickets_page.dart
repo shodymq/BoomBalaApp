@@ -185,6 +185,7 @@ class _TicketsPageState extends State<TicketsPage> {
     final l = AppL10n.of(context);
     final passes = _section == TicketsSection.passes;
     return FigmaScreen(
+      titleTop: 57,
       title: passes
           ? l.t('Абонементы', 'Абонементтер')
           : _history
@@ -202,23 +203,26 @@ class _TicketsPageState extends State<TicketsPage> {
         children: [
           if (!passes && !_history)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                      child: _TicketTab(
-                    label: l.t('Активные', 'Белсенді'),
-                    selected: true,
-                    onTap: null,
-                  )),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: _TicketTab(
-                    label: l.t('История', 'Тарих'),
-                    selected: false,
-                    onTap: () => setState(() => _history = true),
-                  )),
-                ],
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+              child: Transform.translate(
+                offset: const Offset(0, -7),
+                child: Row(
+                  children: [
+                    Expanded(
+                        child: _TicketTab(
+                      label: l.t('Активные', 'Белсенді'),
+                      selected: true,
+                      onTap: null,
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: _TicketTab(
+                      label: l.t('История', 'Тарих'),
+                      selected: false,
+                      onTap: () => setState(() => _history = true),
+                    )),
+                  ],
+                ),
               ),
             ),
           Expanded(
@@ -252,7 +256,7 @@ class _TicketsPageState extends State<TicketsPage> {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 32, 0, 18),
+              padding: const EdgeInsets.fromLTRB(0, 32, 0, 9),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -482,13 +486,13 @@ class _TicketState extends StatelessWidget {
           if (art != null) ...[
             Image.asset(art!,
                 width: 244, height: 238, excludeFromSemantics: true),
-            const SizedBox(height: 16),
+            const SizedBox(height: 17),
           ],
           Text(title,
               textAlign: TextAlign.center,
               style: figmaText(28, 34,
                   figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
-          const SizedBox(height: 12),
+          SizedBox(height: art != null ? 26 : 12),
           Text(description,
               textAlign: TextAlign.center,
               style: figmaText(15, 21, figmaColor(context, figmaMuted),

@@ -43,6 +43,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
         ? items.where((item) => !_hasDay(item, _weekend ? 'будни' : 'выходные'))
         : items;
     return FigmaScreen(
+      titleTop: 57,
       title: l.t('Входные билеты', 'Кіру билеттері'),
       onBack: widget.onBack,
       footer: widget.onConditions == null
@@ -79,7 +80,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                           ),
                           const Positioned(
                             top: 0,
-                            right: 0,
+                            right: 8,
                             child: Image(
                               image: AssetImage(
                                   'assets/images/figma_price_ticket.png'),
@@ -93,7 +94,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                       ),
                     ),
                     if (hasDays) ...[
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 0),
                       Row(
                         children: [
                           for (final weekend in [false, true]) ...[
@@ -111,7 +112,7 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     if (items.isEmpty)
                       Text(
                           l.t('Для этого филиала цены пока не опубликованы.',

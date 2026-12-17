@@ -51,10 +51,14 @@ class FigmaScreen extends StatelessWidget {
     this.footer,
     this.headerBottom,
     this.boldBack = false,
+    this.titleTop,
   });
 
   /// Figma frames built with the text chevron use a heavier, taller glyph.
   final bool boldBack;
+
+  /// Top of the title text for frames whose title is not at the default y.
+  final double? titleTop;
   final String title;
   final Widget body;
   final Color? backgroundColor;
@@ -125,7 +129,7 @@ class FigmaScreen extends StatelessWidget {
                               ),
                             ),
                           Positioned(
-                            top: (boldBack ? 56 : 54) + top,
+                            top: (titleTop ?? (boldBack ? 56 : 54)) + top,
                             left: onBack == null ? 24 : 56,
                             right: 16,
                             child: Text(title,
@@ -253,7 +257,8 @@ class FigmaTabBar extends StatelessWidget {
     ];
     final ids = ['home', 'ticket', 'gift', 'user'];
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.only(
+          bottom: math.max(0.0, MediaQuery.paddingOf(context).bottom - 10)),
       decoration: BoxDecoration(
         color: figmaIsDark(context) ? figmaDarkSurface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -274,8 +279,8 @@ class FigmaTabBar extends StatelessWidget {
                   child: GestureDetector(
                     onTap: () => onChanged(ids[i]),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        const SizedBox(height: 6),
                         Container(
                           width: 52,
                           height: 30,
@@ -299,9 +304,10 @@ class FigmaTabBar extends StatelessWidget {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 1),
                         SizedBox(
                           width: double.infinity,
-                          height: 22,
+                          height: 16,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(labels[i],
@@ -379,15 +385,20 @@ class FigmaRow extends StatelessWidget {
                     ],
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: imageAtEnd
+                            ? const EdgeInsets.only(top: 9, bottom: 10)
+                            : EdgeInsets.only(
+                                bottom: subtitle != null ? 13 : 35),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(title,
                                 style: figmaText(
-                                    17, 22, figmaColor(context, figmaInk),
+                                    17, 23, figmaColor(context, figmaInk),
                                     weight: 600, nunito: true)),
+                            if (subtitle != null) const SizedBox(height: 2),
                             if (subtitle != null)
                               Text(subtitle!,
                                   style: figmaText(

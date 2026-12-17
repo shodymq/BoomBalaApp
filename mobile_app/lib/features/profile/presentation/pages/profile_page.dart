@@ -481,6 +481,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     return FigmaScreen(
+      titleTop: 57,
       title: l.profileTitle,
       footer: const FigmaRootNavigation(current: 'user'),
       body: AnimatedBuilder(
@@ -507,47 +508,52 @@ class _ProfilePageState extends State<ProfilePage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: [
-              Material(
-                color: figmaSurface(context),
-                borderRadius: BorderRadius.circular(24),
-                child: InkWell(
-                  onTap: _editProfile,
+              Transform.translate(
+                offset: const Offset(0, -14),
+                child: Material(
+                  color: figmaSurface(context),
                   borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                            child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l.t('Мой аккаунт', 'Менің аккаунтым'),
-                                style: figmaText(
-                                    20, 26, figmaColor(context, figmaInk))),
-                            const SizedBox(height: 4),
-                            Text(l.t('Данные профиля', 'Профиль деректері'),
-                                style: figmaText(
-                                    14, 20, figmaColor(context, figmaMuted),
-                                    weight: 400)),
-                            const SizedBox(height: 12),
-                            Text(l.t('Редактировать', 'Өңдеу'),
-                                style: figmaText(
-                                    14,
-                                    20,
-                                    figmaIsDark(context)
-                                        ? figmaDarkHeading
-                                        : figmaPurple,
-                                    weight: 500)),
-                          ],
-                        )),
-                        Image.asset('assets/images/figma_promo_heart.png',
-                            width: 112, height: 96, excludeFromSemantics: true),
-                      ],
+                  child: InkWell(
+                    onTap: _editProfile,
+                    borderRadius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                              child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l.t('Мой аккаунт', 'Менің аккаунтым'),
+                                  style: figmaText(
+                                      23, 27, figmaColor(context, figmaInk))),
+                              const SizedBox(height: 6),
+                              Text(l.t('Данные профиля', 'Профиль деректері'),
+                                  style: figmaText(
+                                      14, 20, figmaColor(context, figmaMuted),
+                                      weight: 400)),
+                              const SizedBox(height: 13),
+                              Text(l.t('Редактировать', 'Өңдеу'),
+                                  style: figmaText(
+                                      14,
+                                      20,
+                                      figmaIsDark(context)
+                                          ? figmaDarkHeading
+                                          : figmaPurple,
+                                      weight: 500)),
+                            ],
+                          )),
+                          Image.asset('assets/images/figma_promo_heart.png',
+                              width: 112,
+                              height: 96,
+                              excludeFromSemantics: true),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 15),
               FigmaRow(
                   title: l.t('Моя семья', 'Менің отбасым'),
                   subtitle: l.t('Детские профили', 'Бала профильдері'),
