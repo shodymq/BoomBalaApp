@@ -84,6 +84,7 @@ void main() {
     await _capture(tester, 'happy-detail');
     expect(find.text('Комната 4 ч'), findsOneWidget);
     await tester.ensureVisible(find.text('Узнать о свободной дате'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Узнать о свободной дате'));
     expect(requested, isTrue);
     await _show(
@@ -95,6 +96,40 @@ void main() {
     expect(find.text('Узнать о свободной дате'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('STAR shows three labeled stats and opens its request',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    String? requestedId;
+    final star = previewPackages.singleWhere((p) => p.id == 'preview-star');
+    await _show(
+        tester,
+        FigmaBirthdayDetail(
+          package: star,
+          onBack: () {},
+          onContinue: () => requestedId = star.id,
+        ));
+    for (final label in [
+      '7',
+      'детей',
+      '1,5 ч',
+      'программа',
+      '2',
+      'аниматора'
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.ensureVisible(find.text('Узнать о свободной дате'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Узнать о свободной дате'));
+    expect(requestedId, 'preview-star');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('capture other published package details', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(() {

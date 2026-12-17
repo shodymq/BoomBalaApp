@@ -491,8 +491,9 @@ class FigmaBirthdayDetail extends StatelessWidget {
                               weight: 600, nunito: true)),
                     ],
                     const SizedBox(height: 18),
-                    if (package.guestLabel.isNotEmpty) ...[
-                      _PackageStats(label: package.guestLabel),
+                    if (package.guestLabel.isNotEmpty ||
+                        package.stats.isNotEmpty) ...[
+                      _PackageStats(package: package),
                       const SizedBox(height: 12),
                     ],
                     Container(
@@ -549,15 +550,49 @@ class FigmaBirthdayDetail extends StatelessWidget {
 }
 
 class _PackageStats extends StatelessWidget {
-  const _PackageStats({required this.label});
+  const _PackageStats({required this.package});
 
-  final String label;
+  final BirthdayPackage package;
 
   @override
   Widget build(BuildContext context) {
-    final parts = label.split(' · ');
+    final parts = package.guestLabel.split(' · ');
+    if (package.stats.isNotEmpty) {
+      return Row(
+        children: [
+          for (final stat in package.stats) ...[
+            if (stat != package.stats.first) const SizedBox(width: 12),
+            Expanded(
+              child: Container(
+                height: 66,
+                alignment: Alignment.center,
+                decoration: _packageCardDecoration(context, false),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(stat.value,
+                        textAlign: TextAlign.center,
+                        style: figmaText(
+                            22,
+                            28,
+                            figmaIsDark(context)
+                                ? figmaDarkHeading
+                                : figmaPurple)),
+                    Text(AppL10n.of(context).t(stat.label, stat.labelKk),
+                        textAlign: TextAlign.center,
+                        style: figmaText(
+                            12, 16, figmaColor(context, figmaMuted),
+                            nunito: true)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
     if (parts.length < 2) {
-      return Text(label,
+      return Text(package.guestLabel,
           style: figmaText(14, 20, figmaColor(context, figmaMuted),
               weight: 500, nunito: true));
     }

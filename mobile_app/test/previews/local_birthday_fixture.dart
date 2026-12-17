@@ -15,6 +15,11 @@ const previewPackages = [
     name: 'STAR PARTY',
     priceLabel: '55 930 ₸',
     guestLabel: '7 детей · 1,5 часа',
+    stats: [
+      (value: '7', label: 'детей', labelKk: 'бала'),
+      (value: '1,5 ч', label: 'программа', labelKk: 'бағдарлама'),
+      (value: '2', label: 'аниматора', labelKk: 'аниматор'),
+    ],
     description: 'Праздник для компании',
     highlights: [
       'Комната 4 ч',

@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
+        if mode != "full" && mode != "party" && mode != "star" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "star" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -374,7 +374,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
-        if mode == "party" {
+        if mode == "party" || mode == "star" {
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await snapshot("birthdays")
@@ -387,6 +387,10 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                 try await tapAt(kk ? "Не кіреді" : "Что входит", index)
                 try await verify("\(name) PARTY")
                 try await snapshot(name.lowercased().replacingOccurrences(of: " ", with: "-"))
+                if mode == "star" && index != 1 {
+                    try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")
+                    continue
+                }
                 let continueLabel = kk ? "Бос күнді білу" : "Узнать о свободной дате"
                 try await scrollToButton(continueLabel)
                 try await tap(continueLabel)
@@ -394,6 +398,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                 if index == 0 { try await snapshot("date-guests") }
                 try await back(to: kk ? "Не кіреді" : "Что входит")
                 try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")
+                if mode == "star" { return }
             }
             try await tap("Назад")
             try await verify(kk ? "Мерекелер" : "Праздники")
