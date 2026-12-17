@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "star" && mode != "package-prices" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "star" || mode == "package-prices" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
+        if mode != "full" && mode != "party" && mode != "star" && mode != "date" && mode != "package-prices" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "star" || mode == "date" || mode == "package-prices" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -374,12 +374,40 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
-        if mode == "party" || mode == "star" || mode == "package-prices" {
+        if mode == "party" || mode == "star" || mode == "date" || mode == "package-prices" {
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await snapshot("birthdays")
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify("HAPPY PARTY")
+            if mode == "date" {
+                try await tapAt(kk ? "Не кіреді" : "Что входит", 1)
+                try await verify("STAR PARTY")
+                let next = kk ? "Бос күнді білу" : "Узнать о свободной дате"
+                try await scrollToButton(next)
+                try await tap(next)
+                try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
+                try await snapshot("date-initial")
+                let today = Calendar.current.component(.day, from: Date())
+                var day = today < 21 ? 21 : today + 1
+                if Calendar.current.date(byAdding: .day, value: 1, to: Date()).map({
+                    Calendar.current.component(.day, from: $0) == 1
+                }) == true {
+                    try await tap(kk ? "Келесі ай" : "Следующий месяц")
+                    day = 1
+                }
+                let query = """
+                    [...document.querySelectorAll('flt-semantics[role=button]')].find(e =>
+                      (e.getAttribute('aria-label') || e.textContent || '').trim() === '\(day)')
+                    """
+                try await waitFor("!!(\(query))", "date \(day)")
+                _ = try await js("(\(query)).click()")
+                try await tap(kk ? "Көбейту" : "Увеличить")
+                try await snapshot("date-selected")
+                try await back(to: kk ? "Не кіреді" : "Что входит")
+                try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")
+                return
+            }
             if mode == "package-prices" {
                 try await verify("38 430 ₸")
                 try await verify("55 930 ₸")

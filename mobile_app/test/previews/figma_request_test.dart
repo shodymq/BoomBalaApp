@@ -10,9 +10,11 @@ import 'package:star_kids_mobile/features/account_deletion/presentation/account_
 import 'package:star_kids_mobile/features/branches/presentation/controllers/selected_branch_controller.dart';
 import 'package:star_kids_mobile/features/children/presentation/controllers/children_controller.dart';
 import 'package:star_kids_mobile/features/requests/presentation/pages/request_page.dart';
+import 'package:star_kids_mobile/features/requests/presentation/pages/figma_request_form.dart';
 import 'package:star_kids_mobile/features/requests/presentation/models/request_page_args.dart';
 
 import 'local_demo_fixture.dart';
+import 'local_birthday_fixture.dart';
 import 'local_profile_fixture.dart';
 
 void main() {
@@ -107,6 +109,51 @@ void main() {
     expect(requests.items, hasLength(1));
     expect(requests.items.single.guestCount, 11);
     expect(requests.items.single.requestedDate, isNotNull);
+  });
+  testWidgets('narrow calendar keeps package, date and guest count',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    final branches = LocalBranchRepository();
+    final selected = SelectedBranchController(
+        localStorage: LocalDemoStorage(), branchRepository: branches);
+    await selected.selectBranch(demoBranch.id, selectedBranch: demoBranch);
+    final children = ChildrenController(repository: LocalChildrenRepository());
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      selected.dispose();
+      children.dispose();
+    });
+    final requests = LocalRequests();
+    final date =
+        DateUtils.dateOnly(DateTime.now().add(const Duration(days: 7)));
+    await tester.pumpWidget(_captureApp(RequestPage(
+      args: RequestPageArgs(
+          initialPackage: previewPackages[1], initialPreferredDate: date),
+      data: RequestPageData(
+          branches: branches,
+          selectedBranch: selected,
+          children: children,
+          packages: LocalPackageRepository(),
+          birthdays: requests,
+          contacts: requests),
+    )));
+    await tester.pumpAndSettle();
+    final form = tester.widget<FigmaBirthdayRequestForm>(
+        find.byType(FigmaBirthdayRequestForm));
+    final guests = int.parse(form.controller.guestCountController.text);
+    await tester.ensureVisible(find.bySemanticsLabel('Увеличить'));
+    await tester.tap(find.bySemanticsLabel('Увеличить'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel('Следующий месяц'));
+    await tester.tap(find.bySemanticsLabel('Следующий месяц'));
+    await tester.pumpAndSettle();
+    expect(form.controller.desiredDate, date);
+    expect(form.controller.selectedPackageId, 'preview-star');
+    expect(int.parse(form.controller.guestCountController.text), guests + 1);
+    expect(requests.items, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }
 

@@ -144,21 +144,25 @@ class _DateGuestsState extends State<_DateGuests> {
               label: AppL10n.of(context).t('Предыдущий месяц', 'Алдыңғы ай'),
               color: monthButtonColor,
               icon: '‹',
+              diameter: 34,
+              shadow: true,
               onTap: first.isAfter(DateTime(today.year, today.month))
                   ? () => move(-1)
                   : null,
             ),
-            const SizedBox(width: 8),
             _DateControl(
               label: AppL10n.of(context).t('Следующий месяц', 'Келесі ай'),
               color: monthButtonColor,
               icon: '›',
+              diameter: 34,
+              shadow: true,
               onTap: DateTime(month.year, month.month + 1).isBefore(last)
                   ? () => move(1)
                   : null,
             ),
           ],
         ),
+        const SizedBox(height: 2),
         Row(
           children: [
             for (final day in weekdays)
@@ -171,7 +175,7 @@ class _DateGuestsState extends State<_DateGuests> {
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -179,7 +183,7 @@ class _DateGuestsState extends State<_DateGuests> {
             crossAxisCount: 7,
             mainAxisSpacing: 4,
             crossAxisSpacing: 4,
-            childAspectRatio: 0.93,
+            mainAxisExtent: 48,
           ),
           itemCount: offset + days,
           itemBuilder: (context, index) {
@@ -194,16 +198,34 @@ class _DateGuestsState extends State<_DateGuests> {
                 onTap:
                     available ? () => controller.updateDesiredDate(date) : null,
                 child: Container(
-                  alignment: Alignment.center,
+                  alignment: Alignment.topCenter,
+                  padding: const EdgeInsets.only(top: 4),
                   decoration: BoxDecoration(
                     color: selected
-                        ? figmaPurple
+                        ? null
                         : available
                             ? figmaSurface(context)
                             : Colors.transparent,
+                    gradient: selected
+                        ? const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xff8a3cff), Color(0xff5a1fc8)],
+                          )
+                        : null,
                     borderRadius: BorderRadius.circular(14),
                     border: !selected && DateUtils.isSameDay(date, today)
-                        ? Border.all(color: figmaPurple, width: 1.5)
+                        ? Border.all(color: const Color(0xff8a3cff), width: 1.5)
+                        : null,
+                    boxShadow: selected
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x59481b94),
+                              offset: Offset(0, 6),
+                              blurRadius: 12,
+                              spreadRadius: -2,
+                            ),
+                          ]
                         : null,
                   ),
                   child: Text('${date.day}',
@@ -222,12 +244,21 @@ class _DateGuestsState extends State<_DateGuests> {
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 80),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: figmaSurface(context),
             borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x17481b94),
+                offset: Offset(0, 6),
+                blurRadius: 16,
+                spreadRadius: -2,
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -240,20 +271,33 @@ class _DateGuestsState extends State<_DateGuests> {
                 label: AppL10n.of(context).t('Уменьшить', 'Азайту'),
                 color: figmaIsDark(context)
                     ? figmaDarkBackground
-                    : const Color(0xffebe3fa),
+                    : const Color(0xfff1eaff),
                 icon: '−',
+                diameter: 40,
                 onTap: guests > 1 ? () => changeGuests(-1) : null,
               ),
-              const SizedBox(width: 12),
-              Text('$guests',
-                  style: figmaText(24, 30,
-                      figmaIsDark(context) ? figmaDarkHeading : figmaPurple)),
-              const SizedBox(width: 12),
+              SizedBox(
+                width: 44,
+                child: Text('$guests',
+                    textAlign: TextAlign.center,
+                    style: figmaText(
+                        28,
+                        34,
+                        figmaIsDark(context)
+                            ? figmaDarkHeading
+                            : const Color(0xff481b94))),
+              ),
               _DateControl(
                 label: AppL10n.of(context).t('Увеличить', 'Көбейту'),
                 color: figmaPurple,
                 icon: '+',
                 foreground: Colors.white,
+                diameter: 40,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff8a3cff), Color(0xff5a1fc8)],
+                ),
                 onTap: guests < 30 ? () => changeGuests(1) : null,
               ),
             ],
@@ -271,6 +315,9 @@ class _DateControl extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.foreground,
+    this.diameter = 34,
+    this.gradient,
+    this.shadow = false,
   });
 
   final String label;
@@ -278,6 +325,9 @@ class _DateControl extends StatelessWidget {
   final String icon;
   final VoidCallback? onTap;
   final Color? foreground;
+  final double diameter;
+  final Gradient? gradient;
+  final bool shadow;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -292,18 +342,31 @@ class _DateControl extends StatelessWidget {
             height: 44,
             child: Center(
               child: Container(
-                width: 34,
-                height: 34,
+                width: diameter,
+                height: diameter,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: gradient == null ? color : null,
+                  gradient: gradient,
+                  shape: BoxShape.circle,
+                  boxShadow: shadow
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x1a481b94),
+                            offset: Offset(0, 3),
+                            blurRadius: 8,
+                          ),
+                        ]
+                      : null,
+                ),
                 child: Text(icon,
                     style: figmaText(
-                        22,
-                        26,
+                        diameter == 40 ? 24 : 20,
+                        diameter == 40 ? 30 : 26,
                         foreground ??
                             (figmaIsDark(context)
                                 ? figmaDarkHeading
-                                : figmaPurple))),
+                                : const Color(0xff481b94)))),
               ),
             ),
           ),
