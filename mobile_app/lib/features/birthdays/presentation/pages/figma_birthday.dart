@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/figma/figma_screen.dart';
 import '../../../../core/l10n/app_l10n.dart';
@@ -417,11 +416,13 @@ class FigmaBirthdayDetail extends StatelessWidget {
                                 width: 40,
                                 height: 44,
                                 child: Center(
-                                    child: SvgPicture.asset(
-                                        'assets/images/figma_back.svg',
-                                        width: 24,
-                                        height: 24,
-                                        excludeFromSemantics: true)),
+                                    child: ExcludeSemantics(
+                                  child: Transform.translate(
+                                    offset: const Offset(0, 3),
+                                    child: Text('‹',
+                                        style: figmaText(32, 36, Colors.white)),
+                                  ),
+                                )),
                               ),
                             ),
                           ),
@@ -430,7 +431,8 @@ class FigmaBirthdayDetail extends StatelessWidget {
                           top: 56 + top,
                           left: 56,
                           child: Text(AppL10n.of(context).t('Пакет', 'Пакет'),
-                              style: figmaText(22, 28, Colors.white)),
+                              style:
+                                  figmaText(22, 28, Colors.white, weight: 600)),
                         ),
                       ],
                     ),

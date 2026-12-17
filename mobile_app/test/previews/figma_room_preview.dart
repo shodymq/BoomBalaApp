@@ -79,10 +79,11 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                       ? AppL10n.of(context)
                           .t('Комната для праздника', 'Мереке бөлмесі')
                       : AppL10n.of(context).t('Комнаты', 'Бөлмелер'),
-                  style: figmaText(20, 26, figmaColor(context, figmaInk))),
+                  style: figmaText(widget.detail ? 22 : 20,
+                      widget.detail ? 28 : 26, figmaColor(context, figmaInk))),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: widget.detail ? 12 : 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
@@ -100,10 +101,11 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                       height: widget.detail ? 128 : 104,
                       decoration: BoxDecoration(
                         color: figmaSurface(context),
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius:
+                            BorderRadius.circular(widget.detail ? 24 : 22),
                         border: widget.detail && room == _selected
                             ? Border.all(
-                                color: const Color(0xff8a3cff), width: 2)
+                                color: const Color(0xff8a3cff), width: 2.5)
                             : null,
                         boxShadow: const [
                           BoxShadow(
@@ -114,23 +116,40 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                         ],
                       ),
                       child: Stack(children: [
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _art(room, widget.detail ? 76 : 56),
-                            const SizedBox(height: 6),
-                            Text(room.name,
+                        if (widget.detail) ...[
+                          Positioned(
+                            top: room == previewRooms.first ? 3 : 8,
+                            left: room == previewRooms.first ? 5 : 10,
+                            child: _art(room, 80),
+                          ),
+                          Positioned(
+                            top: room == previewRooms.first ? 89 : 94,
+                            left: 0,
+                            right: 0,
+                            child: Text(room.name,
+                                textAlign: TextAlign.center,
                                 style: figmaText(
-                                    12, 16, figmaColor(context, figmaInk),
+                                    13, 18, figmaColor(context, figmaInk),
                                     weight: 700, nunito: true)),
-                          ],
-                        ),
+                          ),
+                        ] else
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _art(room, 56),
+                              const SizedBox(height: 6),
+                              Text(room.name,
+                                  style: figmaText(
+                                      12, 16, figmaColor(context, figmaInk),
+                                      weight: 700, nunito: true)),
+                            ],
+                          ),
                         if (widget.detail && room == _selected)
                           const Positioned(
-                            top: 2,
-                            right: 2,
+                            top: 1,
+                            right: 4.5,
                             child: CircleAvatar(
-                                radius: 10,
+                                radius: 12,
                                 backgroundColor: Color(0xff8a3cff),
                                 child: Icon(Icons.check,
                                     size: 14, color: Colors.white)),
@@ -139,7 +158,7 @@ class _PreviewRoomSectionState extends State<PreviewRoomSection> {
                     ),
                   ),
                 ),
-                SizedBox(width: widget.detail ? 12 : 8),
+                SizedBox(width: widget.detail ? 10 : 8),
               ],
             ]),
           ),
