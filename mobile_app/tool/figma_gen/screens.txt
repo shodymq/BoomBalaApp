@@ -1,0 +1,23 @@
+# slug ClassName [flags]   (dumps/<slug>.json must exist)
+saved FigmaGenSaved
+language FigmaGenLanguage
+welcome FigmaGenWelcome
+sms FigmaGenSms
+restore FigmaGenRestore
+success FigmaGenSuccess
+waotp FigmaGenWaOtp
+qr FigmaGenQr
+ticketdetail FigmaGenTicketDetail
+onb1 FigmaGenOnb1
+onb2 FigmaGenOnb2
+onb3 FigmaGenOnb3
+passes FigmaGenPasses
+passdetail FigmaGenPassDetail
+purchased FigmaGenPurchased
+request FigmaGenRequest
+whatsapp FigmaGenWhatsapp
+weekend FigmaGenWeekend
+packageselected FigmaGenPackageSelected
+calculator FigmaGenCalculator
+emptytickets FigmaGenEmptyTickets
+autherror FigmaGenAuthError
