@@ -1,3 +1,4 @@
+import '../../../../core/figma/figma_entries.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/config/app_environment.dart';
@@ -205,6 +206,23 @@ class FigmaContactsView extends StatelessWidget {
               subtitle: l.t(
                   'Адрес и правила посещения', 'Мекенжай және келу ережелері'),
               onTap: onDetails),
+          if (FigmaEntries.maybeOf(context)?.onFaq != null)
+            FigmaRow(
+                title: l.t('Вопросы и ответы', 'Сұрақтар мен жауаптар'),
+                subtitle: l.t('Цены, правила, как добраться',
+                    'Бағалар, ережелер, қалай жету'),
+                onTap: FigmaEntries.maybeOf(context)!.onFaq),
+          if (FigmaEntries.maybeOf(context)?.onAttractions != null)
+            FigmaRow(
+                title: l.t('Аттракционы', 'Аттракциондар'),
+                subtitle: l.t('Ограничения по росту и возрасту',
+                    'Бой мен жас шектеулері'),
+                onTap: FigmaEntries.maybeOf(context)!.onAttractions),
+          if (FigmaEntries.maybeOf(context)?.onMenu != null)
+            FigmaRow(
+                title: l.t('Меню кафе', 'Кафе мәзірі'),
+                subtitle: l.t('Категории и цены', 'Санаттар мен бағалар'),
+                onTap: FigmaEntries.maybeOf(context)!.onMenu),
           if (onMap != null)
             FigmaRow(
                 title: l.t('Построить маршрут', 'Бағыт құру'),

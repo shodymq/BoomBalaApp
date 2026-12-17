@@ -259,6 +259,29 @@ void main() {
     await tester.tap(find.text('Продолжить бронирование'));
     await tester.pumpAndSettle();
     expect(find.text('Дата и гости'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Entry points into the Figma-generated info screens.
+    await tester.ensureVisible(find.text('Аттракционы'));
+    await tester.tap(find.text('Аттракционы'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ограничения указаны'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Меню кафе'));
+    await tester.tap(find.text('Меню кафе'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вторые блюда'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Профиль').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Мои заявки').first);
+    await tester.tap(find.text('Мои заявки').first);
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('не подтверждённое бронирование'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,3 +1,4 @@
+import '../../../../core/figma/figma_entries.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -394,6 +395,7 @@ class _HomePageState extends State<HomePage> {
                                   onTap: widget.onOpenBonuses ?? () {},
                                 ),
                             ];
+                            final entries = FigmaEntries.maybeOf(context);
                             final extras = <Widget>[
                               _HomeCard(
                                 label: l.t('Акции', 'Акциялар'),
@@ -414,6 +416,31 @@ class _HomePageState extends State<HomePage> {
                                 blob: 'assets/images/figma_home_blob_bonus.svg',
                                 onTap: _openFamily,
                               ),
+                              if (entries?.onAttractions != null)
+                                _HomeCard(
+                                  label: l.t('Аттракционы', 'Аттракциондар'),
+                                  image: 'assets/images/gen/8e8b3fb17ad1.png',
+                                  blob:
+                                      'assets/images/figma_home_blob_ticket.svg',
+                                  onTap: entries!.onAttractions!,
+                                ),
+                              if (entries?.onMenu != null)
+                                _HomeCard(
+                                  label: l.t('Меню кафе', 'Кафе мәзірі'),
+                                  image: 'assets/images/gen/a848a8f604c6.png',
+                                  blob:
+                                      'assets/images/figma_home_blob_bonus.svg',
+                                  onTap: entries!.onMenu!,
+                                ),
+                              if (entries?.onFaq != null)
+                                _HomeCard(
+                                  label: l.t('Вопросы', 'Сұрақтар'),
+                                  image:
+                                      'assets/images/figma_profile_support.png',
+                                  blob:
+                                      'assets/images/figma_home_blob_cake.svg',
+                                  onTap: entries!.onFaq!,
+                                ),
                             ];
                             if (!figmaTiles) cards.insertAll(2, [extras.first]);
                             final rest =

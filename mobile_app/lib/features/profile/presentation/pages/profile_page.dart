@@ -1,3 +1,4 @@
+import '../../../../core/figma/figma_entries.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -416,12 +417,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   title: l.language,
                   subtitle:
                       _settingsController.locale == 'ru' ? l.langRu : l.langKk,
-                  onTap: () => _showLanguagePicker(page)),
+                  onTap: FigmaEntries.maybeOf(page)?.onLanguageTheme ??
+                      () => _showLanguagePicker(page)),
               FigmaRow(
                   title: l.theme,
                   subtitle:
                       _settingsController.isDark ? l.themeDark : l.themeLight,
-                  onTap: () => _showThemePicker(page)),
+                  onTap: FigmaEntries.maybeOf(page)?.onLanguageTheme ??
+                      () => _showThemePicker(page)),
               if (AppEnvironment.firebaseEnabled)
                 FigmaRow(
                     title: l.pushNotifications,
@@ -453,7 +456,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: _handleOpenBranchSelection),
               FigmaRow(
                   title: l.t('Мои заявки', 'Менің өтінімдерім'),
-                  onTap: _handleOpenAllRequests),
+                  onTap: FigmaEntries.maybeOf(page)?.onRequests ??
+                      _handleOpenAllRequests),
+              if (FigmaEntries.maybeOf(page)?.onDocuments != null)
+                FigmaRow(
+                    title: l.t('Документы', 'Құжаттар'),
+                    subtitle: l.t('Политика конфиденциальности и правила',
+                        'Құпиялылық саясаты және ережелер'),
+                    onTap: FigmaEntries.maybeOf(page)!.onDocuments),
               TextButton(
                 key: const ValueKey('profile-delete-account'),
                 style: TextButton.styleFrom(
@@ -577,6 +587,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   image: 'assets/images/figma_profile_support.png',
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.contacts)),
+              if (FigmaEntries.maybeOf(context)?.onRequests != null)
+                FigmaRow(
+                    title: l.t('Мои заявки', 'Менің өтінімдерім'),
+                    subtitle: l.t(
+                        'Статус заявок на праздник', 'Мерекеге өтінімдер күйі'),
+                    onTap: FigmaEntries.maybeOf(context)!.onRequests),
               FigmaRow(
                   title: l.t('Выйти из аккаунта', 'Аккаунттан шығу'),
                   onTap: _handleLogout),

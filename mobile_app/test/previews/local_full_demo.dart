@@ -16,6 +16,7 @@ import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
+import 'package:star_kids_mobile/core/figma/figma_entries.dart';
 import 'package:star_kids_mobile/core/figma/figma_gen.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_mask.dart';
 import 'package:star_kids_mobile/features/figma_gen/screens/index.dart';
@@ -702,13 +703,20 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               fontFamily: 'AuthRubik',
               brightness: _settings.isDark ? Brightness.dark : Brightness.light,
             ),
-            builder: (context, child) => SKTheme(
-              colors: _settings.isDark
-                  ? SKColorScheme.dark()
-                  : SKColorScheme.light(),
-              dark: _settings.isDark,
-              child: child!,
-            ),
+            builder: (context, child) => FigmaEntries(
+                onRequests: () => _go('/gen/requests'),
+                onFaq: () => _go('/gen/faq'),
+                onAttractions: () => _go('/gen/attractions'),
+                onMenu: () => _go('/gen/menu'),
+                onDocuments: () => _go('/gen/legal'),
+                onLanguageTheme: () => _go('/gen/langtheme'),
+                child: SKTheme(
+                  colors: _settings.isDark
+                      ? SKColorScheme.dark()
+                      : SKColorScheme.light(),
+                  dark: _settings.isDark,
+                  child: child!,
+                )),
             onGenerateRoute: _route,
             home: (_firstRun && Uri.base.queryParameters['view'] == null)
                 ? _gen('onb1')
