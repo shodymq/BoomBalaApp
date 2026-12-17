@@ -128,25 +128,26 @@ class _HomePageState extends State<HomePage> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(l.t('Привет,', 'Сәлем,'),
-                                        style: figmaText(14, 20, Colors.white70,
+                                        style: figmaText(14, 18, Colors.white70,
                                             weight: 600, nunito: true)),
                                     Text(
                                       name == null || name.isEmpty
                                           ? l.t('Пользователь', 'Пайдаланушы')
                                           : name,
-                                      style: figmaText(24, 30, Colors.white),
+                                      style: figmaText(24, 28, Colors.white),
                                     ),
                                   ],
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.only(top: 2),
+                                padding: const EdgeInsets.only(top: 4),
                                 child: Semantics(
                                   button: true,
                                   label: l.t('Уведомления', 'Хабарландырулар'),
@@ -230,7 +231,7 @@ class _HomePageState extends State<HomePage> {
                                     Color(0xffffb300)
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(26),
                                 boxShadow: const [
                                   BoxShadow(
                                     color: Color(0x593a1380),
@@ -241,7 +242,7 @@ class _HomePageState extends State<HomePage> {
                                 ],
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(26),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 24, vertical: 8),
@@ -280,9 +281,9 @@ class _HomePageState extends State<HomePage> {
                                             18
                                     ? 3
                                     : 2;
-                            final width =
-                                (constraints.maxWidth - (columns - 1) * 12) /
-                                    columns;
+                            final width = (constraints.maxWidth -
+                                    (columns - 1) * (columns == 3 ? 11 : 12)) /
+                                columns;
                             final cards = [
                               _HomeCard(
                                 label: l.t('Цены на вход', 'Кіру бағалары'),
@@ -312,7 +313,7 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ];
                             return Wrap(
-                              spacing: 12,
+                              spacing: columns == 3 ? 11 : 12,
                               runSpacing: 12,
                               children: [
                                 for (final card in cards)
@@ -373,8 +374,11 @@ class _HomeStory extends StatelessWidget {
         maxWidth: imageSize,
         minHeight: 0,
         maxHeight: imageSize,
-        child: Image.asset(image,
-            width: imageSize, height: imageSize, excludeFromSemantics: true),
+        child: Transform.translate(
+          offset: Offset(0, imageSize > 100 ? 2 : 4),
+          child: Image.asset(image,
+              width: imageSize, height: imageSize, excludeFromSemantics: true),
+        ),
       ),
     );
     if (onTap == null) return story;
@@ -433,7 +437,7 @@ class _HomeCard extends StatelessWidget {
                       width: 96, height: 96, excludeFromSemantics: true),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(12, 12, 12,
+                  padding: EdgeInsets.fromLTRB(14, 14, 14,
                       MediaQuery.textScalerOf(context).scale(16) > 20 ? 72 : 0),
                   child: label.contains(' ')
                       ? title
