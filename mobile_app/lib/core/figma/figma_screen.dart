@@ -49,6 +49,7 @@ class FigmaScreen extends StatelessWidget {
     this.backgroundColor,
     this.onBack,
     this.footer,
+    this.headerBottom,
   });
 
   final String title;
@@ -56,6 +57,7 @@ class FigmaScreen extends StatelessWidget {
   final Color? backgroundColor;
   final VoidCallback? onBack;
   final Widget? footer;
+  final Widget? headerBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -67,64 +69,78 @@ class FigmaScreen extends StatelessWidget {
             (figmaIsDark(context) ? figmaDarkBackground : figmaBackground),
         body: Column(
           children: [
-            AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle.light,
-              child: Container(
-                height: 118 + top,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xff8a3cff), Color(0xff5a1fc8)],
-                  ),
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(32),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x403a1380),
-                      offset: Offset(0, 6),
-                      blurRadius: 16,
-                      spreadRadius: -4,
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    if (onBack != null)
-                      Positioned(
-                        top: 40 + top,
-                        left: 8,
-                        child: Semantics(
-                          button: true,
-                          label: 'Назад',
-                          child: GestureDetector(
-                            onTap: onBack,
-                            child: SizedBox(
-                              width: 40,
-                              height: 44,
-                              child: Center(
-                                child: SvgPicture.asset(
-                                    'assets/images/figma_back.svg',
-                                    width: 24,
-                                    height: 24,
-                                    excludeFromSemantics: true),
+            Stack(
+              children: [
+                Column(children: [
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle.light,
+                    child: Container(
+                      height: 118 + top,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xff8a3cff), Color(0xff5a1fc8)],
+                        ),
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(32),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x403a1380),
+                            offset: Offset(0, 6),
+                            blurRadius: 16,
+                            spreadRadius: -4,
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        children: [
+                          if (onBack != null)
+                            Positioned(
+                              top: 40 + top,
+                              left: 8,
+                              child: Semantics(
+                                button: true,
+                                label: 'Назад',
+                                child: GestureDetector(
+                                  onTap: onBack,
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 44,
+                                    child: Center(
+                                      child: SvgPicture.asset(
+                                          'assets/images/figma_back.svg',
+                                          width: 24,
+                                          height: 24,
+                                          excludeFromSemantics: true),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
+                          Positioned(
+                            top: 54 + top,
+                            left: onBack == null ? 24 : 56,
+                            right: 16,
+                            child: Text(title,
+                                style: figmaText(onBack == null ? 28 : 22,
+                                    onBack == null ? 34 : 28, Colors.white)),
                           ),
-                        ),
+                        ],
                       ),
-                    Positioned(
-                      top: 54 + top,
-                      left: onBack == null ? 24 : 56,
-                      right: 16,
-                      child: Text(title,
-                          style: figmaText(onBack == null ? 28 : 22,
-                              onBack == null ? 34 : 28, Colors.white)),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                  if (headerBottom != null) const SizedBox(height: 30),
+                ]),
+                if (headerBottom != null)
+                  Positioned(
+                    top: 108 + top,
+                    left: 24,
+                    right: 24,
+                    child: headerBottom!,
+                  ),
+              ],
             ),
             Expanded(child: body),
           ],

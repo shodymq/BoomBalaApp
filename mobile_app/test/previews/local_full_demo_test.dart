@@ -189,6 +189,36 @@ void main() {
       expect(find.text('Алима'), findsOneWidget);
     }
 
+    await tester.ensureVisible(find.text('Сравнить пакеты'));
+    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('STAR PARTY'));
+    await tester.pumpAndSettle();
+    for (final label in ['38 430 ₸', '55 930 ₸', '80 430 ₸']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.text('Выходные'));
+    await tester.pumpAndSettle();
+    for (final label in ['54 900 ₸', '79 900 ₸', '114 900 ₸']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('Продолжить со STAR'), findsOneWidget);
+    await tester.tap(find.text('Продолжить со STAR'));
+    await tester.pumpAndSettle();
+    final selectedForm = tester.widget<FigmaBirthdayRequestForm>(
+        find.byType(FigmaBirthdayRequestForm));
+    expect(selectedForm.selectedPackage?.id, 'preview-star');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Будни'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
     for (final fromOverview in [true, false]) {
       await tester.ensureVisible(find.text('Сравнить пакеты'));
       await tester.tap(find.text('Сравнить пакеты'));

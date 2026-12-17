@@ -45,6 +45,7 @@ import 'figma_auth_reference.dart';
 import 'figma_room_preview.dart';
 import 'local_auth_fixture.dart';
 import 'local_birthday_fixture.dart';
+import 'local_package_comparison.dart';
 import 'local_demo_fixture.dart';
 import 'local_discovery_fixture.dart';
 import 'local_profile_fixture.dart';
@@ -333,7 +334,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               onPackages: () => _go('/local/packages'),
               onPackage: (package) => _go('/local/packages', package));
         case '/local/packages':
-          return FigmaBirthdayPackages(
+          return LocalPackageComparison(
               packages: previewPackages,
               initialId: (args as BirthdayPackage?)?.id,
               onBack: back,

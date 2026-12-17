@@ -234,6 +234,9 @@ class FigmaBirthdayPackages extends StatefulWidget {
     required this.onDetails,
     required this.onContinue,
     this.initialId,
+    this.headerBottom,
+    this.displayPrice,
+    this.priceNote,
   });
 
   final List<BirthdayPackage> packages;
@@ -241,6 +244,9 @@ class FigmaBirthdayPackages extends StatefulWidget {
   final ValueChanged<BirthdayPackage> onDetails;
   final ValueChanged<BirthdayPackage>? onContinue;
   final String? initialId;
+  final Widget? headerBottom;
+  final String Function(BirthdayPackage)? displayPrice;
+  final String? priceNote;
 
   @override
   State<FigmaBirthdayPackages> createState() => _FigmaBirthdayPackagesState();
@@ -259,6 +265,7 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
     return FigmaScreen(
       title: AppL10n.of(context).t('Выберите пакет', 'Пакетті таңдаңыз'),
       onBack: widget.onBack,
+      headerBottom: widget.headerBottom,
       footer: selected == null || widget.onContinue == null
           ? null
           : FigmaFooter(
@@ -268,7 +275,8 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                   '${selected.name} пакетімен жалғастыру'),
               onPressed: () => widget.onContinue!(selected)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        padding: EdgeInsets.fromLTRB(
+            24, widget.headerBottom == null ? 24 : 17, 24, 24),
         children: [
           for (final package in packages) ...[
             Semantics(
@@ -296,7 +304,9 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                                     14, 20, figmaColor(context, figmaMuted),
                                     weight: 500, nunito: true)),
                             const SizedBox(height: 8),
-                            Text(package.priceLabel,
+                            Text(
+                                widget.displayPrice?.call(package) ??
+                                    package.priceLabel,
                                 style: figmaText(
                                     26,
                                     30,
@@ -333,6 +343,10 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
             ),
             const SizedBox(height: 14),
           ],
+          if (packages.isNotEmpty && widget.priceNote != null)
+            Text(widget.priceNote!,
+                style: figmaText(14, 20, figmaColor(context, figmaMuted),
+                    weight: 500, nunito: true)),
           if (packages.isEmpty)
             Text(
                 AppL10n.of(context).t('Пакеты пока не опубликованы.',

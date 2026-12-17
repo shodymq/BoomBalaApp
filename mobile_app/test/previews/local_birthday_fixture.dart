@@ -1,10 +1,20 @@
 import 'package:star_kids_mobile/features/birthdays/domain/birthday_package.dart';
 
-const previewPackages = [
+// Checked 2026-12-17 against boombala.kz/birthdays and /kk/birthdays.
+const previewPackagePrices = {
+  'preview-happy': (weekday: 38430, weekend: 54900),
+  'preview-star': (weekday: 55930, weekend: 79900),
+  'preview-boom': (weekday: 80430, weekend: 114900),
+};
+
+String previewTenge(int amount) =>
+    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸';
+
+final previewPackages = [
   BirthdayPackage(
     id: 'preview-happy',
     name: 'HAPPY PARTY',
-    priceLabel: '38 430 ₸',
+    priceLabel: previewTenge(previewPackagePrices['preview-happy']!.weekday),
     guestLabel: '6 детей · 1 час',
     description: 'Для небольшой компании',
     highlights: ['Комната 4 ч', 'Анимация', 'Поздравление', 'Шоу', 'Шарики'],
@@ -13,10 +23,11 @@ const previewPackages = [
   BirthdayPackage(
     id: 'preview-star',
     name: 'STAR PARTY',
-    priceLabel: '55 930 ₸',
+    priceLabel: previewTenge(previewPackagePrices['preview-star']!.weekday),
     priceDetails: (
-      weekend: '79 900 ₸',
-      savings: '−23 970 ₸',
+      weekend: previewTenge(previewPackagePrices['preview-star']!.weekend),
+      savings:
+          '−${previewTenge(previewPackagePrices['preview-star']!.weekend - previewPackagePrices['preview-star']!.weekday)}',
       discountPercent: 30
     ),
     guestLabel: '7 детей · 1,5 часа',
@@ -40,7 +51,7 @@ const previewPackages = [
   BirthdayPackage(
     id: 'preview-boom',
     name: 'BOOM BALA PARTY',
-    priceLabel: '80 430 ₸',
+    priceLabel: previewTenge(previewPackagePrices['preview-boom']!.weekday),
     guestLabel: '10 детей · 2,5 часа',
     description: 'Большой праздник',
     highlights: [

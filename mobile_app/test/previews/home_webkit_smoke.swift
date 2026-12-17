@@ -188,8 +188,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "star" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "star" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
+        if mode != "full" && mode != "party" && mode != "star" && mode != "package-prices" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "star" || mode == "package-prices" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -374,12 +374,31 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
-        if mode == "party" || mode == "star" {
+        if mode == "party" || mode == "star" || mode == "package-prices" {
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await snapshot("birthdays")
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify("HAPPY PARTY")
+            if mode == "package-prices" {
+                try await verify("38 430 ₸")
+                try await verify("55 930 ₸")
+                try await verify("80 430 ₸")
+                try await tap("STAR PARTY")
+                try await snapshot("weekdays")
+                try await tap(kk ? "Демалыс күндері" : "Выходные")
+                try await verify("54 900 ₸")
+                try await verify("79 900 ₸")
+                try await verify("114 900 ₸")
+                try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить со STAR")
+                try await snapshot("weekends")
+                try await tap(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить со STAR")
+                try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
+                try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")
+                try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить со STAR")
+                try await back(to: kk ? "Мерекелер" : "Праздники")
+                return
+            }
             try await tap("STAR PARTY")
             try await verify(kk ? "STAR PARTY пакетімен жалғастыру" : "Продолжить со STAR")
             try await snapshot("packages")
