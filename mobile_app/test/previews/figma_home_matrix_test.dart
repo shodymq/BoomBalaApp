@@ -83,21 +83,23 @@ void main() {
           }
           final labels = language == 'kk'
               ? [
-                  'Пакеттерді салыстыру',
-                  'Кіру бағалары',
+                  'Бағалар және касса',
+                  'Билеттер',
+                  'Мерекелер',
                   'Бөлімшелер',
                   'Акциялар',
                   'Отбасы'
                 ]
               : [
-                  'Сравнить пакеты',
-                  'Цены на вход',
+                  'Цены и касса',
+                  'Билеты',
+                  'Праздники',
                   'Филиалы',
                   'Акции',
                   'Семья'
                 ];
           for (final label in labels) {
-            await tester.ensureVisible(find.text(label));
+            await tester.ensureVisible(find.text(label).first);
             expect(find.text(label), findsWidgets);
           }
           expect(tester.takeException(), isNull);

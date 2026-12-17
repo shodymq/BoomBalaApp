@@ -46,7 +46,7 @@ void main() {
     await tester
         .pumpWidget(buildTestApp(child: HomePage(profileController: profile)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Билеты'));
+    await tester.tap(find.text('Билеты').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Открыть билет'));
     await tester.tap(find.text('Открыть билет'));

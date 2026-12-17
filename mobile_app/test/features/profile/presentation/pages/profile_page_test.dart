@@ -122,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Главная'));
       await tester.pumpAndSettle();
-      expect(find.text('Сравнить пакеты'), findsOneWidget);
+      expect(find.text('Цены и касса'), findsOneWidget);
     });
 
     testWidgets('success state opens personal data and settings',

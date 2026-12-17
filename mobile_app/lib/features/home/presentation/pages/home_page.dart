@@ -12,6 +12,7 @@ import '../../../children/presentation/controllers/children_controller.dart';
 import '../../../profile/presentation/controllers/profile_controller.dart';
 import '../../../profile/presentation/pages/figma_family.dart';
 import '../../../tickets/presentation/sheets/ticket_prices_sheet.dart';
+import '../../../tickets/presentation/ticket_sales.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -85,9 +86,9 @@ class _HomePageState extends State<HomePage> {
     final dark = figmaIsDark(context);
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
     final compareText = Text(
-      l.t('Сравнить пакеты', 'Пакеттерді салыстыру'),
+      TicketSales.ctaLabel(context),
       maxLines: largeText ? null : 1,
-      style: figmaText(22, 28, const Color(0xff2a0c63)),
+      style: figmaText(24, 28, Colors.white),
     );
     final top =
         (MediaQuery.paddingOf(context).top - 44).clamp(0.0, double.infinity);
@@ -219,7 +220,7 @@ class _HomePageState extends State<HomePage> {
                         Semantics(
                           button: true,
                           child: GestureDetector(
-                            onTap: () => _open(AppRoutes.birthdays),
+                            onTap: _openPrices,
                             child: Container(
                               constraints: const BoxConstraints(minHeight: 76),
                               decoration: BoxDecoration(
@@ -227,8 +228,8 @@ class _HomePageState extends State<HomePage> {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    Color(0xffffe066),
-                                    Color(0xffffb300)
+                                    Color(0xff8a3cff),
+                                    Color(0xff5a1fc8)
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(26),
@@ -243,28 +244,42 @@ class _HomePageState extends State<HomePage> {
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(26),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 8),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: largeText
-                                            ? compareText
-                                            : FittedBox(
-                                                fit: BoxFit.scaleDown,
-                                                alignment: Alignment.centerLeft,
-                                                child: compareText,
-                                              ),
+                                child: Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 24, vertical: 8),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Padding(
+                                              padding: EdgeInsets.only(
+                                                  right: largeText ? 0 : 76),
+                                              child: largeText
+                                                  ? compareText
+                                                  : FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: compareText,
+                                                    ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      if (!largeText)
-                                        Image.asset(
-                                            'assets/images/figma_home_cake.png',
-                                            width: 68,
-                                            height: 60,
+                                    ),
+                                    if (!largeText)
+                                      Positioned(
+                                        right: 16,
+                                        top: -2,
+                                        child: Image.asset(
+                                            'assets/images/figma_home_ticket.png',
+                                            width: 84,
+                                            height: 84,
                                             excludeFromSemantics: true),
-                                    ],
-                                  ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -286,11 +301,24 @@ class _HomePageState extends State<HomePage> {
                                 columns;
                             final cards = [
                               _HomeCard(
-                                label: l.t('Цены на вход', 'Кіру бағалары'),
+                                label: l.t('Билеты', 'Билеттер'),
                                 image: 'assets/images/figma_home_ticket.png',
                                 blob:
                                     'assets/images/figma_home_blob_ticket.svg',
-                                onTap: _openPrices,
+                                onTap: () => _open(AppRoutes.tickets),
+                              ),
+                              _HomeCard(
+                                key: const ValueKey('home-birthdays'),
+                                label: l.t('Праздники', 'Мерекелер'),
+                                image: 'assets/images/figma_home_cake.png',
+                                blob: 'assets/images/figma_home_blob_cake.svg',
+                                onTap: () => _open(AppRoutes.birthdays),
+                              ),
+                              _HomeCard(
+                                label: l.t('Акции', 'Акциялар'),
+                                image: 'assets/images/figma_promo_gift.png',
+                                blob: 'assets/images/figma_home_blob_bonus.svg',
+                                onTap: () => _open(AppRoutes.promotions),
                               ),
                               _HomeCard(
                                 label: l.t('Филиалы', 'Бөлімшелер'),
@@ -298,12 +326,6 @@ class _HomePageState extends State<HomePage> {
                                     'assets/images/figma_branch_entrance.png',
                                 blob: 'assets/images/figma_home_blob_cake.svg',
                                 onTap: () => _open(AppRoutes.branchSelection),
-                              ),
-                              _HomeCard(
-                                label: l.t('Акции', 'Акциялар'),
-                                image: 'assets/images/figma_promo_gift.png',
-                                blob: 'assets/images/figma_home_blob_cake.svg',
-                                onTap: () => _open(AppRoutes.promotions),
                               ),
                               _HomeCard(
                                 label: l.t('Семья', 'Отбасы'),
@@ -393,6 +415,7 @@ class _HomeStory extends StatelessWidget {
 
 class _HomeCard extends StatelessWidget {
   const _HomeCard({
+    super.key,
     required this.label,
     required this.image,
     required this.blob,

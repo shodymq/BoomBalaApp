@@ -111,14 +111,17 @@ void main() {
     expect(find.text('Алима'), findsOneWidget);
 
     for (final item in [
-      ('Пакеттерді салыстыру', 'Мерекелер'),
-      ('Кіру бағалары', 'Кіру билеттері'),
+      ('Мерекелер', 'Мерекелер'),
+      ('Бағалар және касса', 'Кіру билеттері'),
       ('Бөлімшелер', 'Парк таңдаңыз'),
       ('Акциялар', 'Акциялар'),
       ('Отбасы', 'Менің отбасым'),
     ]) {
-      await tester.ensureVisible(find.text(item.$1).last);
-      await tester.tap(find.text(item.$1).last);
+      final target = item.$1 == 'Мерекелер'
+          ? find.byKey(const ValueKey('home-birthdays'))
+          : find.text(item.$1).last;
+      await tester.ensureVisible(target);
+      await tester.tap(target);
       await tester.pumpAndSettle();
       expect(find.text(item.$2), findsWidgets);
       await tester.binding.handlePopRoute();
@@ -175,7 +178,7 @@ void main() {
     expect(find.text('Алима'), findsOneWidget);
 
     for (final item in [
-      ('Цены на вход', 'Входные билеты'),
+      ('Цены и касса', 'Входные билеты'),
       ('Филиалы', 'Выберите парк'),
       ('Акции', 'Акции'),
       ('Семья', 'Моя семья'),
@@ -189,8 +192,8 @@ void main() {
       expect(find.text('Алима'), findsOneWidget);
     }
 
-    await tester.ensureVisible(find.text('Сравнить пакеты'));
-    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-birthdays')));
+    await tester.tap(find.byKey(const ValueKey('home-birthdays')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Сравнить пакеты'));
     await tester.pumpAndSettle();
@@ -220,8 +223,8 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final fromOverview in [true, false]) {
-      await tester.ensureVisible(find.text('Сравнить пакеты'));
-      await tester.tap(find.text('Сравнить пакеты'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-birthdays')));
+      await tester.tap(find.byKey(const ValueKey('home-birthdays')));
       await tester.pumpAndSettle();
       for (final name in ['HAPPY', 'STAR', 'BOOM BALA']) {
         if (fromOverview) {
@@ -270,8 +273,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Алима'), findsOneWidget);
     }
-    await tester.ensureVisible(find.text('Сравнить пакеты'));
-    await tester.tap(find.text('Сравнить пакеты'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-birthdays')));
+    await tester.tap(find.byKey(const ValueKey('home-birthdays')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Комнаты'));
     await tester.tap(find.text('Комнаты'));

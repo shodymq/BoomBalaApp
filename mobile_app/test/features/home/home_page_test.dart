@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Семья недоступна'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Назад'));
     await tester.pumpAndSettle();
-    expect(find.text('Сравнить пакеты'), findsOneWidget);
+    expect(find.text('Цены и касса'), findsOneWidget);
   });
 
   testWidgets('Home strip opens only prices and birthdays', (tester) async {
@@ -87,8 +87,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Пользователь'), findsOneWidget);
-      expect(find.text('Сравнить пакеты'), findsOneWidget);
-      expect(find.text('Цены на вход'), findsOneWidget);
+      expect(find.text('Цены и касса'), findsOneWidget);
+      expect(find.text('Билеты'), findsWidgets);
       if (repository is _FailedProfileRepository) {
         expect(profile.status, ProfileViewStatus.error);
       } else {
@@ -130,13 +130,13 @@ void main() {
     expect(find.text('Бонусы'), findsNothing);
 
     for (final item in [
-      ('Сравнить пакеты', AppRoutes.birthdays),
-      ('Цены на вход', 'prices'),
-      ('Филиалы', AppRoutes.branchSelection),
-      ('Акции', AppRoutes.promotions),
+      (find.byKey(const ValueKey('home-birthdays')), AppRoutes.birthdays),
+      (find.text('Цены и касса'), 'prices'),
+      (find.text('Филиалы'), AppRoutes.branchSelection),
+      (find.text('Акции'), AppRoutes.promotions),
     ]) {
-      await tester.ensureVisible(find.text(item.$1));
-      await tester.tap(find.text(item.$1));
+      await tester.ensureVisible(item.$1);
+      await tester.tap(item.$1);
       await tester.pumpAndSettle();
       expect(opened, item.$2);
       if (item.$2 != 'prices') {
@@ -150,7 +150,7 @@ void main() {
     expect(find.text('Моя семья'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Назад'));
     await tester.pumpAndSettle();
-    expect(find.text('Сравнить пакеты'), findsOneWidget);
+    expect(find.text('Цены и касса'), findsOneWidget);
   });
 }
 

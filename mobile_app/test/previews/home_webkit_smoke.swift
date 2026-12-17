@@ -329,7 +329,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await submit(kk ? "Құпиясөзбен кіру" : "Вход по паролю")
         try await snapshot("password")
         try await enter("violet comet fern 2048", x: Int(size.width / 2), y: 435)
-        try await submit(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+        try await submit(kk ? "Бағалар және касса" : "Цены и касса")
         try await snapshot("home")
         if mode == "family-system" {
             try await tap("Профиль")
@@ -377,7 +377,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Әзірге жаңалық жоқ" : "Пока ничего нового")
             try await snapshot("notifications")
             try await tap("Назад")
-            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Бағалар және касса" : "Цены и касса")
             return
         }
         if mode == "family" {
@@ -411,18 +411,18 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Әзірге жаңалық жоқ" : "Пока ничего нового")
             try await snapshot("notifications")
             try await tap("Назад")
-            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Бағалар және касса" : "Цены и касса")
             try await snapshot("home-return")
             return
         }
         if mode == "prices" {
-            try await tap(kk ? "Кіру бағалары" : "Цены на вход")
+            try await tap(kk ? "Бағалар және касса" : "Цены и касса")
             try await verify(kk ? "Кіру билеттері" : "Входные билеты")
             try await snapshot("prices")
             try await tap(kk ? "Демалыс күндері" : "Выходные")
             try await snapshot("weekend")
             try await tap("Назад")
-            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Бағалар және касса" : "Цены и касса")
             return
         }
         if mode == "tickets" {
@@ -447,14 +447,14 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Абонементтер әзірге жоқ" : "Абонементов пока нет")
             try await back(to: kk ? "Бағаларды көру" : "Посмотреть цены")
             try await tap(kk ? "Басты бет" : "Главная")
-            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Бағалар және касса" : "Цены и касса")
             return
         }
         if mode == "party" || mode == "star" || mode == "date" || mode == "calendar-review" || mode == "package-prices" {
-            try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await tapAt(kk ? "Мерекелер" : "Праздники", 0)
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await snapshot("birthdays")
-            try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await tapAt(kk ? "Мерекелер" : "Праздники", 0)
             try await verify("HAPPY PARTY")
             if mode == "date" || mode == "calendar-review" {
                 try await tapAt(kk ? "Не кіреді" : "Что входит", mode == "calendar-review" ? 0 : 1)
@@ -540,7 +540,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await tap("Назад")
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await tap(kk ? "Басты бет" : "Главная")
-            try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
+            try await verify(kk ? "Бағалар және касса" : "Цены и касса")
             return
         }
         try await tap("Профиль")
@@ -554,14 +554,14 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await tap("Главная")
         try await verify("Алима")
         try await snapshot("home-return")
-        for (label, title) in [("Цены на вход", "Входные билеты"), ("Филиалы", "Выберите парк"),
+        for (label, title) in [("Цены и касса", "Входные билеты"), ("Филиалы", "Выберите парк"),
                                ("Акции", "Акции"), ("Семья", "Моя семья")] {
             try await tap(label)
             try await verify(title)
             try await tap("Назад")
-            try await verify("Сравнить пакеты")
+            try await verify("Цены и касса")
         }
-        try await tap("Сравнить пакеты")
+        try await tapAt("Праздники", 0)
         try await verify("Праздники")
         try await snapshot("birthdays")
         try await tap("Сравнить пакеты")
