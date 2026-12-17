@@ -15,6 +15,8 @@ import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
+import 'package:star_kids_mobile/features/figma_gen/screens/index.dart';
+import 'package:star_kids_mobile/features/figma_gen/screens/links.dart';
 import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:star_kids_mobile/features/loyalty/presentation/pages/figma_bonuses.dart';
 import 'package:star_kids_mobile/features/quests/presentation/pages/figma_quests.dart';
@@ -124,7 +126,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _auth.isAuthenticated) {
         _navigator.currentState!.pushNamedAndRemoveUntil(
-            _firstRun ? '/local/first-run' : AppRoutes.home, (_) => false);
+            _firstRun ? '/gen/success' : AppRoutes.home, (_) => false);
       }
     });
   }
@@ -203,8 +205,71 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
         onOpenQr: () => _go('/local/qr'),
       );
 
+  /// Figma frames implemented by hand elsewhere in this demo.
+  void _external(String figmaId) {
+    BirthdayPackage? pkg(String key) => previewPackages
+        .where((p) => p.name.toUpperCase().contains(key))
+        .cast<BirthdayPackage?>()
+        .firstWhere((p) => true, orElse: () => null);
+    switch (figmaId) {
+      case '26:5':
+      case '26:167':
+        _go(AppRoutes.profile);
+      case '24:90':
+        _go('/local/auth');
+      case '24:168':
+        _go('/local/phone');
+      case '107:74':
+        _go('/local/first-run');
+      case '107:101':
+        _go('/local/quests');
+      case '24:461':
+        _go(AppRoutes.tickets);
+      case '24:494':
+        _go('/local/prices');
+      case '26:152':
+        _go('/local/bonuses');
+      case '76:88':
+        _go(AppRoutes.birthdays);
+      case '79:2':
+        _go(AppRoutes.requests);
+      case '74:2':
+        _go('/local/package', pkg('HAPPY'));
+      case '74:46':
+        _go('/local/package', pkg('STAR'));
+      case '74:95':
+        _go('/local/package', pkg('BOOM'));
+      default:
+        _message('Экран $figmaId реализован отдельно.');
+    }
+  }
+
+  /// A page generated from Figma with its prototype links wired to routes.
+  Widget _gen(String slug) {
+    final links = figmaGenLinks[slug] ?? const [];
+    void go(String target) {
+      if (target == 'BACK') {
+        _navigator.currentState!.maybePop();
+      } else if (target.startsWith('ext:')) {
+        _external(target.substring(4));
+      } else {
+        _go('/gen/$target');
+      }
+    }
+
+    return figmaGenScreens[slug]!({
+      for (final l in links) '${l.$1}#${l.$2}': () => go(l.$3),
+    }, const {});
+  }
+
   Route<dynamic> _route(RouteSettings settings) {
     final args = settings.arguments;
+    final route = settings.name ?? '';
+    if (route.startsWith('/gen/') &&
+        figmaGenScreens.containsKey(route.substring(5))) {
+      return MaterialPageRoute<dynamic>(
+          settings: settings, builder: (_) => _gen(route.substring(5)));
+    }
     Widget page(BuildContext context) {
       void back() => Navigator.of(context).maybePop();
       switch (settings.name) {
@@ -320,6 +385,10 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                     title: 'Уведомления',
                     onTap: () => _go(AppRoutes.notifications)),
                 FigmaRow(title: 'Заставка', onTap: () => _go('/local/splash')),
+                for (final entry in figmaGenTitles.entries)
+                  FigmaRow(
+                      title: 'Figma · ${entry.value}',
+                      onTap: () => _go('/gen/${entry.key}')),
                 FigmaRow(
                     title: 'Знакомство с героем',
                     onTap: () => _go('/local/child-intro')),
@@ -620,16 +689,18 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               child: child!,
             ),
             onGenerateRoute: _route,
-            home: FigmaAuthMethods(
-              phone: () => _go('/local/phone'),
-              kazakh: _settings.locale == 'kk',
-              footer: const Padding(
-                  padding: EdgeInsets.only(top: 16),
-                  child: Text(
-                      'Локальный просмотр\n+77000000000 · violet comet fern 2048',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70))),
-            ),
+            home: (_firstRun && Uri.base.queryParameters['view'] == null)
+                ? _gen('onb1')
+                : FigmaAuthMethods(
+                    phone: () => _go('/local/phone'),
+                    kazakh: _settings.locale == 'kk',
+                    footer: const Padding(
+                        padding: EdgeInsets.only(top: 16),
+                        child: Text(
+                            'Локальный просмотр\n+77000000000 · violet comet fern 2048',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white70))),
+                  ),
           ));
 }
 

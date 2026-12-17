@@ -31,7 +31,7 @@ void main() {
   });
 
   final pages = {
-    for (final e in figmaGenScreens.entries) e.key: e.value(),
+    for (final e in figmaGenScreens.entries) e.key: e.value(const {}, const {}),
   };
 
   for (final locale in ['ru', 'kk']) {

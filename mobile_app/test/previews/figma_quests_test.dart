@@ -178,6 +178,19 @@ void main() {
     await tester.pumpWidget(
         const LocalFullDemo(locale: 'ru', themeMode: ThemeMode.light));
     await tester.pumpAndSettle();
+    // Figma onboarding: three slides, language, welcome, then the methods.
+    expect(find.text('Детство на максимум'), findsOneWidget);
+    await tester.tap(find.text('Далее'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Далее'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Начать'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выберите язык'), findsOneWidget);
+    await tester.tap(find.text('Русский'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Войти или зарегистрироваться'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Войти по телефону'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('v2-phone')),
@@ -192,6 +205,10 @@ void main() {
         find.byKey(const ValueKey('v2-password')), previewPassword);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
+    await tester.pumpAndSettle();
+    // After sign-in Figma shows "Всё готово!", then the child introduction.
+    expect(find.text('Всё готово!'), findsOneWidget);
+    await tester.tap(find.text('В парк!'));
     await tester.pumpAndSettle();
     // First run: the child introduction opens right after sign-in and
     // "Продолжить" leads to the first-steps list with the first step done.

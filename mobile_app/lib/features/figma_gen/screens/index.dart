@@ -23,29 +23,131 @@ import 'packageselected.dart';
 import 'calculator.dart';
 import 'emptytickets.dart';
 import 'autherror.dart';
+import 'rooms.dart';
+import 'room_roblox.dart';
+import 'room_ice.dart';
+import 'room_magic.dart';
+import 'room_rapunzel.dart';
+import 'skeleton.dart';
+import 'faq.dart';
+import 'attractions.dart';
+import 'menu.dart';
+import 'permnotif.dart';
+import 'permlocation.dart';
+import 'sessionexpired.dart';
+import 'forceupdate.dart';
+import 'maintenance.dart';
+import 'requests.dart';
+import 'requestdetail.dart';
+import 'requestcontacts.dart';
+import 'legal.dart';
+import 'legaldoc.dart';
+import 'consent.dart';
+import 'langtheme.dart';
+import 'guesthome.dart';
 
-/// Every generated page by slug, built without callbacks.
-final Map<String, Widget Function()> figmaGenScreens = {
-  'saved': () => const FigmaGenSaved(),
-  'language': () => const FigmaGenLanguage(),
-  'welcome': () => const FigmaGenWelcome(),
-  'sms': () => const FigmaGenSms(),
-  'restore': () => const FigmaGenRestore(),
-  'success': () => const FigmaGenSuccess(),
-  'waotp': () => const FigmaGenWaOtp(),
-  'qr': () => const FigmaGenQr(),
-  'ticketdetail': () => const FigmaGenTicketDetail(),
-  'onb1': () => const FigmaGenOnb1(),
-  'onb2': () => const FigmaGenOnb2(),
-  'onb3': () => const FigmaGenOnb3(),
-  'passes': () => const FigmaGenPasses(),
-  'passdetail': () => const FigmaGenPassDetail(),
-  'purchased': () => const FigmaGenPurchased(),
-  'request': () => const FigmaGenRequest(),
-  'whatsapp': () => const FigmaGenWhatsapp(),
-  'weekend': () => const FigmaGenWeekend(),
-  'packageselected': () => const FigmaGenPackageSelected(),
-  'calculator': () => const FigmaGenCalculator(),
-  'emptytickets': () => const FigmaGenEmptyTickets(),
-  'autherror': () => const FigmaGenAuthError(),
+/// Every generated page by slug; taps are keyed by Figma layer name.
+final Map<String,
+        Widget Function(Map<String, VoidCallback>, Map<String, Widget>)>
+    figmaGenScreens = {
+  'saved': (taps, slots) => FigmaGenSaved(taps: taps, slots: slots),
+  'language': (taps, slots) => FigmaGenLanguage(taps: taps, slots: slots),
+  'welcome': (taps, slots) => FigmaGenWelcome(taps: taps, slots: slots),
+  'sms': (taps, slots) => FigmaGenSms(taps: taps, slots: slots),
+  'restore': (taps, slots) => FigmaGenRestore(taps: taps, slots: slots),
+  'success': (taps, slots) => FigmaGenSuccess(taps: taps, slots: slots),
+  'waotp': (taps, slots) => FigmaGenWaOtp(taps: taps, slots: slots),
+  'qr': (taps, slots) => FigmaGenQr(taps: taps, slots: slots),
+  'ticketdetail': (taps, slots) =>
+      FigmaGenTicketDetail(taps: taps, slots: slots),
+  'onb1': (taps, slots) => FigmaGenOnb1(taps: taps, slots: slots),
+  'onb2': (taps, slots) => FigmaGenOnb2(taps: taps, slots: slots),
+  'onb3': (taps, slots) => FigmaGenOnb3(taps: taps, slots: slots),
+  'passes': (taps, slots) => FigmaGenPasses(taps: taps, slots: slots),
+  'passdetail': (taps, slots) => FigmaGenPassDetail(taps: taps, slots: slots),
+  'purchased': (taps, slots) => FigmaGenPurchased(taps: taps, slots: slots),
+  'request': (taps, slots) => FigmaGenRequest(taps: taps, slots: slots),
+  'whatsapp': (taps, slots) => FigmaGenWhatsapp(taps: taps, slots: slots),
+  'weekend': (taps, slots) => FigmaGenWeekend(taps: taps, slots: slots),
+  'packageselected': (taps, slots) =>
+      FigmaGenPackageSelected(taps: taps, slots: slots),
+  'calculator': (taps, slots) => FigmaGenCalculator(taps: taps, slots: slots),
+  'emptytickets': (taps, slots) =>
+      FigmaGenEmptyTickets(taps: taps, slots: slots),
+  'autherror': (taps, slots) => FigmaGenAuthError(taps: taps, slots: slots),
+  'rooms': (taps, slots) => FigmaGenRooms(taps: taps, slots: slots),
+  'room_roblox': (taps, slots) => FigmaGenRoomRoblox(taps: taps, slots: slots),
+  'room_ice': (taps, slots) => FigmaGenRoomIce(taps: taps, slots: slots),
+  'room_magic': (taps, slots) => FigmaGenRoomMagic(taps: taps, slots: slots),
+  'room_rapunzel': (taps, slots) =>
+      FigmaGenRoomRapunzel(taps: taps, slots: slots),
+  'skeleton': (taps, slots) => FigmaGenSkeleton(taps: taps, slots: slots),
+  'faq': (taps, slots) => FigmaGenFaq(taps: taps, slots: slots),
+  'attractions': (taps, slots) => FigmaGenAttractions(taps: taps, slots: slots),
+  'menu': (taps, slots) => FigmaGenMenu(taps: taps, slots: slots),
+  'permnotif': (taps, slots) => FigmaGenPermNotif(taps: taps, slots: slots),
+  'permlocation': (taps, slots) =>
+      FigmaGenPermLocation(taps: taps, slots: slots),
+  'sessionexpired': (taps, slots) =>
+      FigmaGenSessionExpired(taps: taps, slots: slots),
+  'forceupdate': (taps, slots) => FigmaGenForceUpdate(taps: taps, slots: slots),
+  'maintenance': (taps, slots) => FigmaGenMaintenance(taps: taps, slots: slots),
+  'requests': (taps, slots) => FigmaGenRequests(taps: taps, slots: slots),
+  'requestdetail': (taps, slots) =>
+      FigmaGenRequestDetail(taps: taps, slots: slots),
+  'requestcontacts': (taps, slots) =>
+      FigmaGenRequestContacts(taps: taps, slots: slots),
+  'legal': (taps, slots) => FigmaGenLegal(taps: taps, slots: slots),
+  'legaldoc': (taps, slots) => FigmaGenLegalDoc(taps: taps, slots: slots),
+  'consent': (taps, slots) => FigmaGenConsent(taps: taps, slots: slots),
+  'langtheme': (taps, slots) => FigmaGenLangTheme(taps: taps, slots: slots),
+  'guesthome': (taps, slots) => FigmaGenGuestHome(taps: taps, slots: slots),
+};
+
+/// Figma frame names, for catalogs.
+const Map<String, String> figmaGenTitles = {
+  'saved': "saved / Данные сохранены",
+  'language': "language / Выбор языка",
+  'welcome': "welcome / Приветствие",
+  'sms': "sms / SMS-код",
+  'restore': "restore / Восстановление пароля",
+  'success': "success / Успешная авторизация",
+  'waotp': "waotp / WhatsApp OTP · будущий сценарий",
+  'qr': "qr / QR-пропуск · состояние",
+  'ticketdetail': "ticketdetail / Детали билета",
+  'onb1': "onboard1 / Onboarding 1",
+  'onb2': "onboard2 / Onboarding 2",
+  'onb3': "onboard3 / Onboarding 3",
+  'passes': "passes / Абонементы",
+  'passdetail': "passdetail / Детали абонемента",
+  'purchased': "ticketSuccess / Билет куплен",
+  'request': "request / Предпросмотр заявки",
+  'whatsapp': "whatsapp / Связь через WhatsApp",
+  'weekend': "packagesWeekend / Пакеты · выходные",
+  'packageselected': "packageSuccess / Пакет выбран",
+  'calculator': "calculator / Калькулятор стоимости",
+  'emptytickets': "empty / Пустое состояние",
+  'autherror': "autherror / Ошибка авторизации",
+  'rooms': "rooms / Комнаты",
+  'room_roblox': "room_blocks / Roblox Room",
+  'room_ice': "room_ice / Ice Room",
+  'room_magic': "room_magic / Magic Room",
+  'room_rapunzel': "room_rapunzel / Rapunzel Room",
+  'skeleton': "loading / Загрузка / Skeleton",
+  'faq': "faq / Вопросы и ответы",
+  'attractions': "attractions / Аттракционы",
+  'menu': "menu / Меню кафе",
+  'permnotif': "permNotif / Разрешить уведомления",
+  'permlocation': "permLocation / Геолокация",
+  'sessionexpired': "sessionExpired / Сессия истекла",
+  'forceupdate': "forceUpdate / Обновите приложение",
+  'maintenance': "maintenance / Технические работы",
+  'requests': "requests / Мои заявки",
+  'requestdetail': "requestDetail / Заявка STAR PARTY",
+  'requestcontacts': "requestContacts / Контакты для заявки",
+  'legal': "legal / Документы",
+  'legaldoc': "legalDoc / Политика конфиденциальности",
+  'consent': "consent / Согласие на данные ребёнка",
+  'langtheme': "langTheme / Язык и тема",
+  'guesthome': "guest / Главная гостя",
 };

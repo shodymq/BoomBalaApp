@@ -239,3 +239,26 @@ swift test/previews/branch_webkit_smoke.swift 'http://127.0.0.1:8770/?view=catal
 - Несовместимое поведение. Каркас Home, OTP-ошибка и отдельное подтверждение сохранения не имеют прямых действующих шагов V1. Конфиденциальность не имеет отдельного маршрута. Открытие безопасности и разрешений зависит от конфигурации.
 - Изолированное демо. [24:10, 24:29, 24:48 и 24:551](auth-static-reference.md) доступны только как статичная offline-витрина. Motion, порядок реального onboarding и выдача QR не подключены. [Пары](../../evidence/auth-static-reference/).
 - [Кандидат 8797](http://127.0.0.1:8797/) сохраняет вход и основные разделы. Контроль 8789 оставлен работающим.
+
+
+## Страницы, сгенерированные из Figma
+
+Экраны без готовой Flutter-версии сгенерированы `mobile_app/tool/figma_gen` и лежат в
+`mobile_app/lib/features/figma_gen/screens/`. Каждый слой стоит на координатах кадра (390 × 844),
+подписи RU/KK и цвета светлой/тёмной темы взяты из Figma, ссылки прототипа собраны в `links.dart`.
+Рендеры RU/KK × light/dark проверяет `test/gen/figma_gen_capture_test.dart`, переходы —
+`test/gen/figma_gen_flow_test.dart`. Данные и обработчики подключаются через `taps` и `slots`.
+
+| Figma | Страница | Figma | Страница |
+|---|---|---|---|
+| 24:10 / 24:29 / 24:48 | onb1 / onb2 / onb3 | 24:67 | language |
+| 24:79 | welcome | 24:131 / 24:197 / 24:220 | sms / restore / waotp |
+| 24:210 | success | 24:551 | qr |
+| 75:2 / 75:23 / 75:45 | ticketdetail / passes / passdetail | 64:18 | purchased |
+| 25:214 / 25:249 | request / whatsapp | 27:86 | weekend |
+| 64:34 | packageselected | 79:131 | calculator |
+| 26:257 / 26:289 / 26:320 / 64:50 | skeleton / emptytickets / autherror / saved | 57:54 | guesthome |
+| 68:4 / 68:34 / 68:60 / 68:86 / 68:114 | rooms / room_roblox / room_ice / room_magic / room_rapunzel | 135:80 / 137:92 / 137:155 | faq / attractions / menu |
+| 135:129 / 135:173 / 135:209 | requests / requestdetail / requestcontacts | 137:200 / 137:234 | legal / legaldoc |
+| 135:237 / 135:327 | consent / langtheme | 135:279 / 135:302 | permnotif / permlocation |
+| 135:315 / 137:278 / 137:290 | sessionexpired / forceupdate / maintenance | | |
