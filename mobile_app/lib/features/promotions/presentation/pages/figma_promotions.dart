@@ -161,6 +161,7 @@ class FigmaPromotionDetail extends StatelessWidget {
     );
     if (art == null) {
       return FigmaScreen(
+        boldBack: true,
         title: offer.title,
         onBack: onBack,
         footer: footer,
@@ -201,7 +202,7 @@ class FigmaPromotionDetail extends StatelessWidget {
                             height: 240,
                             excludeFromSemantics: true),
                         Positioned(
-                          top: 40 + top,
+                          top: 44 + top,
                           left: 8,
                           child: Semantics(
                             button: true,
@@ -213,7 +214,7 @@ class FigmaPromotionDetail extends StatelessWidget {
                                 height: 44,
                                 child: Center(
                                   child: SvgPicture.asset(
-                                    'assets/images/figma_back.svg',
+                                    'assets/images/figma_back_bold.svg',
                                     width: 24,
                                     height: 24,
                                     excludeFromSemantics: true,

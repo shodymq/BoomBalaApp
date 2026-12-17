@@ -45,6 +45,7 @@ class _FigmaBranchSelectionState extends State<FigmaBranchSelection> {
       if (branch.id == chosenId) chosen = branch;
     }
     return FigmaScreen(
+      boldBack: true,
       title: AppL10n.of(context).t('Выберите парк', 'Парк таңдаңыз'),
       onBack: widget.onBack,
       footer: chosen == null || widget.loading || widget.error

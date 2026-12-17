@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -119,9 +120,11 @@ class FigmaBranchDetails extends StatelessWidget {
                                 excludeFromSemantics: true,
                                 onTap: onBack,
                                 child: Center(
-                                  child: Text('‹',
-                                      style:
-                                          _headingStyle(36, 40, Colors.white)),
+                                  child: SvgPicture.asset(
+                                      'assets/images/figma_back_bold.svg',
+                                      width: 24,
+                                      height: 24,
+                                      excludeFromSemantics: true),
                                 ),
                               ),
                             ),

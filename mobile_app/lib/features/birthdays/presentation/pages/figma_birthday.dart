@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -419,7 +420,7 @@ class FigmaBirthdayDetail extends StatelessWidget {
                               height: 240,
                               excludeFromSemantics: true),
                         Positioned(
-                          top: 40 + top,
+                          top: 44 + top,
                           left: 8,
                           child: Semantics(
                             button: true,
@@ -431,11 +432,10 @@ class FigmaBirthdayDetail extends StatelessWidget {
                                 height: 44,
                                 child: Center(
                                     child: ExcludeSemantics(
-                                  child: Transform.translate(
-                                    offset: const Offset(0, 3),
-                                    child: Text('‹',
-                                        style: figmaText(32, 36, Colors.white)),
-                                  ),
+                                  child: SvgPicture.asset(
+                                      'assets/images/figma_back_bold.svg',
+                                      width: 24,
+                                      height: 24),
                                 )),
                               ),
                             ),

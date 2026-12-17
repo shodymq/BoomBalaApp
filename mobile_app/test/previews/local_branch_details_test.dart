@@ -65,7 +65,7 @@ void main() {
       await tester.tap(find.text('Позвонить'));
       await tester.tap(find.text('WhatsApp'));
       await tester.tap(find.text('Посмотреть цены'));
-      await tester.tap(find.text('‹'));
+      await tester.tap(find.bySemanticsLabel('Назад'));
       expect(actions, ['map', 'call', 'whatsapp', 'prices', 'back']);
       expect(tester.takeException(), isNull);
     } finally {
