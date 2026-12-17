@@ -193,6 +193,16 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
     await tester.pumpAndSettle();
+    // First run: the child introduction opens right after sign-in and
+    // "Продолжить" leads to the first-steps list with the first step done.
+    expect(find.text('Как зовут вашего героя?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Амина');
+    await tester.tap(find.text('Продолжить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Награда за все шаги'), findsOneWidget);
+    expect(find.text('1 из 4'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.text('200'), findsOneWidget);
     expect(find.text('1 из 4'), findsOneWidget);
 

@@ -60,10 +60,14 @@ void main() {
 }
 
 class LocalFullDemo extends StatefulWidget {
-  const LocalFullDemo({super.key, this.locale, this.themeMode});
+  const LocalFullDemo({super.key, this.locale, this.themeMode, this.firstRun});
 
   final String? locale;
   final ThemeMode? themeMode;
+
+  /// Opens the child introduction after sign-in (Figma 107:74). Defaults to
+  /// true; pass false or use `?firstRun=0` to go straight to Home.
+  final bool? firstRun;
 
   @override
   State<LocalFullDemo> createState() => _LocalFullDemoState();
@@ -96,6 +100,9 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
 
   bool _openedHome = false;
 
+  bool get _firstRun =>
+      widget.firstRun ?? Uri.base.queryParameters['firstRun'] != '0';
+
   @override
   void initState() {
     super.initState();
@@ -116,10 +123,16 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
     _openedHome = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _auth.isAuthenticated) {
-        _navigator.currentState!
-            .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+        _navigator.currentState!.pushNamedAndRemoveUntil(
+            _firstRun ? '/local/first-run' : AppRoutes.home, (_) => false);
       }
     });
+  }
+
+  void _finishFirstRun({required bool openSteps}) {
+    final navigator = _navigator.currentState!;
+    navigator.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    if (openSteps) navigator.pushNamed('/local/quests');
   }
 
   Future<void> _logout() async {
@@ -226,6 +239,14 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                         ? () => _go('/local/quest-complete')
                         : null,
                   ));
+        case '/local/first-run':
+          return FigmaChildIntroPage(
+            onSkip: () => _finishFirstRun(openSteps: false),
+            onContinue: (name, age) {
+              _quest.complete('child');
+              _finishFirstRun(openSteps: true);
+            },
+          );
         case '/local/child-intro':
           return FigmaChildIntroPage(
               onSkip: back, onContinue: (name, age) => back());
@@ -614,8 +635,8 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
 
 /// Fixture state for the first-steps scenario in the local demo.
 class _QuestDemo extends ChangeNotifier {
-  int balance = 200;
-  final _done = <String>{'child'};
+  int balance = 150;
+  final _done = <String>{};
 
   static const _all = [
     QuestStep(

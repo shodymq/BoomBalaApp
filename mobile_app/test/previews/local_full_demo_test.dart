@@ -84,8 +84,8 @@ void main() {
       tester.view.reset();
     });
 
-    await tester.pumpWidget(
-        const LocalFullDemo(locale: 'kk', themeMode: ThemeMode.dark));
+    await tester.pumpWidget(const LocalFullDemo(
+        locale: 'kk', themeMode: ThemeMode.dark, firstRun: false));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Телефон арқылы кіру'));
     await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const LocalFullDemo());
+    await tester.pumpWidget(const LocalFullDemo(firstRun: false));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Войти по телефону'));
     await tester.pumpAndSettle();

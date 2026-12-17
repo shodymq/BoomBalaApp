@@ -57,7 +57,8 @@ void main() {
           try {
             await tester.pumpWidget(RepaintBoundary(
               key: const ValueKey('matrix-capture'),
-              child: LocalFullDemo(locale: locale, themeMode: theme),
+              child: LocalFullDemo(
+                  locale: locale, themeMode: theme, firstRun: false),
             ));
             await tester.pumpAndSettle();
             final initialNavigator =

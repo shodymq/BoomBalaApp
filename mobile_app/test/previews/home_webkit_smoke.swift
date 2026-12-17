@@ -51,7 +51,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
         let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : mode == "references" ? "&view=catalog" : (mode == "calendar-direct" || mode == "calendar-visual") ? "&view=calendar" : ""
-        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)\(view)")!))
+        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)&firstRun=0\(view)")!))
         Task {
             do {
                 try await run()
