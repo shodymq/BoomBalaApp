@@ -103,12 +103,49 @@ class FigmaGenRequestContacts extends StatelessWidget {
                       1)),
             ]),
         (slots['Input / Имя'] != null
-            ? Positioned(
-                left: 24,
-                top: 246,
-                width: 342,
-                height: 70,
-                child: slots['Input / Имя']!)
+            ? gBox(context,
+                l: 24,
+                t: 246,
+                w: 342,
+                h: 70,
+                deco: BoxDecoration(
+                    color: gc(context, 0xFFFFFFFF, 0xFF221A44),
+                    border: Border.all(
+                        color: gc(context, 0xFF8A3CFF, 0xFFA77BFF), width: 2),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Color(0x17481B94),
+                          offset: Offset(0, 6),
+                          blurRadius: 16,
+                          spreadRadius: -2)
+                    ]),
+                clip: true,
+                tap: gTap(taps, 'Input / Имя', 1),
+                children: [
+                    gText(context,
+                        l: 18,
+                        t: 10,
+                        w: 200,
+                        h: 16,
+                        ru: 'Имя',
+                        kk: 'Аты',
+                        family: 'Nunito',
+                        weight: 600,
+                        size: 12,
+                        lh: 16,
+                        ls: 0,
+                        color: gc(context, 0xFF6B6285, 0xFFB7ADD6),
+                        align: TextAlign.left,
+                        single: true,
+                        tap: gTap(taps, 'Имя', 1)),
+                    Positioned(
+                        left: 18,
+                        top: 32,
+                        width: 280,
+                        height: 24,
+                        child: slots['Input / Имя']!),
+                  ])
             : gBox(context,
                 l: 24,
                 t: 246,
@@ -163,12 +200,47 @@ class FigmaGenRequestContacts extends StatelessWidget {
                         tap: gTap(taps, 'Амина', 1)),
                   ])),
         (slots['Input / Телефон'] != null
-            ? Positioned(
-                left: 24,
-                top: 332,
-                width: 342,
-                height: 70,
-                child: slots['Input / Телефон']!)
+            ? gBox(context,
+                l: 24,
+                t: 332,
+                w: 342,
+                h: 70,
+                deco: BoxDecoration(
+                    color: gc(context, 0xFFFFFFFF, 0xFF221A44),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Color(0x17481B94),
+                          offset: Offset(0, 6),
+                          blurRadius: 16,
+                          spreadRadius: -2)
+                    ]),
+                clip: true,
+                tap: gTap(taps, 'Input / Телефон', 1),
+                children: [
+                    gText(context,
+                        l: 18,
+                        t: 10,
+                        w: 200,
+                        h: 16,
+                        ru: 'Телефон',
+                        kk: null,
+                        family: 'Nunito',
+                        weight: 600,
+                        size: 12,
+                        lh: 16,
+                        ls: 0,
+                        color: gc(context, 0xFF6B6285, 0xFFB7ADD6),
+                        align: TextAlign.left,
+                        single: true,
+                        tap: gTap(taps, 'Телефон', 1)),
+                    Positioned(
+                        left: 18,
+                        top: 32,
+                        width: 280,
+                        height: 24,
+                        child: slots['Input / Телефон']!),
+                  ])
             : gBox(context,
                 l: 24,
                 t: 332,

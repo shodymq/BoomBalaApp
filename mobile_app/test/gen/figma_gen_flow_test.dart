@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:star_kids_mobile/core/figma/figma_gen.dart';
 import 'package:star_kids_mobile/features/figma_gen/screens/index.dart';
 import 'package:star_kids_mobile/features/figma_gen/screens/links.dart';
 
 /// Clicks through the Figma prototype links of the generated pages.
 void main() {
   setUpAll(() async {
+    gGenAnimations = false;
     final sdk = Platform.environment['FLUTTER_ROOT'];
     if (sdk != null) {
       final icons = File(

@@ -23,129 +23,14 @@ class FigmaGenOnb3 extends StatelessWidget {
       height: 844,
       scroll: false,
       children: [
-        gBox(context,
-            l: 0,
-            t: 0,
-            w: 390,
-            h: 500,
-            clip: true,
-            tap: gTap(taps, 'Photo mosaic', 1),
-            children: [
-              gBox(context,
-                  l: -32,
-                  t: -36,
-                  w: 146,
-                  h: 301,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/9aa3dd087a8d.jpeg'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c1r1', 1)),
-              gBox(context,
-                  l: -32,
-                  t: 273,
-                  w: 146,
-                  h: 263,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/0fe67f7dbfd8.jpeg'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c1r2', 1)),
-              gBox(context,
-                  l: 122,
-                  t: -36,
-                  w: 146,
-                  h: 228,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/43465ab9f9cc.jpeg'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c2r1', 1)),
-              gBox(context,
-                  l: 122,
-                  t: 200,
-                  w: 146,
-                  h: 336,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/c2966b4aee89.png'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c2r2', 1)),
-              gBox(context,
-                  l: 276,
-                  t: -36,
-                  w: 146,
-                  h: 271,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/ec9b1ab28691.jpeg'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c3r1', 1)),
-              gBox(context,
-                  l: 276,
-                  t: 243,
-                  w: 146,
-                  h: 293,
-                  deco: BoxDecoration(
-                      image: DecorationImage(
-                          image:
-                              AssetImage('assets/images/gen/b70c3e1e63cb.jpeg'),
-                          fit: BoxFit.cover),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Color(0x591A0650),
-                            offset: Offset(0, 6),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]),
-                  tap: gTap(taps, 'Tile c3r2', 1)),
-            ]),
+        gMosaic(context, l: 0, t: 0, w: 390, h: 500, radius: 12, tiles: [
+          GenTile(-32, -36, 146, 301, 'assets/images/gen/9aa3dd087a8d.jpeg'),
+          GenTile(-32, 273, 146, 263, 'assets/images/gen/0fe67f7dbfd8.jpeg'),
+          GenTile(122, -36, 146, 228, 'assets/images/gen/43465ab9f9cc.jpeg'),
+          GenTile(122, 200, 146, 336, 'assets/images/gen/c2966b4aee89.png'),
+          GenTile(276, -36, 146, 271, 'assets/images/gen/ec9b1ab28691.jpeg'),
+          GenTile(276, 243, 146, 293, 'assets/images/gen/b70c3e1e63cb.jpeg')
+        ]),
         gBox(context,
             l: 0,
             t: 380,

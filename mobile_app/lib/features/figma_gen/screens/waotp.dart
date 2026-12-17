@@ -280,6 +280,13 @@ class FigmaGenWaOtp extends StatelessWidget {
                   nowrap: true,
                   tap: gTap(taps, 'Label', 1)),
             ]),
+        if (slots['Code'] != null)
+          Positioned(
+              left: 24,
+              top: 431,
+              width: 342,
+              height: 58,
+              child: slots['Code']!),
       ],
     );
   }

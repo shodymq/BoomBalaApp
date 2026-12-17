@@ -2,6 +2,7 @@
 // Generated pages place every layer at its Figma coordinates, so they match
 // the frame 1:1 on a 390 pt wide screen.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_l10n.dart';
@@ -229,6 +230,208 @@ class GenScreen extends StatelessWidget {
               : Align(alignment: Alignment.topCenter, child: canvas),
         ),
       ),
+    );
+  }
+}
+
+/// Set to false in tests so looping animations do not block pumpAndSettle.
+bool gGenAnimations = true;
+
+class GenTile {
+  const GenTile(this.x, this.y, this.w, this.h, this.asset);
+
+  final double x, y, w, h;
+  final String asset;
+}
+
+/// Onboarding photo mosaic (Figma 24:10 -> 86:217): outer columns drift up 36
+/// while the middle one drifts down, ping-pong every 2.6 s with ease in/out.
+Widget gMosaic(BuildContext context,
+        {required double l,
+        required double t,
+        required double w,
+        required double h,
+        required double radius,
+        required List<GenTile> tiles}) =>
+    Positioned(
+      left: l,
+      top: t,
+      width: w,
+      height: h,
+      child: ClipRect(child: _GenMosaic(tiles: tiles, radius: radius)),
+    );
+
+class _GenMosaic extends StatefulWidget {
+  const _GenMosaic({required this.tiles, required this.radius});
+
+  final List<GenTile> tiles;
+  final double radius;
+
+  @override
+  State<_GenMosaic> createState() => _GenMosaicState();
+}
+
+class _GenMosaicState extends State<_GenMosaic>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2600));
+
+  @override
+  void initState() {
+    super.initState();
+    if (gGenAnimations) _c.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: CurvedAnimation(parent: _c, curve: Curves.easeInOut),
+        builder: (context, _) {
+          final v = Curves.easeInOut.transform(_c.value);
+          return Stack(clipBehavior: Clip.none, children: [
+            for (final tile in widget.tiles)
+              Positioned(
+                left: tile.x,
+                top: tile.y + (tile.x > 100 && tile.x < 200 ? 36 : -36) * v,
+                width: tile.w,
+                height: tile.h,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    image: DecorationImage(
+                        image: AssetImage(tile.asset), fit: BoxFit.cover),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x591a0650),
+                          offset: Offset(0, 6),
+                          blurRadius: 14,
+                          spreadRadius: -2),
+                    ],
+                  ),
+                ),
+              ),
+          ]);
+        },
+      );
+}
+
+/// A text input drawn in the Figma value style, for `Input / …` slots.
+class GenTextInput extends StatelessWidget {
+  const GenTextInput({
+    super.key,
+    this.controller,
+    this.hint = '',
+    this.keyboardType,
+    this.formatters = const [],
+    this.onChanged,
+    this.size = 16,
+  });
+
+  final TextEditingController? controller;
+  final String hint;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter> formatters;
+  final ValueChanged<String>? onChanged;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle style(Color c) => TextStyle(
+        inherit: false,
+        textBaseline: TextBaseline.alphabetic,
+        fontFamily: 'AuthNunitoVariable',
+        fontSize: size,
+        fontVariations: const [FontVariation('wght', 500)],
+        color: c);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        inputFormatters: formatters,
+        onChanged: onChanged,
+        style: style(figmaColor(context, figmaInk)),
+        cursorColor: const Color(0xff8a3cff),
+        decoration: InputDecoration(
+          isCollapsed: true,
+          border: InputBorder.none,
+          hintText: hint,
+          hintStyle: style(figmaColor(context, figmaMuted)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Six-digit code entry laid over the Figma digit boxes (52 wide, 6 apart).
+class GenCodeField extends StatefulWidget {
+  const GenCodeField({super.key, this.length = 6, this.onChanged, this.onDone});
+
+  final int length;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onDone;
+
+  @override
+  State<GenCodeField> createState() => _GenCodeFieldState();
+}
+
+class _GenCodeFieldState extends State<GenCodeField> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _controller.text;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _focus.requestFocus,
+      child: Stack(children: [
+        for (var i = 0; i < widget.length; i++)
+          Positioned(
+            left: i * 58.0,
+            top: 0,
+            width: 52,
+            height: 58,
+            child: Center(
+              child: Text(i < text.length ? text[i] : '',
+                  style: TextStyle(
+                      inherit: false,
+                      fontFamily: 'AuthRubik',
+                      fontSize: 22,
+                      fontVariations: const [FontVariation('wght', 500)],
+                      color: figmaColor(context, figmaInk))),
+            ),
+          ),
+        Opacity(
+          opacity: 0,
+          child: TextField(
+            controller: _controller,
+            focusNode: _focus,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: widget.length,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(counterText: ''),
+            onChanged: (v) {
+              setState(() {});
+              widget.onChanged?.call(v);
+              if (v.length == widget.length) widget.onDone?.call(v);
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

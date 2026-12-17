@@ -114,12 +114,32 @@ class FigmaGenRestore extends StatelessWidget {
             single: true,
             tap: gTap(taps, 'Field label', 1)),
         (slots['Input / Номер телефона'] != null
-            ? Positioned(
-                left: 24,
-                top: 464,
-                width: 342,
-                height: 55,
-                child: slots['Input / Номер телефона']!)
+            ? gBox(context,
+                l: 24,
+                t: 464,
+                w: 342,
+                h: 55,
+                deco: BoxDecoration(
+                    color: gc(context, 0xFFFFFFFF, 0xFF221A44),
+                    border: Border.all(color: Color(0xFF481B94), width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Color(0x2E481B94),
+                          offset: Offset(0, 6),
+                          blurRadius: 16,
+                          spreadRadius: -2)
+                    ]),
+                clip: true,
+                tap: gTap(taps, 'Input / Номер телефона', 1),
+                children: [
+                    Positioned(
+                        left: 16,
+                        top: 16,
+                        width: 310,
+                        height: 24,
+                        child: slots['Input / Номер телефона']!),
+                  ])
             : gBox(context,
                 l: 24,
                 t: 464,

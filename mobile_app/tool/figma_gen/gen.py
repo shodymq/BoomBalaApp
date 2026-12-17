@@ -244,14 +244,24 @@ class Gen:
             return ("%sgText(context, l: %s, t: %s, w: %s, h: %s, ru: %s, kk: %s, family: %s, weight: %s, size: %s, lh: %s, ls: %s, color: %s, align: %s%s%s, tap: %s)" % (
                 pad, x, y, w, h, dq(chars), dq(kk) if kk is not None and kk != chars else 'null', dq(fam), weight, size, lh, ls,
                 color_expr(light, dark), align, (', nowrap: true' if nowrap else '') + accents + (', single: true' if (not nowrap and not accents and h <= (lh or size * 1.4) * 1.5 and '\n' not in chars) else ''), op, tap))
+        if name == 'Photo mosaic':
+            tiles = []
+            for k in node['kids']:
+                paint = (k['o'].get('f') or [None])[0]
+                if paint and paint[0] == 'I':
+                    tiles.append('GenTile(%s, %s, %s, %s, %s)' % (k['x'], k['y'], k['w'], k['h'], dq(find_image(paint[1]))))
+            radius = node['kids'][0]['o'].get('r', 12) if node['kids'] else 12
+            return "%sgMosaic(context, l: %s, t: %s, w: %s, h: %s, radius: %s, tiles: [%s])" % (pad, x, y, w, h, radius, ', '.join(tiles))
         ellipse = t == 'EL'
         deco = self.deco(idx, o, w, h, ellipse)
         clip = o.get('k') == 1 or (ellipse and False)
         kids = []
+        kid_nodes = []
         for k in node['kids']:
             e = self.emit(k, ind + 2)
             if e:
                 kids.append(e)
+                kid_nodes.append(k)
         parts = ['l: %s' % x, 't: %s' % y, 'w: %s' % w, 'h: %s' % h]
         if deco:
             parts.append('deco: %s' % deco)
@@ -265,8 +275,17 @@ class Gen:
         code = '%sgBox(context, %s)' % (pad, ', '.join(parts))
         if name.startswith(SLOT_PREFIX):
             self.slots.append(name)
-            code = "%s(slots[%s] != null ? Positioned(left: %s, top: %s, width: %s, height: %s, child: slots[%s]!) : \n%s)" % (
-                pad, dq(name), x, y, w, h, dq(name), code)
+            texts = [i for i, k in enumerate(kid_nodes) if k['type'] == 'T']
+            if texts:
+                vi = texts[-1]; vk = kid_nodes[vi]
+                bare = [c for i, c in enumerate(kids) if i != vi]
+                bare.append("%sPositioned(left: %s, top: %s, width: %s, height: %s, child: slots[%s]!)" % (pad + '    ', vk['x'], vk['y'], vk['w'], vk['h'], dq(name)))
+                bparts = [p for p in parts if not p.startswith('children:')]
+                bparts.append('children: [\n%s,\n%s]' % (',\n'.join(bare), pad))
+                code = "%s(slots[%s] != null ? gBox(context, %s) :\n%s)" % (pad, dq(name), ', '.join(bparts), code)
+            else:
+                code = "%s(slots[%s] != null ? Positioned(left: %s, top: %s, width: %s, height: %s, child: slots[%s]!) : \n%s)" % (
+                    pad, dq(name), x, y, w, h, dq(name), code)
         return code
 
     def run(self):
@@ -276,6 +295,10 @@ class Gen:
             e = self.emit(n, 4)
             if e:
                 body.append(e)
+        digits = [n for n in tree if n['name'].startswith('Digit ') and n['name'][6:].isdigit()]
+        if len(digits) >= 6:
+            x0 = digits[0]['x']; x1 = digits[-1]['x'] + digits[-1]['w']
+            body.append("        if (slots['Code'] != null)\n          Positioned(left: %s, top: %s, width: %s, height: %s, child: slots['Code']!)" % (x0, digits[0]['y'], x1 - x0, digits[0]['h']))
         r = self.root
         rf, rg, ri = fill_parts(r.get('f', []), (self.dark.get('root') or {}).get('f'))
         bg = []

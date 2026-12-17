@@ -296,6 +296,13 @@ class FigmaGenSms extends StatelessWidget {
             align: TextAlign.center,
             single: true,
             tap: gTap(taps, 'Action / Изменить номер', 1)),
+        if (slots['Code'] != null)
+          Positioned(
+              left: 24,
+              top: 429,
+              width: 342,
+              height: 58,
+              child: slots['Code']!),
       ],
     );
   }

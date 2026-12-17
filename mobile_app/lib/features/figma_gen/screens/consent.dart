@@ -95,12 +95,49 @@ class FigmaGenConsent extends StatelessWidget {
             align: TextAlign.left,
             tap: gTap(taps, 'Мы подскажем', 1)),
         (slots['Input / Имя ребёнка'] != null
-            ? Positioned(
-                left: 24,
-                top: 436,
-                width: 342,
-                height: 64,
-                child: slots['Input / Имя ребёнка']!)
+            ? gBox(context,
+                l: 24,
+                t: 436,
+                w: 342,
+                h: 64,
+                deco: BoxDecoration(
+                    color: gc(context, 0xFFFFFFFF, 0xFF221A44),
+                    border: Border.all(
+                        color: gc(context, 0xFF8A3CFF, 0xFFA77BFF), width: 2),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Color(0x40481B94),
+                          offset: Offset(0, 8),
+                          blurRadius: 20,
+                          spreadRadius: -4)
+                    ]),
+                clip: true,
+                tap: gTap(taps, 'Input / Имя ребёнка', 1),
+                children: [
+                    gText(context,
+                        l: 18,
+                        t: 8,
+                        w: 200,
+                        h: 16,
+                        ru: 'Имя ребёнка',
+                        kk: 'Баланың аты',
+                        family: 'Nunito',
+                        weight: 600,
+                        size: 12,
+                        lh: 16,
+                        ls: 0,
+                        color: gc(context, 0xFF6B6285, 0xFFB7ADD6),
+                        align: TextAlign.left,
+                        single: true,
+                        tap: gTap(taps, 'Имя ребёнка', 1)),
+                    Positioned(
+                        left: 18,
+                        top: 28,
+                        width: 260,
+                        height: 24,
+                        child: slots['Input / Имя ребёнка']!),
+                  ])
             : gBox(context,
                 l: 24,
                 t: 436,

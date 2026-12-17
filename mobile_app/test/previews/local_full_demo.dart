@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -15,6 +16,8 @@ import 'package:star_kids_mobile/core/figma/figma_splash.dart';
 import 'package:star_kids_mobile/core/settings/app_settings_controller.dart';
 import 'package:star_kids_mobile/core/l10n/app_l10n.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
+import 'package:star_kids_mobile/core/figma/figma_gen.dart';
+import 'package:star_kids_mobile/features/auth/domain/phone_mask.dart';
 import 'package:star_kids_mobile/features/figma_gen/screens/index.dart';
 import 'package:star_kids_mobile/features/figma_gen/screens/links.dart';
 import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
@@ -257,9 +260,27 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       }
     }
 
+    TextInputFormatter? phone() => const KzPhoneMaskFormatter();
+    final slots = <String, Widget>{
+      if (slug == 'sms' || slug == 'waotp') 'Code': const GenCodeField(),
+      if (slug == 'restore')
+        'Input / Номер телефона': GenTextInput(
+            hint: '+7  (___) ___-__-__',
+            keyboardType: TextInputType.phone,
+            formatters: [phone()!]),
+      if (slug == 'requestcontacts') ...{
+        'Input / Имя': const GenTextInput(hint: 'Амина'),
+        'Input / Телефон': GenTextInput(
+            hint: '+7 (___) ___-__-__',
+            keyboardType: TextInputType.phone,
+            formatters: [phone()!]),
+      },
+      if (slug == 'consent')
+        'Input / Имя ребёнка': const GenTextInput(hint: 'Амина'),
+    };
     return figmaGenScreens[slug]!({
       for (final l in links) '${l.$1}#${l.$2}': () => go(l.$3),
-    }, const {});
+    }, slots);
   }
 
   Route<dynamic> _route(RouteSettings settings) {
