@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/router/app_routes.dart';
 import 'package:star_kids_mobile/app/widgets/figma_root_navigation.dart';
@@ -146,6 +147,26 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
   void _go(String route, [Object? arguments]) =>
       _navigator.currentState!.pushNamed(route, arguments: arguments);
 
+  /// Home with the Figma blocks that have no backend yet. The values are
+  /// fixtures for design review; production passes none of them.
+  Widget _home() => HomePage(
+        profileController: _profile,
+        childrenController: _children,
+        onOpenPrices: () => _go('/local/prices'),
+        bonusBalance: 200,
+        hasUnreadNotifications: true,
+        rooms: [
+          for (final room in previewRooms)
+            HomeRoomItem(room.name, 'assets/images/${room.art}'),
+        ],
+        onOpenRooms: () => _go('/local/rooms'),
+        onOpenRoom: (item) => _go('/local/room',
+            previewRooms.firstWhere((room) => room.name == item.name)),
+        questProgress: (done: 1, total: 4),
+        onContinueBooking: () => _go(AppRoutes.requests),
+        onOpenQr: () => _go('/local/qr'),
+      );
+
   Route<dynamic> _route(RouteSettings settings) {
     final args = settings.arguments;
     Widget page(BuildContext context) {
@@ -161,11 +182,13 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
               consentVersion: 'local-preview',
               secretScreen: LocalSecretScreen());
         case AppRoutes.home:
-          return HomePage(
-            profileController: _profile,
-            childrenController: _children,
-            onOpenPrices: () => _go('/local/prices'),
-          );
+          return _home();
+        case '/local/qr':
+          return FigmaScreen(
+              title: AppL10n.of(context).t('QR-пропуск', 'QR-рұқсат'),
+              onBack: back,
+              body:
+                  Center(child: QrImageView(data: 'BOOMBALA-DEMO', size: 220)));
         case '/local/catalog':
           return FigmaScreen(
             title: 'Локальный просмотр',

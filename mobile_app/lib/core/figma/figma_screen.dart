@@ -241,9 +241,10 @@ class FigmaFooter extends StatelessWidget {
 
 class FigmaTabBar extends StatelessWidget {
   const FigmaTabBar(
-      {super.key, required this.current, required this.onChanged});
+      {super.key, required this.current, required this.onChanged, this.onQr});
 
   final String current;
+  final VoidCallback? onQr;
   final ValueChanged<String> onChanged;
 
   @override
@@ -256,7 +257,8 @@ class FigmaTabBar extends StatelessWidget {
       l.t('Профиль', 'Профиль'),
     ];
     final ids = ['home', 'ticket', 'gift', 'user'];
-    return Container(
+    final withQr = onQr != null;
+    final bar = Container(
       padding: EdgeInsets.only(
           bottom: math.max(0.0, MediaQuery.paddingOf(context).bottom - 10)),
       decoration: BoxDecoration(
@@ -271,64 +273,137 @@ class FigmaTabBar extends StatelessWidget {
         height: math.max(63.0, 42 + MediaQuery.textScalerOf(context).scale(16)),
         child: Row(
           children: [
-            for (var i = 0; i < ids.length; i++)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: current == ids[i],
-                  child: GestureDetector(
-                    onTap: () => onChanged(ids[i]),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 6),
-                        Container(
-                          width: 52,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: current == ids[i]
-                                ? const Color(0xffffc21a)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          child: SvgPicture.asset(
-                            'assets/images/figma_nav_${ids[i]}.svg',
-                            width: 24,
-                            height: 24,
-                            excludeFromSemantics: true,
-                            colorFilter: ColorFilter.mode(
-                              current == ids[i]
-                                  ? figmaPurple
-                                  : const Color(0xff6b6285),
-                              BlendMode.srcIn,
+            if (withQr) const SizedBox(width: 10),
+            for (var i = 0; i < ids.length; i++) ...[
+              if (withQr && i == 2) const SizedBox(width: 62),
+              if (withQr && (i == 1 || i == 3)) const SizedBox(width: 2),
+              Expanded(child: _tab(context, i, ids, labels)),
+            ],
+            if (withQr) const SizedBox(width: 10),
+          ],
+        ),
+      ),
+    );
+    if (!withQr) return bar;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        bar,
+        Positioned(
+          top: -23,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: Semantics(
+              button: true,
+              label: 'QR',
+              child: GestureDetector(
+                onTap: onQr,
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xff8a3cff), Color(0xff5a1fc8)],
+                    ),
+                    border: Border.all(
+                        color: figmaIsDark(context)
+                            ? figmaDarkSurface
+                            : Colors.white,
+                        width: 5),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x735a1fc8),
+                          offset: Offset(0, 8),
+                          blurRadius: 16,
+                          spreadRadius: -2),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      for (final p in const [
+                        Offset(15.5, 15.5),
+                        Offset(32.5, 15.5),
+                        Offset(15.5, 32.5),
+                        Offset(32.5, 32.5),
+                      ])
+                        Positioned(
+                          left: p.dx,
+                          top: p.dy,
+                          child: Container(
+                            width: 13,
+                            height: 13,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              border:
+                                  Border.all(color: Colors.white, width: 2.5),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 16,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(labels[i],
-                                maxLines: 1,
-                                style: figmaText(
-                                    12,
-                                    16,
-                                    current == ids[i]
-                                        ? (figmaIsDark(context)
-                                            ? figmaDarkHeading
-                                            : figmaPurple)
-                                        : figmaColor(context, figmaMuted),
-                                    weight: current == ids[i] ? 600 : 500,
-                                    nunito: true)),
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tab(
+      BuildContext context, int i, List<String> ids, List<String> labels) {
+    final selected = current == ids[i];
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: () => onChanged(ids[i]),
+        child: Column(
+          children: [
+            const SizedBox(height: 6),
+            Container(
+              width: 52,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xffffc21a) : Colors.transparent,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: SvgPicture.asset(
+                'assets/images/figma_nav_${ids[i]}.svg',
+                width: 24,
+                height: 24,
+                excludeFromSemantics: true,
+                colorFilter: ColorFilter.mode(
+                  selected ? figmaPurple : const Color(0xff6b6285),
+                  BlendMode.srcIn,
+                ),
+              ),
+            ),
+            const SizedBox(height: 1),
+            SizedBox(
+              width: double.infinity,
+              height: 16,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(labels[i],
+                    maxLines: 1,
+                    style: figmaText(
+                        12,
+                        16,
+                        selected
+                            ? (figmaIsDark(context)
+                                ? figmaDarkHeading
+                                : figmaPurple)
+                            : figmaColor(context, figmaMuted),
+                        weight: selected ? 600 : 500,
+                        nunito: true)),
+              ),
+            ),
           ],
         ),
       ),

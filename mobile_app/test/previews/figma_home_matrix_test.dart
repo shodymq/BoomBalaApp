@@ -60,7 +60,26 @@ void main() {
                 ),
                 child: child!,
               ),
-              home: HomePage(profileController: profile, onOpenPrices: () {}),
+              home: HomePage(
+                profileController: profile,
+                onOpenPrices: () {},
+                bonusBalance: 200,
+                onOpenBonuses: () {},
+                hasUnreadNotifications: true,
+                rooms: const [
+                  HomeRoomItem('Roblox', 'assets/images/figma_room_roblox.png'),
+                  HomeRoomItem('Ice', 'assets/images/figma_room_ice.png'),
+                  HomeRoomItem('Magic', 'assets/images/figma_room_magic.png'),
+                  HomeRoomItem(
+                      'Rapunzel', 'assets/images/figma_room_rapunzel.png'),
+                ],
+                onOpenRooms: () {},
+                onOpenRoom: (_) {},
+                questProgress: (done: 1, total: 4),
+                onOpenQuests: () {},
+                onContinueBooking: () {},
+                onOpenQr: () {},
+              ),
             ),
           ));
           await tester.pumpAndSettle();

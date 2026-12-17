@@ -14,17 +14,48 @@ import '../../../profile/presentation/pages/figma_family.dart';
 import '../../../tickets/presentation/sheets/ticket_prices_sheet.dart';
 import '../../../tickets/presentation/ticket_sales.dart';
 
+/// A birthday room shown in the Home rooms row.
+class HomeRoomItem {
+  const HomeRoomItem(this.name, this.art);
+
+  final String name;
+  final String art;
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     this.profileController,
     this.childrenController,
     this.onOpenPrices,
+    this.bonusBalance,
+    this.onOpenBonuses,
+    this.hasUnreadNotifications = false,
+    this.rooms,
+    this.onOpenRooms,
+    this.onOpenRoom,
+    this.questProgress,
+    this.onOpenQuests,
+    this.onContinueBooking,
+    this.onOpenQr,
   });
 
   final ProfileController? profileController;
   final ChildrenController? childrenController;
   final VoidCallback? onOpenPrices;
+
+  /// The blocks below follow Figma 50:2. Each one is drawn only when the
+  /// caller provides its data, so a build without them keeps the V1 layout.
+  final int? bonusBalance;
+  final VoidCallback? onOpenBonuses;
+  final bool hasUnreadNotifications;
+  final List<HomeRoomItem>? rooms;
+  final VoidCallback? onOpenRooms;
+  final ValueChanged<HomeRoomItem>? onOpenRoom;
+  final ({int done, int total})? questProgress;
+  final VoidCallback? onOpenQuests;
+  final VoidCallback? onContinueBooking;
+  final VoidCallback? onOpenQr;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -85,6 +116,7 @@ class _HomePageState extends State<HomePage> {
     final l = AppL10n.of(context);
     final dark = figmaIsDark(context);
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final figmaTiles = widget.bonusBalance != null;
     final compareText = Text(
       TicketSales.ctaLabel(context),
       maxLines: largeText ? null : 1,
@@ -96,11 +128,13 @@ class _HomePageState extends State<HomePage> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: dark ? figmaDarkBackground : figmaBackground,
-        bottomNavigationBar: const FigmaRootNavigation(current: 'home'),
+        bottomNavigationBar:
+            FigmaRootNavigation(current: 'home', onQr: widget.onOpenQr),
         body: Builder(
           builder: (context) {
             final name = _profile.profile?.firstName?.trim();
             return Stack(
+              clipBehavior: Clip.none,
               children: [
                 Positioned(
                   top: 0,
@@ -122,7 +156,8 @@ class _HomePageState extends State<HomePage> {
                 ),
                 SingleChildScrollView(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(16, 52 + top, 16, 24),
+                    padding: EdgeInsets.fromLTRB(16, 52 + top, 16,
+                        24 + (widget.onContinueBooking != null ? 57 : 0)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -147,6 +182,17 @@ class _HomePageState extends State<HomePage> {
                                   ],
                                 ),
                               ),
+                              if (widget.bonusBalance != null) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: _BonusPill(
+                                    balance: widget.bonusBalance!,
+                                    dark: dark,
+                                    onTap: widget.onOpenBonuses,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Semantics(
@@ -164,11 +210,35 @@ class _HomePageState extends State<HomePage> {
                                             : const Color(0x2effffff),
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: SvgPicture.asset(
-                                        'assets/images/figma_home_bell.svg',
-                                        width: 24,
-                                        height: 24,
-                                        excludeFromSemantics: true,
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        alignment: Alignment.center,
+                                        children: [
+                                          SvgPicture.asset(
+                                            'assets/images/figma_home_bell.svg',
+                                            width: 24,
+                                            height: 24,
+                                            excludeFromSemantics: true,
+                                          ),
+                                          if (widget.hasUnreadNotifications)
+                                            Positioned(
+                                              top: -4,
+                                              left: 20,
+                                              child: Container(
+                                                width: 9,
+                                                height: 9,
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      const Color(0xffff4d6a),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                      color: const Color(
+                                                          0xff7a32e8),
+                                                      width: 1.5),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -299,7 +369,7 @@ class _HomePageState extends State<HomePage> {
                             final width = (constraints.maxWidth -
                                     (columns - 1) * (columns == 3 ? 11 : 12)) /
                                 columns;
-                            final cards = [
+                            final cards = <Widget>[
                               _HomeCard(
                                 label: l.t('Билеты', 'Билеттер'),
                                 image: 'assets/images/figma_home_ticket.png',
@@ -314,6 +384,17 @@ class _HomePageState extends State<HomePage> {
                                 blob: 'assets/images/figma_home_blob_cake.svg',
                                 onTap: () => _open(AppRoutes.birthdays),
                               ),
+                              if (figmaTiles)
+                                _HomeCard(
+                                  label: l.t('Бонусы', 'Бонустар'),
+                                  image:
+                                      'assets/images/figma_profile_loyalty.png',
+                                  blob:
+                                      'assets/images/figma_home_blob_bonus.svg',
+                                  onTap: widget.onOpenBonuses ?? () {},
+                                ),
+                            ];
+                            final extras = <Widget>[
                               _HomeCard(
                                 label: l.t('Акции', 'Акциялар'),
                                 image: 'assets/images/figma_promo_gift.png',
@@ -334,12 +415,39 @@ class _HomePageState extends State<HomePage> {
                                 onTap: _openFamily,
                               ),
                             ];
-                            return Wrap(
-                              spacing: columns == 3 ? 11 : 12,
-                              runSpacing: 12,
+                            if (!figmaTiles) cards.insertAll(2, [extras.first]);
+                            final rest =
+                                figmaTiles ? extras : extras.sublist(1);
+                            Widget grid(List<Widget> items) => Wrap(
+                                  spacing: columns == 3 ? 11 : 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    for (final card in items)
+                                      SizedBox(width: width, child: card),
+                                  ],
+                                );
+                            if (!figmaTiles) return grid([...cards, ...rest]);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                for (final card in cards)
-                                  SizedBox(width: width, child: card),
+                                grid(cards),
+                                if (widget.rooms != null) ...[
+                                  const SizedBox(height: 6),
+                                  _RoomsRow(
+                                    rooms: widget.rooms!,
+                                    onAll: widget.onOpenRooms,
+                                    onOpen: widget.onOpenRoom,
+                                  ),
+                                ],
+                                if (widget.questProgress != null) ...[
+                                  const SizedBox(height: 8),
+                                  _QuestsCard(
+                                    progress: widget.questProgress!,
+                                    onTap: widget.onOpenQuests,
+                                  ),
+                                ],
+                                const SizedBox(height: 20),
+                                grid(rest),
                               ],
                             );
                           },
@@ -348,6 +456,18 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
+                if (widget.onContinueBooking != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: -33,
+                    height: 90,
+                    child: _BookingBar(
+                      label: l.t(
+                          'Продолжить бронирование', 'Брондауды жалғастыру'),
+                      onTap: widget.onContinueBooking!,
+                    ),
+                  ),
               ],
             );
           },
@@ -355,6 +475,287 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+class _BonusPill extends StatelessWidget {
+  const _BonusPill(
+      {required this.balance, required this.dark, required this.onTap});
+
+  final int balance;
+  final bool dark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: onTap != null,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 80,
+            height: 44,
+            decoration: BoxDecoration(
+              color: dark ? figmaDarkSurface : const Color(0x2effffff),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 6,
+                  top: 7,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(
+                        color: Colors.white, shape: BoxShape.circle),
+                  ),
+                ),
+                Positioned(
+                  left: 8,
+                  top: 9,
+                  child: Image.asset('assets/images/figma_profile_loyalty.png',
+                      width: 26, height: 26, excludeFromSemantics: true),
+                ),
+                Positioned(
+                  left: 41,
+                  top: 10,
+                  width: 36,
+                  child: Text('$balance',
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: figmaText(18, 24, Colors.white)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _RoomsRow extends StatelessWidget {
+  const _RoomsRow({required this.rooms, this.onAll, this.onOpen});
+
+  final List<HomeRoomItem> rooms;
+  final VoidCallback? onAll;
+  final ValueChanged<HomeRoomItem>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final dark = figmaIsDark(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(l.t('Комнаты для праздника', 'Мереке бөлмелері'),
+                    style: figmaText(19, 23, figmaColor(context, figmaInk))),
+              ),
+              Semantics(
+                button: onAll != null,
+                child: GestureDetector(
+                  onTap: onAll,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(l.t('Все ›', 'Барлығы ›'),
+                        textAlign: TextAlign.right,
+                        style: figmaText(
+                            14, 20, dark ? figmaDarkHeading : figmaPurple,
+                            weight: 700, nunito: true)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              for (final room in rooms) ...[
+                Semantics(
+                  button: onOpen != null,
+                  label: room.name,
+                  child: GestureDetector(
+                    onTap: onOpen == null ? null : () => onOpen!(room),
+                    child: Container(
+                      width: 112,
+                      height: 128,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: figmaSurface(context),
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0x17481b94),
+                              offset: Offset(0, 6),
+                              blurRadius: 16,
+                              spreadRadius: -2),
+                        ],
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            left: 12,
+                            top: 6,
+                            child: Image.asset(room.art,
+                                width: 88,
+                                height: 88,
+                                excludeFromSemantics: true),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 98,
+                            child: Text(room.name,
+                                textAlign: TextAlign.center,
+                                style: figmaText(
+                                    13, 18, figmaColor(context, figmaInk),
+                                    weight: 700, nunito: true)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuestsCard extends StatelessWidget {
+  const _QuestsCard({required this.progress, this.onTap});
+
+  final ({int done, int total}) progress;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    const ink = Color(0xff2a0c63);
+    final fill = progress.total == 0
+        ? 0.0
+        : (progress.done / progress.total).clamp(0.0, 1.0);
+    return Semantics(
+      button: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 60,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xffffe066), Color(0xffffb300)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x40481b94),
+                  offset: Offset(0, 8),
+                  blurRadius: 20,
+                  spreadRadius: -4),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 6,
+                top: -2,
+                child: Image.asset('assets/images/figma_promo_gift.png',
+                    width: 64, height: 64, excludeFromSemantics: true),
+              ),
+              Positioned(
+                left: 18,
+                top: 8,
+                child: Text(l.t('Первые шаги', 'Алғашқы қадамдар'),
+                    style: figmaText(18, 24, ink)),
+              ),
+              Positioned(
+                left: 18,
+                top: 40,
+                child: Container(
+                  width: 150,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: const Color(0x333b1280),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 150 * fill,
+                    decoration: BoxDecoration(
+                      color: const Color(0xff5a1fc8),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 178,
+                top: 34,
+                child: Text(
+                    l.t('${progress.done} из ${progress.total}',
+                        '${progress.done} / ${progress.total}'),
+                    style: figmaText(13, 18, ink, weight: 700, nunito: true)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BookingBar extends StatelessWidget {
+  const _BookingBar({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Color(0xfff58a2e),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 20,
+                  top: 14,
+                  right: 80,
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: figmaText(16, 19, Colors.white, weight: 500)),
+                ),
+                Positioned(
+                  right: 20,
+                  top: 6,
+                  child: Text('›', style: figmaText(28, 33, Colors.white)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _HomeStory extends StatelessWidget {
