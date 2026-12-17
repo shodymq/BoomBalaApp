@@ -16,6 +16,8 @@ import '../../../children/domain/child.dart';
 import '../../../children/presentation/controllers/children_controller.dart';
 import '../../../profile/domain/user_profile.dart';
 import '../../domain/birthday_request_repository.dart';
+import '../../domain/birthday_availability.dart';
+import '../../data/api_birthday_availability_repository.dart';
 import '../../domain/contact_request_repository.dart';
 import '../../domain/birthday_request_submission.dart';
 import '../../domain/contact_request_submission.dart';
@@ -35,6 +37,8 @@ class RequestPageData {
     required this.contacts,
     this.profile,
     this.submissionDescription,
+    this.calendarPrice,
+    this.availability,
   });
 
   final BranchRepository branches;
@@ -45,6 +49,9 @@ class RequestPageData {
   final ContactRequestRepository contacts;
   final UserProfile? profile;
   final String? submissionDescription;
+  final ({String label, bool weekend})? Function(DateTime, BirthdayPackage?)?
+      calendarPrice;
+  final BirthdayAvailabilityRepository? availability;
 }
 
 class RequestPage extends StatefulWidget {
@@ -72,6 +79,19 @@ class _RequestPageState extends State<RequestPage> {
   late final ContactRequestFormController _contactController;
   late final RequestType _selectedType;
   late final String? _contactContextLabel;
+  late final BirthdayAvailabilityRepository? _availability = widget.data == null
+      ? ApiBirthdayAvailabilityRepository(ServiceRegistry.apiClient)
+      : widget.data!.availability;
+  String? _calendarBranchId;
+  Future<List<BirthdayPackage>>? _calendarPackages;
+
+  Future<List<BirthdayPackage>> _packagesForCalendar(String branchId) {
+    if (_calendarBranchId != branchId) {
+      _calendarBranchId = branchId;
+      _calendarPackages = _packages.listPackages(branchId: branchId);
+    }
+    return _calendarPackages!;
+  }
 
   @override
   void initState() {
@@ -203,6 +223,9 @@ class _RequestPageState extends State<RequestPage> {
                       controller: _birthdayController,
                       branch: branch,
                       selectedPackage: package,
+                      calendarPackages: _packagesForCalendar(branch.id),
+                      calendarPrice: widget.data?.calendarPrice,
+                      availability: _availability,
                       selectedChild: _birthdayController.selectedChild,
                       onPickBranch: _showBranchPicker,
                       onPickPackage: _showPackagePicker,

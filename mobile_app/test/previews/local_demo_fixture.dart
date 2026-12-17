@@ -6,6 +6,7 @@ import 'package:star_kids_mobile/features/branches/domain/branch_repository.dart
 import 'package:star_kids_mobile/features/request_history/domain/request_history_item.dart';
 import 'package:star_kids_mobile/features/request_history/domain/request_history_repository.dart';
 import 'package:star_kids_mobile/features/requests/domain/birthday_request_payload.dart';
+import 'package:star_kids_mobile/features/requests/domain/birthday_availability.dart';
 import 'package:star_kids_mobile/features/requests/domain/birthday_request_repository.dart';
 import 'package:star_kids_mobile/features/requests/domain/birthday_request_submission.dart';
 import 'package:star_kids_mobile/features/requests/domain/contact_request_payload.dart';
@@ -52,6 +53,19 @@ class LocalPackageRepository implements BirthdayPackageRepository {
   @override
   Future<BirthdayPackage?> getPackageById(String packageId) async =>
       previewPackages.where((p) => p.id == packageId).firstOrNull;
+}
+
+class LocalBirthdayAvailability implements BirthdayAvailabilityRepository {
+  @override
+  Future<Map<DateTime, int>> freeSlotsByDay(
+      String branchId, DateTime month) async {
+    if (branchId != demoBranch.id) return {};
+    final days = DateTime(month.year, month.month + 1, 0).day;
+    return {
+      for (var day = 1; day <= days; day++)
+        DateTime(month.year, month.month, day): day % 5 == 0 ? 0 : 3,
+    };
+  }
 }
 
 class LocalDemoStorage extends LocalPreviewStorage {

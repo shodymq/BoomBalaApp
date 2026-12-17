@@ -155,6 +155,58 @@ void main() {
     expect(requests.items, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'calendar shows date prices and local free slots for the selected package',
+      (tester) async {
+    _viewport(tester);
+    final branches = LocalBranchRepository();
+    final selected = SelectedBranchController(
+        localStorage: LocalDemoStorage(), branchRepository: branches);
+    await selected.selectBranch(demoBranch.id, selectedBranch: demoBranch);
+    final children = ChildrenController(repository: LocalChildrenRepository());
+    addTearDown(() {
+      selected.dispose();
+      children.dispose();
+    });
+    final requests = LocalRequests();
+    final date =
+        DateUtils.dateOnly(DateTime.now().add(const Duration(days: 7)));
+    await tester.pumpWidget(_captureApp(RequestPage(
+      args: RequestPageArgs(
+          initialPackage: previewPackages[1], initialPreferredDate: date),
+      data: RequestPageData(
+        branches: branches,
+        selectedBranch: selected,
+        children: children,
+        packages: LocalPackageRepository(),
+        birthdays: requests,
+        contacts: requests,
+        calendarPrice: previewCalendarPrice,
+        availability: LocalBirthdayAvailability(),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final price = previewCalendarPrice(date, previewPackages[1])!;
+    expect(find.text(price.label), findsWidgets);
+    expect(
+        find.text('Свободных временных слотов: ${date.day % 5 == 0 ? 0 : 3}'),
+        findsOneWidget);
+    final form = tester.widget<FigmaBirthdayRequestForm>(
+        find.byType(FigmaBirthdayRequestForm));
+    await tester.ensureVisible(find.text('BOOM').last);
+    await tester.tap(find.text('BOOM').last);
+    await tester.pumpAndSettle();
+    expect(form.controller.selectedPackageId, 'preview-boom');
+    expect(form.controller.desiredDate, date);
+    expect(find.text(previewCalendarPrice(date, previewPackages[2])!.label),
+        findsWidgets);
+    await tester.ensureVisible(find.bySemanticsLabel('Уменьшить'));
+    await tester.tap(find.bySemanticsLabel('Уменьшить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Пакеты для 6 гостей'), findsOneWidget);
+    expect(requests.items, isEmpty);
+  });
 }
 
 void _viewport(WidgetTester tester) {

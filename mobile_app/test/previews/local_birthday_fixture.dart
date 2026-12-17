@@ -7,6 +7,22 @@ const previewPackagePrices = {
   'preview-boom': (weekday: 80430, weekend: 114900),
 };
 
+({String label, bool weekend})? previewCalendarPrice(
+    DateTime date, BirthdayPackage? package) {
+  final prices = previewPackagePrices[package?.id ?? 'preview-happy'];
+  if (prices == null) return null;
+  // The December design example marks 16 and 17 as holiday prices.
+  final holiday = date.year == 2026 &&
+      date.month == 12 &&
+      (date.day == 16 || date.day == 17);
+  final weekend = date.weekday >= DateTime.saturday || holiday;
+  final amount = weekend ? prices.weekend : prices.weekday;
+  return (
+    label: (amount / 1000).toStringAsFixed(1).replaceAll('.', ','),
+    weekend: weekend
+  );
+}
+
 String previewTenge(int amount) =>
     '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} ₸';
 

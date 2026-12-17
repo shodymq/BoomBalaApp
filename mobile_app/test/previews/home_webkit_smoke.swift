@@ -50,7 +50,7 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         window.level = .floating
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
-        let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : mode == "references" ? "&view=catalog" : ""
+        let view = mode == "states" ? "&view=error" : mode == "offline" ? "&view=offline" : mode == "references" ? "&view=catalog" : (mode == "calendar-direct" || mode == "calendar-visual") ? "&view=calendar" : ""
         web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/?locale=\(locale)&theme=\(theme)\(view)")!))
         Task {
             do {
@@ -96,6 +96,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await waitFor("!!(\(query))", label)
         if mode == "party" && label == "Назад" {
             try await click(28, 62)
+        } else if mode == "calendar-direct" || mode == "calendar-visual" {
+            try await press(query)
         } else {
             _ = try await js("(\(query)).click()")
         }
@@ -133,6 +135,22 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         try await waitFor("!!(\(labelQuery(label)))", label)
     }
 
+    private func openPhone() async throws {
+        let button = labelQuery(locale == "kk" ? "Телефон арқылы кіру" : "Войти по телефону", button: true)
+        let destination = locale == "kk" ? "Телефон нөміріңіз" : "Ваш номер телефона"
+        for _ in 0..<5 {
+            if (try? await js("!!(\(labelQuery(destination)))")) as? Bool == true { return }
+            if let point = try? await js("""
+                (() => { const r = (\(button))?.getBoundingClientRect();
+                  return r ? [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)] : null; })()
+                """) as? [Int], point.count == 2 {
+                try await click(point[0], point[1])
+            }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        try await verify(destination)
+    }
+
     private func scrollToButton(_ label: String) async throws {
         let visible = """
             (() => { const e = \(labelQuery(label, button: true));
@@ -158,6 +176,15 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                   isPrimary:true, button:0, buttons:type === 'pointerdown' ? 1 : 0}));
             })()
             """)
+    }
+
+    private func press(_ query: String) async throws {
+        let point = try await js("""
+            (() => { const r = (\(query)).getBoundingClientRect();
+              return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; })()
+            """) as? [Int]
+        guard let point, point.count == 2 else { throw NSError(domain: "WebKit smoke", code: 4) }
+        try await click(point[0], point[1])
     }
 
     private func enter(_ value: String, x: Int, y: Int) async throws {
@@ -188,8 +215,8 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
     }
 
     private func snapshot(_ name: String) async throws {
-        if mode != "full" && mode != "party" && mode != "star" && mode != "date" && mode != "package-prices" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
-        if mode == "party" || mode == "star" || mode == "date" || mode == "package-prices" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
+        if mode != "full" && mode != "party" && mode != "star" && mode != "date" && mode != "calendar-review" && mode != "calendar-direct" && mode != "calendar-visual" && mode != "package-prices" && mode != "tickets" && mode != "states" && mode != "offline" && mode != "prices" && mode != "family" && mode != "family-extra" && mode != "family-system" && mode != "references" && !["home", "home-return", "notifications", "failure"].contains(name) { return }
+        if mode == "party" || mode == "star" || mode == "date" || mode == "calendar-review" || mode == "calendar-direct" || mode == "package-prices" || mode == "family" || mode == "family-extra" || mode == "family-system" || mode == "bell" || mode == "references" {
             try await Task.sleep(nanoseconds: 900_000_000)
         }
         if mode == "tickets" || mode == "states" || mode == "offline" || mode == "prices" {
@@ -207,6 +234,51 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         let kk = locale == "kk"
         try await waitFor("!!document.querySelector('flt-semantics-placeholder, flt-semantics')", "Flutter")
         _ = try await js("document.querySelector('flt-semantics-placeholder')?.click()")
+        if mode == "calendar-direct" || mode == "calendar-visual" {
+            try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
+            for count in stride(from: 9, through: 7, by: -1) {
+                let label = kk ? "\(count) қонаққа арналған пакеттер" : "Пакеты для \(count) гостей"
+                for _ in 0..<4 {
+                    try await tap(kk ? "Азайту" : "Уменьшить")
+                    try await Task.sleep(nanoseconds: 800_000_000)
+                    if (try? await js("!!(\(labelQuery(label)))")) as? Bool == true { break }
+                }
+                try await verify(label)
+            }
+            try await verify(kk ? "7 қонаққа арналған пакеттер" : "Пакеты для 7 гостей")
+            try await snapshot("calendar-initial")
+            if mode == "calendar-visual" { return }
+            let today = Calendar.current.component(.day, from: Date())
+            var day = today < 21 ? 21 : today + 1
+            if Calendar.current.date(byAdding: .day, value: 1, to: Date()).map({
+                Calendar.current.component(.day, from: $0) == 1
+            }) == true {
+                try await tap(kk ? "Келесі ай" : "Следующий месяц")
+                day = 1
+            }
+            let query = """
+                [...document.querySelectorAll('flt-semantics[role=button]')].find(e =>
+                  (e.getAttribute('aria-label') || e.textContent || '').trim().split(/\\s+/)[0] === '\(day)')
+                """
+            try await waitFor("!!(\(query))", "date \(day)")
+            let availability = kk ? "Бос уақыт аралықтары" : "Свободных временных слотов"
+            for _ in 0..<4 {
+                try await press(query)
+                try await Task.sleep(nanoseconds: 800_000_000)
+                if (try? await js("!!(\(labelQuery(availability)))")) as? Bool == true { break }
+            }
+            try await verify(availability)
+            try await snapshot("calendar-selected")
+            let nextCount = kk ? "8 қонаққа арналған пакеттер" : "Пакеты для 8 гостей"
+            for _ in 0..<4 {
+                try await tap(kk ? "Көбейту" : "Увеличить")
+                try await Task.sleep(nanoseconds: 800_000_000)
+                if (try? await js("!!(\(labelQuery(nextCount)))")) as? Bool == true { break }
+            }
+            try await verify(nextCount)
+            try await snapshot("calendar-guests")
+            return
+        }
         if mode == "references" {
             try await verify("Макеты onboarding A и QR")
             try await tap("Макеты onboarding A и QR")
@@ -245,7 +317,11 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
         }
         try await verify(kk ? "Қош келдіңіз" : "Добро пожаловать")
         try await snapshot("auth")
-        try await tap(kk ? "Телефон арқылы кіру" : "Войти по телефону")
+        if mode == "date" || mode == "calendar-review" {
+            try await openPhone()
+        } else {
+            try await tap(kk ? "Телефон арқылы кіру" : "Войти по телефону")
+        }
         try await verify(kk ? "Телефон нөміріңіз" : "Ваш номер телефона")
         try await snapshot("phone")
         try await enter("+77000000000", x: Int(size.width / 2), y: size.width <= 320 && !kk ? 480 : 445)
@@ -374,19 +450,22 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
             try await verify(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             return
         }
-        if mode == "party" || mode == "star" || mode == "date" || mode == "package-prices" {
+        if mode == "party" || mode == "star" || mode == "date" || mode == "calendar-review" || mode == "package-prices" {
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify(kk ? "Мерекелер" : "Праздники")
             try await snapshot("birthdays")
             try await tap(kk ? "Пакеттерді салыстыру" : "Сравнить пакеты")
             try await verify("HAPPY PARTY")
-            if mode == "date" {
-                try await tapAt(kk ? "Не кіреді" : "Что входит", 1)
-                try await verify("STAR PARTY")
+            if mode == "date" || mode == "calendar-review" {
+                try await tapAt(kk ? "Не кіреді" : "Что входит", mode == "calendar-review" ? 0 : 1)
+                try await verify(mode == "calendar-review" ? "HAPPY PARTY" : "STAR PARTY")
                 let next = kk ? "Бос күнді білу" : "Узнать о свободной дате"
                 try await scrollToButton(next)
                 try await tap(next)
                 try await verify(kk ? "Күн және қонақтар" : "Дата и гости")
+                if mode == "calendar-review" {
+                    try await tap(kk ? "Көбейту" : "Увеличить")
+                }
                 try await snapshot("date-initial")
                 let today = Calendar.current.component(.day, from: Date())
                 var day = today < 21 ? 21 : today + 1
@@ -398,11 +477,11 @@ final class HomeSmoke: NSObject, WKScriptMessageHandler {
                 }
                 let query = """
                     [...document.querySelectorAll('flt-semantics[role=button]')].find(e =>
-                      (e.getAttribute('aria-label') || e.textContent || '').trim() === '\(day)')
+                      (e.getAttribute('aria-label') || e.textContent || '').trim().split(/\\s+/)[0] === '\(day)')
                     """
                 try await waitFor("!!(\(query))", "date \(day)")
                 _ = try await js("(\(query)).click()")
-                try await tap(kk ? "Көбейту" : "Увеличить")
+                if mode == "date" { try await tap(kk ? "Көбейту" : "Увеличить") }
                 try await snapshot("date-selected")
                 try await back(to: kk ? "Не кіреді" : "Что входит")
                 try await back(to: kk ? "Пакетті таңдаңыз" : "Выберите пакет")

@@ -130,6 +130,12 @@ class BirthdayRequestFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateGuestCount(int value) {
+    guestCountController.text = value.toString();
+    clearTransientFeedback();
+    notifyListeners();
+  }
+
   Future<void> pickDesiredDate(BuildContext context) async {
     final now = DateTime.now();
     final initialDate = _desiredDate ?? now.add(const Duration(days: 7));

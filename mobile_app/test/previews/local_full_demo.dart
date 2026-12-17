@@ -374,6 +374,8 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
                 packages: _packages,
                 birthdays: _requests,
                 contacts: _requests,
+                calendarPrice: previewCalendarPrice,
+                availability: LocalBirthdayAvailability(),
                 profile: _profiles.profile,
                 submissionDescription:
                     'Запрос сохранён только в памяти локального просмотра.',
@@ -467,6 +469,7 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
             navigatorKey: _navigator,
             initialRoute: switch (Uri.base.queryParameters['view']) {
               'catalog' => '/local/catalog',
+              'calendar' => AppRoutes.requests,
               'error' => '/local/error',
               'offline' => '/local/offline',
               _ => null,
