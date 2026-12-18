@@ -52,7 +52,7 @@ void main() {
       apiClient: ApiClient(
         baseUrl: 'http://x/api',
         httpClient: MockClient((r) async {
-          if (r.url.path.endsWith('/auth/current-user')) {
+          if (r.url.path.endsWith('/auth/me')) {
             return revoked
                 ? _j(401, {})
                 : _j(200, {'id': 'u1', 'phone': '+7000'});

@@ -550,7 +550,7 @@ class ApiMobileAuthRepository
 
   Future<ApiClientResponse> _getCurrentUserResponse(String accessToken) {
     return _apiClient.getJson(
-      '/auth/current-user',
+      '/auth/me',
       headers: {'Authorization': 'Bearer $accessToken'},
     );
   }

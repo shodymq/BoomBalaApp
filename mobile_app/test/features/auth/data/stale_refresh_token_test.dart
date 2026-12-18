@@ -79,7 +79,7 @@ Map<String, dynamic> _tokens(String refresh, {String user = 'u1'}) => {
 http.Response _j(int c, Object b) => http.Response(jsonEncode(b), c,
     headers: {'content-type': 'application/json'});
 
-/// Backend double: access tokens are always expired (401 on current-user);
+/// Backend double: access tokens are always expired (401 on /auth/me);
 /// each refresh token is accepted ONCE and rotated to the next one.
 class _Backend {
   _Backend(this.chain);
@@ -90,7 +90,7 @@ class _Backend {
   int refreshCalls = 0;
 
   Future<http.Response> handle(http.Request r) async {
-    if (r.url.path.endsWith('/auth/current-user')) return _j(401, {});
+    if (r.url.path.endsWith('/auth/me')) return _j(401, {});
     if (r.url.path.endsWith('/auth/refresh')) {
       refreshCalls++;
       final t = (jsonDecode(r.body) as Map)['refresh_token'] as String;
