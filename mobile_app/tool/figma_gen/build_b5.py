@@ -6,8 +6,8 @@ BK = lambda: box(0, "FR", "Icon / back", 20, 59, 24, 24, svg=BACK)
 def title(t): return T(0, "Title", 55, 57, 311, 29, t, "Rubik", "SemiBold", 23, 29, "L", "H", WHITE)
 def row(name, y, title_, sec, chev=True):
     r = [box(0, "FR", "Row / " + name, 24, y, 342, 76, f=[S(255, 255, 255)], r=16, e=[["D", 72, 27, 148, 0.08, 0, 6, 18, -4]], k=1),
-         T(1, "Title", 0, 9, 306, 23, title_, "Nunito", "SemiBold", 17, 0, "L", "H", INK),
-         T(1, "Secondary", 0, 34, 306, 20, sec, "Nunito", "Medium", 14, 20, "L", "H", MUTED)]
+         T(1, "Title", 18, 9, 288, 23, title_, "Nunito", "SemiBold", 17, 0, "L", "H", INK),
+         T(1, "Secondary", 18, 34, 288, 20, sec, "Nunito", "Medium", 14, 20, "L", "H", MUTED)]
     if chev: r.append(box(1, "FR", "Icon / chevron", 312, 25, 24, 24, svg=CHEV))
     r.append(box(1, "FR", "Divider", 0, 75, 342, 1, f=[S(228, 228, 231)], k=1))
     return r

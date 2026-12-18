@@ -36,6 +36,7 @@ class FigmaBirthdayOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FigmaScreen(
+        titleTop: 54,
         title: AppL10n.of(context).t('Праздники', 'Мерекелер'),
         footer: footer,
         body: ListView(

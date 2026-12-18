@@ -72,6 +72,7 @@ class BirthdaysPage extends StatelessWidget {
               snapshot.hasError ||
               data == null) {
             return FigmaScreen(
+              titleTop: 54,
               title: AppL10n.of(context).t('Праздники', 'Мерекелер'),
               footer: const FigmaRootNavigation(current: 'gift'),
               body: snapshot.connectionState == ConnectionState.waiting

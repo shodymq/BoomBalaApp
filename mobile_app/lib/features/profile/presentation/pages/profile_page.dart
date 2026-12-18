@@ -516,7 +516,8 @@ class _ProfilePageState extends State<ProfilePage> {
             );
           }
           return ListView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            padding: EdgeInsets.fromLTRB(
+                24, 0, 24, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               Transform.translate(
                 offset: const Offset(0, -14),

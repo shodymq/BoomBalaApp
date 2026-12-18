@@ -105,8 +105,8 @@ class FigmaScreen extends StatelessWidget {
                         children: [
                           if (onBack != null)
                             Positioned(
-                              top: (boldBack ? 44 : 40) + top,
-                              left: 8,
+                              top: (boldBack ? 44 : 49) + top,
+                              left: boldBack ? 8 : 12,
                               child: Semantics(
                                 button: true,
                                 label: 'Назад',
@@ -129,7 +129,7 @@ class FigmaScreen extends StatelessWidget {
                               ),
                             ),
                           Positioned(
-                            top: (titleTop ?? (boldBack ? 56 : 54)) + top,
+                            top: (titleTop ?? (boldBack ? 56 : 57)) + top,
                             left: onBack == null ? 24 : 56,
                             right: 16,
                             child: Text(title,
@@ -463,7 +463,8 @@ class FigmaRow extends StatelessWidget {
                         padding: imageAtEnd
                             ? const EdgeInsets.only(top: 9, bottom: 10)
                             : EdgeInsets.only(
-                                bottom: subtitle != null ? 13 : 35),
+                                left: image == null ? 18 : 0,
+                                bottom: subtitle != null ? 13 : 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
