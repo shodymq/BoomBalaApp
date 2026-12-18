@@ -227,7 +227,11 @@ class GenScreen extends StatelessWidget {
         child: SizedBox.expand(
           child: scroll
               ? SingleChildScrollView(child: Center(child: canvas))
-              : Align(alignment: Alignment.topCenter, child: canvas),
+              // On windows smaller than 390 x 844 (a desktop browser) the canvas
+              // shrinks to fit instead of cutting off the bottom buttons.
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: canvas)),
         ),
       ),
     );
