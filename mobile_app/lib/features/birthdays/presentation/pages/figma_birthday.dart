@@ -304,24 +304,24 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                 onTap: () => setState(() => _selected = package.id),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 150),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
                   decoration: _packageCardDecoration(context, package.id == id),
                   child: Row(
                     children: [
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.start,
                           children: [
                             Text(package.name,
                                 style: figmaText(
                                     18, 24, figmaColor(context, figmaInk))),
+                            const SizedBox(height: 7),
                             Text(package.guestLabel,
                                 style: figmaText(
                                     14, 20, figmaColor(context, figmaMuted),
                                     weight: 500, nunito: true)),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 11),
                             Text(
                                 widget.displayPrice?.call(package) ??
                                     package.priceLabel,
@@ -331,7 +331,7 @@ class _FigmaBirthdayPackagesState extends State<FigmaBirthdayPackages> {
                                     figmaIsDark(context)
                                         ? figmaDarkHeading
                                         : figmaPurple)),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 11),
                             GestureDetector(
                               onTap: () => widget.onDetails(package),
                               child: Text(
