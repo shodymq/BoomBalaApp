@@ -74,6 +74,22 @@ class FigmaBirthdayOverview extends StatelessWidget {
                           excludeFromSemantics: true),
                     ),
                     Positioned(
+                      left: 20,
+                      top: 112,
+                      child: Container(
+                        height: 26,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color: const Color(0xffffc83d),
+                            borderRadius: BorderRadius.circular(13)),
+                        child: Text(
+                            AppL10n.of(context)
+                                .t('−30% в будни', '−30% жұмыс күндері'),
+                            style: figmaText(12, 16, const Color(0xff3a1380))),
+                      ),
+                    ),
+                    Positioned(
                       top: 20,
                       left: 20,
                       right: 140,
@@ -96,10 +112,10 @@ class FigmaBirthdayOverview extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   Text(AppL10n.of(context).t('Пакеты', 'Пакеттер'),
                       style: figmaText(20, 26, figmaColor(context, figmaInk))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   if (packages.isEmpty)
                     Text(
                         AppL10n.of(context).t(
