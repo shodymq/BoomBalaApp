@@ -506,6 +506,10 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
         case '/local/prices':
           return FigmaTicketPrices(
               config: prices,
+              passTitle: 'Годовой абонемент',
+              passSubtitle: '60 000 ₸',
+              passNote: 'В выходные и праздники: 4 000 / 5 000 ₸.',
+              onPass: () => _message('Абонемент: демо-данные.'),
               onBack: back,
               onConditions: () => _go('/local/conditions'));
         case '/local/conditions':

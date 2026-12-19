@@ -13,6 +13,10 @@ class FigmaTicketPrices extends StatefulWidget {
     this.loading = false,
     this.error = false,
     this.rules = const [],
+    this.passTitle,
+    this.passSubtitle,
+    this.passNote,
+    this.onPass,
   });
 
   final BranchTicketConfig? config;
@@ -21,6 +25,12 @@ class FigmaTicketPrices extends StatefulWidget {
   final bool loading;
   final bool error;
   final List<String> rules;
+
+  /// Optional season-pass row (Figma 24:494); shown only when provided.
+  final String? passTitle;
+  final String? passSubtitle;
+  final String? passNote;
+  final VoidCallback? onPass;
 
   @override
   State<FigmaTicketPrices> createState() => _FigmaTicketPricesState();
@@ -160,6 +170,19 @@ class _FigmaTicketPricesState extends State<FigmaTicketPrices> {
                           ],
                         ),
                       ),
+                    if (widget.passTitle != null) ...[
+                      const SizedBox(height: 24),
+                      FigmaRow(
+                          title: widget.passTitle!,
+                          subtitle: widget.passSubtitle,
+                          image: 'assets/images/figma_ticket_pass.png',
+                          onTap: widget.onPass),
+                      if (widget.passNote != null)
+                        Text(widget.passNote!,
+                            style: figmaText(
+                                15, 21, figmaColor(context, figmaMuted),
+                                weight: 500, nunito: true)),
+                    ],
                     for (final note in widget.config?.notes ?? const <String>[])
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
