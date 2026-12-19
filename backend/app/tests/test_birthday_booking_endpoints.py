@@ -1442,6 +1442,21 @@ class BirthdayBookingEndpointTests(unittest.TestCase):
                 session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 1
             )
 
+    def test_new_manual_payment_requires_fixed_ten_thousand_tenge(self) -> None:
+        response = self.client.post(
+            '/api/v1/admin/birthday-requests/request-one/manual-payments',
+            json={
+                'amountKzt': 20000,
+                'paymentKind': 'initial_deposit',
+                'method': 'cash',
+                'idempotencyKey': 'payment-wrong-fixed-amount',
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+        with self.SessionLocal() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(BirthdayPaymentFact)), 0)
+
     def test_pending_lead_does_not_occupy_public_slot(self) -> None:
         response = self.client.get(
             '/api/v1/public/availability',

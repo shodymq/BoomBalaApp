@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'di/service_registry.dart';
@@ -168,10 +169,17 @@ class _StarKidsAppState extends State<StarKidsApp> {
               }
             });
             final isDark = Theme.of(ctx).brightness == Brightness.dark;
-            return SKTheme(
-              dark: isDark,
-              colors: isDark ? SKColorScheme.dark() : SKColorScheme.light(),
-              child: child!,
+            // Default status-bar icons follow the theme; full-bleed violet pages
+            // (auth, onboarding welcome) override this with their own region.
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: isDark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: SKTheme(
+                dark: isDark,
+                colors: isDark ? SKColorScheme.dark() : SKColorScheme.light(),
+                child: child!,
+              ),
             );
           },
           locale: Locale(settings.locale),

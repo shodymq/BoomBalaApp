@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/result.dart';
+import '../../domain/dev_login_repository.dart';
 import '../../domain/mobile_auth_repository.dart';
 import '../../domain/mobile_auth_session.dart';
 import '../../domain/otp_challenge.dart';
@@ -32,11 +33,15 @@ class MobileAuthController extends ChangeNotifier {
     required MobileAuthRepository repository,
     Duration restoreTimeout = const Duration(seconds: 2),
     Duration syncTimeout = const Duration(seconds: 8),
-  })  : _repository = repository,
+    bool Function()? devLoginAllowed,
+  })  : _devLoginAllowed = devLoginAllowed ?? _never,
+        _repository = repository,
         _restoreTimeout = restoreTimeout,
         _syncTimeout = syncTimeout;
 
   final MobileAuthRepository _repository;
+  final bool Function() _devLoginAllowed;
+  static bool _never() => false;
   final Duration _restoreTimeout;
   final Duration _syncTimeout;
   Future<void> Function(MobileAuthSession session)? _beforeLogout;
@@ -369,6 +374,52 @@ class MobileAuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// True only when the client configuration allows dev login AND the
+  /// repository can perform it. Production wiring never passes a gate that
+  /// returns true (see AppEnvironment.isDevLoginAvailable).
+  bool get canDevLogin =>
+      _devLoginAllowed() && _repository is DevLoginRepository;
+
+  /// Local-development login with a one-time credential. Produces the same
+  /// session as normal auth, so refresh, logout and restore are unchanged.
+  Future<void> loginWithDevCredential({
+    required String phone,
+    required String verificationId,
+    required String credential,
+  }) async {
+    final repository = _repository;
+    if (!canDevLogin || repository is! DevLoginRepository) {
+      _errorMessage = 'Dev-вход недоступен в этой сборке.';
+      _status = MobileAuthStatus.error;
+      notifyListeners();
+      return;
+    }
+    if (isBusy) return;
+    _errorMessage = null;
+    _pendingChallenge = null;
+    final generation = ++_authOperationGeneration;
+    _status = MobileAuthStatus.verifying;
+    _isRefreshingProfile = false;
+    _isLoggingOut = false;
+    notifyListeners();
+
+    final result = await (repository as DevLoginRepository).devLogin(
+      phone: phone.trim(),
+      verificationId: verificationId.trim(),
+      credential: credential.trim(),
+    );
+    if (generation != _authOperationGeneration) return;
+    if (result is Success<MobileAuthSession>) {
+      _session = result.data;
+      _status = MobileAuthStatus.authenticated;
+      notifyListeners();
+      return;
+    }
+    _errorMessage = (result as Failure<MobileAuthSession>).message;
+    _status = MobileAuthStatus.error;
+    notifyListeners();
+  }
+
   Future<void> resendOtp() async {
     final challenge = _pendingChallenge;
     if (challenge == null) {
@@ -376,6 +427,23 @@ class MobileAuthController extends ChangeNotifier {
     }
 
     await requestOtp(challenge.phone);
+  }
+
+  /// A background refresh proved [revoked] invalid and storage is already
+  /// cleared. Align the UI state, but only if this controller still holds that
+  /// very session: a newer login, or a logout in progress, owns the state.
+  void onSessionRevoked(MobileAuthSession revoked) {
+    final current = _session;
+    if (current == null ||
+        _isLoggingOut ||
+        current.accessToken != revoked.accessToken) {
+      return;
+    }
+    _authOperationGeneration++;
+    _session = null;
+    _pendingChallenge = null;
+    _status = MobileAuthStatus.unauthenticated;
+    notifyListeners();
   }
 
   Future<void> refreshProfile() async {

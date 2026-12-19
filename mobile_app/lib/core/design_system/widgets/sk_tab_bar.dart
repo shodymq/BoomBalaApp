@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 
 import '../foundations/sk_tokens.dart';
 
@@ -111,7 +112,7 @@ class _SkTab extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Geist',
+                      fontFamily: SKTypography.body,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: color,

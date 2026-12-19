@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/config/app_environment.dart';
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
+import 'package:flutter/services.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
+import '../../../../core/design_system/sk_theme.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
+import '../../../../core/design_system/widgets/glass_app_bar.dart';
+import '../../../../core/design_system/widgets/glass_card.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../../children/domain/child.dart';
 import '../../domain/onboarding_repository.dart';
@@ -75,7 +82,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
     if (_step == 1) {
       if (_parentNameController.text.trim().isEmpty) {
-        setState(() => _error = 'Введите ваше имя.');
+        setState(() => _error =
+            AppL10n.of(context).t('Введите ваше имя.', 'Атыңызды енгізіңіз.'));
         return;
       }
       setState(() => _step = 2);
@@ -124,7 +132,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _submit() async {
     if (!_consentAccepted) {
-      setState(() => _error = 'Подтвердите согласие, чтобы продолжить.');
+      setState(() => _error = AppL10n.of(context).t(
+          'Подтвердите согласие, чтобы продолжить.',
+          'Жалғастыру үшін келісімді растаңыз.'));
       return;
     }
 
@@ -166,7 +176,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isSubmitting = _controller.isSubmitting;
     return PopScope<void>(
       canPop: false,
@@ -174,72 +183,180 @@ class _OnboardingPageState extends State<OnboardingPage> {
         if (!isSubmitting) _back();
       },
       child: Scaffold(
-        appBar: _step == 0
-            ? null
-            : AppBar(
-                leading: IconButton(
-                  onPressed: isSubmitting ? null : _back,
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Назад',
-                ),
-                title: Text(
-                  'Настройка профиля',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-        body: SafeArea(
-          child: Column(
+        backgroundColor: SKTheme.of(context).colors.bg,
+        body: _step == 0
+            ? _welcomeBody(context, isSubmitting)
+            : _stepBody(context, isSubmitting),
+      ),
+    );
+  }
+
+  Widget _welcomeBody(BuildContext context, bool isSubmitting) {
+    final c = SKTheme.of(context).colors;
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+    final slabHeight = (MediaQuery.sizeOf(context).height * 0.5 / textScale)
+        .clamp(200.0, 480.0);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Column(
+        children: [
+          Stack(
             children: [
-              if (_step > 0)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: SKSpacing.x6),
-                  child: LinearProgressIndicator(
-                    value: (_step / _finalStep).clamp(0.0, 1.0),
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(SKRadius.pill),
-                  ),
-                ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    SKSpacing.x6,
-                    SKSpacing.x6,
-                    SKSpacing.x6,
-                    SKSpacing.x8,
-                  ),
-                  child: _buildStep(context),
-                ),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: SKSpacing.x6),
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
+              BBHeroSlab(height: slabHeight, pose: BBMascotPose.beckonWalk),
+              const SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding:
+                      EdgeInsets.fromLTRB(SKSpacing.x5, SKSpacing.x3, 0, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                    ),
+                    child: Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: BBLogo(height: 32),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SKSpacing.x6,
-                  SKSpacing.x3,
-                  SKSpacing.x6,
-                  SKSpacing.x6,
-                ),
-                child: PrimaryButton(
-                  label: _step == 0
-                      ? 'Продолжить'
-                      : _step == _finalStep
-                          ? 'Сохранить и продолжить'
-                          : 'Далее',
-                  onPressed: isSubmitting ? null : _next,
                 ),
               ),
             ],
           ),
-        ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SKSpacing.x5,
+                  SKSpacing.x5,
+                  SKSpacing.x5,
+                  SKSpacing.x5,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppL10n.of(context).t(
+                                  'Добро пожаловать\nв Boom Bala',
+                                  'Boom Bala-ға\nқош келдіңіз'),
+                              style: SKTextStyles.d2.copyWith(
+                                color: SKColors.grape800,
+                              ),
+                            ),
+                            const SizedBox(height: SKSpacing.x3),
+                            Text(
+                              AppL10n.of(context).t(
+                                'Настроим профиль семьи — это поможет быстрее оформлять посещения '
+                                    'и праздники.',
+                                'Отбасы профилін баптайық: бұл келулер мен мерекелерді жылдам рәсімдеуге көмектеседі.',
+                              ),
+                              style: SKTextStyles.bodyL.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    PrimaryButton(
+                      label: AppL10n.of(context).t('Продолжить', 'Жалғастыру'),
+                      onPressed: isSubmitting ? null : _next,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepBody(BuildContext context, bool isSubmitting) {
+    final c = SKTheme.of(context).colors;
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SKSpacing.x5,
+              SKSpacing.x3,
+              SKSpacing.x5,
+              0,
+            ),
+            child: Row(
+              children: [
+                GlassIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: 'Назад',
+                  onPressed: isSubmitting ? null : _back,
+                ),
+                const SizedBox(width: SKSpacing.x4),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (var i = 1; i <= _finalStep; i++) ...[
+                        Expanded(
+                          child: AnimatedContainer(
+                            duration: SKMotion.base,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: i <= _step ? c.cta : c.accentSoft,
+                              borderRadius:
+                                  BorderRadius.circular(SKRadius.pill),
+                            ),
+                          ),
+                        ),
+                        if (i < _finalStep) const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                SKSpacing.x6,
+                SKSpacing.x5,
+                SKSpacing.x6,
+              ),
+              child: _buildStep(context),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: SKSpacing.x5),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: SKTextStyles.body.copyWith(color: c.danger),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SKSpacing.x5,
+              SKSpacing.x3,
+              SKSpacing.x5,
+              SKSpacing.x5,
+            ),
+            child: PrimaryButton(
+              label: _step == _finalStep
+                  ? AppL10n.of(context)
+                      .t('Сохранить и продолжить', 'Сақтап, жалғастыру')
+                  : AppL10n.of(context).t('Далее', 'Әрі қарай'),
+              onPressed: isSubmitting ? null : _next,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -247,7 +364,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _buildStep(BuildContext context) {
     switch (_step) {
       case 0:
-        return _welcome(context);
       case 1:
         return _parent(context);
       case 2:
@@ -257,37 +373,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
-  Widget _welcome(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: SKSpacing.x12),
-        Text(
-          'Добро пожаловать\nв Boom Bala',
-          style: Theme.of(context).textTheme.displaySmall,
-        ),
-        const SizedBox(height: SKSpacing.x5),
-        Text(
-          'Настроим профиль семьи — это поможет быстрее оформлять посещения '
-          'и праздники.',
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-      ],
-    );
-  }
-
   Widget _parent(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 1 из 3',
-      title: 'Как вас зовут?',
+      eyebrow: AppL10n.of(context).t('Шаг 1 из 3', '1-қадам / 3'),
+      title: AppL10n.of(context).t('Как вас зовут?', 'Сізді қалай атайды?'),
       child: TextField(
         controller: _parentNameController,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         maxLength: 50,
-        decoration: const InputDecoration(labelText: 'Имя'),
+        decoration: InputDecoration(
+          labelText: AppL10n.of(context).t('Имя', 'Аты'),
+        ),
       ),
     );
   }
@@ -295,20 +394,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _family(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 2 из 3',
-      title: 'Расскажите о семье',
+      eyebrow: AppL10n.of(context).t('Шаг 2 из 3', '2-қадам / 3'),
+      title: AppL10n.of(context)
+          .t('Расскажите о семье', 'Отбасыңыз туралы айтыңыз'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Даты рождения помогают не пропускать важные события, а данные '
-            'ребёнка упрощают заявку на праздник.',
+            AppL10n.of(context).t(
+              'Даты рождения помогают не пропускать важные события, а данные '
+                  'ребёнка упрощают заявку на праздник.',
+              'Туған күндер маңызды оқиғаларды жіберіп алмауға, ал бала деректері мереке өтінімін жеңілдетуге көмектеседі.',
+            ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: SKSpacing.x5),
           if (_children.isEmpty)
             Text(
-              'Детей пока можно не добавлять — это можно сделать позже в профиле.',
+              AppL10n.of(context).t(
+                'Детей пока можно не добавлять — это можно сделать позже в профиле.',
+                'Балаларды әзірге қоспауға болады — мұны кейін профильде жасауға болады.',
+              ),
               style: Theme.of(context).textTheme.bodyMedium,
             )
           else
@@ -316,19 +422,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
               _childCard(context, _children[index], index),
               const SizedBox(height: SKSpacing.x3),
             ],
-          OutlinedButton.icon(
+          BBPillButton(
             onPressed: _addChild,
-            icon: const Icon(Icons.add),
-            label: Text(
-              _children.isEmpty ? 'Добавить ребёнка' : 'Добавить ещё ребёнка',
-            ),
+            icon: Icons.add_rounded,
+            variant: BBButtonVariant.outline,
+            size: SKButtonSize.md,
+            label: _children.isEmpty
+                ? AppL10n.of(context).t('Добавить ребёнка', 'Бала қосу')
+                : AppL10n.of(context)
+                    .t('Добавить ещё ребёнка', 'Тағы бала қосу'),
           ),
           if (_children.isEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: _next,
-                child: const Text('Сделать позже'),
+                child:
+                    Text(AppL10n.of(context).t('Сделать позже', 'Кейінірек')),
               ),
             ),
         ],
@@ -345,10 +455,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ChildGender.female => 'Девочка',
       ChildGender.unspecified => null,
     };
-    return Card(
-      margin: EdgeInsets.zero,
+    return SolidCard(
       child: Padding(
-        padding: const EdgeInsets.all(SKSpacing.x4),
+        padding: EdgeInsets.zero,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -390,14 +499,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _consent(BuildContext context) {
     return _section(
       context,
-      eyebrow: 'Шаг 3 из 3',
-      title: 'Почти готово',
+      eyebrow: AppL10n.of(context).t('Шаг 3 из 3', '3-қадам / 3'),
+      title: AppL10n.of(context).t('Почти готово', 'Дерлік дайын'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Подтвердите согласие на обработку данных профиля семьи, чтобы '
-            'завершить настройку.',
+            AppL10n.of(context).t(
+              'Подтвердите согласие на обработку данных профиля семьи, чтобы '
+                  'завершить настройку.',
+              'Баптауды аяқтау үшін отбасы профилінің деректерін өңдеуге келісіміңізді растаңыз.',
+            ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: SKSpacing.x4),
@@ -405,7 +517,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
             value: _consentAccepted,
             onChanged: (value) =>
                 setState(() => _consentAccepted = value ?? false),
-            title: const Text('Я согласен(а) на обработку персональных данных'),
+            title: Text(
+              AppL10n.of(context).t(
+                'Я согласен(а) на обработку персональных данных',
+                'Жеке деректерімді өңдеуге келісемін',
+              ),
+            ),
             subtitle: _privacyPolicySubtitle(),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -444,13 +561,31 @@ class _OnboardingPageState extends State<OnboardingPage> {
     required String title,
     required Widget child,
   }) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(eyebrow, style: theme.textTheme.labelMedium),
-        const SizedBox(height: SKSpacing.x2),
-        Text(title, style: theme.textTheme.headlineMedium),
+        Row(
+          children: [
+            Container(
+              width: 24,
+              height: 3,
+              decoration: BoxDecoration(
+                color: SKTheme.of(context).colors.sun,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              eyebrow,
+              style: SKTextStyles.eyebrow.copyWith(
+                color: SKColors.grape600,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: SKSpacing.x3),
+        Text(title, style: SKTextStyles.d2.copyWith(color: SKColors.grape800)),
         const SizedBox(height: SKSpacing.x6),
         child,
       ],
@@ -553,7 +688,9 @@ class _ChildEditorDialogState extends State<_ChildEditorDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.initial == null ? 'Добавить ребёнка' : 'Изменить данные',
+        widget.initial == null
+            ? AppL10n.of(context).t('Добавить ребёнка', 'Бала қосу')
+            : 'Изменить данные',
       ),
       content: SingleChildScrollView(
         child: Column(

@@ -33,16 +33,16 @@ abstract final class AppRouter {
       case AppRoutes.branchSelection:
         return _page(const BranchSelectionPage(), settings);
       case AppRoutes.home:
-        return _page(const HomePage(), settings);
+        return _tab(const HomePage(), settings);
       case AppRoutes.branchDetails:
         return _page(const BranchDetailsPage(), settings);
       case AppRoutes.birthdays:
-        return _page(
-          settings.arguments is RequestPageArgs
-              ? RequestPage(args: settings.arguments as RequestPageArgs)
-              : const BirthdaysPage(),
-          settings,
-        );
+        return settings.arguments is RequestPageArgs
+            ? _page(
+                RequestPage(args: settings.arguments as RequestPageArgs),
+                settings,
+              )
+            : _tab(const BirthdaysPage(), settings);
       case AppRoutes.promotions:
         return _page(const PromotionsPage(), settings);
       case AppRoutes.promotionDetail:
@@ -53,7 +53,7 @@ abstract final class AppRouter {
         }
         return _page(PromotionDetailPage(args: args), settings);
       case AppRoutes.tickets:
-        return _page(
+        return _tab(
           TicketsPage(
             initialSection: settings.arguments is TicketsPageArgs
                 ? (settings.arguments as TicketsPageArgs).initialSection
@@ -92,7 +92,7 @@ abstract final class AppRouter {
           settings,
         );
       case AppRoutes.profile:
-        return _page(const ProfilePage(), settings);
+        return _tab(const ProfilePage(), settings);
       case AppRoutes.myRequests:
         return _page(const RequestHistoryPage(), settings);
       case AppRoutes.customerQr:
@@ -100,6 +100,10 @@ abstract final class AppRouter {
       default:
         return _page(const HomePage(), settings);
     }
+  }
+
+  static Route<dynamic> _tab(Widget page, RouteSettings settings) {
+    return buildBBTabRoute<dynamic>(page: page, settings: settings);
   }
 
   static Route<dynamic> _page(Widget page, RouteSettings settings) {

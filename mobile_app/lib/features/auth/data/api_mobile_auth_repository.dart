@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/result.dart';
+import '../domain/dev_login_repository.dart';
 import '../domain/mobile_auth_repository.dart';
 import '../domain/mobile_auth_session.dart';
 import '../domain/mobile_auth_user.dart';
@@ -8,7 +9,8 @@ import 'mobile_auth_authorization.dart';
 import 'mobile_auth_api_models.dart';
 import 'mobile_auth_session_storage.dart';
 
-class ApiMobileAuthRepository implements MobileAuthRepository {
+class ApiMobileAuthRepository
+    implements MobileAuthRepository, DevLoginRepository {
   ApiMobileAuthRepository({
     required ApiClient apiClient,
     required MobileAuthSessionStorage sessionStorage,
@@ -91,6 +93,10 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       return const Failure<MobileAuthSession>(
         'Не удалось войти через социальный аккаунт. Проверьте интернет и попробуйте снова.',
       );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return const Failure<MobileAuthSession>(
         'Не удалось войти через социальный аккаунт. Проверьте интернет и попробуйте снова.',
@@ -168,9 +174,61 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       return const Failure<MobileAuthSession>(
         'Не удалось подтвердить код. Попробуйте снова немного позже.',
       );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return const Failure<MobileAuthSession>(
         'Не удалось подтвердить код. Попробуйте снова немного позже.',
+      );
+    }
+  }
+
+  @override
+  Future<Result<MobileAuthSession>> devLogin({
+    required String phone,
+    required String verificationId,
+    required String credential,
+  }) async {
+    try {
+      final response = await _apiClient.postJson(
+        '/auth/dev-login',
+        body: {
+          'phone': phone,
+          'verification_id': verificationId,
+          'credential': credential,
+        },
+      );
+      if (response.isSuccess) {
+        final session = await _storeTokenResponse(response.jsonBody);
+        if (session != null) {
+          return Success<MobileAuthSession>(session);
+        }
+        return const Failure<MobileAuthSession>(
+          'Dev-вход: сервер вернул неполную сессию.',
+        );
+      }
+      if (response.statusCode == 401) {
+        return const Failure<MobileAuthSession>(
+          'Dev-вход: учётные данные недействительны или истекли.',
+        );
+      }
+      if (response.statusCode == 404) {
+        return const Failure<MobileAuthSession>(
+          'Dev-вход недоступен на этом сервере.',
+        );
+      }
+      return const Failure<MobileAuthSession>(
+        'Dev-вход не выполнен. Проверьте локальный сервер.',
+      );
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
+    } catch (_) {
+      return const Failure<MobileAuthSession>(
+        'Dev-вход не выполнен. Проверьте локальный сервер.',
       );
     }
   }
@@ -180,11 +238,25 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
     return _sessionStorage.readSession();
   }
 
+  static const _persistFailureMessage =
+      'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.';
+  static const _supersededMessage = 'Сессия изменилась. Повторите действие.';
+
   @override
   Future<Result<MobileAuthSession?>> syncSession(
     MobileAuthSession session,
   ) async {
     try {
+      // Never trust the caller's object: a rotation may already have produced
+      // a newer session that is not durable yet (or a logout/another account
+      // may have replaced it). The storage is the single source of truth.
+      final current = _sessionStorage.resolveCurrent(session);
+      if (current == null) {
+        return const Failure<MobileAuthSession?>(_supersededMessage);
+      }
+      session = current;
+      final epoch = _sessionStorage.epoch;
+
       final currentUserResponse = await _getCurrentUserResponse(
         session.accessToken,
       );
@@ -197,38 +269,51 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
             phone: currentUser.phone,
             email: currentUser.email,
           );
-          await _sessionStorage.saveSession(updatedSession);
+          await _sessionStorage.saveSession(
+            updatedSession,
+            expectedEpoch: epoch,
+            retainOnFailure: true,
+          );
           return Success<MobileAuthSession?>(updatedSession);
         }
       }
 
       if (currentUserResponse.statusCode == 401) {
-        final refreshResponse = await _refreshSessionResponse(
-          session.refreshToken,
-        );
-
-        if (refreshResponse.isSuccess) {
-          final refreshedSession = await _storeTokenResponse(
-            refreshResponse.jsonBody,
-          );
-          if (refreshedSession != null) {
-            return Success<MobileAuthSession?>(refreshedSession);
-          }
+        final outcome = await _refreshOnce(session.refreshToken, epoch);
+        switch (outcome.kind) {
+          case _RefreshKind.persisted:
+            return Success<MobileAuthSession?>(outcome.session);
+          case _RefreshKind.notPersisted:
+            // Rotation succeeded but durable storage failed. The fresh session
+            // is retained in memory by the storage; report it honestly.
+            return const Failure<MobileAuthSession?>(_persistFailureMessage);
+          case _RefreshKind.unauthorized:
+            // Only a refresh token that is STILL the current one may end the
+            // session; a stale token's 401 must not destroy a newer session.
+            final now = _sessionStorage.resolveCurrent(session);
+            if (now == null ||
+                now.refreshToken != session.refreshToken ||
+                _sessionStorage.epoch != epoch) {
+              return const Failure<MobileAuthSession?>(_supersededMessage);
+            }
+            await _sessionStorage.clearSession();
+            return const Success<MobileAuthSession?>(null);
+          case _RefreshKind.superseded:
+            return const Failure<MobileAuthSession?>(_supersededMessage);
+          case _RefreshKind.failed:
+            return const Failure<MobileAuthSession?>(
+              'Не удалось обновить профиль. Проверьте интернет и попробуйте снова.',
+            );
         }
-
-        if (refreshResponse.statusCode == 401) {
-          await _sessionStorage.clearSession();
-          return const Success<MobileAuthSession?>(null);
-        }
-
-        return const Failure<MobileAuthSession?>(
-          'Не удалось обновить профиль. Проверьте интернет и попробуйте снова.',
-        );
       }
 
       return const Failure<MobileAuthSession?>(
         'Не удалось обновить профиль. Попробуйте снова немного позже.',
       );
+    } on SessionSupersededException {
+      return const Failure<MobileAuthSession?>(_supersededMessage);
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession?>(_persistFailureMessage);
     } catch (_) {
       return const Failure<MobileAuthSession?>(
         'Не удалось обновить профиль. Проверьте интернет и попробуйте снова.',
@@ -239,30 +324,101 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
   @override
   Future<Result<MobileAuthSession>> refreshSession(String refreshToken) async {
     try {
-      final response = await _refreshSessionResponse(refreshToken);
-
-      if (response.isSuccess) {
-        final session = await _storeTokenResponse(response.jsonBody);
-        if (session != null) {
-          return Success<MobileAuthSession>(session);
-        }
+      final epoch = _sessionStorage.epoch;
+      final stored = await _sessionStorage.readSession();
+      // Logout, a different account, or an unknown token: a stale caller must
+      // not send any refresh token and must not touch the current session.
+      if (stored == null || _sessionStorage.epoch != epoch) {
+        return const Failure<MobileAuthSession>(_supersededMessage);
       }
-
-      if (response.statusCode == 401) {
-        await _sessionStorage.clearSession();
-        return const Failure<MobileAuthSession>(
-          'Сессия больше не действительна. Войдите снова.',
-        );
+      final String token;
+      if (stored.refreshToken == refreshToken) {
+        token = refreshToken;
+      } else if (_sessionStorage.isRotatedOutFor(
+          refreshToken, stored.user?.id)) {
+        token = stored.refreshToken; // same account, newer rotation
+      } else {
+        return const Failure<MobileAuthSession>(_supersededMessage);
       }
-
-      return const Failure<MobileAuthSession>(
-        'Не удалось восстановить сессию. Попробуйте снова немного позже.',
-      );
+      final outcome = await _refreshOnce(token, epoch);
+      switch (outcome.kind) {
+        case _RefreshKind.persisted:
+          return Success<MobileAuthSession>(outcome.session!);
+        case _RefreshKind.notPersisted:
+          return const Failure<MobileAuthSession>(_persistFailureMessage);
+        case _RefreshKind.superseded:
+          return const Failure<MobileAuthSession>(_supersededMessage);
+        case _RefreshKind.unauthorized:
+          final now = await _sessionStorage.readSession();
+          if (now == null ||
+              now.refreshToken != token ||
+              _sessionStorage.epoch != epoch) {
+            return const Failure<MobileAuthSession>(_supersededMessage);
+          }
+          await _sessionStorage.clearSession();
+          return const Failure<MobileAuthSession>(
+            'Сессия больше не действительна. Войдите снова.',
+          );
+        case _RefreshKind.failed:
+          return const Failure<MobileAuthSession>(
+            'Не удалось восстановить сессию. Попробуйте снова немного позже.',
+          );
+      }
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(_persistFailureMessage);
     } catch (_) {
       return const Failure<MobileAuthSession>(
         'Не удалось восстановить сессию. Проверьте интернет и попробуйте снова.',
       );
     }
+  }
+
+  // Single-flight: concurrent refreshes with the same token share one request,
+  // so a rotating backend never sees the same refresh token twice.
+  Future<_RefreshOutcome>? _refreshFlight;
+  String? _refreshFlightToken;
+
+  Future<_RefreshOutcome> _refreshOnce(String refreshToken, int epoch) {
+    final running = _refreshFlight;
+    if (running != null && _refreshFlightToken == refreshToken) return running;
+    _refreshFlightToken = refreshToken;
+    late final Future<_RefreshOutcome> flight;
+    flight = _doRefresh(refreshToken, epoch).whenComplete(() {
+      if (identical(_refreshFlight, flight)) {
+        _refreshFlight = null;
+        _refreshFlightToken = null;
+      }
+    });
+    _refreshFlight = flight;
+    return flight;
+  }
+
+  Future<_RefreshOutcome> _doRefresh(String refreshToken, int epoch) async {
+    final response = await _refreshSessionResponse(refreshToken);
+    if (response.isSuccess) {
+      final body = response.jsonBody;
+      if (body == null) return const _RefreshOutcome(_RefreshKind.failed);
+      final session =
+          TokenResponseDto.fromJson(body).toDomain(verifiedAt: DateTime.now());
+      try {
+        await _sessionStorage.saveSession(
+          session,
+          expectedEpoch: epoch,
+          retainOnFailure: true,
+        );
+        _sessionStorage.markRotatedOut(refreshToken, session.user?.id);
+        return _RefreshOutcome(_RefreshKind.persisted, session);
+      } on SessionSupersededException {
+        return const _RefreshOutcome(_RefreshKind.superseded);
+      } on SessionPersistenceException {
+        _sessionStorage.markRotatedOut(refreshToken, session.user?.id);
+        return _RefreshOutcome(_RefreshKind.notPersisted, session);
+      }
+    }
+    if (response.statusCode == 401) {
+      return const _RefreshOutcome(_RefreshKind.unauthorized);
+    }
+    return const _RefreshOutcome(_RefreshKind.failed);
   }
 
   @override
@@ -389,6 +545,10 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
       }
 
       return Failure<MobileAuthSession>(fallbackMessage);
+    } on SessionPersistenceException {
+      return const Failure<MobileAuthSession>(
+        'Не удалось безопасно сохранить сессию на устройстве. Попробуйте снова.',
+      );
     } catch (_) {
       return Failure<MobileAuthSession>(fallbackMessage);
     }
@@ -401,4 +561,13 @@ class ApiMobileAuthRepository implements MobileAuthRepository {
 
     return MobileAuthUserDto.fromJson(jsonBody).toDomain();
   }
+}
+
+enum _RefreshKind { persisted, notPersisted, unauthorized, superseded, failed }
+
+class _RefreshOutcome {
+  const _RefreshOutcome(this.kind, [this.session]);
+
+  final _RefreshKind kind;
+  final MobileAuthSession? session;
 }

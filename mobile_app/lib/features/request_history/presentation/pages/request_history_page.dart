@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -378,52 +379,18 @@ class _HistoryStateView extends StatelessWidget {
   final bool isLoading;
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final c = SKTheme.of(context).colors;
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: SolidCard(
-          padding: const EdgeInsets.all(SKSpacing.x5),
-          radius: SKRadius.xl,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isLoading)
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(icon, size: 36, color: c.accent),
-              const SizedBox(height: SKSpacing.x4),
-              Text(
-                title,
-                style: textTheme.titleLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: SKSpacing.x2),
-              Text(
-                description,
-                style: textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              if (buttonLabel != null && onPressed != null) ...[
-                const SizedBox(height: SKSpacing.x4),
-                PrimaryButton(
-                  label: buttonLabel!,
-                  onPressed: isLoading ? null : onPressed,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BBStatePanel(
+        title: title,
+        description: description,
+        loading: isLoading,
+        icon: icon,
+        action: buttonLabel != null && onPressed != null
+            ? PrimaryButton(
+                label: buttonLabel!,
+                onPressed: isLoading ? null : onPressed,
+              )
+            : null,
+      );
 }
 
 // ─── Filter chip rail ─────────────────────────────────────────────────────────

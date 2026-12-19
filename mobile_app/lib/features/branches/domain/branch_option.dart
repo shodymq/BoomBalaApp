@@ -25,3 +25,23 @@ class BranchOption {
   final List<String> facilities;
   final String shortLabel;
 }
+
+extension BranchOptionPlaceholder on BranchOption {
+  /// Neutral stand-in shown only until the API answers (production). It carries
+  /// no address, hours, phone, area or facility claims: real branch facts come
+  /// exclusively from the API. Development builds may use the seed instead.
+  static const unresolved = BranchOption(
+    id: 'unresolved',
+    name: 'Boom Bala',
+    address: '',
+    workingHours: '',
+    description: '',
+    phone: '',
+    whatsAppPhone: '',
+    heroImagePath: 'assets/images/branch_hero.jpg',
+    galleryImagePaths: <String>[],
+    facilities: <String>[],
+    shortLabel: 'Boom Bala',
+  );
+}
+

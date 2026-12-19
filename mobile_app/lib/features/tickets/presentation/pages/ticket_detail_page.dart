@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../app/di/service_registry.dart';
@@ -165,7 +167,13 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
           tooltip: 'Назад',
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text('Билет', style: Theme.of(context).textTheme.titleLarge),
+        title: Center(
+          child: Text(
+            AppL10n.of(context).t('Билет', 'Билет'),
+            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+          ),
+        ),
+        trailing: const SizedBox(width: 44),
       ),
       body: StarKidsCosmicCanvas(
         child: SafeArea(bottom: false, child: _body(context)),
@@ -198,8 +206,6 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
     }
 
     final ticket = _ticket!;
-    final textTheme = Theme.of(context).textTheme;
-    final colors = SKTheme.of(context).colors;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         SKSpacing.x5,
@@ -208,29 +214,7 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
         100,
       ),
       children: [
-        SolidCard(
-          padding: const EdgeInsets.all(SKSpacing.x5),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(ticket.ticketNumber, style: textTheme.displaySmall),
-              const SizedBox(height: SKSpacing.x3),
-              Text(ticket.title, style: textTheme.titleLarge),
-              const SizedBox(height: SKSpacing.x4),
-              _DetailRow(label: 'Филиал', value: ticket.branchName),
-              _DetailRow(
-                label: 'Дата посещения',
-                value: _formatTicketDate(ticket.visitDate),
-              ),
-              _DetailRow(label: 'Стоимость', value: '${ticket.priceTenge} тг'),
-              _DetailRow(
-                label: 'Статус',
-                value: ticket.isIssued ? 'Готов к посещению' : ticket.status,
-                valueColor: colors.success,
-              ),
-            ],
-          ),
-        ),
+        _TicketSummary(ticket: ticket),
         const SizedBox(height: SKSpacing.x4),
         _QrSection(
           payload: _qrPayload,
@@ -239,6 +223,80 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
           onRetry: _loadQrPayload,
         ),
       ],
+    );
+  }
+}
+
+/// Violet header (number + title) over the detail rows, like the list stub.
+class _TicketSummary extends StatelessWidget {
+  const _TicketSummary({required this.ticket});
+
+  final IssuedTicket ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    final l = AppL10n.of(context);
+    final r = BorderRadius.circular(SKRadius.xl);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.elevated,
+        borderRadius: r,
+        border: Border.all(color: c.hairline),
+        boxShadow: SKShadows.soft,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: c.slab,
+              padding: const EdgeInsets.all(SKSpacing.x5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ticket.ticketNumber,
+                    style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                  ),
+                  const SizedBox(height: SKSpacing.x1),
+                  Text(
+                    ticket.title,
+                    style: SKTextStyles.h2.copyWith(color: c.onSlabMuted),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(SKSpacing.x5),
+              child: Column(
+                children: [
+                  _DetailRow(
+                    label: l.t('Филиал', 'Филиал'),
+                    value: ticket.branchName,
+                  ),
+                  _DetailRow(
+                    label: l.t('Дата посещения', 'Келу күні'),
+                    value: _formatTicketDate(ticket.visitDate),
+                  ),
+                  _DetailRow(
+                    label: l.t('Стоимость', 'Құны'),
+                    value: '${ticket.priceTenge} тг',
+                  ),
+                  _DetailRow(
+                    label: l.t('Статус', 'Күйі'),
+                    value: ticket.isIssued
+                        ? l.t('Готов к посещению', 'Келуге дайын')
+                        : ticket.status,
+                    valueColor: c.success,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -266,7 +324,10 @@ class _QrSection extends StatelessWidget {
         children: [
           Text(errorMessage!, textAlign: TextAlign.center),
           const SizedBox(height: SKSpacing.x3),
-          PrimaryButton(label: 'Повторить', onPressed: onRetry),
+          PrimaryButton(
+            label: AppL10n.of(context).t('Повторить', 'Қайталау'),
+            onPressed: onRetry,
+          ),
         ],
       );
     }
@@ -284,7 +345,8 @@ class _QrSection extends StatelessWidget {
         ),
         const SizedBox(height: SKSpacing.x3),
         Text(
-          'Покажите QR сотруднику на входе.',
+          AppL10n.of(context).t('Покажите QR сотруднику на входе.',
+              'QR кодты кіреберісте қызметкерге көрсетіңіз.'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),

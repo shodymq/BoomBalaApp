@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -229,10 +231,13 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       appBar: GlassAppBar(
         leading: const SizedBox(width: 44),
-        title: Text(
-          l.profileTitle,
-          style: Theme.of(context).textTheme.titleLarge,
+        title: Center(
+          child: Text(
+            l.profileTitle,
+            style: SKTextStyles.h2.copyWith(color: SKColors.grape800),
+          ),
         ),
+        trailing: const SizedBox(width: 44),
       ),
       bottomNavigationBar: const StarKidsRootNavigation(current: 'profile'),
       body: AnimatedBuilder(
@@ -301,14 +306,12 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: _ProfileHeaderCard(
-              profile: profile,
-              isUploadingAvatar: _controller.isUploadingAvatar,
-              onPickAvatar: _pickAndUploadAvatar,
-              onDeleteAvatar:
-                  (profile?.hasAvatar ?? false) ? _handleDeleteAvatar : null,
-            ),
+          _ProfileHeaderCard(
+            profile: profile,
+            isUploadingAvatar: _controller.isUploadingAvatar,
+            onPickAvatar: _pickAndUploadAvatar,
+            onDeleteAvatar:
+                (profile?.hasAvatar ?? false) ? _handleDeleteAvatar : null,
           ),
           const SizedBox(height: SKSpacing.x4),
           _StatRow(
@@ -403,7 +406,7 @@ class _ProfilePageState extends State<ProfilePage> {
               label: l.email,
               value: _controller.profile?.email?.trim().isNotEmpty == true
                   ? _controller.profile!.email!
-                  : 'Не указана',
+                  : AppL10n.of(context).t('Не указан', 'Көрсетілмеген'),
             ),
           ] else ...[
             StarKidsInputField(
@@ -973,24 +976,6 @@ class _ChildrenEmptyState extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              Positioned(
-                top: -18,
-                right: -20,
-                child: _DecorativeCloud(
-                  width: 118,
-                  height: 84,
-                  color: c.accentSoft,
-                ),
-              ),
-              Positioned(
-                left: -18,
-                bottom: -22,
-                child: _DecorativeCloud(
-                  width: 120,
-                  height: 90,
-                  color: c.cta.withValues(alpha: 0.04),
-                ),
-              ),
               Padding(
                 padding: const EdgeInsets.all(SKSpacing.x5),
                 child: Flex(
@@ -1003,13 +988,12 @@ class _ChildrenEmptyState extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const _ChildAvatarBadge.placeholder(size: 76),
+                          const BBMascot(pose: BBMascotPose.wave, height: 84),
                           const SizedBox(height: SKSpacing.x3),
                           Text(
                             l.addChildSheetTitle,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: SKTextStyles.h2
+                                .copyWith(color: SKColors.grape800),
                           ),
                           const SizedBox(height: SKSpacing.x1),
                           Text(
@@ -1025,7 +1009,7 @@ class _ChildrenEmptyState extends StatelessWidget {
                       Expanded(
                         child: Row(
                           children: [
-                            const _ChildAvatarBadge.placeholder(size: 76),
+                            const BBMascot(pose: BBMascotPose.wave, height: 84),
                             const SizedBox(width: SKSpacing.x4),
                             Expanded(
                               child: Column(
@@ -1034,9 +1018,8 @@ class _ChildrenEmptyState extends StatelessWidget {
                                 children: [
                                   Text(
                                     l.addChildSheetTitle,
-                                    style: textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                    style: SKTextStyles.h2
+                                        .copyWith(color: SKColors.grape800),
                                   ),
                                   const SizedBox(height: SKSpacing.x1),
                                   Text(
@@ -1128,32 +1111,6 @@ class _AddChildButton extends StatelessWidget {
   }
 }
 
-class _DecorativeCloud extends StatelessWidget {
-  const _DecorativeCloud({
-    required this.width,
-    required this.height,
-    required this.color,
-  });
-
-  final double width;
-  final double height;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(height),
-        ),
-      ),
-    );
-  }
-}
-
 class _ChildCard extends StatelessWidget {
   const _ChildCard({
     required this.child,
@@ -1175,28 +1132,10 @@ class _ChildCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.elevated,
         borderRadius: BorderRadius.circular(SKRadius.xl),
-        border: Border.all(color: c.hairline, width: 0.5),
+        border: Border.all(color: c.hairline),
       ),
       child: Stack(
         children: [
-          Positioned(
-            top: -16,
-            right: -12,
-            child: _DecorativeCloud(
-              width: 120,
-              height: 86,
-              color: c.accentSoft,
-            ),
-          ),
-          Positioned(
-            left: -20,
-            bottom: -24,
-            child: _DecorativeCloud(
-              width: 112,
-              height: 88,
-              color: c.cta.withValues(alpha: 0.04),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.all(SKSpacing.x3),
             child: LayoutBuilder(
@@ -1274,46 +1213,31 @@ class _ChildCard extends StatelessWidget {
 enum _ChildCardMenuAction { edit, delete }
 
 class _ChildAvatarBadge extends StatelessWidget {
-  const _ChildAvatarBadge({required this.child, required this.size})
-      : placeholder = false;
+  const _ChildAvatarBadge({required this.child, required this.size});
 
-  const _ChildAvatarBadge.placeholder({required this.size})
-      : child = null,
-        placeholder = true;
-
-  final Child? child;
+  final Child child;
   final double size;
-  final bool placeholder;
 
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    final gender = child?.gender;
-    final emoji = placeholder
-        ? '🧸'
-        : gender == ChildGender.female
-            ? '👧'
-            : '👦';
-    final ringColors = gender == ChildGender.female
-        ? const [Color(0xFFF7D8F0), Color(0xFFE9DFFF)]
-        : const [Color(0xFFDDF3FF), Color(0xFFE9E2FF)];
-
+    final name = child.name.trim();
+    // Initial letter only: no gender-based pictograms for a child's avatar.
+    final initial = name.isEmpty ? '' : name.characters.first.toUpperCase();
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: placeholder ? [c.accentSoft, c.elevated] : ringColors,
-        ),
+        color: c.accentSoft,
+        border: Border.all(color: c.accent, width: 2),
       ),
-      child: Container(
-        decoration: BoxDecoration(shape: BoxShape.circle, color: c.elevated),
-        child: Center(
-          child: Text(emoji, style: TextStyle(fontSize: size * 0.38)),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: SKTextStyles.h1.copyWith(
+          fontSize: size * 0.42,
+          color: c.accent,
         ),
       ),
     );
@@ -1768,8 +1692,8 @@ class _ChildFormAvatar extends StatelessWidget {
             ? '👦'
             : '🧸';
     final colors = gender == ChildGender.female
-        ? const [Color(0xFFF7DFF5), Color(0xFFE8E1FF)]
-        : const [Color(0xFFDDF3FF), Color(0xFFE9E2FF)];
+        ? const [Color(0xFFD8C7FF), Color(0xFFECE3FF)]
+        : const [Color(0xFFD8C7FF), Color(0xFFF5F0FF)];
 
     return Container(
       width: 64,
@@ -2061,44 +1985,77 @@ class _ProfileHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = profile;
     final c = SKTheme.of(context).colors;
-    final name =
-        p?.fullName.trim().isNotEmpty == true ? p!.fullName : 'Айгерим А.';
-    final emailOrPhone = p?.email?.isNotEmpty == true
+    final l = AppL10n.of(context);
+    // Only real account data: no invented name or e-mail when the profile is empty.
+    final fullName = p?.fullName.trim() ?? '';
+    final name = fullName.isNotEmpty ? fullName : l.profileDefault;
+    final contact = (p?.email?.isNotEmpty == true)
         ? p!.email!
-        : (p?.phone?.isNotEmpty == true ? p!.phone! : 'family@example.com');
+        : ((p?.phone?.isNotEmpty == true) ? p!.phone! : null);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: SK.s3),
-      child: Column(
-        children: [
-          _AvatarSection(
-            profile: p,
-            isUploading: isUploadingAvatar,
-            onPickAvatar: onPickAvatar,
-            onDeleteAvatar: onDeleteAvatar,
-          ),
-          const SizedBox(height: SK.s4),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: SKTypography.display,
-              fontSize: 26,
-              height: 1.1,
-              letterSpacing: -0.52,
-              color: c.textPrimary,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SKRadius.xl),
+      child: ColoredBox(
+        color: c.slab,
+        child: Stack(
+          children: [
+            Positioned(
+              left: -4,
+              top: -10,
+              child: ExcludeSemantics(
+                child: Transform.rotate(
+                  angle: -0.105,
+                  child: Text(
+                    'BOOM',
+                    style: SKTextStyles.d1.copyWith(
+                      fontSize: 120,
+                      height: 1,
+                      letterSpacing: -4,
+                      color: c.slabDeep,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: SK.s1),
-          Text(
-            emailOrPhone,
-            textAlign: TextAlign.center,
-            style: SKTextStyles.small.copyWith(
-              fontSize: 13,
-              color: c.textTertiary,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                SKSpacing.x6,
+                SKSpacing.x5,
+                SKSpacing.x6,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    _AvatarSection(
+                      profile: p,
+                      isUploading: isUploadingAvatar,
+                      onPickAvatar: onPickAvatar,
+                      onDeleteAvatar: onDeleteAvatar,
+                    ),
+                    const SizedBox(height: SK.s4),
+                    Text(
+                      name,
+                      textAlign: TextAlign.center,
+                      style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                    ),
+                    if (contact != null) ...[
+                      const SizedBox(height: SK.s1),
+                      Text(
+                        contact,
+                        textAlign: TextAlign.center,
+                        style: SKTextStyles.body.copyWith(
+                          color: c.onSlabMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2211,14 +2168,14 @@ class _AvatarFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFB59E), Color(0xFFFF7676)],
+          colors: [Color(0xFF7A3FE0), Color(0xFF4D1BA3)],
         ),
         shape: BoxShape.circle,
       ),
       child: Center(
         child: Text(
           initials,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: SKTypography.display,
             fontSize: 32,
             color: Colors.white,
@@ -2395,17 +2352,13 @@ class _StatRow extends StatelessWidget {
       child: Row(
         children: [
           _StatCell(
-            value: controller.previewRequests.isEmpty
-                ? '3'
-                : controller.previewRequests.length.toString(),
-            label: 'праздника',
+            value: controller.previewRequests.length.toString(),
+            label: 'Заявки',
           ),
           const _StatDivider(),
           _StatCell(
-            value: childrenController.children.isEmpty
-                ? '2'
-                : childrenController.children.length.toString(),
-            label: 'детей',
+            value: childrenController.children.length.toString(),
+            label: 'Дети',
           ),
           const _StatDivider(),
           _StatCell(
@@ -2416,7 +2369,7 @@ class _StatRow extends StatelessWidget {
                 : loyaltyController.status == LoyaltyViewStatus.loading
                     ? '…'
                     : '0',
-            label: 'бонусов',
+            label: 'Бонусы',
           ),
         ],
       ),
@@ -2448,18 +2401,18 @@ class _StatCell extends StatelessWidget {
         children: [
           Text(
             value,
-            style: TextStyle(
-              fontFamily: SKTypography.display,
-              fontSize: 22,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.44,
-              color: c.textPrimary,
+            style: SKTextStyles.price.copyWith(
+              fontSize: 26,
+              color: SKColors.grape800,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: SKTextStyles.nav.copyWith(
+              fontSize: 13,
+              color: c.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

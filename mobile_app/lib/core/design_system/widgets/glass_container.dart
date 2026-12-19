@@ -30,7 +30,7 @@ class GlassContainer extends StatelessWidget {
     this.padding,
     this.shadow = SKShadows.md,
     this.drawBorder = true,
-    this.drawShine = true,
+    this.drawShine = false,
     this.tintOverride,
     this.onTap,
   });
@@ -39,7 +39,8 @@ class GlassContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
     final r = radius ?? SKRadius.lg;
-    final b = blur.clamp(0.0, SKBlur.max);
+    // boombala.kz uses solid surfaces; blur is intentionally disabled.
+    const b = 0.0;
 
     final Widget surface = ClipRRect(
       borderRadius: BorderRadius.circular(r),

@@ -2,10 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../foundations/sk_tokens.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
-import 'star_kids_brand_logo.dart';
+import 'bb_brand.dart';
 
 /// Branded splash/loading screen.
 /// Background: c.bg (existing cream token — not changed).
@@ -45,8 +44,9 @@ class _SkSplashViewState extends State<SkSplashView>
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
 
+    // Brand splash: violet stage, mascot, logo, three yellow dots.
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: c.slab,
       body: Center(
         child: SafeArea(
           child: Padding(
@@ -62,59 +62,25 @@ class _SkSplashViewState extends State<SkSplashView>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Logo + soft aura — no spinner
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox(
-                          width: 200,
-                          height: 200,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  c.accent.withValues(alpha: 0.13),
-                                  SK.sun.withValues(alpha: 0.05),
-                                  Colors.transparent,
-                                ],
-                                stops: const [0.0, 0.45, 1.0],
-                              ),
-                            ),
-                          ),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.accent.withValues(alpha: 0.08),
-                                blurRadius: 28,
-                                spreadRadius: 6,
-                              ),
-                            ],
-                          ),
-                          child: const StarKidsBrandLogo(
-                            logoSize: 100,
-                            maxRelativeSize: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Boom Bala',
-                      style: SKTextStyles.d2.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: c.textPrimary,
+                    const BBMascot(pose: BBMascotPose.wave, height: 260),
+                    const SizedBox(height: 16),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(SKRadius.lg),
+                      ),
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: BBLogo(height: 40),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 14),
                     Text(
                       'Семейный отдых и яркие дни рождения',
                       textAlign: TextAlign.center,
                       style: SKTextStyles.body.copyWith(
-                        color: c.textSecondary,
+                        color: c.onSlabMuted,
                         height: 1.4,
                       ),
                     ),
@@ -147,15 +113,8 @@ class _GlassLoadingPill extends StatelessWidget {
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(SK.rPill),
-        color: Colors.white.withValues(alpha: 0.74),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.56)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D000000), blurRadius: 12, offset: Offset(0, 4)),
-          BoxShadow(
-              color: Color(0x06000000), blurRadius: 2, offset: Offset(0, 1)),
-        ],
+        borderRadius: BorderRadius.circular(SKRadius.pill),
+        color: c.slabDeep,
       ),
       child: AnimatedBuilder(
         animation: controller,
@@ -175,7 +134,7 @@ class _GlassLoadingPill extends StatelessWidget {
                     height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: c.accent.withValues(alpha: 0.65),
+                      color: c.sun,
                     ),
                   ),
                 ),

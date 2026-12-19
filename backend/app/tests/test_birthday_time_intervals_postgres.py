@@ -90,8 +90,12 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                                         display_order=1, is_active=True),
                     BirthdayBookingRoom(id='iv-room-b', branch_id='iv-branch', name='Room B',
                                         display_order=2, is_active=True),
-                    # The catalog slot is not used by free-time bookings; it keeps the seed complete.
+                    # Catalog slots must satisfy the same four-hour, whole-hour invariant as free-time starts.
                     BirthdayBookingSlot(id='iv-slot', code='iv-slot', starts_at=time(10), ends_at=time(14),
+                                        is_active=True),
+                    BirthdayBookingSlot(id='iv-slot-quarter', code='iv-slot-quarter', starts_at=time(14, 15), ends_at=time(18, 15),
+                                        is_active=True),
+                    BirthdayBookingSlot(id='iv-slot-long', code='iv-slot-long', starts_at=time(10), ends_at=time(15),
                                         is_active=True),
                 ])
                 session.flush()
@@ -148,6 +152,25 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
                 )
                 return ('ok', result)
             except Exception as exc:  # the domain code is what the test asserts
+                return (getattr(exc, 'code', 'unexpected'), getattr(exc, 'status_code', None))
+
+    def _confirm_slot(self, request_index: int, slot_id: str, *, key: str | None = None):
+        with self.SessionLocal() as session:
+            try:
+                result = BirthdayBookingService(session).confirm(
+                    BirthdayBookingConfirmRequest(
+                        requestId=f'iv-request-{request_index}',
+                        bookingDate=BOOKING_DAY.isoformat(),
+                        roomId='iv-room-a',
+                        slotId=slot_id,
+                        packageId='iv-package',
+                        agreedPriceKzt=180000,
+                        idempotencyKey=key or f'iv-confirm-slot-{request_index:03d}-{slot_id}',
+                    ),
+                    access=ACCESS,
+                )
+                return ('ok', result)
+            except Exception as exc:
                 return (getattr(exc, 'code', 'unexpected'), getattr(exc, 'status_code', None))
 
     def _reservations(self, room: str) -> list[BirthdaySlotReservation]:
@@ -314,6 +337,18 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(self._confirm(1, start='19:00'), ('outside_working_hours', 409))
         self.assertEqual(self._confirm(2, start='09:00'), ('outside_working_hours', 409))
         self.assertEqual(self._confirm(3, start='10:07')[0], 'invalid_start_time')
+
+    def test_slot_id_cannot_bypass_whole_hour_or_duration_validation(self) -> None:
+        self.assertEqual(self._confirm_slot(0, 'iv-slot-quarter')[0], 'invalid_start_time')
+        self.assertEqual(self._confirm_slot(1, 'iv-slot-long')[0], 'invalid_slot_duration')
+        block = BirthdaySlotBlockRequest(
+            branchId='iv-branch', bookingDate=BOOKING_DAY, roomId='iv-room-a',
+            slotId='iv-slot-quarter', reason='invalid slot proof', idempotencyKey='iv-block-quarter',
+        )
+        with self.SessionLocal() as session:
+            with self.assertRaises(Exception) as refused:
+                BirthdayBookingService(session).block(block, access=ACCESS)
+        self.assertEqual(getattr(refused.exception, 'code', None), 'invalid_start_time')
 
     def test_twenty_parallel_attempts_leave_one_occupant(self) -> None:
         with ThreadPoolExecutor(max_workers=20) as executor:
@@ -513,3 +548,9 @@ class BirthdayTimeIntervalPostgresTests(unittest.TestCase):
         self.assertEqual(self._confirm(0, start='10:00')[0], 'ok')
         self.assertEqual(self._confirm(1, start='14:00')[0], 'ok')
         self.assertEqual(self._confirm(2, start='13:00')[0], 'time_conflict')
+
+    def test_nonzero_buffer_is_rejected_for_current_release(self) -> None:
+        with self.SessionLocal() as session:
+            session.execute(text("UPDATE branches SET booking_buffer_minutes = 30 WHERE id = 'iv-branch'"))
+            session.commit()
+        self.assertEqual(self._confirm(0, start='10:00')[0], 'booking_buffer_misconfigured')

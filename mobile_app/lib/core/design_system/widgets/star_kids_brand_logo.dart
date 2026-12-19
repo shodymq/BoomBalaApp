@@ -29,7 +29,7 @@ class StarKidsBrandLogo extends StatelessWidget {
             color: Colors.white,
             boxShadow: [
               BoxShadow(
-                color: Color(0x14000000),
+                color: Color(0x2E290D5C),
                 blurRadius: 18,
                 offset: Offset(0, 10),
               ),
@@ -41,16 +41,11 @@ class StarKidsBrandLogo extends StatelessWidget {
               child: SizedBox(
                 width: resolvedLogoSize,
                 height: resolvedLogoSize,
-                child: Center(
-                  child: Text(
-                    'Boom Bala',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: const Color(0xFF1D1720),
-                      fontSize: resolvedLogoSize * 0.19,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
+                child: Padding(
+                  padding: EdgeInsets.all(resolvedLogoSize * 0.08),
+                  child: Image.asset(
+                    'assets/brand/logo.webp',
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),

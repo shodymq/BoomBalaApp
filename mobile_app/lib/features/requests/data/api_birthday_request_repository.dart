@@ -23,7 +23,7 @@ class ApiBirthdayRequestRepository implements BirthdayRequestRepository {
     BirthdayRequestPayload payload,
   ) async {
     try {
-      final session = await _sessionStorage.readSession();
+      final session = await _sessionStorage.readFreshSession();
       final response = await _apiClient.postJson(
         BirthdayRequestApiContract.endpoint,
         body: BirthdayRequestBodyDto.fromDomain(payload).toJson(),

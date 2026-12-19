@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../sk_design_tokens.dart';
 import 'package:flutter/services.dart';
 
 import '../foundations/sk_tokens.dart';
@@ -125,7 +126,7 @@ class _SkFieldState extends State<SkField> {
                 );
               },
               style: TextStyle(
-                fontFamily: 'Geist',
+                fontFamily: SKTypography.body,
                 fontSize: 15,
                 height: 1.35,
                 color: ink,
@@ -140,13 +141,13 @@ class _SkFieldState extends State<SkField> {
                 focusedErrorBorder: InputBorder.none,
                 isDense: true,
                 labelStyle: TextStyle(
-                  fontFamily: 'GeistMono',
+                  fontFamily: SKTypography.mono,
                   fontSize: 11,
                   letterSpacing: 1.32,
                   color: meta,
                 ),
                 hintStyle: TextStyle(
-                  fontFamily: 'Geist',
+                  fontFamily: SKTypography.body,
                   fontSize: 15,
                   color: isDark ? SK.darkInk3 : SK.ink4,
                 ),

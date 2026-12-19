@@ -6,6 +6,61 @@ abstract final class AppEnvironment {
     defaultValue: 'development',
   );
 
+  /// Online ticket/pass sales. Off for release V1: the payment backend stays in
+  /// the repository (and is fail-closed server-side via
+  /// ONLINE_PAYMENTS_ENABLED=false), but the app shows no purchase or checkout
+  /// UI and makes no payment requests. Re-enable later with
+  /// `--dart-define=MOBILE_ONLINE_PAYMENTS_ENABLED=true`.
+  static const _onlinePaymentsRequested = bool.fromEnvironment(
+    'MOBILE_ONLINE_PAYMENTS_ENABLED',
+    defaultValue: false,
+  );
+
+  static bool? _onlinePaymentsTestOverride;
+
+  static bool get onlinePaymentsEnabled =>
+      _onlinePaymentsTestOverride ?? _onlinePaymentsRequested;
+
+  /// Tests only. Ignored in release builds.
+  @visibleForTesting
+  static set onlinePaymentsTestOverride(bool? value) {
+    if (kReleaseMode) return;
+    _onlinePaymentsTestOverride = value;
+  }
+
+  /// Explicit opt-in for the local development login. Never enough on its own:
+  /// see [isDevLoginAvailable].
+  static const devLoginRequested = bool.fromEnvironment(
+    'MOBILE_DEV_LOGIN_ENABLED',
+    defaultValue: false,
+  );
+
+  /// Dev login exists only in a debug build, with the explicit flag, in the
+  /// `development` app environment, against a loopback API host. The server
+  /// enforces its own guard (APP_ENV + DEV_LOGIN_ENABLED + allowed CIDR).
+  static bool get isDevLoginAvailable => evaluateDevLoginAvailability(
+        releaseMode: kReleaseMode,
+        requested: devLoginRequested,
+        environment: appEnv,
+        apiBaseUrl: _configuredApiBaseUrl.isEmpty
+            ? 'http://localhost:8000/api/v1/mobile'
+            : _configuredApiBaseUrl,
+      );
+
+  static bool evaluateDevLoginAvailability({
+    required bool releaseMode,
+    required bool requested,
+    required String environment,
+    required String apiBaseUrl,
+  }) {
+    if (releaseMode || !requested) return false;
+    if (environment.trim().toLowerCase() != 'development') return false;
+    final uri = Uri.tryParse(apiBaseUrl.trim());
+    if (uri == null || uri.scheme != 'http') return false;
+    const loopback = {'localhost', '127.0.0.1', '10.0.2.2'};
+    return loopback.contains(uri.host.toLowerCase());
+  }
+
   static const _configuredApiBaseUrl = String.fromEnvironment(
     'MOBILE_API_BASE_URL',
     defaultValue: '',
@@ -114,6 +169,16 @@ abstract final class AppEnvironment {
   static bool get isTest =>
       appEnv.trim().toLowerCase() == 'test' ||
       appEnv.trim().toLowerCase() == 'testing';
+
+  /// Firebase (push) is OFF unless a build explicitly opts in with
+  /// `--dart-define=MOBILE_FIREBASE_ENABLED=true`. The committed Firebase
+  /// client files point at the PRODUCTION project, so a staging build must
+  /// never register push tokens there; forgetting the flag fails safe (no
+  /// push) instead of polluting production.
+  static const firebaseEnabled = bool.fromEnvironment(
+    'MOBILE_FIREBASE_ENABLED',
+    defaultValue: false,
+  );
 
   static const privacyPolicyUrl = String.fromEnvironment(
     'MOBILE_PRIVACY_POLICY_URL',

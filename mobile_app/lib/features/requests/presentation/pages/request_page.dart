@@ -1,5 +1,7 @@
-import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/motion/bb_celebration.dart';
+import '../../../../core/design_system/motion/bb_motion.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/router/app_routes.dart';
@@ -515,10 +517,10 @@ class _BirthdayRequestFormView extends StatelessWidget {
             SKSpacing.x12,
           ),
           children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: SKSpacing.x5),
+            Padding(
+              padding: const EdgeInsets.only(bottom: SKSpacing.x5),
               child: Text.rich(
-                TextSpan(
+                const TextSpan(
                   children: [
                     TextSpan(text: 'Соберём праздник\nза '),
                     TextSpan(
@@ -528,7 +530,7 @@ class _BirthdayRequestFormView extends StatelessWidget {
                   ],
                 ),
                 style: TextStyle(
-                  fontFamily: 'Fraunces',
+                  fontFamily: SKTypography.display,
                   fontSize: 34,
                   height: 1.05,
                   letterSpacing: -0.85,
@@ -709,8 +711,8 @@ class _ContactRequestFormView extends StatelessWidget {
             SKSpacing.x12,
           ),
           children: [
-            const Text.rich(
-              TextSpan(
+            Text.rich(
+              const TextSpan(
                 children: [
                   TextSpan(text: 'Короткий запрос\n'),
                   TextSpan(
@@ -720,7 +722,7 @@ class _ContactRequestFormView extends StatelessWidget {
                 ],
               ),
               style: TextStyle(
-                fontFamily: 'Fraunces',
+                fontFamily: SKTypography.display,
                 fontSize: 34,
                 height: 1.05,
                 letterSpacing: -0.85,
@@ -728,10 +730,10 @@ class _ContactRequestFormView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: SKSpacing.x2),
-            const Text(
+            Text(
               'Опишите вопрос — перезвоним и поможем без лишних уточнений.',
               style: TextStyle(
-                fontFamily: 'Geist',
+                fontFamily: SKTypography.body,
                 fontSize: 15,
                 height: 1.45,
                 color: SK.ink3,
@@ -839,23 +841,11 @@ class _RequestSuccessView extends StatefulWidget {
 }
 
 class _RequestSuccessViewState extends State<_RequestSuccessView> {
-  late final ConfettiController _confettiController;
-
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 3),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _confettiController.play();
-    });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
+    // The success view only exists after the backend confirmed the request.
+    BBHaptics.success();
   }
 
   @override
@@ -868,12 +858,9 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
           child: ListView(
             padding: const EdgeInsets.all(SKSpacing.x5),
             children: [
-              _RequestStatusBanner(
+              _CelebrationHeader(
                 title: widget.type.successTitle,
                 description: widget.type.successDescription,
-                backgroundColor: c.successSoft,
-                foregroundColor: c.success,
-                icon: Icons.check_circle_rounded,
               ),
               const SizedBox(height: SKSpacing.x6),
               Container(
@@ -933,22 +920,66 @@ class _RequestSuccessViewState extends State<_RequestSuccessView> {
             ],
           ),
         ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiController,
-            blastDirectionality: BlastDirectionality.explosive,
-            numberOfParticles: 30,
-            colors: const [
-              Color(0xFFFF5A5F),
-              Color(0xFFFFC857),
-              Color(0xFFB6E3C8),
-              Color(0xFFE5D4F2),
-              Color(0xFF2B1F1A),
+      ],
+    );
+  }
+}
+
+/// Violet success header: Boom celebrates a sent request. The text keeps the
+/// request wording ("заявка", not "бронь") supplied by the request type.
+class _CelebrationHeader extends StatelessWidget {
+  const _CelebrationHeader({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    const pose = BBMascotPose.celebrate;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SKRadius.xl),
+      child: ColoredBox(
+        color: c.slab,
+        child: BBCelebrationBurst(
+          child: Stack(
+            children: [
+              Positioned(
+                right: pose.heroRight,
+                bottom: pose.heroBottom,
+                child: BBMascot(pose: pose, height: pose.heroHeight),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(SKSpacing.x5),
+                child: LayoutBuilder(
+                  builder: (context, box) => ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: 190,
+                      maxWidth: box.maxWidth * pose.textFraction,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: SKTextStyles.d3.copyWith(color: c.onSlab),
+                        ),
+                        const SizedBox(height: SKSpacing.x2),
+                        Text(
+                          description,
+                          style:
+                              SKTextStyles.body.copyWith(color: c.onSlabMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -980,28 +1011,15 @@ class _ContactRequestSuccessView extends StatefulWidget {
 
 class _ContactRequestSuccessViewState
     extends State<_ContactRequestSuccessView> {
-  late final ConfettiController _confettiController;
-
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 3),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _confettiController.play();
-    });
+    BBHaptics.success();
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         widget.onBackHome();
       }
     });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
   }
 
   @override
@@ -1075,21 +1093,6 @@ class _ContactRequestSuccessViewState
                   child: Text(widget.submission.type.createAnotherLabel),
                 ),
               ),
-            ],
-          ),
-        ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiController,
-            blastDirectionality: BlastDirectionality.explosive,
-            numberOfParticles: 30,
-            colors: const [
-              Color(0xFFFF5A5F),
-              Color(0xFFFFC857),
-              Color(0xFFB6E3C8),
-              Color(0xFFE5D4F2),
-              Color(0xFF2B1F1A),
             ],
           ),
         ),

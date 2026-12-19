@@ -102,6 +102,12 @@ class _CustomerQrPageState extends State<CustomerQrPage>
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
+                const SizedBox(height: SKSpacing.x2),
+                Text(
+                  'Это не билет и не подтверждение входа. Для входа нужен действующий билет.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 const SizedBox(height: SKSpacing.x5),
                 if (_isLoading)
                   const Padding(
@@ -140,7 +146,9 @@ class _CustomerQrPageState extends State<CustomerQrPage>
                         const SizedBox(height: SKSpacing.x4),
                         Text(
                           'Обновится через ${_formatRemaining(qr.remaining)}',
-                          style: Theme.of(context).textTheme.bodyMedium
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
                               ?.copyWith(color: colors.textSecondary),
                         ),
                       ],

@@ -19,7 +19,7 @@ class ApiCampaignOpenTracker {
     final id = campaignId.trim();
     if (id.isEmpty) return;
     try {
-      final session = await _sessionStorage.readSession();
+      final session = await _sessionStorage.readFreshSession();
       final accessToken = session?.accessToken.trim();
       if (accessToken == null || accessToken.isEmpty) return;
       await _apiClient.postJson(

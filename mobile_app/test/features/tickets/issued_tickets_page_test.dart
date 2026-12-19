@@ -1,7 +1,9 @@
+import 'package:flutter/material.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket_repository.dart';
 import 'package:star_kids_mobile/features/tickets/presentation/pages/ticket_detail_page.dart';
@@ -15,6 +17,8 @@ import '../../helpers/test_app_harness.dart';
 
 void main() {
   setUp(() {
+    // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
+    AppEnvironment.onlinePaymentsTestOverride = true;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -40,6 +44,10 @@ void main() {
       _ticket('2', 'BB-0002', 'Детский билет', DateTime(2026, 9, 2)),
       _ticket('3', 'BB-0003', 'Взрослый билет', DateTime(2026, 9, 5)),
     ];
+    // Ticket stubs are taller than the old cards; keep all three in the viewport.
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       buildTestApp(
         child: TicketsPage(

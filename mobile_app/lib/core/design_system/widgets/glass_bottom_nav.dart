@@ -33,128 +33,185 @@ class GlassBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final mq = MediaQuery.of(context);
+    final bottomInset = mq.padding.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 6 + bottomInset),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final navWidth = constraints.maxWidth;
-          final compact = navWidth < 380;
-
-          return Container(
-            height: 62,
-            decoration: BoxDecoration(
-              color: c.elevated,
-              borderRadius: BorderRadius.circular(SKRadius.lg),
-              border: Border.all(color: c.hairline),
-              boxShadow: SKShadows.sm,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(SKRadius.lg),
-              child: Row(
-                children: items.map((it) {
-                  return Expanded(
-                    child: _NavBtn(
-                      item: it,
-                      active: it.id == value,
-                      onTap: () => onChanged(it.id),
-                      compact: compact,
+    // Site header language: solid paper surface with a hairline `line` edge.
+    // Bars keep a fixed height, so labels follow system text size only up to 1.15x.
+    return MediaQuery(
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.bg,
+          border: Border(top: BorderSide(color: c.hairline)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottomInset),
+          child: SizedBox(
+            height: 64,
+            child: Row(
+              children: items
+                  .map(
+                    (it) => Expanded(
+                      child: it.prominent
+                          ? _QrBtn(item: it, onTap: () => onChanged(it.id))
+                          : _NavBtn(
+                              item: it,
+                              active: it.id == value,
+                              onTap: () => onChanged(it.id),
+                            ),
                     ),
-                  );
-                }).toList(),
-              ),
+                  )
+                  .toList(),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-class _NavBtn extends StatefulWidget {
+class _NavBtn extends StatelessWidget {
   final GlassNavItem item;
   final bool active;
   final VoidCallback onTap;
-  final bool compact;
 
   const _NavBtn({
     required this.item,
     required this.active,
     required this.onTap,
-    required this.compact,
   });
 
   @override
-  State<_NavBtn> createState() => _NavBtnState();
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    final color = active ? c.accent : c.textSecondary;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 36,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: SKMotion.fast,
+              curve: SKMotion.curve,
+              width: 56,
+              height: 30,
+              decoration: BoxDecoration(
+                color: active ? c.accentSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(SKRadius.pill),
+              ),
+              child: Icon(item.icon, size: 24, color: color),
+            ),
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                item.label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: SKTextStyles.nav.copyWith(
+                  color: color,
+                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+            // Site "active page" mark: short yellow underline.
+            const SizedBox(height: 2),
+            AnimatedContainer(
+              duration: SKMotion.fast,
+              width: active ? 18 : 0,
+              height: 3,
+              decoration: BoxDecoration(
+                color: c.sun,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _NavBtnState extends State<_NavBtn> {
-  bool _pressed = false;
+/// Centre action: yellow pill with the hard edge, like the site header CTA.
+class _QrBtn extends StatefulWidget {
+  final GlassNavItem item;
+  final VoidCallback onTap;
+  const _QrBtn({required this.item, required this.onTap});
+
+  @override
+  State<_QrBtn> createState() => _QrBtnState();
+}
+
+class _QrBtnState extends State<_QrBtn> {
+  bool _down = false;
 
   @override
   Widget build(BuildContext context) {
     final c = SKTheme.of(context).colors;
     return Semantics(
       button: true,
-      selected: widget.active,
       label: widget.item.label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(SKRadius.md),
-          onTap: widget.onTap,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          child: AnimatedContainer(
-            duration: SKMotion.fast,
-            curve: SKMotion.curve,
-            margin: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: widget.active ? c.ctaSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(SKRadius.md),
-            ),
-            child: Center(
-              child: AnimatedScale(
-                scale: _pressed ? 0.86 : 1.0,
-                duration: const Duration(milliseconds: 120),
-                curve: Curves.easeOut,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      widget.item.icon,
-                      size: widget.compact ? 20 : 22,
-                      color: widget.item.prominent
-                          ? c.cta
-                          : widget.active
-                          ? c.cta
-                          : c.textSecondary,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.item.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: SKTextStyles.micro.copyWith(
-                        color: widget.active || widget.item.prominent
-                            ? c.textPrimary
-                            : c.textSecondary,
-                        fontWeight: widget.active
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        fontSize: widget.compact ? 9.5 : null,
-                        letterSpacing: widget.compact ? 0 : null,
-                        height: 1.05,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 60,
+              height: 40,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 4,
+                    height: 36,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: c.sunEdge,
+                        borderRadius: BorderRadius.circular(SKRadius.pill),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 120),
+                    left: 0,
+                    right: 0,
+                    top: _down ? 2 : 0,
+                    height: 36,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: c.sun,
+                        borderRadius: BorderRadius.circular(SKRadius.pill),
+                      ),
+                      child: Icon(widget.item.icon, size: 22, color: c.onSun),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+            const SizedBox(height: 3),
+            Text(
+              widget.item.label,
+              maxLines: 1,
+              style: SKTextStyles.nav.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w900,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
         ),
       ),
     );

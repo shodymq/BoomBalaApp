@@ -23,7 +23,7 @@ class ApiContactRequestRepository implements ContactRequestRepository {
     ContactRequestPayload payload,
   ) async {
     try {
-      final session = await _sessionStorage.readSession();
+      final session = await _sessionStorage.readFreshSession();
       final response = await _apiClient.postJson(
         ContactRequestApiContract.endpoint,
         body: ContactRequestBodyDto.fromDomain(payload).toJson(),

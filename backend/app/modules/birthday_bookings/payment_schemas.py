@@ -7,6 +7,11 @@ from pydantic import BaseModel, Field, field_serializer, field_validator, model_
 ManualPaymentMethod = Literal['cash', 'card_terminal', 'bank_transfer', 'other_manual']
 BirthdayPaymentKind = Literal['initial_deposit', 'additional']
 
+# The first production booking release uses one fixed, manager-confirmed prepayment.
+# Historical payment facts remain readable and valid; this constant applies only to
+# newly recorded birthday prepayments.
+BIRTHDAY_PREPAYMENT_KZT = 10_000
+
 
 class BirthdayManualPaymentRequest(BaseModel):
     amountKzt: int = Field(gt=0, le=10_000_000)

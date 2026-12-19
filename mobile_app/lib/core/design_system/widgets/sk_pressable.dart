@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../motion/bb_motion.dart';
+
 class SkPressable extends StatefulWidget {
   const SkPressable({
     super.key,
     required this.child,
     required this.onTap,
     this.borderRadius,
-    this.scale = 0.96,
+    this.scale = BBMotion.pressScale,
   });
 
   final Widget child;
@@ -27,8 +29,8 @@ class _SkPressableState extends State<SkPressable> {
 
     return AnimatedScale(
       scale: _pressed ? widget.scale : 1,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
+      duration: BBMotion.press,
+      curve: BBMotion.pressDown,
       child: Material(
         color: Colors.transparent,
         borderRadius: widget.borderRadius,

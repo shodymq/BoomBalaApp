@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 
 import '../../../../core/design_system/sk_design_tokens.dart';
 
@@ -122,20 +123,6 @@ class _BranchSelectionStateView extends StatelessWidget {
   final String description;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: SKSpacing.x10),
-      child: Column(
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: SKSpacing.x2),
-          Text(
-            description,
-            style: Theme.of(context).textTheme.bodyLarge,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      BBStatePanel(title: title, description: description);
 }

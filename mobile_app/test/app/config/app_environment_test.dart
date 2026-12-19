@@ -161,4 +161,10 @@ void main() {
       isFalse,
     );
   });
+
+  test('Firebase (push) is off unless a build opts in explicitly', () {
+    // Not passed in tests => default. The committed Firebase files are the
+    // production project; staging builds must never reach it by accident.
+    expect(AppEnvironment.firebaseEnabled, isFalse);
+  });
 }

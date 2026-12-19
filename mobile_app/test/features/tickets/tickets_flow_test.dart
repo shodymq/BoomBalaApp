@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/app/di/service_registry.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 import 'package:star_kids_mobile/features/branches/data/branch_seed_data.dart';
@@ -22,6 +23,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
+    AppEnvironment.onlinePaymentsTestOverride = true;
     NewsFeedController.clearCache();
     SharedPreferences.setMockInitialValues({});
     ServiceRegistry.ticketConfigRepository = const SeedTicketConfigRepository(

@@ -18,7 +18,7 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
 
   @override
   Future<CurrentVisit?> getCurrentVisit() async {
-    final session = await sessionStorage.readSession();
+    final session = await sessionStorage.readFreshSession();
     if (session == null) return null;
     try {
       final response = await apiClient.getJson(
@@ -55,7 +55,7 @@ class ApiCurrentVisitRepository implements CurrentVisitRepository {
 
   @override
   Future<VisitHistory> getVisitHistory() async {
-    final session = await sessionStorage.readSession();
+    final session = await sessionStorage.readFreshSession();
     if (session == null) {
       throw const CurrentVisitApiException(
         'Войдите в аккаунт, чтобы посмотреть историю посещений.',

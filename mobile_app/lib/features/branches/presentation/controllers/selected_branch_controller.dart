@@ -17,7 +17,11 @@ class SelectedBranchController extends ChangeNotifier {
   final BranchRepository _branchRepository;
 
   bool _hasStoredSelection = false;
-  BranchOption _selectedBranch = getBranchById(defaultBranchId);
+  // The seed branch (old city, area and hours) is a development fixture only.
+  // Production starts from a neutral placeholder until the API answers.
+  BranchOption _selectedBranch = AppEnvironment.allowsDevelopmentFixtures
+      ? getBranchById(defaultBranchId)
+      : BranchOptionPlaceholder.unresolved;
 
   String get selectedBranchId => _selectedBranch.id;
 

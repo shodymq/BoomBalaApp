@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import '../ticket_sales.dart';
+import '../../../../core/l10n/app_l10n.dart';
 
 import '../../../../app/di/service_registry.dart';
 import '../../../../app/widgets/star_kids_root_navigation.dart';
+import '../../../../core/design_system/sk_color_scheme.dart';
 import '../../../../core/design_system/sk_design_tokens.dart';
+import '../../../../core/design_system/widgets/bb_brand.dart';
 import '../../../../core/design_system/sk_theme.dart';
 import '../../../../core/design_system/widgets/glass_app_bar.dart';
-import '../../../../core/design_system/widgets/glass_card.dart';
 import '../../../../core/design_system/widgets/primary_button.dart';
 import '../../../../core/design_system/widgets/star_kids_cosmic_canvas.dart';
 import '../../../../core/design_system/widgets/star_kids_motion.dart';
@@ -18,7 +21,6 @@ import '../../data/api_issued_ticket_repository.dart';
 import '../../domain/issued_ticket.dart';
 import '../../domain/issued_ticket_repository.dart';
 import '../models/tickets_page_args.dart';
-import '../sheets/ticket_purchase_flow_sheet.dart';
 import 'ticket_detail_page.dart';
 
 class TicketsPage extends StatefulWidget {
@@ -133,11 +135,12 @@ class _TicketsPageState extends State<TicketsPage> {
   }
 
   Future<void> _openPurchase() async {
-    final completed = await showTicketPurchaseFlowSheet(context);
+    final completed = await TicketSales.open(context);
     if (mounted && completed) await _loadTickets();
   }
 
   Future<void> _openPassPurchase() async {
+    if (!TicketSales.online) return; // V1: no pass checkout, even if called
     final completed =
         await showPassPurchaseFlowSheet(context, repository: _passRepository);
     if (mounted && completed) await _loadPasses();
@@ -164,8 +167,11 @@ class _TicketsPageState extends State<TicketsPage> {
         extendBody: true,
         appBar: GlassAppBar(
             leading: const SizedBox(width: 44),
-            title: Text('Мои билеты',
-                style: Theme.of(context).textTheme.titleLarge)),
+            title: Center(
+                child: Text(
+                    AppL10n.of(context).t('Мои билеты', 'Менің билеттерім'),
+                    style: SKTextStyles.h2.copyWith(color: SKColors.grape800))),
+            trailing: const SizedBox(width: 44)),
         bottomNavigationBar: const StarKidsRootNavigation(current: 'tickets'),
         body: StarKidsCosmicCanvas(
             child: SafeArea(bottom: false, child: _body(context))),
@@ -189,18 +195,27 @@ class _TicketsPageState extends State<TicketsPage> {
     if (_ticketsLoading && _tickets.isEmpty) return _loadingList();
     if (_ticketsError != null && _tickets.isEmpty) {
       return _stateList(_TicketsStateCard(
-          title: 'Не удалось загрузить билеты',
+          title: AppL10n.of(context)
+              .t('Не удалось загрузить билеты', 'Билеттер жүктелмеді'),
           description: _ticketsError!,
           action: SecondaryButton(
-              label: 'Повторить', fullWidth: true, onPressed: _loadTickets)));
+              label: AppL10n.of(context).t('Повторить', 'Қайталау'),
+              fullWidth: true,
+              onPressed: _loadTickets)));
     }
     if (_tickets.isEmpty) {
       return _stateList(_TicketsStateCard(
-          title: 'У вас пока нет билетов',
-          description:
-              'Купите билет, и он появится здесь после подтверждения оплаты.',
-          action:
-              PrimaryButton(label: 'Купить билет', onPressed: _openPurchase)));
+          title: AppL10n.of(context)
+              .t('У вас пока нет билетов', 'Сізде әзірге билет жоқ'),
+          description: TicketSales.online
+              ? AppL10n.of(context).t(
+                  'Купите билет, и он появится здесь после подтверждения оплаты.',
+                  'Билет сатып алыңыз, ол төлем расталған соң осы жерде пайда болады.')
+              : AppL10n.of(context).t(
+                  'Билеты продаются на кассе центра. Здесь появятся билеты, выпущенные системой.',
+                  'Билеттер орталықтың кассасында сатылады. Мұнда жүйе шығарған билеттер көрінеді.'),
+          action: PrimaryButton(
+              label: TicketSales.ctaLabel(context), onPressed: _openPurchase)));
     }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -209,10 +224,13 @@ class _TicketsPageState extends State<TicketsPage> {
         children: [
           Row(children: [
             Expanded(
-                child: Text('Билеты к посещению',
-                    style: Theme.of(context).textTheme.headlineSmall)),
+                child: Text(
+                    AppL10n.of(context)
+                        .t('Билеты к посещению', 'Келуге арналған билеттер'),
+                    style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
             TextButton(
-                onPressed: _openPurchase, child: const Text('Купить билет'))
+                onPressed: _openPurchase,
+                child: Text(TicketSales.ctaLabel(context)))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._tickets.asMap().entries.map((entry) => Padding(
@@ -231,25 +249,34 @@ class _TicketsPageState extends State<TicketsPage> {
           title: 'Не удалось загрузить абонементы',
           description: _passesError!,
           action: SecondaryButton(
-              label: 'Повторить', fullWidth: true, onPressed: _loadPasses)));
+              label: AppL10n.of(context).t('Повторить', 'Қайталау'),
+              fullWidth: true,
+              onPressed: _loadPasses)));
     }
     if (_plansError != null && _passes.isEmpty) {
       return _stateList(_TicketsStateCard(
           title: 'Не удалось загрузить планы',
           description: _plansError!,
           action: SecondaryButton(
-              label: 'Повторить', fullWidth: true, onPressed: _loadPasses)));
+              label: AppL10n.of(context).t('Повторить', 'Қайталау'),
+              fullWidth: true,
+              onPressed: _loadPasses)));
     }
     if (_passes.isEmpty) {
       return _stateList(_TicketsStateCard(
-          title: 'Абонементов пока нет',
-          description: _plans.isEmpty
-              ? 'Для выбранного филиала сейчас нет доступных планов.'
-              : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
-          action: _plans.isEmpty
+          title: AppL10n.of(context)
+              .t('Абонементов пока нет', 'Абонементтер әзірге жоқ'),
+          description: !TicketSales.online
+              ? 'Абонементы оформляются в центре. Здесь появятся абонементы, выпущенные системой.'
+              : _plans.isEmpty
+                  ? 'Для выбранного филиала сейчас нет доступных планов.'
+                  : 'Оформите абонемент для ребёнка и показывайте QR на входе.',
+          action: (_plans.isEmpty || !TicketSales.online)
               ? const SizedBox.shrink()
               : PrimaryButton(
-                  label: 'Купить абонемент', onPressed: _openPassPurchase)));
+                  label: AppL10n.of(context)
+                      .t('Купить абонемент', 'Абонемент сатып алу'),
+                  onPressed: _openPassPurchase)));
     }
     return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -258,10 +285,12 @@ class _TicketsPageState extends State<TicketsPage> {
         children: [
           Row(children: [
             Expanded(
-                child: Text('Абонементы',
-                    style: Theme.of(context).textTheme.headlineSmall)),
-            TextButton(
-                onPressed: _openPassPurchase, child: const Text('Купить'))
+                child: Text(AppL10n.of(context).t('Абонементы', 'Абонементтер'),
+                    style: SKTextStyles.h1.copyWith(color: SKColors.grape800))),
+            if (TicketSales.online)
+              TextButton(
+                  onPressed: _openPassPurchase,
+                  child: Text(AppL10n.of(context).t('Купить', 'Сатып алу')))
           ]),
           const SizedBox(height: SKSpacing.x4),
           ..._passes.map((pass) => Padding(
@@ -282,38 +311,270 @@ class _TicketsPageState extends State<TicketsPage> {
       children: [child]);
 }
 
+/// Pill segmented control (site nav language): grape-100 track, violet thumb.
 class _SectionToggle extends StatelessWidget {
   const _SectionToggle({required this.section, required this.onChanged});
   final TicketsSection section;
   final ValueChanged<TicketsSection> onChanged;
+
   @override
-  Widget build(BuildContext context) =>
-      SegmentedButton<TicketsSection>(segments: const [
-        ButtonSegment(value: TicketsSection.tickets, label: Text('Билеты')),
-        ButtonSegment(value: TicketsSection.passes, label: Text('Абонементы'))
-      ], selected: {
-        section
-      }, onSelectionChanged: (value) => onChanged(value.first));
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    Widget seg(TicketsSection value, String label) {
+      final on = section == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(value),
+            child: AnimatedContainer(
+              duration: SKMotion.fast,
+              curve: SKMotion.curve,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? c.cta : Colors.transparent,
+                borderRadius: BorderRadius.circular(SKRadius.pill),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: SKTextStyles.button.copyWith(
+                  fontSize: 15,
+                  color: on ? Colors.white : c.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.accentSoft,
+        borderRadius: BorderRadius.circular(SKRadius.pill),
+      ),
+      child: Row(
+        children: [
+          seg(TicketsSection.tickets, 'Билеты'),
+          seg(TicketsSection.passes, 'Абонементы'),
+        ],
+      ),
+    );
+  }
 }
 
+/// Empty / error panel with the mascot, used for every tickets state.
 class _TicketsStateCard extends StatelessWidget {
   const _TicketsStateCard(
       {required this.title, required this.description, required this.action});
   final String title;
   final String description;
   final Widget action;
+
   @override
-  Widget build(BuildContext context) => SolidCard(
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return Container(
       padding: const EdgeInsets.all(SKSpacing.x5),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: SKSpacing.x2),
-        Text(description, style: Theme.of(context).textTheme.bodyLarge),
-        if (action is! SizedBox) ...[
-          const SizedBox(height: SKSpacing.x5),
-          action
-        ]
-      ]));
+      decoration: BoxDecoration(
+        color: c.elevated,
+        borderRadius: BorderRadius.circular(SKRadius.xl),
+        border: Border.all(color: c.hairline),
+        boxShadow: SKShadows.soft,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Center(
+              child: BBMascot(pose: BBMascotPose.emptyHands, height: 190)),
+          const SizedBox(height: SKSpacing.x4),
+          Text(title,
+              style: SKTextStyles.h1.copyWith(color: SKColors.grape800)),
+          const SizedBox(height: SKSpacing.x2),
+          Text(description,
+              style: SKTextStyles.bodyL.copyWith(color: c.textSecondary)),
+          if (action is! SizedBox) ...[
+            const SizedBox(height: SKSpacing.x5),
+            action,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label, required this.positive});
+  final String label;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: positive ? c.successSoft : c.accentSoft,
+        borderRadius: BorderRadius.circular(SKRadius.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: SKTextStyles.nav.copyWith(
+          fontSize: 13,
+          color: positive ? c.success : c.accent,
+        ),
+      ),
+    );
+  }
+}
+
+class _StubRow extends StatelessWidget {
+  const _StubRow(this.icon, this.text);
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: SKSpacing.x2),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c.accent),
+          const SizedBox(width: SKSpacing.x2),
+          Expanded(
+            child: Text(
+              text,
+              style: SKTextStyles.body.copyWith(color: c.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ticket stub: violet header band with title + status, white body, perforated
+/// divider, action. Shared by tickets and passes.
+class _Stub extends StatelessWidget {
+  const _Stub({
+    required this.title,
+    required this.status,
+    required this.positive,
+    required this.number,
+    required this.rows,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  final String title;
+  final String status;
+  final bool positive;
+  final String? number;
+  final List<Widget> rows;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SKTheme.of(context).colors;
+    final r = BorderRadius.circular(SKRadius.xl);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.elevated,
+        borderRadius: r,
+        border: Border.all(color: c.hairline),
+        boxShadow: SKShadows.soft,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: c.slab,
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                SKSpacing.x4,
+                SKSpacing.x4,
+                SKSpacing.x4,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: SKTextStyles.h1.copyWith(color: c.onSlab),
+                    ),
+                  ),
+                  const SizedBox(width: SKSpacing.x2),
+                  _StatusChip(label: status, positive: positive),
+                ],
+              ),
+            ),
+            // Perforation.
+            SizedBox(
+              height: 14,
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    for (var i = 0; i < (box.maxWidth / 14).floor(); i++)
+                      Expanded(
+                        child: Center(
+                          child: Container(
+                            width: 6,
+                            height: 2,
+                            color: c.hairline,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SKSpacing.x5,
+                0,
+                SKSpacing.x5,
+                SKSpacing.x5,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (number != null)
+                    Text(
+                      number!,
+                      style: SKTextStyles.h2.copyWith(
+                        color: SKColors.grape800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ...rows,
+                  const SizedBox(height: SKSpacing.x4),
+                  PrimaryButton(
+                    label: actionLabel,
+                    size: SKButtonSize.md,
+                    onPressed: onTap,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _IssuedTicketCard extends StatelessWidget {
@@ -322,63 +583,54 @@ class _IssuedTicketCard extends StatelessWidget {
   final IssuedTicket ticket;
   final Duration revealDelay;
   final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) => StarKidsReveal(
-      delay: revealDelay,
-      child: SolidCard(
+        delay: revealDelay,
+        child: _Stub(
+          title: ticket.title,
+          status: ticket.isIssued
+              ? AppL10n.of(context).t('Действует', 'Жарамды')
+              : ticket.status,
+          positive: ticket.isIssued,
+          number: ticket.ticketNumber,
+          rows: [
+            _StubRow(Icons.location_on_outlined, ticket.branchName),
+            _StubRow(
+              Icons.calendar_today_rounded,
+              _formatTicketDate(ticket.visitDate),
+            ),
+          ],
+          actionLabel: AppL10n.of(context).t('Открыть билет', 'Билетті ашу'),
           onTap: onTap,
-          padding: const EdgeInsets.all(SKSpacing.x4),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                  child: Text(ticket.title,
-                      style: Theme.of(context).textTheme.titleLarge)),
-              Text(ticket.isIssued ? 'Действует' : ticket.status,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(color: SKTheme.of(context).colors.success))
-            ]),
-            const SizedBox(height: SKSpacing.x3),
-            Text(ticket.ticketNumber,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: SKSpacing.x2),
-            Text(ticket.branchName),
-            Text(_formatTicketDate(ticket.visitDate)),
-            const SizedBox(height: SKSpacing.x3),
-            SecondaryButton(
-                label: 'Открыть билет', fullWidth: true, onPressed: onTap)
-          ])));
+        ),
+      );
 }
 
 class _PassCard extends StatelessWidget {
   const _PassCard({required this.pass, required this.onTap});
   final CustomerPass pass;
   final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => SolidCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(SKSpacing.x4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-              child: Text(pass.planName,
-                  style: Theme.of(context).textTheme.titleLarge)),
-          Text(customerPassStatusLabel(pass.status),
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: pass.isActive
-                      ? SKTheme.of(context).colors.success
-                      : SKTheme.of(context).colors.textSecondary))
-        ]),
-        const SizedBox(height: SKSpacing.x2),
-        Text('Ребёнок: ${pass.childName}'),
-        Text('Осталось: ${pass.remainingVisits} из ${pass.visitLimit}'),
-        Text('До ${_formatPassDate(pass.expiresAt)}'),
-        const SizedBox(height: SKSpacing.x3),
-        SecondaryButton(
-            label: 'Открыть абонемент', fullWidth: true, onPressed: onTap)
-      ]));
+  Widget build(BuildContext context) => _Stub(
+        title: pass.planName,
+        status: customerPassStatusLabel(pass.status),
+        positive: pass.isActive,
+        number: null,
+        rows: [
+          _StubRow(Icons.child_care_rounded, 'Ребёнок: ${pass.childName}'),
+          _StubRow(
+            Icons.confirmation_num_outlined,
+            'Осталось: ${pass.remainingVisits} из ${pass.visitLimit}',
+          ),
+          _StubRow(
+              Icons.event_rounded, 'До ${_formatPassDate(pass.expiresAt)}'),
+        ],
+        actionLabel:
+            AppL10n.of(context).t('Открыть абонемент', 'Абонементті ашу'),
+        onTap: onTap,
+      );
 }
 
 int _compareTickets(IssuedTicket a, IssuedTicket b) {

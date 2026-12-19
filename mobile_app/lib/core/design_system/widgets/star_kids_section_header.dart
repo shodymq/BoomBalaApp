@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sk_color_scheme.dart';
 import '../sk_design_tokens.dart';
 import '../sk_theme.dart';
 
@@ -29,7 +30,10 @@ class StarKidsSectionHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: textTheme.headlineSmall),
+              Text(
+                title,
+                style: SKTextStyles.h1.copyWith(color: SKColors.grape800),
+              ),
               if (description != null) ...[
                 const SizedBox(height: SKSpacing.x1),
                 Text(description!, style: textTheme.bodyMedium),
@@ -40,7 +44,10 @@ class StarKidsSectionHeader extends StatelessWidget {
         if (actionLabel != null && onActionTap != null)
           TextButton(
             onPressed: onActionTap,
-            style: TextButton.styleFrom(foregroundColor: c.cta),
+            style: TextButton.styleFrom(
+              foregroundColor: c.accent,
+              textStyle: SKTextStyles.button.copyWith(fontSize: 15),
+            ),
             child: Text(actionLabel!),
           ),
       ],
