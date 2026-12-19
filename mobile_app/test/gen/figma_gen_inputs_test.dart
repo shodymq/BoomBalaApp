@@ -84,4 +84,55 @@ void main() {
     await tester.pump();
     expect(find.text('+7 (701) 555-01-01'), findsOneWidget);
   });
+
+  testWidgets('language and theme sheet marks the chosen option',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var lang = 'ru';
+    var mode = ThemeMode.light;
+    late StateSetter set;
+    await tester.pumpWidget(_app(StatefulBuilder(builder: (context, s) {
+      set = s;
+      Widget l(String label, String code) => GenRadioChoice(
+          label: label,
+          selected: lang == code,
+          onTap: () => set(() => lang = code));
+      Widget t(String label, ThemeMode m) => GenThemeChip(
+          label: label,
+          width: 94,
+          selected: mode == m,
+          onTap: () => set(() => mode = m));
+      return Scaffold(
+          body: Column(children: [
+        l('Русский', 'ru'),
+        l('Қазақша', 'kk'),
+        t('Светлая', ThemeMode.light),
+        t('Тёмная', ThemeMode.dark),
+      ]));
+    })));
+    bool selected(String label) {
+      final radio = find.ancestor(
+          of: find.text(label), matching: find.byType(GenRadioChoice));
+      if (radio.evaluate().isNotEmpty) {
+        return tester.widget<GenRadioChoice>(radio).selected;
+      }
+      return tester
+          .widget<GenThemeChip>(find.ancestor(
+              of: find.text(label), matching: find.byType(GenThemeChip)))
+          .selected;
+    }
+
+    expect(selected('Русский'), isTrue);
+    expect(selected('Қазақша'), isFalse);
+    expect(selected('Светлая'), isTrue);
+    await tester.tap(find.text('Қазақша'));
+    await tester.tap(find.text('Тёмная'));
+    await tester.pump();
+    expect(selected('Русский'), isFalse);
+    expect(selected('Қазақша'), isTrue);
+    expect(selected('Светлая'), isFalse);
+    expect(selected('Тёмная'), isTrue);
+  });
 }

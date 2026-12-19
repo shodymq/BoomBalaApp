@@ -462,3 +462,134 @@ class _GenCodeFieldState extends State<GenCodeField> {
     );
   }
 }
+
+/// Language radio card of the Figma language / theme sheet (`Radio / …` layers),
+/// drawn in its selected or unselected state.
+class GenRadioChoice extends StatelessWidget {
+  const GenRadioChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            width: 342,
+            height: 50,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: gc(context, 0xFFF4F2F8, 0xFF120E24),
+              border: selected
+                  ? Border.all(
+                      color: gc(context, 0xFF8A3CFF, 0xFFA77BFF), width: 2)
+                  : null,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Stack(clipBehavior: Clip.none, children: [
+              gText(context,
+                  l: selected ? 18 : 18,
+                  t: 13,
+                  w: 250,
+                  h: 20,
+                  ru: label,
+                  family: 'Nunito',
+                  weight: 700,
+                  size: 14,
+                  lh: 20,
+                  color: gc(context, 0xFF231048, 0xFFF3EEFF),
+                  single: true),
+              Positioned(
+                left: 302,
+                top: 14,
+                width: 22,
+                height: 22,
+                child: DecoratedBox(
+                  decoration: selected
+                      ? const BoxDecoration(
+                          gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF8A3CFF), Color(0xFF5A1FC8)]),
+                          shape: BoxShape.circle)
+                      : BoxDecoration(
+                          border: Border.all(
+                              color: gc(context, 0xFFD9CCF5, 0xFF3A2F66),
+                              width: 2),
+                          shape: BoxShape.circle),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Theme chip of the Figma language / theme sheet (`Theme / …` layers).
+class GenThemeChip extends StatelessWidget {
+  const GenThemeChip({
+    super.key,
+    required this.label,
+    required this.width,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double width;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            width: width,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF8A3CFF), Color(0xFF5A1FC8)])
+                  : null,
+              color: selected ? null : gc(context, 0xFFF4F2F8, 0xFF120E24),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Stack(clipBehavior: Clip.none, children: [
+              gText(context,
+                  l: 0,
+                  t: 12,
+                  w: width,
+                  h: 18,
+                  ru: label,
+                  family: 'Nunito',
+                  weight: 700,
+                  size: 13,
+                  lh: 18,
+                  color: selected
+                      ? const Color(0xFFFFFFFF)
+                      : gc(context, 0xFF231048, 0xFFF3EEFF),
+                  align: TextAlign.center,
+                  single: true),
+            ]),
+          ),
+        ),
+      );
+}

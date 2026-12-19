@@ -278,7 +278,13 @@ class Gen:
         if kids:
             parts.append('children: [\n%s,\n%s]' % (',\n'.join(kids), pad))
         code = '%sgBox(context, %s)' % (pad, ', '.join(parts))
-        if name.startswith(SLOT_PREFIX):
+        if name.startswith(('Radio / ', 'Theme / ')):
+            # Choice controls: a runtime widget (GenRadioChoice / GenThemeChip)
+            # replaces the static Figma state so the selection can follow the user.
+            self.slots.append(name)
+            code = "%s(slots[%s] != null ? Positioned(left: %s, top: %s, width: %s, height: %s, child: slots[%s]!) : \n%s)" % (
+                pad, dq(name), x, y, w, h, dq(name), code)
+        elif name.startswith(SLOT_PREFIX):
             self.slots.append(name)
             texts = [i for i, k in enumerate(kid_nodes) if k['type'] == 'T']
             if texts:

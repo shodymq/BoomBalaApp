@@ -294,14 +294,34 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       };
     }
     if (slug == 'langtheme') {
-      taps['Radio / Русский#1'] = () => unawaited(_settings.setLocale('ru'));
-      taps['Radio / Қазақша#1'] = () => unawaited(_settings.setLocale('kk'));
-      taps['Theme / Светлая#1'] =
-          () => unawaited(_settings.setThemeMode(ThemeMode.light));
-      taps['Theme / Тёмная#1'] =
-          () => unawaited(_settings.setThemeMode(ThemeMode.dark));
-      taps['Theme / Как в системе#1'] =
-          () => unawaited(_settings.setThemeMode(ThemeMode.system));
+      // The selection marks follow the live settings.
+      return ListenableBuilder(
+        listenable: _settings,
+        builder: (context, _) {
+          final kk = _settings.locale == 'kk';
+          final mode = _settings.themeMode;
+          Widget lang(String key, String label, String code) => GenRadioChoice(
+              label: label,
+              selected: _settings.locale == code,
+              onTap: () => unawaited(_settings.setLocale(code)));
+          Widget theme(String label, double w, ThemeMode value) => GenThemeChip(
+              label: label,
+              width: w,
+              selected: mode == value,
+              onTap: () => unawaited(_settings.setThemeMode(value)));
+          return figmaGenScreens[slug]!(taps, {
+            ...slots,
+            'Radio / Русский': lang('ru', 'Русский', 'ru'),
+            'Radio / Қазақша': lang('kk', 'Қазақша', 'kk'),
+            'Theme / Светлая':
+                theme(kk ? 'Ашық' : 'Светлая', 94, ThemeMode.light),
+            'Theme / Тёмная':
+                theme(kk ? 'Қараңғы' : 'Тёмная', 94, ThemeMode.dark),
+            'Theme / Как в системе': theme(
+                kk ? 'Жүйедегідей' : 'Как в системе', 136, ThemeMode.system),
+          });
+        },
+      );
     }
     return figmaGenScreens[slug]!(taps, slots);
   }
