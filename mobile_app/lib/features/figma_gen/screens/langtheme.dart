@@ -68,7 +68,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             tap: gTap(taps, 'Title', 1)),
         gBox(context,
             l: 24,
-            t: 112,
+            t: 126,
             w: 342,
             h: 76,
             deco: BoxDecoration(
@@ -135,7 +135,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             ]),
         gBox(context,
             l: 24,
-            t: 192,
+            t: 206,
             w: 342,
             h: 76,
             deco: BoxDecoration(
@@ -195,7 +195,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             ]),
         gBox(context,
             l: 24,
-            t: 272,
+            t: 286,
             w: 342,
             h: 76,
             deco: BoxDecoration(
@@ -277,7 +277,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             ]),
         gBox(context,
             l: 24,
-            t: 352,
+            t: 366,
             w: 342,
             h: 76,
             deco: BoxDecoration(
@@ -344,7 +344,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             ]),
         gBox(context,
             l: 24,
-            t: 432,
+            t: 446,
             w: 342,
             h: 76,
             deco: BoxDecoration(
@@ -411,7 +411,7 @@ class FigmaGenLangTheme extends StatelessWidget {
             ]),
         gText(context,
             l: 24,
-            t: 560,
+            t: 574,
             w: 342,
             h: 22,
             ru: 'Удалить аккаунт',
