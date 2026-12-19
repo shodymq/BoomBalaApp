@@ -279,9 +279,31 @@ class _LocalFullDemoState extends State<LocalFullDemo> {
       if (slug == 'consent')
         'Input / Имя ребёнка': const GenTextInput(hint: 'Амина'),
     };
-    return figmaGenScreens[slug]!({
+    final taps = <String, VoidCallback>{
       for (final l in links) '${l.$1}#${l.$2}': () => go(l.$3),
-    }, slots);
+    };
+    // Language and theme choices apply immediately, as the real sheet does.
+    if (slug == 'language') {
+      taps['Action / Русский#1'] = () {
+        unawaited(_settings.setLocale('ru'));
+        go('welcome');
+      };
+      taps['Action / Қазақша#1'] = () {
+        unawaited(_settings.setLocale('kk'));
+        go('welcome');
+      };
+    }
+    if (slug == 'langtheme') {
+      taps['Radio / Русский#1'] = () => unawaited(_settings.setLocale('ru'));
+      taps['Radio / Қазақша#1'] = () => unawaited(_settings.setLocale('kk'));
+      taps['Theme / Светлая#1'] =
+          () => unawaited(_settings.setThemeMode(ThemeMode.light));
+      taps['Theme / Тёмная#1'] =
+          () => unawaited(_settings.setThemeMode(ThemeMode.dark));
+      taps['Theme / Как в системе#1'] =
+          () => unawaited(_settings.setThemeMode(ThemeMode.system));
+    }
+    return figmaGenScreens[slug]!(taps, slots);
   }
 
   Route<dynamic> _route(RouteSettings settings) {

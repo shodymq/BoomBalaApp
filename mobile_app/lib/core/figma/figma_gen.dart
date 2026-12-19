@@ -1,6 +1,8 @@
 // Runtime helpers for pages generated from Figma by tool/figma_gen/gen.py.
 // Generated pages place every layer at its Figma coordinates, so they match
 // the frame 1:1 on a 390 pt wide screen.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -134,8 +136,17 @@ Widget gText(
           behavior: HitTestBehavior.opaque, onTap: tap, child: child),
     );
   }
+  // Auto-width boxes get 24 pt of slack so the text never wraps; shift the box
+  // so centred and right-aligned text stays on the Figma centre / edge.
+  final shift = !nowrap
+      ? 0.0
+      : align == TextAlign.center
+          ? 12.0
+          : align == TextAlign.right
+              ? 24.0
+              : 0.0;
   return Positioned(
-    left: l,
+    left: l - shift,
     top: t,
     width: nowrap ? w + 24 : w,
     child: nowrap && align != TextAlign.left
@@ -229,9 +240,21 @@ class GenScreen extends StatelessWidget {
               ? SingleChildScrollView(child: Center(child: canvas))
               // On windows smaller than 390 x 844 (a desktop browser) the canvas
               // shrinks to fit instead of cutting off the bottom buttons.
-              : Align(
-                  alignment: Alignment.topCenter,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: canvas)),
+              : LayoutBuilder(builder: (context, c) {
+                  // Phones taller than 844 pt (iPhone 15 and newer) scale the
+                  // canvas up slightly so sheets reach the bottom edge.
+                  final k = math
+                      .min(c.maxWidth / 390, c.maxHeight / height)
+                      .clamp(0.0, 1.15);
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: 390 * k,
+                      height: height * k,
+                      child: FittedBox(fit: BoxFit.fill, child: canvas),
+                    ),
+                  );
+                }),
         ),
       ),
     );

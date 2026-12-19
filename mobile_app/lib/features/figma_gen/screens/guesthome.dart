@@ -357,7 +357,7 @@ class FigmaGenGuestHome extends StatelessWidget {
                   lh: 0,
                   ls: 0,
                   color: Color(0xFF2A0C63),
-                  align: TextAlign.left,
+                  align: TextAlign.center,
                   nowrap: true,
                   tap: gTap(taps, 'Войти', 1)),
             ]),

@@ -334,7 +334,7 @@ class FigmaGenTicketDetail extends StatelessWidget {
                         lh: 24,
                         ls: 0,
                         color: Color(0xFF2A0C63),
-                        align: TextAlign.left,
+                        align: TextAlign.center,
                         nowrap: true,
                         tap: gTap(taps, 'Label', 1)),
                   ]),

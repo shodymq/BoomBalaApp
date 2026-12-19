@@ -229,6 +229,10 @@ class Gen:
             dark = argb(dfill) if dfill and dfill[0] == 'S' else None
             align = {'L': 'TextAlign.left', 'C': 'TextAlign.center', 'R': 'TextAlign.right', 'J': 'TextAlign.left'}[al]
             nowrap = auto == 'W'
+            par = node.get('parent')
+            if nowrap and al == 'L' and par and abs((x + w / 2) - par['w'] / 2) < 4 and par['w'] > w + 40:
+                # Auto-width label centred in its button: keep it centred for any language.
+                align = 'TextAlign.center'
             accents = ''
             runs = o.get('runs')
             if runs and len(runs) > 1:
@@ -258,6 +262,7 @@ class Gen:
         kids = []
         kid_nodes = []
         for k in node['kids']:
+            k['parent'] = node
             e = self.emit(k, ind + 2)
             if e:
                 kids.append(e)

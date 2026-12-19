@@ -215,7 +215,7 @@ class FigmaGenRestore extends StatelessWidget {
                   lh: 24,
                   ls: 0,
                   color: Color(0xFFFFFFFF),
-                  align: TextAlign.left,
+                  align: TextAlign.center,
                   nowrap: true,
                   tap: gTap(taps, 'Label', 1)),
             ]),
