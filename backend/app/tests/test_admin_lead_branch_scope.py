@@ -64,7 +64,6 @@ class AdminLeadBranchScopeTests(unittest.TestCase):
                 [
                     self._branch('branch-a', 'Branch A', active=True),
                     self._branch('branch-b', 'Branch B', active=True),
-                    self._branch('branch-inactive', 'Inactive', active=False),
                     AdminUser(
                         id='admin-super', email='super@example.com', full_name='Super',
                         password_hash=hash_password(self.PASSWORD), role='super_admin', is_active=True,
@@ -76,14 +75,6 @@ class AdminLeadBranchScopeTests(unittest.TestCase):
                     AdminUser(
                         id='admin-operator-a', email='operator-a@example.com', full_name='Operator A',
                         password_hash=hash_password(self.PASSWORD), role='operator', branch_id='branch-a', is_active=True,
-                    ),
-                    AdminUser(
-                        id='admin-operator-none', email='operator-none@example.com', full_name='Operator None',
-                        password_hash=hash_password(self.PASSWORD), role='operator', branch_id=None, is_active=True,
-                    ),
-                    AdminUser(
-                        id='admin-operator-inactive', email='operator-inactive@example.com', full_name='Operator Inactive',
-                        password_hash=hash_password(self.PASSWORD), role='operator', branch_id='branch-inactive', is_active=True,
                     ),
                     AdminUser(
                         id='admin-content', email='content@example.com', full_name='Content',
@@ -163,67 +154,26 @@ class AdminLeadBranchScopeTests(unittest.TestCase):
             self.assertEqual({item['id'] for item in response.json()['items']}, {'lead-a', 'lead-b', 'contact-1'})
             self.assertEqual(self.client.get('/api/v1/admin/leads/lead-b', headers=headers).status_code, 200)
 
-    def test_operator_is_scoped_to_assigned_branch_and_excludes_contacts(self) -> None:
+    def test_operator_is_denied_access_to_lead_crm(self) -> None:
         headers = self._headers('operator-a@example.com')
-        response = self.client.get('/api/v1/admin/leads', headers=headers)
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual([item['id'] for item in response.json()['items']], ['lead-a'])
-
-        same_branch = self.client.get('/api/v1/admin/leads', headers=headers, params={'branchId': 'branch-a'})
-        self.assertEqual(same_branch.status_code, 200)
-        self.assertEqual([item['id'] for item in same_branch.json()['items']], ['lead-a'])
-
-        foreign_branch = self.client.get('/api/v1/admin/leads', headers=headers, params={'branchId': 'branch-b'})
-        self.assertEqual(foreign_branch.status_code, 403)
-        self.assertEqual(foreign_branch.json()['error']['code'], 'branch_access_denied')
-
-        self.assertEqual(self.client.get('/api/v1/admin/leads/lead-a', headers=headers).status_code, 200)
-        foreign_detail = self.client.get('/api/v1/admin/leads/lead-b', headers=headers)
-        self.assertEqual(foreign_detail.status_code, 404)
-        self.assertNotIn('+77070000002', foreign_detail.text)
-        self.assertEqual(self.client.get('/api/v1/admin/leads/contact-1', headers=headers).status_code, 404)
-
-    def test_operator_detail_and_mutation_are_branch_scoped_without_side_effect(self) -> None:
-        headers = self._headers('operator-a@example.com')
-        self.assertEqual(self.client.get('/api/v1/admin/leads/lead-a/birthday', headers=headers).status_code, 200)
-        foreign_birthday_detail = self.client.get('/api/v1/admin/leads/lead-b/birthday', headers=headers)
-        self.assertEqual(foreign_birthday_detail.status_code, 404)
-        self.assertNotIn('+77070000002', foreign_birthday_detail.text)
-
-        denied = self.client.patch(
-            '/api/v1/admin/leads/lead-b/status',
-            headers=headers,
-            json={'status': 'contacted', 'paidAmountTenge': 99999},
-        )
-        self.assertEqual(denied.status_code, 404)
-        with self.SessionLocal() as session:
-            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-b'))
-            self.assertEqual(lead.status, 'new')
-            self.assertIsNone(lead.paid_amount_tenge)
-
-        self.assertEqual(
+        responses = [
+            self.client.get('/api/v1/admin/leads', headers=headers),
+            self.client.get('/api/v1/admin/leads/lead-a', headers=headers),
+            self.client.get('/api/v1/admin/leads/lead-a/birthday', headers=headers),
+            self.client.get('/api/v1/admin/leads/birthday/operations-summary', headers=headers),
             self.client.patch(
                 '/api/v1/admin/leads/lead-a/status',
                 headers=headers,
-                json={'status': 'contacted'},
-            ).status_code,
-            200,
-        )
-        self.assertEqual(self.client.patch('/api/v1/admin/leads/contact-1/status', headers=headers, json={'status': 'in_progress'}).status_code, 404)
+                json={'status': 'contacted', 'paidAmountTenge': 99999},
+            ),
+        ]
+        self.assertEqual([response.status_code for response in responses], [403] * len(responses))
+        with self.SessionLocal() as session:
+            lead = session.scalar(select(BirthdayRequest).where(BirthdayRequest.id == 'lead-a'))
+            self.assertEqual(lead.status, 'new')
+            self.assertIsNone(lead.paid_amount_tenge)
 
-    def test_operator_assignment_and_branch_activity_fail_closed(self) -> None:
-        self.assertEqual(self.client.get('/api/v1/admin/leads', headers=self._headers('operator-none@example.com')).status_code, 403)
-        self.assertEqual(self.client.get('/api/v1/admin/leads', headers=self._headers('operator-inactive@example.com')).status_code, 403)
-
-    def test_operations_summary_is_scoped_for_operator_and_global_for_managers(self) -> None:
-        operator_summary = self.client.get(
-            '/api/v1/admin/leads/birthday/operations-summary',
-            headers=self._headers('operator-a@example.com'),
-            params={'period': 'today'},
-        )
-        self.assertEqual(operator_summary.status_code, 200, operator_summary.text)
-        self.assertEqual(operator_summary.json()['leadsCreated'], 1)
-
+    def test_operations_summary_is_global_for_owner_and_banquet_manager(self) -> None:
         for email in ('super@example.com', 'sales@example.com'):
             summary = self.client.get(
                 '/api/v1/admin/leads/birthday/operations-summary',

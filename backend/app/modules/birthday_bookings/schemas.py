@@ -29,7 +29,7 @@ class BirthdaySlotBlockRequest(BaseModel):
     branchId: str = Field(min_length=1, max_length=32)
     bookingDate: date
     roomId: str = Field(min_length=1, max_length=32)
-    # Free-time block (four hours from startTime) or a catalog slot. Exactly one of them.
+    # Free-time block (four hours from startTime) or a legacy catalog slot. Exactly one of them.
     startTime: str | None = Field(default=None, min_length=5, max_length=5, pattern=r'^\d{2}:\d{2}$')
     slotId: str | None = Field(default=None, min_length=1, max_length=32)
     reason: str = Field(min_length=1, max_length=300)
@@ -117,7 +117,7 @@ class BirthdayTimelineReservation(BaseModel):
     priceKzt: int | None = None
     priceSource: str | None = None
     paidKzt: int = 0
-    paymentStatus: Literal['unpaid', 'prepaid'] = 'unpaid'
+    paymentStatus: Literal['unpaid', 'prepaid', 'unreconciled'] = 'unpaid'
     note: str | None = None
     requestId: str | None = None
     # Personal data: only for roles that work with clients (super_admin, sales_manager).
@@ -164,4 +164,19 @@ class BirthdayBookingCatalogResponse(BaseModel):
     branches: list[BirthdayBookingCatalogBranch]
     rooms: list[BirthdayBookingCatalogRoom]
     packages: list[BirthdayBookingCatalogPackage]
+
+
+class BirthdayAuditEvent(BaseModel):
+    id: str
+    action: str
+    entityType: Literal['booking', 'payment', 'refund', 'lead']
+    entityId: str
+    requestId: str | None = None
+    reservationId: str | None = None
+    branchId: str
+    actorId: str
+    actorName: str
+    createdAt: datetime
+    before: dict[str, object] | None = None
+    after: dict[str, object] | None = None
 

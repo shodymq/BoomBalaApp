@@ -79,6 +79,7 @@ class LeadRepository(Repository):
             consent_method=payload.get('consent_method'),
             consent_at=payload.get('consent_at'),
             idempotency_key=payload.get('idempotency_key'),
+            website_input_fingerprint=payload.get('website_input_fingerprint'),
             child_name_snapshot=payload.get('child_name_snapshot'),
             child_birth_date_snapshot=payload.get('child_birth_date_snapshot'),
             package_name_snapshot=payload.get('package_name_snapshot'),

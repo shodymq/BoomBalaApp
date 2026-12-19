@@ -33,7 +33,7 @@ def parse_start_time(value: str) -> time:
             message='Start time must be HH:MM.',
             status_code=422,
         ) from None
-    if parsed.minute % START_STEP_MINUTES != 0:
+    if parsed.minute != 0:
         raise DomainHTTPException(
             code='invalid_start_time',
             message='Start time must be on a whole-hour step.',
@@ -48,9 +48,22 @@ def window_from_start(booking_date: date, start: time) -> tuple[datetime, dateti
 
 
 def window_from_slot(booking_date: date, slot_start: time, slot_end: time) -> tuple[datetime, datetime]:
+    if slot_start.minute != 0 or slot_start.second != 0 or slot_start.microsecond != 0:
+        raise DomainHTTPException(
+            code='invalid_start_time',
+            message='Start time must be on a whole hour.',
+            status_code=422,
+        )
     starts_at = datetime.combine(booking_date, slot_start, tzinfo=BUSINESS_TZ)
     end_date = booking_date if slot_end > slot_start else booking_date + timedelta(days=1)
-    return starts_at, datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)
+    ends_at = datetime.combine(end_date, slot_end, tzinfo=BUSINESS_TZ)
+    if ends_at - starts_at != BOOKING_DURATION:
+        raise DomainHTTPException(
+            code='invalid_slot_duration',
+            message='A birthday booking slot must last exactly four hours.',
+            status_code=409,
+        )
+    return starts_at, ends_at
 
 
 def validate_booking_window(

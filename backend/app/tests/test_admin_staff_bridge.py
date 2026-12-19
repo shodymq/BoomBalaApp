@@ -95,6 +95,9 @@ class StaffAccessBridgeTests(unittest.TestCase):
                 AdminUser(id='staff-off', email='former@example.com', full_name='Former',
                           password_hash=hash_password('unused-in-bridge-2'), role='sales_manager',
                           branch_id='branch-main', is_active=False),
+                AdminUser(id='owner-a', email='owner@example.com', full_name='Owner',
+                          password_hash=hash_password('unused-in-bridge-3'), role='super_admin',
+                          branch_id=None, is_active=True),
             ])
             session.commit()
         self._env = mock.patch.dict(os.environ, {
@@ -118,11 +121,12 @@ class StaffAccessBridgeTests(unittest.TestCase):
             headers['X-CRM-Staff-Assertion'] = self._assertion(staff_id, email, 'req-1')
         return self.client.post(PATH, json={'email': email, 'requestId': 'req-1'}, headers=headers)
 
-    def _assertion(self, staff_id: str, email: str, request_id: str) -> str:
+    def _assertion(self, staff_id: str, email: str, request_id: str, platform_role: str = 'manager') -> str:
         now = int(datetime.now(UTC).timestamp())
         payload = {
             'staffId': staff_id,
             'email': email,
+            'platformRole': platform_role,
             'requestId': request_id,
             'issuedAt': now,
             'expiresAt': now + 60,
@@ -144,6 +148,21 @@ class StaffAccessBridgeTests(unittest.TestCase):
         self.assertEqual(self._post('manager-a@example.com', 'y' * 40).status_code, 401)
         self.assertEqual(self._post('manager-a@example.com', None).status_code, 401)
 
+    def test_separate_assertion_secret_is_required(self) -> None:
+        with mock.patch.dict(os.environ, {'CRM_STAFF_ASSERTION_SECRET': ''}):
+            get_settings.cache_clear()
+            self.assertEqual(self._post('manager-a@example.com', SERVICE_TOKEN).status_code, 503)
+
+    def test_tampered_and_expired_assertions_are_refused(self) -> None:
+        assertion = self._assertion('platform-id', 'manager-a@example.com', 'req-1')
+        headers = {'X-CRM-Service-Token': SERVICE_TOKEN, 'X-CRM-Staff-Assertion': assertion + '0'}
+        body = {'email': 'manager-a@example.com', 'requestId': 'req-1'}
+        self.assertEqual(self.client.post(PATH, json=body, headers=headers).status_code, 401)
+        headers['X-CRM-Staff-Assertion'] = assertion
+        with mock.patch('app.modules.admin_auth.service.datetime') as clock:
+            clock.now.return_value = datetime.now(UTC) + timedelta(minutes=2)
+            self.assertEqual(self.client.post(PATH, json=body, headers=headers).status_code, 401)
+
     def test_missing_or_mismatched_staff_assertion_is_refused(self) -> None:
         response = self.client.post(
             PATH,
@@ -161,6 +180,29 @@ class StaffAccessBridgeTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()['error']['code'], 'crm_staff_identity_mismatch')
+
+    def test_bridge_refuses_role_mismatch_and_accepts_matching_owner(self) -> None:
+        mismatch = self.client.post(
+            PATH,
+            json={'email': 'manager-a@example.com', 'requestId': 'req-1'},
+            headers={
+                'X-CRM-Service-Token': SERVICE_TOKEN,
+                'X-CRM-Staff-Assertion': self._assertion('platform-owner', 'manager-a@example.com', 'req-1', 'owner'),
+            },
+        )
+        self.assertEqual(mismatch.status_code, 403)
+        self.assertEqual(mismatch.json()['error']['code'], 'crm_staff_role_mismatch')
+
+        owner = self.client.post(
+            PATH,
+            json={'email': 'owner@example.com', 'requestId': 'req-1'},
+            headers={
+                'X-CRM-Service-Token': SERVICE_TOKEN,
+                'X-CRM-Staff-Assertion': self._assertion('platform-owner', 'owner@example.com', 'req-1', 'owner'),
+            },
+        )
+        self.assertEqual(owner.status_code, 200)
+        self.assertEqual(owner.json()['user']['role'], 'super_admin')
 
     def test_correlation_header_cannot_change_assertion_request_binding(self) -> None:
         response = self.client.post(

@@ -100,6 +100,7 @@ class BirthdayRequest(Base):
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default='new')
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    website_input_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     child_name_snapshot: Mapped[str | None] = mapped_column(String(120), nullable=True)
     child_birth_date_snapshot: Mapped[date | None] = mapped_column(Date, nullable=True)
     package_name_snapshot: Mapped[str | None] = mapped_column(String(255), nullable=True)

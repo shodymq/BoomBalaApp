@@ -20,7 +20,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=/var/lib/boom-bala/media
+ReadWritePaths=/var/lib/boom-bala-staging/media
 
 [Install]
 WantedBy=multi-user.target

@@ -14,4 +14,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=/var/backups/boom-bala/postgres
+ReadWritePaths=/var/backups/boom-bala-staging/postgres

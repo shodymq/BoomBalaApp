@@ -36,6 +36,7 @@ from ..modules.loyalty.router import mobile_router as mobile_loyalty_router
 from ..modules.loyalty.router import admin_router as admin_loyalty_router
 from ..modules.promotions.router import router as promotions_router
 from ..modules.public_availability.router import router as public_availability_router
+from ..modules.public_leads.router import router as public_leads_router
 from ..modules.whatsapp.router import router as whatsapp_router
 from ..modules.passes.router import mobile_router as mobile_passes_router
 from ..modules.passes.router import admin_router as admin_passes_router
@@ -60,6 +61,7 @@ api_router.include_router(promotions_router, prefix='/mobile', tags=['mobile-pro
 api_router.include_router(news_router, prefix='/mobile', tags=['mobile-news'])
 api_router.include_router(content_router, prefix='/mobile', tags=['mobile-content'])
 api_router.include_router(leads_router, prefix='/mobile', tags=['mobile-leads'])
+api_router.include_router(public_leads_router, prefix='/public', tags=['public-leads'])
 api_router.include_router(
     mobile_request_history_router,
     prefix='/mobile',

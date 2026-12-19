@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
@@ -21,7 +21,26 @@ class BirthdayPaymentFact(Base):
             'recorded_by_admin_id', 'idempotency_key',
             name='uq_birthday_payment_facts_admin_idempotency',
         ),
+        UniqueConstraint(
+            'id', 'birthday_request_id',
+            name='uq_birthday_payment_facts_id_request',
+        ),
         CheckConstraint('amount_kzt > 0', name='ck_birthday_payment_facts_amount_positive'),
+        CheckConstraint(
+            "payment_kind IS NULL OR payment_kind IN ('initial_deposit', 'additional')",
+            name='ck_birthday_payment_facts_payment_kind',
+        ),
+        CheckConstraint(
+            "payment_kind IS NULL OR payment_kind <> 'initial_deposit' OR amount_kzt = 10000",
+            name='ck_birthday_payment_facts_initial_deposit_amount',
+        ),
+        Index(
+            'uq_birthday_payment_facts_initial_deposit',
+            'birthday_request_id',
+            unique=True,
+            postgresql_where=text("payment_kind = 'initial_deposit'"),
+            sqlite_where=text("payment_kind = 'initial_deposit'"),
+        ),
         CheckConstraint(
             "method IN ('cash', 'card_terminal', 'bank_transfer', 'other_manual')",
             name='ck_birthday_payment_facts_method',
@@ -34,6 +53,7 @@ class BirthdayPaymentFact(Base):
         String(32), ForeignKey('birthday_requests.id', ondelete='RESTRICT'), nullable=False
     )
     amount_kzt: Mapped[int] = mapped_column(Integer, nullable=False)
+    payment_kind: Mapped[str | None] = mapped_column(String(32), nullable=True)
     method: Mapped[str] = mapped_column(String(32), nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     recorded_by_admin_id: Mapped[str] = mapped_column(

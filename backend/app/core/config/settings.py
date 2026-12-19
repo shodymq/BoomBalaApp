@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Source addresses allowed to call the staff bridge. The CRM runs on the same host, so loopback only by default.
     crm_bridge_allowed_ips: str = '127.0.0.1,::1'
     crm_bridge_access_ttl_minutes: int = 15
+    # Service-id allowlist with current/previous HMAC keys for rotation overlap.
+    website_lead_service_secrets: dict[str, list[str]] = Field(default_factory=dict)
+    website_lead_timestamp_window_seconds: int = Field(default=300, gt=0, le=900)
     # Dedicated WhatsApp service credentials. Unset/short values fail closed.
     whatsapp_service_token: str | None = None
     whatsapp_allowed_ips: str = '127.0.0.1,::1'

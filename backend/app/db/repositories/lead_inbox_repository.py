@@ -8,6 +8,7 @@ from sqlalchemy import Select, func, select
 from ..models.birthday_package import BirthdayPackage
 from ..models.birthday_payment_fact import BirthdayPaymentFact
 from ..models.birthday_request import BirthdayRequest
+from ..models.birthday_request_audit import BirthdayRequestAudit
 from ..models.branch import Branch
 from ..models.contact_lead import ContactLead
 from ...modules.leads.constants import LEAD_TYPE_BIRTHDAY_REQUEST, LEAD_TYPE_CONTACT
@@ -78,6 +79,7 @@ class LeadInboxRepository(Repository):
     def list_records(
         self,
         *,
+        q: str | None = None,
         branch_id: str | None = None,
         status: str | None = None,
         created_from: date | None = None,
@@ -101,6 +103,17 @@ class LeadInboxRepository(Repository):
                     created_to=created_to,
                 )
             )
+        query = (q or '').strip().casefold()
+        if query:
+            phone_digits = ''.join(character for character in query if character.isdigit())
+            records = [
+                record for record in records
+                if query in record.customer_name.casefold()
+                or (
+                    phone_digits
+                    and phone_digits in ''.join(character for character in record.phone if character.isdigit())
+                )
+            ]
         if sort == 'oldest_uncontacted':
             waiting = [record for record in records if self._is_waiting_for_contact(record)]
             other = [record for record in records if not self._is_waiting_for_contact(record)]
@@ -245,34 +258,16 @@ class LeadInboxRepository(Repository):
         birthday_request: BirthdayRequest,
         *,
         status: str,
-        agreed_amount_tenge: int | None = None,
-        expected_amount_tenge: int | None = None,
-        deposit_amount_tenge: int | None = None,
-        paid_amount_tenge: int | None = None,
         lost_reason: str | None = None,
     ) -> BirthdayRequest:
         birthday_request.status = status
         now = datetime.now(UTC)
         birthday_request.updated_at = now
-        if agreed_amount_tenge is not None:
-            birthday_request.agreed_amount_tenge = agreed_amount_tenge
-            birthday_request.expected_amount_tenge = agreed_amount_tenge
-        if expected_amount_tenge is not None:
-            birthday_request.expected_amount_tenge = expected_amount_tenge
-            birthday_request.agreed_amount_tenge = expected_amount_tenge
-        if deposit_amount_tenge is not None:
-            birthday_request.deposit_amount_tenge = deposit_amount_tenge
-        if paid_amount_tenge is not None:
-            birthday_request.paid_amount_tenge = paid_amount_tenge
         birthday_request.lost_reason = lost_reason if status == 'lost' else None
-        if status in {'contacted', 'in_progress', 'qualified', 'booked', 'paid', 'completed'} and birthday_request.contacted_at is None:
+        if status in {'contacted', 'in_progress', 'qualified'} and birthday_request.contacted_at is None:
             birthday_request.contacted_at = now
-        if status in {'qualified', 'booked', 'paid', 'completed'} and birthday_request.qualified_at is None:
+        if status == 'qualified' and birthday_request.qualified_at is None:
             birthday_request.qualified_at = now
-        if status in {'booked', 'paid', 'completed'} and birthday_request.booked_at is None:
-            birthday_request.booked_at = now
-        if status in {'paid', 'completed'} and birthday_request.paid_amount_tenge is not None and birthday_request.paid_at is None:
-            birthday_request.paid_at = now
         if status == 'completed' and birthday_request.completed_at is None:
             birthday_request.completed_at = now
         if status == 'lost' and birthday_request.lost_at is None:
@@ -280,8 +275,6 @@ class LeadInboxRepository(Repository):
         if status in {'completed', 'lost', 'cancelled', 'closed', 'confirmed'}:
             birthday_request.closed_at = birthday_request.closed_at or now
         self.db.add(birthday_request)
-        self.db.commit()
-        self.db.refresh(birthday_request)
         return birthday_request
 
     def update_birthday_request_note(
@@ -290,6 +283,17 @@ class LeadInboxRepository(Repository):
         birthday_request.admin_note = admin_note.strip() if admin_note else None
         birthday_request.updated_at = datetime.now(UTC)
         self.db.add(birthday_request)
+        return birthday_request
+
+    def commit_birthday_request_update(
+        self,
+        birthday_request: BirthdayRequest,
+        *,
+        audit: BirthdayRequestAudit | None = None,
+    ) -> BirthdayRequest:
+        self.db.add(birthday_request)
+        if audit is not None:
+            self.db.add(audit)
         self.db.commit()
         self.db.refresh(birthday_request)
         return birthday_request

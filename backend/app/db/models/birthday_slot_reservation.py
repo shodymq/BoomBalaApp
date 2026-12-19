@@ -59,7 +59,7 @@ class BirthdaySlotReservation(Base):
     )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    # ends_at plus the branch buffer: the room is occupied until here (exclusion constraint range).
+    # End of room occupancy. Under the current zero-buffer rule this equals ends_at.
     occupied_ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     birthday_request_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey('birthday_requests.id', ondelete='RESTRICT'), nullable=True
