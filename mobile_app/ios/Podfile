@@ -39,6 +39,15 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Local verification on newer Xcode only (set RAISE_POD_IOS_FLOOR=15.0):
+    # Xcode 27 refuses pod deployment targets below 15.0. Unset by default, so
+    # release builds are unchanged.
+    if (floor = ENV['RAISE_POD_IOS_FLOOR'])
+      target.build_configurations.each do |config|
+        current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = floor if current < floor.to_f
+      end
+    end
     # H-02: permission_handler compiles every permission OUT by default on iOS;
     # without this macro Permission.notification is always "denied" and the
     # system prompt never appears. Only notifications are used by the app.
