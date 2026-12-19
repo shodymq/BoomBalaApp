@@ -80,7 +80,7 @@ const Map<String, List<(String, int, String)>> figmaGenLinks = {
   ],
   'legaldoc': [('‹', 1, 'BACK')],
   'consent': [('Action / Продолжить', 1, 'ext:107:101')],
-  'langtheme': [('Action / Готово', 1, 'ext:26:167')],
+  'langtheme': [('Action / Готово', 1, 'BACK')],
   'guesthome': [
     ('Story / Билеты', 1, 'ext:24:494'),
     ('Story / Праздники', 1, 'ext:76:88'),

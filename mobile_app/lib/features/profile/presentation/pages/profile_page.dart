@@ -411,7 +411,7 @@ class _ProfilePageState extends State<ProfilePage> {
               purple: true,
               onPressed: () => Navigator.of(page).pop()),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
             children: [
               FigmaRow(
                   title: l.language,

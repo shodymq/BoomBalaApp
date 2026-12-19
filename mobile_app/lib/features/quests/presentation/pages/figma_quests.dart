@@ -418,9 +418,15 @@ class _FigmaChildIntroPageState extends State<FigmaChildIntroPage> {
     return Scaffold(
       backgroundColor: dark ? figmaDarkBackground : figmaBackground,
       resizeToAvoidBottomInset: true,
-      bottomNavigationBar: FigmaFooter(
-        label: l.t('Продолжить', 'Жалғастыру'),
-        onPressed: () => widget.onContinue(_name.text.trim(), _age),
+      // Lift the footer above the keyboard; a plain bottomNavigationBar stays
+      // underneath it and hides the age chips and the button.
+      bottomNavigationBar: Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: FigmaFooter(
+          label: l.t('Продолжить', 'Жалғастыру'),
+          onPressed: () => widget.onContinue(_name.text.trim(), _age),
+        ),
       ),
       body: SingleChildScrollView(
         child: Padding(

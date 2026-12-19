@@ -132,6 +132,16 @@ void main() {
     )));
     await tester.pumpAndSettle();
     await capture(tester, 'intro');
+
+    // With the keyboard open the Continue button must stay above it.
+    final dpr = tester.view.devicePixelRatio;
+    tester.view.viewInsets = FakeViewPadding(bottom: 336 * dpr);
+    await tester.pumpAndSettle();
+    final keyboardTop = tester.view.physicalSize.height / dpr - 336;
+    expect(tester.getRect(find.text('Продолжить')).bottom,
+        lessThanOrEqualTo(keyboardTop));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('6–9'));
     await tester.pump();
     await tester.tap(find.text('Продолжить'));
