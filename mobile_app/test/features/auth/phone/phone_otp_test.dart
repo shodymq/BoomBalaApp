@@ -294,6 +294,10 @@ void main() {
         ),
       ));
       await tester.pump();
+      final request = find.byKey(const ValueKey('deletion-intro-request'));
+      await tester.ensureVisible(request);
+      await tester.tap(request);
+      await tester.pump();
     }
 
     testWidgets('phone-only account sees only the WhatsApp code option',

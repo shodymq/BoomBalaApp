@@ -4,8 +4,7 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-import 'package:star_kids_mobile/core/design_system/widgets/bb_brand.dart';
+import 'package:star_kids_mobile/features/auth/presentation/pages/figma_auth_methods.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/bootstrap/star_kids_bootstrap_app.dart';
@@ -86,7 +85,7 @@ void main() {
     await tester.pumpWidget(const StarKidsApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(BBLogo), findsOneWidget);
+    expect(find.byType(FigmaAuthMethods), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsNothing);
     expect(find.byKey(const ValueKey('sign-in-google')), findsNothing);
     expect(find.byKey(const ValueKey('sign-in-apple')), findsNothing);
@@ -109,7 +108,7 @@ void main() {
     await tester.pumpWidget(const StarKidsApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(BBLogo), findsOneWidget);
+    expect(find.byType(FigmaAuthMethods), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsOneWidget);
     expect(find.text('Номер телефона'), findsNothing);
     expect(find.text('Код подтверждения'), findsNothing);
@@ -133,7 +132,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(BBLogo), findsOneWidget);
+    expect(find.byType(FigmaAuthMethods), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsOneWidget);
 
     initialization.complete();
@@ -151,7 +150,6 @@ void main() {
     await tester.pumpWidget(const StarKidsApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(SignInWithAppleButton), findsOneWidget);
     expect(find.text('Продолжить с Apple'), findsOneWidget);
     expect(find.text('Продолжить с Google'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;

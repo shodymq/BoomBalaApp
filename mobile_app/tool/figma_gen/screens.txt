@@ -1,0 +1,45 @@
+# slug ClassName [flags]   (dumps/<slug>.json must exist)
+saved FigmaGenSaved
+language FigmaGenLanguage
+welcome FigmaGenWelcome
+sms FigmaGenSms
+restore FigmaGenRestore
+success FigmaGenSuccess
+waotp FigmaGenWaOtp
+qr FigmaGenQr
+ticketdetail FigmaGenTicketDetail
+onb1 FigmaGenOnb1
+onb2 FigmaGenOnb2
+onb3 FigmaGenOnb3
+passes FigmaGenPasses
+passdetail FigmaGenPassDetail
+purchased FigmaGenPurchased
+request FigmaGenRequest
+whatsapp FigmaGenWhatsapp
+weekend FigmaGenWeekend
+packageselected FigmaGenPackageSelected
+calculator FigmaGenCalculator
+emptytickets FigmaGenEmptyTickets
+autherror FigmaGenAuthError
+rooms FigmaGenRooms
+room_roblox FigmaGenRoomRoblox
+room_ice FigmaGenRoomIce
+room_magic FigmaGenRoomMagic
+room_rapunzel FigmaGenRoomRapunzel
+skeleton FigmaGenSkeleton --nav home
+faq FigmaGenFaq
+attractions FigmaGenAttractions
+menu FigmaGenMenu
+permnotif FigmaGenPermNotif
+permlocation FigmaGenPermLocation
+sessionexpired FigmaGenSessionExpired
+forceupdate FigmaGenForceUpdate
+maintenance FigmaGenMaintenance
+requests FigmaGenRequests
+requestdetail FigmaGenRequestDetail
+requestcontacts FigmaGenRequestContacts
+legal FigmaGenLegal
+legaldoc FigmaGenLegalDoc
+consent FigmaGenConsent
+langtheme FigmaGenLangTheme
+guesthome FigmaGenGuestHome --nav home

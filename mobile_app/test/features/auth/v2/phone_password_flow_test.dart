@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:star_kids_mobile/app/config/app_environment.dart';
 import 'package:star_kids_mobile/features/auth/domain/phone_password_auth.dart';
 import 'package:star_kids_mobile/features/auth/presentation/controllers/mobile_auth_controller.dart';
 import 'package:star_kids_mobile/features/auth/presentation/phone_v2/phone_password_flow_page.dart';
@@ -36,6 +35,8 @@ Future<void> _pump(
   Brightness brightness = Brightness.light,
   Size size = const Size(390, 844),
   double textScale = 1.0,
+  Widget Function(BuildContext, String)? recoveryPageBuilder,
+  ValueChanged<String>? onPhoneOtp,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -54,6 +55,8 @@ Future<void> _pump(
       secretScreen: env.secret,
       initialStep: step,
       initialPhone: phone,
+      recoveryPageBuilder: recoveryPageBuilder,
+      onPhoneOtp: onPhoneOtp,
     ),
   ));
   await tester.pump();
@@ -71,7 +74,7 @@ void main() {
       expect(find.text('+7 (701) 123-4'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsNothing,
+      expect(find.byKey(const ValueKey('v2-signin-submit')), findsNothing,
           reason: 'incomplete number must not proceed');
 
       await tester.enterText(
@@ -80,7 +83,13 @@ void main() {
       expect(find.text('+7 (701) 123-45-67'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-phone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-signin-submit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-phone')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('v2-back')));
+      await tester.pumpAndSettle();
+      final phoneField =
+          tester.widget<TextField>(find.byKey(const ValueKey('v2-phone')));
+      expect(phoneField.controller!.text, '+7 (701) 123-45-67');
     });
 
     testWidgets('no network call happens on phone entry', (tester) async {
@@ -92,183 +101,100 @@ void main() {
     });
   });
 
-  group('password gateway', () {
-    testWidgets('all flows on: four actions plus change number',
+  group('configured phone actions', () {
+    testWidgets('OTP opens only after tap and receives the entered number',
         (tester) async {
-      await _pump(tester, _Env(),
-          step: PhoneV2Step.gateway, phone: '+77011234567');
-      await tester.pumpAndSettle();
-      for (final k in [
-        'v2-gateway-signin',
-        'v2-gateway-create',
-        'v2-gateway-forgot',
-        'v2-gateway-resume',
-        'v2-change-phone',
-      ]) {
-        expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
-      }
-      expect(find.text('Войти'), findsOneWidget);
-      expect(find.text('Создать аккаунт'), findsOneWidget);
-      expect(find.text('Не помню пароль'), findsOneWidget);
-      expect(find.text('Изменить номер'), findsOneWidget);
-      expect(find.text('Войти по ключу аккаунта'), findsOneWidget);
-    });
-
-    testWidgets('rollback: registration closed hides only Create',
-        (tester) async {
+      final env = _Env();
+      String? requestedPhone;
       await _pump(
         tester,
-        _Env(
-            config:
-                const PhoneV2Config(loginEnabled: true, resumeEnabled: true)),
-        step: PhoneV2Step.gateway,
-        phone: '+77011234567',
+        env,
+        onPhoneOtp: (phone) => requestedPhone = phone,
       );
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-phone')), '77011234567');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('v2-phone-password')), findsOneWidget);
+      expect(env.repo.calls, 0);
+      await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
-      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
-      expect(find.byKey(const ValueKey('v2-gateway-forgot')), findsOneWidget);
-      expect(find.byKey(const ValueKey('v2-gateway-resume')), findsOneWidget);
+      expect(requestedPhone, '+7 (701) 123-45-67');
+      expect(env.repo.calls, 0);
     });
 
-    testWidgets('config unavailable: neutral message + retry, no actions',
+    testWidgets('disabled recovery is hidden, enabled branches stay reachable',
         (tester) async {
-      final env = _Env();
-      env.repo.failWith = const PhonePasswordException('network');
-      await _pump(tester, env,
-          step: PhoneV2Step.gateway, phone: '+77011234567');
+      final env = _Env(
+        config: const PhoneV2Config(
+          loginEnabled: true,
+          registrationEnabled: true,
+          resumeEnabled: true,
+        ),
+      );
+      await _pump(tester, env, phone: '+77011234567');
+      await tester.enterText(
+          find.byKey(const ValueKey('v2-phone')), '77011234567');
+      await tester.tap(find.byKey(const ValueKey('v2-phone-create')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-config-retry')), findsOneWidget);
-      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsNothing);
-      env.repo.failWith = null;
-      await tester.tap(find.byKey(const ValueKey('v2-config-retry')));
+      expect(find.byKey(const ValueKey('v2-create-submit')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-back')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v2-phone-continue')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('v2-signin-submit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-signin-forgot')), findsNothing);
+      expect(find.byKey(const ValueKey('v2-signin-use-key')), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-signin-create')), findsOneWidget);
+      expect(find.text('Вход по номеру'), findsNothing);
     });
 
-    testWidgets('no phoneV2 block (older backend): no actions, neutral text',
+    testWidgets('no phone config keeps the continue action disabled',
         (tester) async {
       final env = _Env(config: PhoneV2Config.disabled);
-      await _pump(tester, env,
-          step: PhoneV2Step.gateway, phone: '+77011234567');
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-gateway-signin')), findsNothing);
-      expect(find.byKey(const ValueKey('v2-gateway-create')), findsNothing);
-      expect(find.byKey(const ValueKey('v2-config-retry')), findsOneWidget);
-    });
-
-    for (final locale in const [Locale('ru'), Locale('kk')]) {
-      for (final cfg in <String, PhoneV2Config>{
-        'no phoneV2 block': PhoneV2Config.disabled,
-        'login only, no recovery/otpTransports':
-            const PhoneV2Config(loginEnabled: true, resumeEnabled: true),
-      }.entries) {
-        testWidgets(
-            'Option A: recovery info never mentions Google/Apple (${locale.languageCode}, ${cfg.key})',
-            (tester) async {
-          AppEnvironment.socialAuthTestOverride = false;
-          addTearDown(() => AppEnvironment.socialAuthTestOverride = null);
-          final env = _Env(config: cfg.value);
-          await _pump(tester, env,
-              step: PhoneV2Step.gateway,
-              phone: '+77011234567',
-              locale: locale,
-              size: const Size(320, 640),
-              textScale: 1.5);
-          await tester.pumpAndSettle();
-          final forgot = find.byKey(const ValueKey('v2-gateway-forgot'));
-          await tester.ensureVisible(forgot);
-          await tester.tap(forgot);
-          await tester.pumpAndSettle();
-          final text = tester
-              .widget<Text>(find.byKey(const ValueKey('v2-recovery-info')))
-              .data!;
-          expect(text, isNot(contains('Google')));
-          expect(text, isNot(contains('Apple')));
-          expect(tester.takeException(), isNull);
-        });
-        testWidgets(
-            'no-OTP: forgot is always there and honest (${locale.languageCode}, ${cfg.key})',
-            (tester) async {
-          AppEnvironment.socialAuthTestOverride = true;
-          addTearDown(() => AppEnvironment.socialAuthTestOverride = null);
-          final env = _Env(config: cfg.value);
-          await _pump(tester, env,
-              step: PhoneV2Step.gateway,
-              phone: '+77011234567',
-              locale: locale,
-              size: const Size(320, 640),
-              textScale: 1.5);
-          await tester.pumpAndSettle();
-          final forgot = find.byKey(const ValueKey('v2-gateway-forgot'));
-          expect(forgot, findsOneWidget);
-          await tester.ensureVisible(forgot);
-          await tester.tap(forgot);
-          await tester.pumpAndSettle();
-          final text = tester
-              .widget<Text>(find.byKey(const ValueKey('v2-recovery-info')))
-              .data!;
-          final ru = locale.languageCode == 'ru';
-          expect(
-              text,
-              contains(ru
-                  ? 'Восстановление пароля по телефону сейчас недоступно.'
-                  : 'Телефон арқылы құпиясөзді қалпына келтіру қазір қолжетімсіз.'));
-          expect(
-              text, contains(ru ? 'Google или Apple' : 'Google немесе Apple'));
-          expect(text, isNot(contains('SMS')));
-          expect(text, isNot(contains('WhatsApp')));
-          expect(text.toLowerCase(), isNot(contains('поддержк')));
-          expect(env.repo.log, isEmpty, reason: 'no OTP / recovery request');
-          expect(tester.takeException(), isNull);
-        });
-      }
-    }
-
-    testWidgets('start has no blocking confirmation screen; no SMS/bonus talk',
-        (tester) async {
-      for (final locale in const [Locale('ru'), Locale('kk')]) {
-        for (final step in [PhoneV2Step.phone, PhoneV2Step.create]) {
-          final env = _Env();
-          await _pump(tester, env,
-              step: step, phone: '+77011234567', locale: locale);
-          await tester.pumpAndSettle();
-          final all = tester
-              .widgetList<Text>(find.byType(Text))
-              .map((t) => t.data ?? '')
-              .join(' ')
-              .toLowerCase();
-          for (final bad in [
-            'sms',
-            'whatsapp',
-            'бонус',
-            'бонус',
-            'подтверждённый',
-            'растал'
-          ]) {
-            expect(all.contains(bad), isFalse, reason: '$bad in ${step.name}');
-          }
-          expect(find.byKey(const ValueKey('v2-key-text')), findsNothing);
-          expect(env.repo.log, isEmpty);
-          expect(env.controller.isAuthenticated, isFalse);
-        }
-      }
-    });
-
-    testWidgets('Forgot password only informs (recovery is a later change)',
-        (tester) async {
-      final env = _Env();
-      await _pump(tester, env,
-          step: PhoneV2Step.gateway, phone: '+77011234567');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('v2-gateway-forgot')));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(env.repo.calls, 0);
+      await _pump(tester, env, phone: '+77011234567');
+      final button = tester
+          .widget<InkWell>(find.byKey(const ValueKey('v2-phone-continue')));
+      expect(button.onTap, isNull);
+      expect(find.byKey(const ValueKey('v2-signin-submit')), findsNothing);
+      expect(find.text('Вход по номеру'), findsNothing);
     });
   });
 
   group('enter password', () {
+    testWidgets('Forgot password follows the configured recovery capability',
+        (tester) async {
+      for (final enabled in [false, true]) {
+        final env = _Env(
+          config: PhoneV2Config(
+            loginEnabled: true,
+            recoveryEnabled: enabled,
+            otpTransports: enabled ? const ['sms'] : const [],
+          ),
+        );
+        await _pump(
+          tester,
+          env,
+          step: PhoneV2Step.signIn,
+          phone: '+77011234567',
+          recoveryPageBuilder: (context, phone) =>
+              Scaffold(body: Text('Recovery: $phone')),
+        );
+        await tester.pumpAndSettle();
+        if (enabled) {
+          await tester
+              .ensureVisible(find.byKey(const ValueKey('v2-signin-forgot')));
+          await tester.tap(find.byKey(const ValueKey('v2-signin-forgot')));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Recovery: +7'), findsOneWidget);
+        } else {
+          expect(find.byKey(const ValueKey('v2-signin-forgot')), findsNothing);
+        }
+        expect(env.repo.calls, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('disabled below 12 chars, one request on double tap',
         (tester) async {
       final env = _Env();
@@ -317,22 +243,16 @@ void main() {
       expect(field.autocorrect, isFalse);
     });
 
-    testWidgets(
-        'a failed sign-in keeps a neutral "sign in with account key" link',
+    testWidgets('account-key action is available before a failed sign-in',
         (tester) async {
       final env = _Env();
       await _pump(tester, env, step: PhoneV2Step.signIn, phone: '+77011234567');
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('v2-signin-use-key')), findsNothing);
-      env.repo.failWith = const PhonePasswordException('invalid_credentials');
-      await tester.enterText(find.byKey(const ValueKey('v2-password')), _pw);
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('v2-signin-submit')));
-      await tester.pumpAndSettle();
-      expect(find.text('Неверный номер или пароль.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('v2-signin-use-key')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v2-signin-use-key')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('v2-handle')), findsOneWidget);
+      expect(env.repo.calls, 0);
     });
 
     testWidgets('network error keeps input and says so', (tester) async {
@@ -379,6 +299,8 @@ void main() {
           of: find.byKey(const ValueKey('v2-password')),
           matching: find.byType(TextField)));
       expect(field().obscureText, isTrue);
+      await tester.tap(find.byKey(const ValueKey('v2-password')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('v2-toggle-password')));
       await tester.pump();
       expect(field().obscureText, isFalse);
@@ -525,8 +447,6 @@ void main() {
             // Touch targets: every tappable button/checkbox is >= 48dp tall.
             for (final key in [
               'v2-phone-continue',
-              'v2-gateway-signin',
-              'v2-gateway-create',
               'v2-signin-submit',
               'v2-create-submit',
               'v2-resume-submit',

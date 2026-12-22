@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:star_kids_mobile/core/design_system/widgets/primary_button.dart';
 import 'package:star_kids_mobile/features/account_deletion/domain/account_deletion_repository.dart';
 import 'package:star_kids_mobile/features/account_deletion/presentation/account_deletion_page.dart';
 import 'package:star_kids_mobile/features/auth/domain/auth_state.dart';
@@ -124,6 +123,12 @@ Future<void> _pump(
   await tester.pumpWidget(buildTestApp(locale: locale, child: child));
   await tester.pump();
   await tester.pump();
+  if (child is AccountDeletionPage) {
+    final request = find.byKey(const ValueKey('deletion-intro-request'));
+    await tester.ensureVisible(request);
+    await tester.tap(request);
+    await tester.pump();
+  }
 }
 
 Finder _k(String key) => find.byKey(ValueKey(key));
@@ -804,7 +809,12 @@ void main() {
         (tester) async {
       final repo = _FakeDelRepo();
       await pumpDeletion(tester, repo, password: true);
-      expect(tester.widget<PrimaryButton>(_k('deletion-password')).onPressed,
+      expect(
+          tester
+              .widget<OutlinedButton>(find.descendant(
+                  of: _k('deletion-password'),
+                  matching: find.byType(OutlinedButton)))
+              .onPressed,
           isNull,
           reason: 'needs the explicit understanding checkbox first');
       await tester.tap(_k('deletion-understood'));
@@ -1023,7 +1033,7 @@ void main() {
     });
   });
 
-  group('gateway recovery gating', () {
+  group('password recovery gating', () {
     Future<void> pumpFlow(WidgetTester tester, _Env env,
         {bool withBuilder = true}) async {
       env.auth = MobileAuthController(
@@ -1038,7 +1048,7 @@ void main() {
           controller: env.auth,
           consentVersion: 'v1',
           secretScreen: env.secret,
-          initialStep: PhoneV2Step.gateway,
+          initialStep: PhoneV2Step.signIn,
           initialPhone: '7011234567',
           recoveryPageBuilder: withBuilder
               ? (context, phone) => const Scaffold(
@@ -1056,33 +1066,29 @@ void main() {
       env.phoneRepo.configResult = const PhoneV2Config(
           loginEnabled: true, recoveryEnabled: true, otpTransports: ['sms']);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
+      await tester.tap(_k('v2-signin-forgot'));
       await tester.pumpAndSettle();
       expect(_k('rp'), findsOneWidget);
       expect(_k('v2-recovery-info'), findsNothing);
     });
 
-    testWidgets('recovery on but NO transport: honest dialog, no flow',
+    testWidgets('recovery on but NO transport: action is hidden',
         (tester) async {
       final env = _Env();
       env.phoneRepo.configResult =
           const PhoneV2Config(loginEnabled: true, recoveryEnabled: true);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
-      await tester.pumpAndSettle();
-      expect(_k('v2-recovery-info'), findsOneWidget);
+      expect(_k('v2-signin-forgot'), findsNothing);
       expect(_k('rp'), findsNothing);
     });
 
-    testWidgets('recovery disabled: honest dialog even with a builder',
+    testWidgets('recovery disabled: action is hidden even with a builder',
         (tester) async {
       final env = _Env();
       env.phoneRepo.configResult = const PhoneV2Config(
           loginEnabled: true, recoveryEnabled: false, otpTransports: ['sms']);
       await pumpFlow(tester, env);
-      await tester.tap(_k('v2-gateway-forgot'));
-      await tester.pumpAndSettle();
-      expect(_k('v2-recovery-info'), findsOneWidget);
+      expect(_k('v2-signin-forgot'), findsNothing);
     });
   });
 

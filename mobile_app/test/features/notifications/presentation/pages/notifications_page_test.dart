@@ -64,7 +64,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Пока нет уведомлений'), findsOneWidget);
+    expect(find.text('Пока ничего нового'), findsOneWidget);
   });
 
   testWidgets('renders error state with retry action', (
@@ -81,7 +81,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Не удалось загрузить уведомления'), findsOneWidget);
+    expect(find.text('Не удалось загрузить'), findsOneWidget);
     expect(find.text('Повторить'), findsOneWidget);
   });
 

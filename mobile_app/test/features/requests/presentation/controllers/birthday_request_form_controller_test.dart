@@ -38,6 +38,7 @@ void main() {
     addTearDown(controller.dispose);
 
     final firstKey = controller.idempotencyKey;
+    expect(firstKey, matches(RegExp(r'^\d+-[0-9a-f]{32}$')));
     controller.resetForm();
 
     expect(controller.idempotencyKey, isNot(firstKey));

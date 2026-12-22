@@ -8,6 +8,8 @@ class BirthdayPackage {
     required this.highlights,
     required this.imagePath,
     this.isFeatured = false,
+    this.stats = const [],
+    this.priceDetails,
   });
 
   final String id;
@@ -18,4 +20,6 @@ class BirthdayPackage {
   final List<String> highlights;
   final String imagePath;
   final bool isFeatured;
+  final List<({String value, String label, String labelKk})> stats;
+  final ({String weekend, String savings, int discountPercent})? priceDetails;
 }

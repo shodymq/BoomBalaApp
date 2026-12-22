@@ -103,6 +103,7 @@ class PhoneOtpPanel extends StatefulWidget {
     this.askPhone = true,
     this.submitLabel,
     this.hint,
+    this.initialPhone = '',
   });
 
   /// [phone] is `+7XXXXXXXXXX`, or empty when [askPhone] is false.
@@ -112,13 +113,14 @@ class PhoneOtpPanel extends StatefulWidget {
   final bool askPhone;
   final String? submitLabel;
   final String? hint;
+  final String initialPhone;
 
   @override
   State<PhoneOtpPanel> createState() => _PhoneOtpPanelState();
 }
 
 class _PhoneOtpPanelState extends State<PhoneOtpPanel> {
-  final _phone = TextEditingController();
+  late final _phone = TextEditingController(text: widget.initialPhone);
   final _code = TextEditingController();
   OtpChallenge? _challenge;
   String? _error;
@@ -324,6 +326,7 @@ Future<void> showPhoneOtpSheet(
   bool askPhone = true,
   String? submitLabel,
   String? hint,
+  String initialPhone = '',
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -360,6 +363,7 @@ Future<void> showPhoneOtpSheet(
                 verifyCode: verifyCode,
                 submitLabel: submitLabel,
                 hint: hint,
+                initialPhone: initialPhone,
                 onDone: () => Navigator.of(sheetContext).pop(),
               ),
             ],

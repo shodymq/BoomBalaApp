@@ -4,6 +4,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:star_kids_mobile/app/config/app_environment.dart';
+import 'package:star_kids_mobile/app/di/service_registry.dart';
+import 'package:star_kids_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:star_kids_mobile/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:star_kids_mobile/features/tickets/data/api_issued_ticket_repository.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket.dart';
 import 'package:star_kids_mobile/features/tickets/domain/issued_ticket_repository.dart';
@@ -15,12 +18,41 @@ import 'package:star_kids_mobile/features/passes/domain/pass_repository.dart';
 import 'package:star_kids_mobile/core/utils/result.dart';
 
 import '../../helpers/test_app_harness.dart';
+import '../../previews/local_profile_fixture.dart';
 
 void main() {
   setUp(() {
     // These tests cover the enabled purchase flow (see online_payments_off_test.dart for V1).
     AppEnvironment.onlinePaymentsTestOverride = true;
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('V1 Home ticket tab opens a previously issued ticket',
+      (tester) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    final ticket =
+        _ticket('42', 'BB-0042', 'Семейный билет', DateTime(2026, 9, 8));
+    final repository = _FakeIssuedTicketRepository(tickets: [ticket]);
+    ServiceRegistry.issuedTicketRepository = repository;
+    final profile = ProfileController(
+      profileRepository: LocalProfileRepository(),
+      requestHistoryRepository: LocalRequestHistoryRepository(),
+    );
+    addTearDown(() {
+      profile.dispose();
+      ServiceRegistry.resetIssuedTicketRepository();
+      AppEnvironment.onlinePaymentsTestOverride = null;
+    });
+    await tester
+        .pumpWidget(buildTestApp(child: HomePage(profileController: profile)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Билеты').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Открыть билет'));
+    await tester.tap(find.text('Открыть билет'));
+    await tester.pumpAndSettle();
+    expect(find.text('BB-0042'), findsOneWidget);
+    expect(repository.requestedTicketId, '42');
   });
 
   testWidgets('empty IssuedTicket response shows empty state and buy CTA', (
@@ -64,6 +96,62 @@ void main() {
     expect(find.text('Детский билет'), findsNWidgets(2));
     expect(find.text('Взрослый билет'), findsOneWidget);
     expect(find.text('Действует'), findsNWidgets(3));
+  });
+
+  testWidgets(
+      'history keeps used tickets accessible and Back returns to active',
+      (tester) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    addTearDown(() => AppEnvironment.onlinePaymentsTestOverride = null);
+    final repository = _FakeIssuedTicketRepository(tickets: [
+      _ticket('1', 'BB-0001', 'Активный билет', DateTime(2026, 9, 2)),
+      _ticket('2', 'BB-0002', 'Прошлый билет', DateTime(2026, 8, 2),
+          status: 'used'),
+    ]);
+    await tester
+        .pumpWidget(buildTestApp(child: TicketsPage(repository: repository)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BB-0001'), findsOneWidget);
+    expect(find.text('BB-0002'), findsNothing);
+    await tester.tap(find.text('История'));
+    await tester.pumpAndSettle();
+    expect(find.text('BB-0002'), findsOneWidget);
+    expect(find.text('BB-0001'), findsNothing);
+    await tester.tap(find.text('Открыть билет'));
+    await tester.pumpAndSettle();
+    expect(repository.requestedTicketId, '2');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('BB-0001'), findsOneWidget);
+  });
+
+  testWidgets('V1 empty state opens prices and keeps passes reachable',
+      (tester) async {
+    AppEnvironment.onlinePaymentsTestOverride = false;
+    addTearDown(() => AppEnvironment.onlinePaymentsTestOverride = null);
+    var pricesOpened = false;
+    await tester.pumpWidget(buildTestApp(
+        child: TicketsPage(
+      repository: _FakeIssuedTicketRepository(),
+      passRepository: _FakePassRepository(),
+      branchId: 'main',
+      onOpenPrices: () => pricesOpened = true,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Пока нет билетов'), findsOneWidget);
+    await tester.ensureVisible(find.text('Посмотреть цены'));
+    await tester.tap(find.text('Посмотреть цены'));
+    await tester.ensureVisible(find.text('Абонементы'));
+    expect(pricesOpened, isTrue);
+    await tester.tap(find.text('Абонементы'));
+    await tester.pumpAndSettle();
+    expect(find.text('Абонементов пока нет'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('Пока нет билетов'), findsOneWidget);
   });
 
   testWidgets('ticket card opens detail loaded from IssuedTicket endpoint', (

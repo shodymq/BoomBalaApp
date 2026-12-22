@@ -130,6 +130,12 @@ class BirthdayRequestFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateGuestCount(int value) {
+    guestCountController.text = value.toString();
+    clearTransientFeedback();
+    notifyListeners();
+  }
+
   Future<void> pickDesiredDate(BuildContext context) async {
     final now = DateTime.now();
     final initialDate = _desiredDate ?? now.add(const Duration(days: 7));
@@ -334,8 +340,8 @@ class BirthdayRequestFormController extends ChangeNotifier {
   static String _newIdempotencyKey() {
     final random = Random.secure();
     final parts = List.generate(
-      4,
-      (_) => random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
+      8,
+      (_) => random.nextInt(0x10000).toRadixString(16).padLeft(4, '0'),
     );
     return '${DateTime.now().microsecondsSinceEpoch}-${parts.join()}';
   }

@@ -1,0 +1,82 @@
+# Визуальная проверка RU/KK и тем
+
+Источник [90:73 — Handoff](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=90-73). Снимки получены из Figma через экспорт узлов и из Flutter widget-теста реальных страниц локального демо. Слева Figma, справа Flutter. Экспорт 440×894 обрезан до 390×844 по границам кадра. Flutter использует DPR 1, текст 1,0 и безопасные отступы 44/34. Системные индикаторы Figma остались на левой стороне, Flutter их не рисует. Это сравнение виджетов, без статуса проверки iOS RC.
+
+Все четыре пары сохранены для каждой строки. В столбцах ID порядок RU светлая, KK светлая, RU тёмная, KK тёмная. Ссылки на пары ведут к PNG в [папке](../../evidence/visual-matrix/).
+
+| Экран / маршрут | Figma ID | RU светлая | KK светлая | RU тёмная | KK тёмная | Остаток |
+|---|---|---|---|---|---|---|
+| auth · AuthMethods | [24:90](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-90) · [108:193](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-193) · [108:2353](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2353) · [108:4513](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4513) | [PNG](../../evidence/visual-matrix/auth-ru-light.png) | [PNG](../../evidence/visual-matrix/auth-kk-light.png) | [PNG](../../evidence/visual-matrix/auth-ru-dark.png) | [PNG](../../evidence/visual-matrix/auth-kk-dark.png) | В preview доступен только телефон; Google/Apple и гостевой вход из кадра не включались. |
+| phone · PhonePasswordFlowPage.phone | [24:115](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-115) · [108:220](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-220) · [108:2380](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2380) · [108:4540](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4540) | [PNG](../../evidence/visual-matrix/phone-ru-light.png) | [PNG](../../evidence/visual-matrix/phone-kk-light.png) | [PNG](../../evidence/visual-matrix/phone-ru-dark.png) | [PNG](../../evidence/visual-matrix/phone-kk-dark.png) | В V1 нет OTP: подпись и действие продолжают существующий парольный маршрут. |
+| password · PhonePasswordFlowPage.signIn | [24:151](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-151) · [108:256](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-256) · [108:2416](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2416) · [108:4576](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4576) | [PNG](../../evidence/visual-matrix/password-ru-light.png) | [PNG](../../evidence/visual-matrix/password-kk-light.png) | [PNG](../../evidence/visual-matrix/password-ru-dark.png) | [PNG](../../evidence/visual-matrix/password-kk-dark.png) | Пустые поля; в рабочем переходе номер уже заполнен. Сохранены действия V1. |
+| branches · /branches/select | [83:2](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=83-2) · [108:419](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-419) · [108:2579](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2579) · [108:4739](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4739) | [PNG](../../evidence/visual-matrix/branches-ru-light.png) | [PNG](../../evidence/visual-matrix/branches-kk-light.png) | [PNG](../../evidence/visual-matrix/branches-ru-dark.png) | [PNG](../../evidence/visual-matrix/branches-kk-dark.png) | Один вымышленный филиал вместо данных кадра. Цвет карточки и фона адаптирован к теме. |
+| branch · /branches/details | [83:27](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=83-27) · [108:441](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-441) · [108:2601](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2601) · [108:4761](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4761) | [PNG](../../evidence/visual-matrix/branch-ru-light.png) | [PNG](../../evidence/visual-matrix/branch-kk-light.png) | [PNG](../../evidence/visual-matrix/branch-ru-dark.png) | [PNG](../../evidence/visual-matrix/branch-kk-dark.png) | Контакты и название из локальной записи; Instagram отсутствует в контракте. |
+| prices · showTicketPricesSheet | [24:494](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=24-494) · [108:747](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-747) · [108:2907](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2907) · [108:5067](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5067) | [PNG](../../evidence/visual-matrix/prices-ru-light.png) | [PNG](../../evidence/visual-matrix/prices-kk-light.png) | [PNG](../../evidence/visual-matrix/prices-ru-dark.png) | [PNG](../../evidence/visual-matrix/prices-kk-dark.png) | Строки и примечания берутся из опубликованной конфигурации; годовой абонемент в V1 отсутствует. |
+| promotions · /promotions | [76:22](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=76-22) · [108:466](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-466) · [108:2626](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2626) · [108:4786](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4786) | [PNG](../../evidence/visual-matrix/promotions-ru-light.png) | [PNG](../../evidence/visual-matrix/promotions-kk-light.png) | [PNG](../../evidence/visual-matrix/promotions-ru-dark.png) | [PNG](../../evidence/visual-matrix/promotions-kk-dark.png) | Названия и подписи берутся из данных акции; локальная фикстура содержит русские значения. |
+| promotion · /promotions/detail | [76:43](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=76-43) · [108:508](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-508) · [108:2668](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-2668) · [108:4828](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-4828) | [PNG](../../evidence/visual-matrix/promotion-ru-light.png) | [PNG](../../evidence/visual-matrix/promotion-kk-light.png) | [PNG](../../evidence/visual-matrix/promotion-ru-dark.png) | [PNG](../../evidence/visual-matrix/promotion-kk-dark.png) | Фикстура использует действующий заголовок и действие заявки; текст отличается от кадра. |
+| birthdays · /birthdays | [76:88](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=76-88) · [108:934](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-934) · [108:3094](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3094) · [108:5254](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5254) | [PNG](../../evidence/visual-matrix/birthdays-ru-light.png) | [PNG](../../evidence/visual-matrix/birthdays-kk-light.png) | [PNG](../../evidence/visual-matrix/birthdays-ru-dark.png) | [PNG](../../evidence/visual-matrix/birthdays-kk-dark.png) | Комнаты и скидка из кадра не представлены в контракте V1. Горизонтальный список пакетов прокручивается. |
+| packages · /birthdays · выбор пакета | [25:44](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=25-44) · [108:992](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-992) · [108:3152](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3152) · [108:5312](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5312) | [PNG](../../evidence/visual-matrix/packages-ru-light.png) | [PNG](../../evidence/visual-matrix/packages-kk-light.png) | [PNG](../../evidence/visual-matrix/packages-ru-dark.png) | [PNG](../../evidence/visual-matrix/packages-kk-dark.png) | Выбран STAR. В V1 нет разделения цен пакетов на будни/выходные. |
+| request · /requests | [79:2](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=79-2) · [108:1310](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1310) · [108:3470](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3470) · [108:5630](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5630) | [PNG](../../evidence/visual-matrix/request-ru-light.png) | [PNG](../../evidence/visual-matrix/request-kk-light.png) | [PNG](../../evidence/visual-matrix/request-ru-dark.png) | [PNG](../../evidence/visual-matrix/request-kk-dark.png) | Дата зависит от дня запуска. Калькулятор и цены по дням отсутствуют в V1; показаны обязательные поля заявки. |
+| profile · /profile | [26:5](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=26-5) · [108:1489](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1489) · [108:3649](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3649) · [108:5809](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5809) | [PNG](../../evidence/visual-matrix/profile-ru-light.png) | [PNG](../../evidence/visual-matrix/profile-kk-light.png) | [PNG](../../evidence/visual-matrix/profile-ru-dark.png) | [PNG](../../evidence/visual-matrix/profile-kk-dark.png) | Баланс не активен; видимые данные и доступные действия определяет профиль V1. |
+| profileedit · /profile · редактирование | [26:66](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=26-66) · [108:1552](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1552) · [108:3712](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3712) · [108:5872](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5872) | [PNG](../../evidence/visual-matrix/profileedit-ru-light.png) | [PNG](../../evidence/visual-matrix/profileedit-kk-light.png) | [PNG](../../evidence/visual-matrix/profileedit-ru-dark.png) | [PNG](../../evidence/visual-matrix/profileedit-kk-dark.png) | Поля и доступность редактирования сохраняются из профиля V1. |
+| family · /profile · семья | [26:85](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=26-85) · [108:1571](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1571) · [108:3731](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3731) · [108:5891](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5891) | [PNG](../../evidence/visual-matrix/family-ru-light.png) | [PNG](../../evidence/visual-matrix/family-kk-light.png) | [PNG](../../evidence/visual-matrix/family-ru-dark.png) | [PNG](../../evidence/visual-matrix/family-kk-dark.png) | Пустая семья вместо заполненного списка, поскольку локальная запись не содержит детей. |
+| childadd · /profile · добавление ребёнка | [26:97](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=26-97) · [108:1583](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1583) · [108:3743](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3743) · [108:5903](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5903) | [PNG](../../evidence/visual-matrix/childadd-ru-light.png) | [PNG](../../evidence/visual-matrix/childadd-kk-light.png) | [PNG](../../evidence/visual-matrix/childadd-ru-dark.png) | [PNG](../../evidence/visual-matrix/childadd-kk-dark.png) | В V1 обязательны согласие и дополнительные поля. Они сохранены, поэтому форма длиннее кадра. |
+| settings · /profile · настройки | [26:167](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=26-167) · [108:1653](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-1653) · [108:3813](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-3813) · [108:5973](https://www.figma.com/design/o1e8H1ZFj2BZ8GccfP5BJ8?node-id=108-5973) | [PNG](../../evidence/visual-matrix/settings-ru-light.png) | [PNG](../../evidence/visual-matrix/settings-kk-light.png) | [PNG](../../evidence/visual-matrix/settings-ru-dark.png) | [PNG](../../evidence/visual-matrix/settings-kk-dark.png) | Доступные настройки и действия V1 отличаются от кадра, включая выбор темы и языка. |
+
+## Узкий экран
+
+Flutter 320×640, те же четыре сочетания, без отдельного узкого макета Figma. Листы показывают реальные кадры без масштабирования внутри каждого тайла.
+
+- [RU светлая](../../evidence/visual-matrix/narrow-ru-light.png) · [KK светлая](../../evidence/visual-matrix/narrow-kk-light.png)
+- [RU тёмная](../../evidence/visual-matrix/narrow-ru-dark.png) · [KK тёмная](../../evidence/visual-matrix/narrow-kk-dark.png)
+
+Проверены порядок блоков, читаемость, переносы и доступность действий. Исправлены светлые поверхности на тёмной теме, контраст текста, KK-подписи филиала и заявки, перенос заголовка праздников на узком экране. Горизонтальный список пакетов прокручивается. Содержимое, присланное репозиторием, не переводится автоматически. В отдельных кадрах порядок и объём данных отличаются из-за обязательных полей и отсутствующих функций V1.
+
+## Воспроизведение
+
+Из mobile_app:
+
+```sh
+flutter test --no-pub test/previews/figma_visual_matrix_test.dart --dart-define=EVIDENCE_DIR=/tmp/boombala-matrix
+flutter test --no-pub test/previews/local_full_demo_test.dart test/previews/figma_discovery_test.dart test/previews/figma_birthday_test.dart test/previews/figma_request_test.dart test/previews/figma_family_test.dart
+flutter test --no-pub
+python3 test/previews/build_branch_preview.py --target test/previews/local_full_demo.dart --output build/full-demo-matrix-final3
+python3 test/previews/serve_local_auth_preview.py --directory build/full-demo-matrix-final3 --port 8772
+```
+
+[Кандидат KK / тёмная](http://127.0.0.1:8772/?view=catalog&locale=kk&theme=dark). Контрольные 8769 и 8770 оставлены работающими. Полная iOS RC-сборка в этом пакете не запускалась.
+
+## WebKit
+
+На 8772 проверен WKWebView с временным профилем, KK и тёмной темой, 390×844. Проверены переходы выбора филиала, деталей и цен, акций и деталей, праздников и заявки, профиля и семьи. [Кадры WebKit](../../evidence/visual-matrix/webkit/). Для повторения при работающем сервере из mobile_app
+
+```sh
+mkdir -p /tmp/boombala-webkit
+swift test/previews/full_demo_webkit_smoke.swift /tmp/boombala-webkit
+```
+
+Полный набор Flutter-тестов завершился успешно, 931 пройден, 18 пропущены. Внешние E2E требуют E2E_BASE_URL. Анализ изменённых Dart-файлов прошёл без замечаний.
+
+WebKit сообщил о блокировке автоматической загрузки Google Identity SDK при регистрации web-плагина. CSP оставлен закрытым для внешней сети. Других ошибок и внешних ресурсов smoke не зарегистрировал. Это проверка локального WebKit, полноценную iOS RC-сборку она не заменяет.
+
+При открытии заявки WebKit выявил ошибку генерации ключа идемпотентности. В JavaScript выражение `1 << 32` даёт ноль. Ключ по-прежнему содержит 128 случайных бит и 32 шестнадцатеричных символа, теперь из восьми вызовов `Random.secure().nextInt(0x10000)`.
+
+
+## Изменённые файлы
+
+- `lib/core/figma/figma_screen.dart` и `figma_failure_state.dart` · общие цвета поверхностей, текста и навигации для тёмной темы.
+- `lib/features/auth/presentation/phone_v2/figma_auth_controls.dart`, `figma_phone_entry.dart`, `figma_create_password_entry.dart` · тёмные поля и подписи входа и создания пароля.
+- `lib/features/branches/presentation/pages/figma_branch_selection.dart` и `figma_branch_details.dart` · цвета и подписи филиала на KK.
+- `lib/features/tickets/presentation/sheets/figma_ticket_prices.dart` · контраст строк и переключателя дней.
+- `lib/features/promotions/presentation/pages/figma_promotions.dart` и `promotions_page.dart` · тёмный фон и контраст текстов акций.
+- `lib/features/birthdays/presentation/pages/figma_birthday.dart` · контраст карточек и размещение заголовка на узком экране.
+- `lib/features/requests/presentation/pages/figma_request_form.dart` и `request_page.dart` · подписи KK и контраст формы и результата.
+- `lib/features/requests/presentation/controllers/birthday_request_form_controller.dart` · генерация ключа прежнего формата работает и в WebKit.
+- `test/features/requests/presentation/controllers/birthday_request_form_controller_test.dart` · проверка формата ключа.
+- `lib/features/profile/presentation/pages/figma_family.dart` и `profile_page.dart` · поля, карточки и подписи профиля и семьи.
+- `test/previews/local_full_demo.dart` · выбор языка и темы локального демо, подпись акций.
+- `test/previews/local_full_demo_test.dart` · проверка выбора филиала и акции на основном пути без сети.
+- `test/previews/figma_visual_matrix_test.dart` · проверка и съёмка восьми сочетаний размера, языка и темы.
+- `test/previews/full_demo_webkit_smoke.swift` · локальный проход WebKit с проверкой экранов.
+- `docs/redesign/figma-screen-registry.md` и `visual-matrix.md` · ссылки на матрицу, результаты и ограничения.
+- `evidence/visual-matrix/` · пары Figma/Flutter, узкие кадры и снимки WebKit.
